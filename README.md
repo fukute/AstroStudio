@@ -62,7 +62,8 @@ Xcode でスキーム **AstroStudio**、実行先 **My Mac** を選んで ⌘R�
 tools/build_mac_app.sh
 ```
 
-`build/AstroStudio.app` と `build/AstroStudio-<バージョン>-macOS.zip` ができます。両方の CPU 用で、LibRaw を
+`build/AstroStudio.app` と `build/AstroStudio-<バージョン>-macOS.zip` ができます（Xcode が必要です。
+`xcode-select` が Command Line Tools を指していても、入っている Xcode を自動で使います）。両方の CPU 用で、LibRaw を
 アプリに組み込んでいるので、Homebrew のない Mac でもそのまま動きます。Intel の Mac の上でも同じように実行できます。
 
 Developer ID の署名をしていないため、ほかの Mac で初めて開くときは macOS に止められます。

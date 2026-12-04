@@ -14,6 +14,31 @@ cd "$ROOT"
 ARCHS="${ARCHS:-arm64 x86_64}"
 LIB="ThirdParty/LibRaw/lib/libraw_r.a"
 
+# xcodebuild needs Xcode itself: when the active developer directory is the Command Line Tools
+# (xcode-select -p), use an installed Xcode for this script only (DEVELOPER_DIR)
+if ! xcodebuild -version > /dev/null 2>&1; then
+    XCODE=""
+    while IFS= read -r APP; do
+        if [ -n "$APP" ] && [ -x "$APP/Contents/Developer/usr/bin/xcodebuild" ]; then
+            XCODE="$APP"
+            break
+        fi
+    done < <(printf '%s\n' /Applications/Xcode.app /Applications/Xcode-beta.app; \
+             mdfind "kMDItemCFBundleIdentifier == 'com.apple.dt.Xcode'" 2>/dev/null)
+    if [ -z "$XCODE" ]; then
+        echo "Xcode が見つかりません（xcodebuild には Command Line Tools ではなく Xcode が必要です）。"
+        echo "App Store から Xcode を入れてから、もう一度実行してください。"
+        exit 1
+    fi
+    export DEVELOPER_DIR="$XCODE/Contents/Developer"
+    echo "Using $XCODE (DEVELOPER_DIR)"
+    if ! xcodebuild -version > /dev/null 2>&1; then
+        xcodebuild -version || true
+        echo "Xcode を一度起動して追加のコンポーネントを入れるか、sudo xcodebuild -license accept を実行してください。"
+        exit 1
+    fi
+fi
+
 # LibRaw for every architecture
 NEED_LIBRAW=0
 if [ ! -f "$LIB" ]; then

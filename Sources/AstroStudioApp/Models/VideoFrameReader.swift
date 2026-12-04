@@ -37,7 +37,7 @@ final class VideoFrameReader: @unchecked Sendable {
     static func open(url: URL) async throws -> VideoFrameReader {
         let asset = AVURLAsset(url: url, options: [AVURLAssetPreferPreciseDurationAndTimingKey: true])
         guard let t = try await asset.loadTracks(withMediaType: .video).first else {
-            throw CoreError(message: "映像が入っていません（またはこの形式は読めません）")
+            throw CoreError(message: L("映像が入っていません（またはこの形式は読めません）"))
         }
         let (size, rate, range, descriptions) = try await t.load(.naturalSize, .nominalFrameRate, .timeRange, .formatDescriptions)
         // the shape of a pixel (the format's pixel aspect ratio; the stored size is the encoded one)
@@ -59,7 +59,7 @@ final class VideoFrameReader: @unchecked Sendable {
         track = t
         storedWidth = Int(abs(size.width).rounded())
         storedHeight = Int(abs(size.height).rounded())
-        guard storedWidth > 0, storedHeight > 0 else { throw CoreError(message: "映像の大きさが分かりません") }
+        guard storedWidth > 0, storedHeight > 0 else { throw CoreError(message: L("映像の大きさが分かりません")) }
         pixelAspect = aspect
         // wider pixels: more columns; taller pixels: more rows (no detail is thrown away)
         width = aspect > 1 ? Int((Double(storedWidth) * aspect).rounded()) : storedWidth
@@ -77,7 +77,7 @@ final class VideoFrameReader: @unchecked Sendable {
 
     /// e.g. "720×480 → 873×480（画素の縦横比 1.212）" when resampled
     var sizeNote: String {
-        pixelAspect == 1 ? "" : String(format: "%d×%d → %d×%d（画素の縦横比 %.3f を正方形に）", storedWidth, storedHeight, width, height, pixelAspect)
+        pixelAspect == 1 ? "" : String(format: L("%d×%d → %d×%d（画素の縦横比 %.3f を正方形に）"), storedWidth, storedHeight, width, height, pixelAspect)
     }
 
     /// 16-bit RGB (interleaved) of frame `index`; nil when it cannot be decoded

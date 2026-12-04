@@ -30,7 +30,7 @@ struct HistogramView: View {
 
     private static let colors: [Color] = [Color(red: 0.95, green: 0.25, blue: 0.25), Color(red: 0.2, green: 0.8, blue: 0.3),
                                           Color(red: 0.3, green: 0.5, blue: 1.0), Color.primary]
-    private static let names = ["R", "G", "B", "輝度"]
+    private static let names = ["R", "G", "B", L("輝度")]
 
     var body: some View {
         VStack(alignment: .leading, spacing: compact ? 3 : 6) {
@@ -43,7 +43,7 @@ struct HistogramView: View {
             } else {
                 HStack(spacing: 6) {
                     Image(systemName: "chart.bar.xaxis").foregroundStyle(Color.accentColor)
-                    Text("ヒストグラム").font(.headline)
+                    Text(L("ヒストグラム")).font(.headline)
                     Text(title).font(.caption).foregroundStyle(.secondary).lineLimit(1)
                     Spacer()
                 }
@@ -63,12 +63,12 @@ struct HistogramView: View {
                 channelToggle("R", $showR, 0)
                 channelToggle("G", $showG, 1)
                 channelToggle("B", $showB, 2)
-                channelToggle("輝度", $showL, 3)
+                channelToggle(L("輝度"), $showL, 3)
                 Divider().frame(height: 14)
-                Toggle("対数", isOn: $logScale).toggleStyle(.checkbox)
-                    .help("縦軸（画素数）を対数で表示します。少ない画素数の部分も見えます")
-                Toggle("ピーク", isOn: $showPeaks).toggleStyle(.checkbox)
-                    .help("最も多い明るさ（ふつうは空の背景）を表示します")
+                Toggle(L("対数"), isOn: $logScale).toggleStyle(.checkbox)
+                    .help(L("縦軸（画素数）を対数で表示します。少ない画素数の部分も見えます"))
+                Toggle(L("ピーク"), isOn: $showPeaks).toggleStyle(.checkbox)
+                    .help(L("最も多い明るさ（ふつうは空の背景）を表示します"))
             }
             .font(.caption)
             .disabled(histogram == nil)
@@ -82,7 +82,7 @@ struct HistogramView: View {
                         .padding(.horizontal, 6)
                         .padding(.vertical, 6)
                 } else {
-                    Text("画像がありません").font(.caption).foregroundStyle(.secondary)
+                    Text(L("画像がありません")).font(.caption).foregroundStyle(.secondary)
                         .frame(maxWidth: .infinity, maxHeight: .infinity)
                 }
             }
@@ -191,14 +191,14 @@ struct HistogramView: View {
                 let width = max(1, panelWidthEstimate - 12)
                 let v = Double(min(1, max(0, (hx - 6) / width)))
                 let k = Int((v * Double(hist.bins - 1)).rounded())
-                Text("値 \(String(format: "%.4f", v))（\(Int(v * 65535)) ADU）  " +
+                Text(L("値 %@（%@ ADU）  ", String(format: "%.4f", v), Int(v * 65535)) +
                      channels.map { "\(Self.names[$0]) \(hist.channel($0)[k])" }.joined(separator: "  "))
             } else if showPeaks {
-                Text("ピーク  " + channels.compactMap { c in
-                    hist.peak(c).map { "\(Self.names[c]) \(String(format: "%.4f", $0.value))（\(Int($0.value * 65535))）" }
+                Text(L("ピーク  ") + channels.compactMap { c in
+                    hist.peak(c).map { L("%@ %@（%@）", Self.names[c], String(format: "%.4f", $0.value), Int($0.value * 65535)) }
                 }.joined(separator: "  "))
             } else {
-                Text("横軸 0〜1（16bit換算 0〜65535 ADU）").foregroundStyle(.secondary)
+                Text(L("横軸 0〜1（16bit換算 0〜65535 ADU）")).foregroundStyle(.secondary)
             }
         } else {
             Text(" ")

@@ -12,18 +12,18 @@ struct PipelineSidebar: View {
         VStack(spacing: 0) {
             HStack {
                 Image(systemName: "list.bullet.rectangle.portrait").foregroundStyle(Color.accentColor)
-                Text("処理シーケンス").font(.headline)
+                Text(L("処理シーケンス")).font(.headline)
                 if model.isRunning {
-                    Text("実行中").font(.caption.bold()).foregroundStyle(.white)
+                    Text(L("実行中")).font(.caption.bold()).foregroundStyle(.white)
                         .padding(.horizontal, 6).padding(.vertical, 1)
                         .background(Capsule().fill(Color.accentColor))
                 }
                 Spacer()
                 Menu {
-                    Button("処理フローを開く…") { model.openPipeline() }
-                    Button("処理フローを保存…") { model.savePipeline() }
+                    Button(L("処理フローを開く…")) { model.openPipeline() }
+                    Button(L("処理フローを保存…")) { model.savePipeline() }
                     Divider()
-                    Section("プリセットに置き換える") {
+                    Section(L("プリセットに置き換える")) {
                         ForEach(StudioModel.presets) { p in
                             Button(p.title) { model.loadPreset(p.id) }
                         }
@@ -42,7 +42,7 @@ struct PipelineSidebar: View {
             ScrollViewReader { proxy in
                 ScrollView {
                     VStack(spacing: 0) {
-                        Terminal(text: "開始", systemImage: "flag")
+                        Terminal(text: L("開始"), systemImage: "flag")
                         ForEach(Array(model.steps.enumerated()), id: \.element.id) { index, step in
                             Connector(position: index, fused: isFused(index), dropTarget: step.id)
                             StepBox(index: index, step: step, perFrameGroup: isPerFrame(index))
@@ -119,11 +119,11 @@ private struct StepBox: View {
                             Image(systemName: "square.stack.3d.down.right")
                                 .font(.system(size: 9))
                                 .foregroundStyle(Color.accentColor)
-                                .help("各フレームに適用（スタックの前に1枚ずつ）")
+                                .help(L("各フレームに適用（スタックの前に1枚ずつ）"))
                         }
                     }
                     let summary = model.summary(step)
-                    Text(summary.isEmpty ? (step.descriptor?.category ?? "") : summary)
+                    Text(summary.isEmpty ? (step.descriptor?.categoryTitle ?? "") : summary)
                         .font(.caption2)
                         .foregroundStyle(.secondary)
                         .lineLimit(1)
@@ -135,7 +135,7 @@ private struct StepBox: View {
                     .labelsHidden()
                     .toggleStyle(.checkbox)
                     .controlSize(.small)
-                    .help("この処理を実行する")
+                    .help(L("この処理を実行する"))
                     .disabled(model.isRunning)
             }
             .padding(.horizontal, 7)
@@ -168,12 +168,12 @@ private struct StepBox: View {
             return true
         } isTargeted: { dropHover = $0 }
         .contextMenu {
-            Button("調整ウィンドウを開く") { openWindow(id: "step-editor", value: step.id) }
-            Button(step.enabled ? "無効にする" : "有効にする") { model.setEnabled(step.id, !step.enabled) }
-            Button("上へ移動") { model.moveStep(step.id, by: -1) }.disabled(index == 0)
-            Button("下へ移動") { model.moveStep(step.id, by: 1) }.disabled(index == model.steps.count - 1)
+            Button(L("調整ウィンドウを開く")) { openWindow(id: "step-editor", value: step.id) }
+            Button(step.enabled ? L("無効にする") : L("有効にする")) { model.setEnabled(step.id, !step.enabled) }
+            Button(L("上へ移動")) { model.moveStep(step.id, by: -1) }.disabled(index == 0)
+            Button(L("下へ移動")) { model.moveStep(step.id, by: 1) }.disabled(index == model.steps.count - 1)
             Divider()
-            Button("削除", role: .destructive) { model.removeStep(step.id) }
+            Button(L("削除"), role: .destructive) { model.removeStep(step.id) }
         }
     }
 
@@ -218,9 +218,9 @@ private struct StatusIcon: View {
     var body: some View {
         switch status {
         case .running: ProgressView().controlSize(.small)
-        case .done: Image(systemName: "checkmark.circle.fill").foregroundStyle(.green).help("完了")
-        case .skipped: Image(systemName: "minus.circle").foregroundStyle(.secondary).help("スキップ")
-        case .failed: Image(systemName: "xmark.octagon.fill").foregroundStyle(.red).help("エラー")
+        case .done: Image(systemName: "checkmark.circle.fill").foregroundStyle(.green).help(L("完了"))
+        case .skipped: Image(systemName: "minus.circle").foregroundStyle(.secondary).help(L("スキップ"))
+        case .failed: Image(systemName: "xmark.octagon.fill").foregroundStyle(.red).help(L("エラー"))
         case .none: Color.clear.frame(width: 16, height: 16)
         }
     }
@@ -267,7 +267,7 @@ private struct Connector: View {
             model.moveStep(id, before: dropTarget)
             return true
         } isTargeted: { dropHover = $0 }
-        .help("＋で処理を挿入 / 処理をドラッグしてここへ移動")
+        .help(L("＋で処理を挿入 / 処理をドラッグしてここへ移動"))
     }
 }
 
@@ -280,7 +280,7 @@ private struct AddMenu<MenuLabel: View>: View {
     var body: some View {
         Menu {
             ForEach(ComponentCatalog.byCategory) { group in
-                Section(group.category) {
+                Section(group.title) {
                     ForEach(group.items) { c in
                         Button { model.insertStep(c.id, at: position) } label: {
                             Label(c.name, systemImage: componentIcon(c.id))
@@ -304,7 +304,7 @@ private struct AddBox: View {
         AddMenu(position: model.steps.count) {
             HStack {
                 Image(systemName: "plus")
-                Text("処理を追加")
+                Text(L("処理を追加"))
             }
             .font(.caption)
             .frame(maxWidth: .infinity)
@@ -343,20 +343,20 @@ private struct RunPanel: View {
         VStack(alignment: .leading, spacing: 8) {
             HStack(spacing: 6) {
                 Image(systemName: "folder").foregroundStyle(.secondary)
-                Text(model.outputDirectory.isEmpty ? "出力フォルダ未設定"
+                Text(model.outputDirectory.isEmpty ? L("出力フォルダ未設定")
                                                     : (model.outputDirectory as NSString).lastPathComponent)
                     .lineLimit(1).truncationMode(.middle)
                     .foregroundStyle(model.outputDirectory.isEmpty ? Color.orange : Color.primary)
                     .help(model.outputDirectory)
                 Spacer()
-                Button("変更…") { model.chooseOutputDirectory() }
+                Button(L("変更…")) { model.chooseOutputDirectory() }
                     .controlSize(.small)
                     .disabled(model.isRunning)
             }
             .font(.caption)
             HStack(spacing: 6) {
                 Image(systemName: "doc.on.doc").foregroundStyle(.secondary)
-                Text("同じ名前のファイル:").foregroundStyle(.secondary)
+                Text(L("同じ名前のファイル:")).foregroundStyle(.secondary)
                 Picker("", selection: Binding(get: { model.outputMode }, set: { model.outputMode = $0 })) {
                     ForEach(StudioModel.outputModes) { Text($0.label).tag($0.id) }
                 }
@@ -372,12 +372,12 @@ private struct RunPanel: View {
                     .font(.caption).foregroundStyle(.secondary)
                     .lineLimit(2)
                 Button(role: .cancel) { model.cancel() } label: {
-                    Label("中止", systemImage: "stop.fill").frame(maxWidth: .infinity)
+                    Label(L("中止"), systemImage: "stop.fill").frame(maxWidth: .infinity)
                 }
                 .controlSize(.large)
             } else {
                 Button { model.run() } label: {
-                    Label("シーケンスを実行", systemImage: "play.fill").frame(maxWidth: .infinity)
+                    Label(L("シーケンスを実行"), systemImage: "play.fill").frame(maxWidth: .infinity)
                 }
                 .buttonStyle(.borderedProminent)
                 .controlSize(.large)

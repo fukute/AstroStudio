@@ -12,8 +12,10 @@ jobs:
       - uses: actions/checkout@v4
       - name: Dependencies
         run: sudo apt-get update && sudo apt-get install -y libraw-dev zlib1g-dev pkg-config
-      - name: Texts of the core in English
-        run: python3 tools/i18n_core.py check
+      - name: Texts in English (core and app)
+        run: |
+          python3 tools/i18n_core.py check
+          python3 tools/i18n_app.py check
       - name: Build
         run: |
           cmake -S . -B build/cmake -DCMAKE_BUILD_TYPE=Release

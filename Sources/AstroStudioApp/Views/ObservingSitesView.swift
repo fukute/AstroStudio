@@ -10,9 +10,9 @@ struct SitePicker: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
             HStack {
-                Label("撮影場所", systemImage: "mappin.and.ellipse").font(.headline)
+                Label(L("撮影場所"), systemImage: "mappin.and.ellipse").font(.headline)
                 Spacer()
-                Button("編集…") { editing = true }
+                Button(L("編集…")) { editing = true }
             }
             Picker("", selection: Binding(get: { sites.current.id }, set: { sites.currentID = $0 })) {
                 ForEach(sites.sites) { s in Text(s.name).tag(s.id) }
@@ -46,9 +46,9 @@ struct ObservingSitesView: View {
             }
             Divider()
             HStack {
-                Text("極軸合わせ・FITS（SITELAT / SITELONG）・シミュレーターがこの場所を使います").font(.caption).foregroundStyle(.secondary)
+                Text(L("極軸合わせ・FITS（SITELAT / SITELONG）・シミュレーターがこの場所を使います")).font(.caption).foregroundStyle(.secondary)
                 Spacer()
-                Button("閉じる") { dismiss() }.keyboardShortcut(.defaultAction)
+                Button(L("閉じる")) { dismiss() }.keyboardShortcut(.defaultAction)
             }
             .padding(10)
         }
@@ -71,12 +71,12 @@ struct ObservingSitesView: View {
             }
             HStack {
                 Button {
-                    var s = ObservingSite(name: "新しい場所", latitude: draft.latitude, longitude: draft.longitude, elevation: draft.elevation)
-                    s.name = uniqueName("新しい場所")
+                    var s = ObservingSite(name: L("新しい場所"), latitude: draft.latitude, longitude: draft.longitude, elevation: draft.elevation)
+                    s.name = uniqueName(L("新しい場所"))
                     sites.add(s)
                     select(s.id)
                 } label: { Image(systemName: "plus") }
-                    .help("今の地図の位置で新しい場所を追加")
+                    .help(L("今の地図の位置で新しい場所を追加"))
                 Button {
                     if let s = sites.sites.first(where: { $0.id == selection }) {
                         sites.remove(s)
@@ -84,7 +84,7 @@ struct ObservingSitesView: View {
                     }
                 } label: { Image(systemName: "minus") }
                     .disabled(sites.sites.count <= 1)
-                    .help("選んだ場所を削除")
+                    .help(L("選んだ場所を削除"))
                 Spacer()
             }
             .buttonStyle(.borderless)
@@ -95,10 +95,10 @@ struct ObservingSitesView: View {
     private var editor: some View {
         VStack(alignment: .leading, spacing: 10) {
             HStack {
-                TextField("地名・住所で探す（例：富士山 五合目）", text: $search)
+                TextField(L("地名・住所で探す（例：富士山 五合目）"), text: $search)
                     .textFieldStyle(.roundedBorder)
                     .onSubmit { runSearch() }
-                Button("探す") { runSearch() }.disabled(search.isEmpty || searching)
+                Button(L("探す")) { runSearch() }.disabled(search.isEmpty || searching)
                 if searching { ProgressView().controlSize(.small) }
             }
             if !results.isEmpty {
@@ -130,30 +130,30 @@ struct ObservingSitesView: View {
             }
             .frame(minHeight: 280)
             .clipShape(RoundedRectangle(cornerRadius: 6))
-            Text("地図をクリックした所に場所を移します（ドラッグで移動、ピンチ・スクロールで拡大）").font(.caption).foregroundStyle(.secondary)
+            Text(L("地図をクリックした所に場所を移します（ドラッグで移動、ピンチ・スクロールで拡大）")).font(.caption).foregroundStyle(.secondary)
             Grid(alignment: .leading, horizontalSpacing: 10, verticalSpacing: 6) {
                 GridRow {
-                    Text("名前")
+                    Text(L("名前"))
                     TextField("", text: $draft.name).textFieldStyle(.roundedBorder).onSubmit { commit() }
                 }
                 GridRow {
-                    Text("緯度")
+                    Text(L("緯度"))
                     HStack {
-                        TextField("35.6812（南緯は −）", text: $latText).textFieldStyle(.roundedBorder).frame(width: 160)
+                        TextField(L("35.6812（南緯は −）"), text: $latText).textFieldStyle(.roundedBorder).frame(width: 160)
                             .onSubmit { parseFields() }
                         Text(draft.latitudeText).font(.caption).foregroundStyle(.secondary)
                     }
                 }
                 GridRow {
-                    Text("経度")
+                    Text(L("経度"))
                     HStack {
-                        TextField("139.7671（西経は −）", text: $lonText).textFieldStyle(.roundedBorder).frame(width: 160)
+                        TextField(L("139.7671（西経は −）"), text: $lonText).textFieldStyle(.roundedBorder).frame(width: 160)
                             .onSubmit { parseFields() }
                         Text(draft.longitudeText).font(.caption).foregroundStyle(.secondary)
                     }
                 }
                 GridRow {
-                    Text("標高")
+                    Text(L("標高"))
                     HStack {
                         TextField("", value: $draft.elevation, format: .number.precision(.fractionLength(0)))
                             .textFieldStyle(.roundedBorder).frame(width: 90).onSubmit { commit() }
@@ -161,20 +161,20 @@ struct ObservingSitesView: View {
                     }
                 }
                 GridRow {
-                    Text("メモ")
-                    TextField("駐車場・電源・方角の見え方など", text: $draft.note).textFieldStyle(.roundedBorder).onSubmit { commit() }
+                    Text(L("メモ"))
+                    TextField(L("駐車場・電源・方角の見え方など"), text: $draft.note).textFieldStyle(.roundedBorder).onSubmit { commit() }
                 }
             }
             HStack {
-                Button("この場所を使う") {
+                Button(L("この場所を使う")) {
                     commit()
                     sites.currentID = draft.id
                 }
                 .buttonStyle(.borderedProminent)
                 .disabled(sites.currentID == draft.id)
-                Button("変更を保存") { parseFields(); commit() }
+                Button(L("変更を保存")) { parseFields(); commit() }
                 Spacer()
-                Text("緯度・経度は 35°40′52″ の形でも入力できます").font(.caption2).foregroundStyle(.secondary)
+                Text(L("緯度・経度は 35°40′52″ の形でも入力できます")).font(.caption2).foregroundStyle(.secondary)
             }
         }
         .padding(12)
@@ -206,7 +206,7 @@ struct ObservingSitesView: View {
     }
 
     private func commit() {
-        if draft.name.trimmingCharacters(in: .whitespaces).isEmpty { draft.name = "名前のない場所" }
+        if draft.name.trimmingCharacters(in: .whitespaces).isEmpty { draft.name = L("名前のない場所") }
         sites.update(draft)
     }
 
@@ -239,11 +239,11 @@ struct ObservingSitesView: View {
     static func parseAngle(_ text: String) -> Double? {
         var t = text.uppercased().trimmingCharacters(in: .whitespaces)
         var sign = 1.0
-        for (k, v) in [("S", -1.0), ("W", -1.0), ("南", -1.0), ("西", -1.0), ("N", 1.0), ("E", 1.0), ("北", 1.0), ("東", 1.0)] where t.contains(k) {
+        for (k, v) in [("S", -1.0), ("W", -1.0), ("南", -1.0), ("西", -1.0), ("N", 1.0), ("E", 1.0), ("北", 1.0), ("東", 1.0)] where t.contains(k) { // i18n: key
             sign = v
             t = t.replacingOccurrences(of: k, with: " ")
         }
-        for c in ["緯", "経", "度", "°", "′", "'", "″", "\"", ":", "分", "秒", ","] { t = t.replacingOccurrences(of: c, with: " ") }
+        for c in ["緯", "経", "度", "°", "′", "'", "″", "\"", ":", "分", "秒", ","] { t = t.replacingOccurrences(of: c, with: " ") } // i18n: key
         if t.hasPrefix("-") {
             sign = -sign
             t.removeFirst()
@@ -318,7 +318,7 @@ struct SiteMapView: NSViewRepresentable {
             parent = p
             super.init()
             pin.coordinate = CLLocationCoordinate2D(latitude: p.latitude, longitude: p.longitude)
-            pin.title = "撮影場所"
+            pin.title = L("撮影場所")
         }
 
         @objc func clicked(_ g: NSClickGestureRecognizer) {

@@ -33,8 +33,8 @@ enum OpLog {
         let info = ProcessInfo.processInfo
         let v = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "-"
         let os = info.operatingSystemVersion
-        write("アプリ", "==== 起動  AstroStudio \(v)（コア \(ComponentCatalog.version)）  macOS \(os.majorVersion).\(os.minorVersion).\(os.patchVersion)  "
-              + "CPU \(info.activeProcessorCount) コア  メモリ \(info.physicalMemory >> 30) GB")
+        write(L("アプリ"), L("==== 起動  AstroStudio %@（コア %@）  macOS %@.%@.%@  ", v, ComponentCatalog.version, os.majorVersion, os.minorVersion, os.patchVersion)
+              + L("CPU %@ コア  メモリ %@ GB", info.activeProcessorCount, info.physicalMemory >> 30))
     }
 
     /// one event (detail: more lines, indented)
@@ -92,7 +92,7 @@ enum OpLog {
 
     /// a value shortened for the log (long ones: brush strokes, lists of files)
     static func short(_ v: String, _ n: Int = 60) -> String {
-        v.count > n ? String(v.prefix(n)) + "…（\(v.count) 文字）" : v
+        v.count > n ? String(v.prefix(n)) + L("…（%@ 文字）", v.count) : v
     }
 
     /// the fields that differ between two values of a struct ("fps 30 → 24、hold 1 → 2")
@@ -101,7 +101,7 @@ enum OpLog {
             let s = "\(p.value)", t = "\(q.value)"
             return s == t ? nil : "\(p.label ?? "?") \(short(s, 40)) → \(short(t, 40))"
         }
-        return parts.isEmpty ? "（変更）" : parts.joined(separator: "、")
+        return parts.isEmpty ? L("（変更）") : parts.joined(separator: L("、"))
     }
 
     /// the history of the image adjustment: what was added, changed, switched on / off, removed
@@ -124,29 +124,29 @@ enum OpLog {
         for id in ob {
             guard let n = b[id] else { continue }
             guard let o = a[id] else {
-                lines.append("追加: \(n.title)  " + text(n.params))
+                lines.append(L("追加: %@  ", n.title) + text(n.params))
                 continue
             }
-            if o.enabled != n.enabled { lines.append((n.enabled ? "有効に: " : "無効に: ") + n.title) }
+            if o.enabled != n.enabled { lines.append((n.enabled ? L("有効に: ") : L("無効に: ")) + n.title) }
             if o.params != n.params {
                 let keys = Set(o.params.keys).union(n.params.keys).filter { o.params[$0] != n.params[$0] }.sorted()
-                lines.append("変更: \(n.title)  " + short(keys.map {
+                lines.append(L("変更: %@  ", n.title) + short(keys.map {
                     "\($0) \(short(o.params[$0] ?? "-", 30)) → \(short(n.params[$0] ?? "-", 30))"
-                }.joined(separator: "、"), 240))
+                }.joined(separator: L("、")), 240))
             } else if o.title != n.title {
-                lines.append("名前: \(o.title) → \(n.title)")
+                lines.append(L("名前: %@ → %@", o.title, n.title))
             }
-            if n.failed && !o.failed { lines.append("適用できずにオフ: \(n.title)") }
+            if n.failed && !o.failed { lines.append(L("適用できずにオフ: %@", n.title)) }
         }
         for id in oa where b[id] == nil {
-            if let o = a[id] { lines.append("削除: \(o.title)") }
+            if let o = a[id] { lines.append(L("削除: %@", o.title)) }
         }
-        if lines.isEmpty && oa != ob { lines.append("順番を変更") }
+        if lines.isEmpty && oa != ob { lines.append(L("順番を変更")) }
         guard !lines.isEmpty else { return }
         if lines.count > 8 {
-            write("画像の調整", "履歴: \(lines.count) 件の変更", detail: Array(lines.prefix(8)) + ["…"])
+            write(L("画像の調整"), L("履歴: %@ 件の変更", lines.count), detail: Array(lines.prefix(8)) + ["…"])
         } else {
-            for l in lines { write("画像の調整", "履歴: " + l) }
+            for l in lines { write(L("画像の調整"), L("履歴: ") + l) }
         }
     }
 

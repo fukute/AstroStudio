@@ -27,16 +27,16 @@ struct PreviewPane: View {
         HStack(spacing: 12) {
             Menu {
                 if model.processedLightCount > 0 {
-                    Button("処理後ライト") { model.show(.light(lightIndex)) }
+                    Button(L("処理後ライト")) { model.show(.light(lightIndex)) }
                 }
                 ForEach(model.availablePreviewSources, id: \.self) { s in
                     Button(s.title) { model.show(s) }
                 }
                 if model.processedLightCount == 0 && model.availablePreviewSources.isEmpty {
-                    Text("実行後に処理結果を表示できます")
+                    Text(L("実行後に処理結果を表示できます"))
                 }
             } label: {
-                Text(model.previewSource?.title ?? "表示する画像")
+                Text(model.previewSource?.title ?? L("表示する画像"))
             }
             .fixedSize()
 
@@ -49,19 +49,19 @@ struct PreviewPane: View {
             }
 
             Spacer()
-            Toggle("カラー表示", isOn: $model.colorPreview)
-                .help("ベイヤー画像を簡易カラー（2×2スーパーピクセル）で表示します")
+            Toggle(L("カラー表示"), isOn: $model.colorPreview)
+                .help(L("ベイヤー画像を簡易カラー（2×2スーパーピクセル）で表示します"))
             Button {
                 openWindow(id: "workspace")
                 model.fetchImageForWorkspace { img, title in
                     if let img { workspace.open(image: img, title: title) }
                 }
             } label: {
-                Label("調整画面で開く", systemImage: "wand.and.stars")
+                Label(L("調整画面で開く"), systemImage: "wand.and.stars")
             }
-            .help("この画像を「画像の調整」で開き、すべての処理・フィルターを個別に試せます")
+            .help(L("この画像を「画像の調整」で開き、すべての処理・フィルターを個別に試せます"))
             .disabled(model.previewContent == nil)
-            Picker("表示", selection: $model.stretch) {
+            Picker(L("表示"), selection: $model.stretch) {
                 ForEach(StretchMode.allCases) { Text($0.label).tag($0) }
             }
             .frame(width: 230)
@@ -73,7 +73,7 @@ struct PreviewPane: View {
 
     private var zoomRow: some View {
         HStack {
-            Text("ドラッグで移動・ダブルクリックで等倍／全体・⌘＋スクロールやピンチで拡大縮小")
+            Text(L("ドラッグで移動・ダブルクリックで等倍／全体・⌘＋スクロールやピンチで拡大縮小"))
                 .font(.caption2).foregroundStyle(.tertiary)
                 .lineLimit(1)
                 .frame(minWidth: 0, idealWidth: 0, maxWidth: .infinity, alignment: .leading)
@@ -96,7 +96,7 @@ struct PreviewPane: View {
             } else if model.previewSource == nil {
                 VStack(spacing: 8) {
                     Image(systemName: "sparkles").font(.largeTitle)
-                    Text("ファイルを選択するとプレビューを表示します")
+                    Text(L("ファイルを選択するとプレビューを表示します"))
                 }
                 .foregroundStyle(.secondary)
             }
@@ -146,7 +146,7 @@ struct PixelInfoView: View {
     @ObservedObject var hover: HoverInfo
 
     var body: some View {
-        Text(hover.text.isEmpty ? "画像の上にマウスを置くと画素の値を表示します" : hover.text)
+        Text(hover.text.isEmpty ? L("画像の上にマウスを置くと画素の値を表示します") : hover.text)
             .font(.caption.monospacedDigit())
             .foregroundColor(hover.text.isEmpty ? Color.secondary : Color.primary)
             .lineLimit(1)

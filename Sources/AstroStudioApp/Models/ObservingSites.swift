@@ -10,9 +10,9 @@ struct ObservingSite: Codable, Identifiable, Hashable {
     var elevation: Double = 0 // metres
     var note = ""
 
-    var latitudeText: String { String(format: "%@ %.4f°", latitude >= 0 ? "北緯" : "南緯", abs(latitude)) }
-    var longitudeText: String { String(format: "%@ %.4f°", longitude >= 0 ? "東経" : "西経", abs(longitude)) }
-    var summary: String { latitudeText + "  " + longitudeText + (elevation != 0 ? String(format: "  標高 %.0f m", elevation) : "") }
+    var latitudeText: String { String(format: "%@ %.4f°", latitude >= 0 ? L("北緯") : L("南緯"), abs(latitude)) }
+    var longitudeText: String { String(format: "%@ %.4f°", longitude >= 0 ? L("東経") : L("西経"), abs(longitude)) }
+    var summary: String { latitudeText + "  " + longitudeText + (elevation != 0 ? String(format: L("  標高 %.0f m"), elevation) : "") }
 }
 
 /// the saved sites and the one in use (kept in the user defaults; shared by all windows)
@@ -26,7 +26,7 @@ final class ObservingSites: ObservableObject {
         sites.first { $0.id == currentID } ?? sites.first ?? ObservingSites.defaultSite
     }
 
-    static let defaultSite = ObservingSite(name: "東京", latitude: 35.6812, longitude: 139.7671, elevation: 40)
+    static let defaultSite = ObservingSite(name: L("東京"), latitude: 35.6812, longitude: 139.7671, elevation: 40)
     private static let key = "AstroStudio.sites"
     private static let currentKey = "AstroStudio.sites.current"
 
@@ -50,7 +50,7 @@ final class ObservingSites: ObservableObject {
     func add(_ s: ObservingSite) {
         sites.append(s)
         currentID = s.id
-        OpLog.write("撮影場所", "追加: \(s.name)  \(s.summary)")
+        OpLog.write(L("撮影場所"), L("追加: %@  %@", s.name, s.summary))
     }
 
     func update(_ s: ObservingSite) {
@@ -61,6 +61,6 @@ final class ObservingSites: ObservableObject {
         guard sites.count > 1 else { return }
         sites.removeAll { $0.id == s.id }
         if currentID == s.id { currentID = sites.first?.id }
-        OpLog.write("撮影場所", "削除: \(s.name)")
+        OpLog.write(L("撮影場所"), L("削除: %@", s.name))
     }
 }

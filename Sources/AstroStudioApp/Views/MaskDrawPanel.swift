@@ -145,7 +145,7 @@ final class MaskDrawModel: ObservableObject, MaskHost {
 struct MaskDrawPanel: View {
     @ObservedObject var model: MaskDrawModel
     /// what the red area means
-    var legend = "赤い部分 = 合成する範囲"
+    var legend = L("赤い部分 = 合成する範囲")
 
     private var shape: String { model.value("shape") }
 
@@ -163,9 +163,9 @@ struct MaskDrawPanel: View {
                         ZoomableImageView(content: model.content, mode: .after, showOverlay: true,
                                           controller: model.controller, tool: model.tool)
                     } else if model.loading {
-                        ProgressView("読み込み中…").controlSize(.small)
+                        ProgressView(L("読み込み中…")).controlSize(.small)
                     } else {
-                        Text(model.message.isEmpty ? "ファイルを追加すると、最初のファイルが表示されます" : model.message)
+                        Text(model.message.isEmpty ? L("ファイルを追加すると、最初のファイルが表示されます") : model.message)
                             .font(.caption).foregroundStyle(.secondary).padding()
                     }
                 }
@@ -178,24 +178,24 @@ struct MaskDrawPanel: View {
             }
             .frame(minWidth: 360, maxWidth: .infinity)
             VStack(alignment: .leading, spacing: 8) {
-                Picker("形", selection: Binding(get: { shape }, set: { v in
+                Picker(L("形"), selection: Binding(get: { shape }, set: { v in
                     model.setValues(["shape": v])
                     model.maskOperation = v == "brush" ? .paint : .shape
                 })) {
-                    Text("線形").tag("linear")
-                    Text("楕円").tag("ellipse")
-                    Text("矩形").tag("rect")
-                    Text("ブラシ").tag("brush")
+                    Text(L("線形")).tag("linear")
+                    Text(L("楕円")).tag("ellipse")
+                    Text(L("矩形")).tag("rect")
+                    Text(L("ブラシ")).tag("brush")
                 }
                 .pickerStyle(.segmented)
                 if shape == "brush" {
-                    Picker("マウス", selection: $model.maskOperation) {
-                        Text("塗る").tag(MaskOperation.paint)
-                        Text("消す").tag(MaskOperation.erase)
+                    Picker(L("マウス"), selection: $model.maskOperation) {
+                        Text(L("塗る")).tag(MaskOperation.paint)
+                        Text(L("消す")).tag(MaskOperation.erase)
                     }
                     .pickerStyle(.segmented)
                 } else {
-                    Picker("マウス", selection: $model.maskOperation) {
+                    Picker(L("マウス"), selection: $model.maskOperation) {
                         ForEach(MaskOperation.allCases) { Text($0.label).tag($0) }
                     }
                     .pickerStyle(.segmented)
@@ -211,15 +211,15 @@ struct MaskDrawPanel: View {
                         editor("brushSize")
                         editor("brushFeather")
                         HStack {
-                            Button("最後の描画を取り消す") { model.undoLastStroke() }
-                            Button("すべて消す") { model.setValues(["strokes": ""]) }
+                            Button(L("最後の描画を取り消す")) { model.undoLastStroke() }
+                            Button(L("すべて消す")) { model.setValues(["strokes": ""]) }
                         }
                         .disabled(model.value("strokes").isEmpty)
                     }
                     editor("invert")
                 }
                 .formStyle(.grouped)
-                Button("初期値（空 = 上、地上 = 下）に戻す") { model.reset() }
+                Button(L("初期値（空 = 上、地上 = 下）に戻す")) { model.reset() }
                     .controlSize(.small)
             }
             .frame(width: 270)
@@ -228,12 +228,12 @@ struct MaskDrawPanel: View {
 
     private var instructions: String {
         if shape == "brush" || model.maskOperation != .shape {
-            return "画像の上をドラッグして塗ります（⌥ で反対の操作）"
+            return L("画像の上をドラッグして塗ります（⌥ で反対の操作）")
         }
         switch shape {
-        case "linear": return "● 始点（100%）から ○ 終点（0%）へ。地平線の少し上に始点、少し下に終点を置きます"
-        case "rect": return "中をドラッグで移動、四辺の点で大きさ、上の ○ で回転"
-        default: return "中をドラッグで移動、四方の点で大きさ、上の ○ で回転"
+        case "linear": return L("● 始点（100%）から ○ 終点（0%）へ。地平線の少し上に始点、少し下に終点を置きます")
+        case "rect": return L("中をドラッグで移動、四辺の点で大きさ、上の ○ で回転")
+        default: return L("中をドラッグで移動、四方の点で大きさ、上の ○ で回転")
         }
     }
 }

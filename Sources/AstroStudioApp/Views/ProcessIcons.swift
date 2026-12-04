@@ -103,7 +103,7 @@ enum WorkspaceCatalog {
             }
             return items.isEmpty ? nil : ComponentGroup(category: g.category, items: items)
         }
-        let first = ["基本補正", "レンズ補正"]
+        let first = ["基本補正", "レンズ補正"] // i18n: key
         let head = first.compactMap { c in list.first(where: { $0.category == c }) }
         list.removeAll { first.contains($0.category) }
         return head + list

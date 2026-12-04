@@ -269,10 +269,10 @@ final class TLVideoPreview: ObservableObject {
         var id: String { rawValue }
         var label: String {
             switch self {
-            case .after: return "調整後"
-            case .before: return "調整前"
-            case .split: return "左右で比較"
-            case .side: return "並べて表示"
+            case .after: return L("調整後")
+            case .before: return L("調整前")
+            case .split: return L("左右で比較")
+            case .side: return L("並べて表示")
             }
         }
     }
@@ -377,7 +377,7 @@ extension TimelapseModel {
     /// Makes the small video preview (before / after) on several threads; also measures the brightness
     /// of the finished frames for the visual deflicker.
     func makeVideoPreview() {
-        OpLog.write("タイムラプス", "動画プレビューを作成")
+        OpLog.write(L("タイムラプス"), L("動画プレビューを作成"))
         guard hasFrames, !busy else { return }
         let player = self.player
         let basePlan = renderPlan()
@@ -391,7 +391,7 @@ extension TimelapseModel {
         buildingPreview = true
         let t = CancelToken()
         previewToken = t
-        status = "動画プレビューを作成中…"
+        status = L("動画プレビューを作成中…")
         watchProgress()
         let trim = project.deflicker.trim / 100
         let total = photos.count
@@ -402,7 +402,7 @@ extension TimelapseModel {
             let prepared = TLAdaptiveMeasures.prepare(basePlan, photos: photos, token: t) { d, n in
                 DispatchQueue.main.async {
                     self.progress = Double(d) / Double(n)
-                    self.status = "動画プレビュー：調整のちらつき防止の測定中… \(d) / \(n)"
+                    self.status = L("動画プレビュー：調整のちらつき防止の測定中… %@ / %@", d, n)
                 }
             }
             let plan = prepared.plan
@@ -453,14 +453,14 @@ extension TimelapseModel {
                         player.progress = done
                         self.progress = done
                         let left = done > 0.03 ? elapsed / done * (1 - done) : 0
-                        self.status = "動画プレビューを作成中… \(k + 1) / \(total)"
-                            + (left > 1 ? String(format: "（残り約 %d 分 %02d 秒）", Int(left) / 60, Int(left) % 60) : "")
+                        self.status = L("動画プレビューを作成中… %@ / %@", k + 1, total)
+                            + (left > 1 ? String(format: L("（残り約 %d 分 %02d 秒）"), Int(left) / 60, Int(left) % 60) : "")
                     }
                 })
             } catch is CancellationError {
-                failure = "動画プレビューの作成を中止しました"
+                failure = L("動画プレビューの作成を中止しました")
             } catch {
-                failure = "動画プレビューを作れません: " + error.localizedDescription
+                failure = L("動画プレビューを作れません: ") + error.localizedDescription
             }
             let measured = visual
             let message = failure
@@ -473,7 +473,7 @@ extension TimelapseModel {
                     for (k, v) in measured { p.visual[k] = v }
                     self.project = p
                 }
-                self.status = message ?? String(format: "動画プレビューを作りました（%d 枚、%d×%d、%.0f 秒）", total, w, h,
+                self.status = message ?? String(format: L("動画プレビューを作りました（%d 枚、%d×%d、%.0f 秒）"), total, w, h,
                                                  Date().timeIntervalSince(started))
                 if message == nil { player.play() }
             }
@@ -481,7 +481,7 @@ extension TimelapseModel {
     }
 
     func cancelVideoPreview() {
-        OpLog.write("タイムラプス", "動画プレビューを中止")
+        OpLog.write(L("タイムラプス"), L("動画プレビューを中止"))
         previewToken?.cancel()
         AstroImage.cancelWaitingFrames()
     }
@@ -504,38 +504,38 @@ struct TLActivity {
 
     static func stageName(_ s: String) -> String {
         switch s {
-        case "disk": return "ディスクの順番待ち"
-        case "read": return "ファイルの読み込み"
-        case "decode": return "RAW の展開"
-        case "develop": return "現像・調整"
-        case "gpu-wait": return "GPU の順番待ち"
-        case "gpu": return "GPU での処理"
-        default: return "準備"
+        case "disk": return L("ディスクの順番待ち")
+        case "read": return L("ファイルの読み込み")
+        case "decode": return L("RAW の展開")
+        case "develop": return L("現像・調整")
+        case "gpu-wait": return L("GPU の順番待ち")
+        case "gpu": return L("GPU での処理")
+        default: return L("準備")
         }
     }
 
     /// "40 秒進んでいません — IMG_0012.NEF：ファイルの読み込みで 38 秒（ほかにディスクの順番待ち 7 枚）…"
     static func describe(_ list: [TLActivity], quiet: Double) -> String {
-        var text = "\(Int(quiet)) 秒進んでいません"
+        var text = L("%@ 秒進んでいません", Int(quiet))
         guard let k = list.indices.max(by: { list[$0].stageSeconds < list[$1].stageSeconds }) else {
-            return text + "（処理中のフレームはありません）"
+            return text + L("（処理中のフレームはありません）")
         }
         let worst = list[k]
-        text += " — " + worst.file + "：" + stageName(worst.stage) + "で \(Int(worst.stageSeconds)) 秒"
+        text += " — " + worst.file + L("：") + stageName(worst.stage) + L("で %@ 秒", Int(worst.stageSeconds))
         var counts: [String: Int] = [:]
         for (i, a) in list.enumerated() where i != k { counts[a.stage, default: 0] += 1 }
         if !counts.isEmpty {
-            text += "（ほかに" + counts.sorted { $0.value > $1.value }.map { stageName($0.key) + " \($0.value) 枚" }
-                .joined(separator: "・") + "）"
+            text += L("（ほかに") + counts.sorted { $0.value > $1.value }.map { stageName($0.key) + L(" %@ 枚", $0.value) }
+                .joined(separator: L("・")) + L("）")
         }
         switch worst.stage {
         case "disk", "read":
-            text += "。ファイルが読めていません：iCloud Drive の未ダウンロードのファイル、スリープ中や接続の不安定な外付けディスク、"
-                + "ネットワークのフォルダでないか確認してください"
+            text += L("。ファイルが読めていません：iCloud Drive の未ダウンロードのファイル、スリープ中や接続の不安定な外付けディスク、")
+                + L("ネットワークのフォルダでないか確認してください")
         case "gpu-wait", "gpu":
-            text += "。GPU で止まっています：右の「出力」の「GPU（Metal）で処理する」をオフにして試してください"
+            text += L("。GPU で止まっています：右の「出力」の「GPU（Metal）で処理する」をオフにして試してください")
         case "decode":
-            text += "。RAW の展開で止まっています（このファイルが壊れていないか確認してください）"
+            text += L("。RAW の展開で止まっています（このファイルが壊れていないか確認してください）")
         default:
             break
         }
@@ -602,22 +602,22 @@ struct TLTimes {
     /// the name of a part for the report
     static func partName(_ id: String) -> String {
         switch id {
-        case "develop.levels": return "黒・白レベルとWB"
-        case "develop.demosaic": return "色の補間"
-        case "develop.copy": return "画像の準備"
-        case "develop.resize": return "縮小"
-        case "develop.matrix": return "カラーマトリクス"
-        case "develop.exposure": return "露出補正"
-        case "develop.crop": return "切り抜き"
-        case "finish.resize": return "動画の大きさへ"
-        case "finish.display": return "表示用の階調"
-        case "gpu.download": return "GPU から受け取り"
-        case "gpu.wait": return "GPU の順番待ち"
-        case "load.read", "load.file": return "ファイルの読み込み"
-        case "load.wait": return "ディスクの順番待ち"
-        case "load.streams": return "同時に読むファイル"
-        case "load.unpack": return "RAW の展開（LibRaw）"
-        case "load.convert": return "RAW の変換"
+        case "develop.levels": return L("黒・白レベルとWB")
+        case "develop.demosaic": return L("色の補間")
+        case "develop.copy": return L("画像の準備")
+        case "develop.resize": return L("縮小")
+        case "develop.matrix": return L("カラーマトリクス")
+        case "develop.exposure": return L("露出補正")
+        case "develop.crop": return L("切り抜き")
+        case "finish.resize": return L("動画の大きさへ")
+        case "finish.display": return L("表示用の階調")
+        case "gpu.download": return L("GPU から受け取り")
+        case "gpu.wait": return L("GPU の順番待ち")
+        case "load.read", "load.file": return L("ファイルの読み込み")
+        case "load.wait": return L("ディスクの順番待ち")
+        case "load.streams": return L("同時に読むファイル")
+        case "load.unpack": return L("RAW の展開（LibRaw）")
+        case "load.convert": return L("RAW の変換")
         default: return ComponentCatalog.all.first { $0.id == id }?.name ?? id
         }
     }
@@ -626,10 +626,10 @@ struct TLTimes {
     var summary: String {
         guard frames > 0 else { return "" }
         let n = Double(frames)
-        var s = String(format: "1 枚あたり：RAW の読み込み %.2f・現像 %.2f・調整 %.2f・仕上げ %.2f・書き込み %.3f 秒",
+        var s = String(format: L("1 枚あたり：RAW の読み込み %.2f・現像 %.2f・調整 %.2f・仕上げ %.2f・書き込み %.3f 秒"),
                        load / n, develop / n, adjust / n, finish / n, write / n)
-        if quick > 0 { s += "（\(quick == frames ? "すべて" : "\(quick) 枚") 高速現像）" }
-        if gpuFrames > 0 && gpuFrames < frames { s += "（GPU \(gpuFrames) 枚・CPU \(frames - gpuFrames) 枚）" }
+        if quick > 0 { s += L("（%@ 高速現像）", quick == frames ? L("すべて") : L("%@ 枚", quick)) }
+        if gpuFrames > 0 && gpuFrames < frames { s += L("（GPU %@ 枚・CPU %@ 枚）", gpuFrames, frames - gpuFrames) }
         if !order.isEmpty {
             let items = order.compactMap { id -> String? in
                 guard id != "load.streams", let p = parts[id], p.count > 0 else { return nil }
@@ -637,17 +637,17 @@ struct TLTimes {
                 var item = String(format: "%@ %.3f", TLTimes.partName(id), p.seconds / n) + " " + place
                 if id == "load.read", p.amount > 0, p.seconds > 0 {
                     // the speed of the disk while it reads (the waiting is not in it)
-                    item += String(format: "（%.0f MB・1 ファイル %.0f MB/秒", p.amount / Double(p.count) / 1_000_000,
+                    item += String(format: L("（%.0f MB・1 ファイル %.0f MB/秒"), p.amount / Double(p.count) / 1_000_000,
                                    p.amount / p.seconds / 1_000_000)
                     if let st = parts["load.streams"], st.count > 0 {
                         // several files at a time: the disk delivers this speed for each, times the number
-                        item += String(format: "・同時に %.1f ファイル", st.amount / Double(st.count))
+                        item += String(format: L("・同時に %.1f ファイル"), st.amount / Double(st.count))
                     }
-                    item += "）"
+                    item += L("）")
                 }
                 return item
             }
-            s += "\n内訳（秒・1 枚あたり）：" + items.joined(separator: "・")
+            s += L("\n内訳（秒・1 枚あたり）：") + items.joined(separator: L("・"))
         }
         return s
     }

@@ -1,0 +1,1510 @@
+# English of the app texts: Japanese <TAB> English (tools/i18n_app.py)
+アプリ	App
+終了	Quit
+画像の調整	Image Adjustment
+タイムラプス	Time-lapse
+月・惑星	Moon & Planets
+極軸合わせ	Polar Alignment
+ライブスタック	Live Stack
+処理の調整	Process Settings
+処理フローを開く…	Open Process Flow…
+処理フローを保存…	Save Process Flow…
+プリセットに置き換える	Replace with Preset
+画像処理	Image Processing
+撮影	Capture
+操作ログを表示	Show Operation Log
+操作ログを開く	Open Operation Log
+処理	Process
+実行	Run
+中止	Stop
+カメラで撮る	Capture with a camera
+フォルダを見る	Watch a folder
+ダーク	Dark
+フラット	Flat
+バイアス	Bias
+重ねた像	Stacked image
+最後のフレーム	Last frame
+%d 時間 %02d 分 %02d 秒	%d h %02d min %02d s
+%d 分 %02d 秒	%d min %02d s
+%@ 秒	%@ s
+撮影したフレームが保存されるフォルダ	Folder where the captured frames are saved
+選択	Choose
+フォルダ: %@	Folder: %@
+（マスター）	 (master)
+フォルダを見ています（今ある %@ 枚から重ねます）	Watching the folder (stacking from the %@ frames there now)
+フォルダを見ています。新しいフレームを待っています…	Watching the folder. Waiting for new frames…
+止めました（%@ 枚を重ねた像はそのままです）	Stopped (the image of %@ stacked frames is kept)
+リセットしました。次のフレームが新しい基準になります	Reset. The next frame becomes the new reference
+リセットしました	Reset
+始められません: %@	Cannot start: %@
+重ねられるファイルがありません（FITS・TIFF・RAW など）	No files to stack (FITS, TIFF, RAW …)
+%@: 重ねました（%@ 枚目、%@ 秒）	%@: stacked (frame %@, %@ s)
+%@: 外しました — %@	%@: left out — %@
+LiveStack_%@_%@枚	LiveStack_%@_%@frames
+重ねた像を保存	Save the Stacked Image
+保存しました: %@	Saved: %@
+保存できません: %@	Cannot save: %@
+画像を作れません	Cannot make the image
+書き込めません	Cannot write
+止めました。%@ 枚を重ねた像を保存しました: %@/%@	Stopped. The image of %@ stacked frames was saved: %@/%@
+止めました（自動保存できません: %@）	Stopped (could not save automatically: %@)
+カメラを探す	Find cameras
+カメラ %@ 台	%@ camera(s)
+（	 (
+）	)
+%@ につないでいます…	Connecting to %@…
+%@ につなぎました（%@×%@・	Connected to %@ (%@×%@, 
+カラー	Color
+モノクロ	Monochrome
+つなげません: %@	Cannot connect: %@
+%@ を切り離しました	%@ disconnected
+カメラ: %@ = %@	Camera: %@ = %@
+設定できません: %@	Cannot set: %@
+撮影したフレームを保存するフォルダ	Folder to save the captured frames in
+保存先を作れません: %@	Cannot create the folder to save in: %@
+撮影開始: %@  %@ 秒	Capture started: %@  %@ s
+  保存: 	, saving to: 
+撮影を始めました（%@ 秒ずつ）	Capturing started (%@ s each)
+露出中 %@ / %@ 秒	Exposing %@ / %@ s
+撮影を止めました: 	Capture stopped: 
+撮影を止めました（%@ 枚）	Capture stopped (%@ frames)
+%@を撮る: %@ 枚	Capture %@: %@ frames
+%@を撮影中…	Capturing %@…
+%@を撮影中… %@ / %@	Capturing %@… %@ / %@
+マスターを作れません	Cannot make the master
+%@のマスターを作りました（%@ 枚・%@ 秒）: %@	Master %@ made (%@ frames, %@ s): %@
+%@の撮影を中止しました	%@ capture cancelled
+%@を作れません: %@	Cannot make %@: %@
+フラットの露出を合わせています：%@ 秒で %.0f%%	Adjusting the flat exposure: %@ s gives %.0f%%
+画像の調整で開く	Open in Image Adjustment
+ライブスタック（%@ 枚、%@）	Live stack (%@ frames, %@)
+北緯	N
+南緯	S
+東経	E
+西経	W
+  標高 %.0f m	  elevation %.0f m
+東京	Tokyo
+撮影場所	Observing sites
+追加: %@  %@	Added: %@  %@
+削除: %@	Deleted: %@
+惑星	Planet
+月・太陽	Moon / Sun
+暗い空の円盤（環のある惑星も）: 円盤に合わせ、そのまわりだけを重ねます	A disk on a dark sky (planets with rings too): aligns on the disk and stacks only around it
+月・太陽（全体や表面の拡大）: 画像全体を合わせます	Moon / Sun (whole or close-ups of the surface): aligns the whole image
+フレーム	Frames
+結果	Result
+モザイク: %@	Mosaic: %@
+表示: 	Display: 
+月・惑星の動画・画像を開く	Open a Video or Images of the Moon or Planets
+動画（SER・AVI・MP4・MOV）1 つ、または連写した画像（複数）を選んでください	Choose one video (SER, AVI, MP4, MOV) or several burst images
+開く: 	Open: 
+動画を開いています…	Opening the video…
+開けません: 動画を開けません	Cannot open: cannot open the video
+画素が正方形でない動画: 	Video with non-square pixels: 
+開けません: %@	Cannot open: %@
+%@ ほか %@ 枚	%@ and %@ more
+フレームを評価中…	Evaluating frames…
+評価: 	Evaluate: 
+壊れたフレーム %@ 枚を除外（転送エラーなど）	%@ broken frames excluded (transfer errors …)
+評価しました: 使えるフレーム %d / %d 枚（%.1f 秒）。最も良いのは %d 番	Evaluated: %d / %d frames usable (%.1f s). The best is no. %d
+。壊れたフレーム %@ 枚（行のずれ・色の混ざり：転送エラー）は使いません	. %@ broken frames (shifted rows, mixed colors: transfer errors) are not used
+重ね合わせ中…	Stacking…
+重ねる: 	Stack: 
+（%.1f 秒）	 (%.1f s)
+上位 %@%（%@ 枚）	Best %@% (%@ frames)
+・合わせる点 %@ px	, alignment points %@ px
+（点ごとに選ぶ）	 (chosen per point)
+・全体だけで合わせる	, whole image only
+・%.1f 倍	, %.1f×
+ウェーブレットを初期値に	Reset wavelets
+　良さ %d 位（%.1f）	  quality rank %d (%.1f)
+　重ねる	  stacked
+　使いません	  not used
+（%@）	 (%@)
+結果を保存	Save the Result
+保存: %@	Save: %@
+（%@ 枚を重ねた結果）	 (result of %@ stacked frames)
+そのまま	As is
+明るく	Brighter
+引き伸ばす	Stretch
+撮った明るさのまま（動画のプレーヤーと同じ見え方）	As recorded (the same as a video player)
+いちばん明るい所が白になるように、そのまま明るくします（暗く撮った動画に）	Brightens so that the brightest part becomes white (for videos taken dark)
+淡い天体のように暗い所を持ち上げます（天王星・海王星の衛星など。惑星は白く飛びます）	Lifts the dark parts like for faint objects (moons of Uranus and Neptune … planets wash out)
+%@ につなぎました	Connected to %@
+カメラ	Camera
+接続: %@	Connected: %@
+撮影中	Capturing
+撮影できません: 	Cannot capture: 
+止めました	Stopped
+回転法	Rotation
+極軸望遠鏡	Polar scope
+ドリフト法	Drift
+回転法（極軸カメラ・星の位置の解析）	Rotation (polar camera, plate solving)
+北極星の時角（極軸望遠鏡のスケール）	Hour angle of Polaris (polar scope reticle)
+ドリフト法（主鏡筒のカメラ）	Drift method (camera on the main telescope)
+方法: 	Method: 
+解析: 星 %d 個、画角 %.2f°、%.2f″/px	Solved: %d stars, field %.2f°, %.2f″/px
+星 %d 個で位置がわかりました（画角 %.2f°・%.1f″/px%@）	Solved with %d stars (field %.2f°, %.1f″/px%@)
+・裏返し	, mirrored
+回転法: 1 枚目を記録	Rotation: first frame recorded
+赤経軸を 60〜90° ほど回してください（どちら向きでも）	Turn the RA axis by about 60–90° (either way)
+軸を求められません。もう少し回してください	Cannot find the axis. Turn a little more
+回転法: 赤経軸 %.1f, %.1f px（%.0f° 回転）	Rotation: RA axis at %.1f, %.1f px (turned %.0f°)
+高度・方位のねじを回して、目標（◎）を軸（＋）に重ねてください	Turn the altitude and azimuth screws to bring the target (◎) onto the axis (+)
+1 枚目：星が写ったら「この向きを記録」	First frame: when stars show, press "Record this position"
+保存した赤経軸を使う	Use the saved RA axis
+保存した軸の位置を使います。カメラを付け直したときは回転法でやり直してください	Using the saved axis position. If you re-mounted the camera, do the rotation method again
+とても良い（1′ 未満）	Excellent (under 1′)
+良い（3′ 未満）	Good (under 3′)
+まずまず（眼視・広角なら十分）	Fair (enough for visual and wide-angle)
+もっと合わせましょう	Keep adjusting
+追尾を止めてください。星が西へ流れる向きと速さを測ります（自動で終わります）	Stop the tracking. Measuring the direction and speed of the stars drifting west (ends by itself)
+ドリフト法: 向きを測る	Drift: measuring the direction
+星があまり動きませんでした。追尾を止めて、もう一度測ってください	The stars hardly moved. Stop the tracking and measure again
+向きがわかりました（%.2f″/px）。追尾をして、星を真ん中に戻してから「測り始める」	Direction found (%.2f″/px). Turn the tracking on, bring the star back to the centre, then "Start measuring"
+ドリフト法: 西 %.3f, %.3f  %.2f″/px	Drift: west %.3f, %.3f  %.2f″/px
+赤緯方向のずれを測っています。2〜5 分ほど待ってください	Measuring the drift in declination. Wait 2–5 minutes
+ドリフト法: 時角 %.0f° 赤緯 %.0f° で %.2f″/分	Drift: hour angle %.0f°, declination %.0f°: %.2f″/min
+星を選んでください（クリック）	Choose a star (click)
+処理後ライト #%@	Processed light #%@
+マスター%@	Master %@
+結果画像	Result image
+準備完了	Ready
+エラー: 	Error: 
+注意: 	Note: 
+画像	Image
+ファイル未指定	No file given
+プリセット: %@	Preset: %@
+キャリブレーションのみ	Calibration only
+キャリブレーション＋位置合わせ＋スタック＋カラー現像	Calibration + alignment + stacking + debayer
+キャリブレーション＋カラー現像（各フレーム）	Calibration + debayer (each frame)
+1枚の画像をカラー現像（スタック済みベイヤー画像など）	Debayer one image (a stacked Bayer image …)
+1枚の画像を仕上げる（ストレッチ・トーンカーブ・レベル）	Finish one image (stretch, curves, levels)
+連番を付ける（上書きしない）	Add a number (no overwriting)
+実行前に確認する	Ask before running
+上書きする	Overwrite
+実行中…	Running…
+完了	Done
+途中まで完了	Done up to here
+キャンセルしました	Cancelled
+エラー: %@	Error: %@
+出力フォルダに同じ名前のファイルがあります	Files with the same names are in the output folder
+・	• 
+\n…ほか %@ 件	\n… and %@ more
+\n\n連番を付けると、今回の出力はすべて「_%@」付きの名前で保存されます。	\n\nWith a number, all output of this run is saved with "_%@" in the name.
+連番を付けて保存（_%@）	Save with a number (_%@)
+上書き	Overwrite
+キャンセル	Cancel
+処理結果を保存するフォルダを選択してください	Choose the folder to save the results in
+処理フロー.astroflow.json	Process flow.astroflow.json
+読み込みました: %@	Loaded: %@
+読み込めません: %@	Cannot load: %@
+途中までの実行の画像（「%@」の手前）  	Image of a partial run (before "%@")  
+表示: 階調処理済みの値のまま（保存されるTIFFと同じ見え方）	Display: the tone-processed values as they are (looks like the saved TIFF)
+表示: 値のまま（リニア画像は暗く見えます）	Display: the values as they are (linear images look dark)
+表示: 階調処理済みの画像をさらに表示用に引き伸ばしています（保存される画像より明るく見えます）	Display: the tone-processed image is stretched further for display (looks brighter than the saved image)
+表示: リニア画像のため表示用に引き伸ばしています（値は変えていません）	Display: stretched for display because the image is linear (the values are not changed)
+・色ごと	, per channel
+書き出すフレームがありません	No frames to export
+調整のちらつき防止の測定中… %@ / %@（書き出しの前に、小さく現像して測ります）	Measuring for the adjustment anti-flicker… %@ / %@ (developed small before the export)
+書き出し中… %d / %d フレーム（%d 枚同時、%.2f フレーム/秒）	Exporting… %d / %d frames (%d at a time, %.2f frames/s)
+　残り約 %d 分 %02d 秒	  about %d min %02d s left
+書き出せなかったフレームがあります（%@ / %@）	Some frames could not be exported (%@ / %@)
+H.264 は 4096 ピクセルまでです。8K などは HEVC か ProRes を選んでください	H.264 is limited to 4096 pixels. For 8K and others choose HEVC or ProRes
+この Mac では HEVC 10 bit の動画を作れません（%@×%@）。ProRes 422 なら 10 bit で書き出せます	This Mac cannot make HEVC 10-bit video (%@×%@). ProRes 422 can export 10 bit
+この形式・サイズの動画は作れません（%@×%@）	Cannot make a video of this format and size (%@×%@)
+動画を作れません	Cannot make the video
+動画を書き始められません	Cannot start writing the video
+（HEVC 10 bit に対応していない Mac かもしれません。ProRes 422 なら 10 bit で書き出せます）	 (this Mac may not support HEVC 10 bit; ProRes 422 can export 10 bit)
+フレームの大きさが動画と違います	The frame size differs from the video
+動画のバッファを作れません	Cannot make the video buffer
+フレームを書き込めません	Cannot write the frame
+動画を完成できませんでした	Could not finish the video
+書き込めません: 	Cannot write: 
+画像を読めません: 	Cannot read the image: 
+GPU（Metal）で処理する: 	Process with the GPU (Metal): 
+オン	on
+オフ	off
+使う	used
+使わない	not used
+タイムラプスの写真が入ったフォルダを選んでください（RAW・JPEG・TIFF・FITS など）	Choose the folder with the time-lapse photos (RAW, JPEG, TIFF, FITS …)
+フォルダを開く: %@	Open folder: %@
+（設定はそのまま）	 (settings kept)
+フォルダを読めません: 	Cannot read the folder: 
+このフォルダには読み込める画像がありません	No readable images in this folder
+撮影データを読み込み中…	Reading the capture data…
+%@ 枚（%@）	%@ images (%@)
+プロジェクトを別名で保存	Save project as
+プロジェクトを保存	Save project
+保存しました: 	Saved: 
+保存できません: 	Cannot save: 
+プロジェクトを開く…	Open project…
+開けません: 	Cannot open: 
+出力の設定: 	Output settings: 
+Auto Transition を適用	Apply Auto Transition
+Auto Transition の補正はありません（キーフレーム・設定を確認してください）	No Auto Transition corrections (check the keyframes and settings)
+Auto Transition を適用しました（%@ 枚）— 写真のプレビューに反映。書き出しに使われます。動画プレビューは作り直すと反映	Auto Transition applied (%@ images) — shown in the photo previews and used for the export. Rebuild the video preview to see it there
+Auto Transition を解除	Remove Auto Transition
+Auto Transition の適用を解除しました	Auto Transition removed
+デフリッカーを適用	Apply deflicker
+画面全体	whole frame
+%@×%@ 区画	%@×%@ areas
+見た目	visual
+デフリッカーの補正はありません（明るさの測定・設定を確認してください）	No deflicker corrections (check the brightness measurement and settings)
+デフリッカーを適用しました（	Deflicker applied (
+）— 写真のプレビューに反映。書き出しに使われます。動画プレビューは作り直すと反映	) — shown in the photo previews and used for the export. Rebuild the video preview to see it there
+デフリッカーを解除	Remove deflicker
+デフリッカーの適用を解除しました	Deflicker removed
+値: 	Values: 
+切り抜きを戻す	Reset the crop
+調整: %@  %@ = %@	Adjust: %@  %@ = %@
+調整を追加: 	Add adjustment: 
+調整を削除: 	Remove adjustment: 
+調整の順番を変更	Reorder adjustments
+調整を初期値に: 	Reset adjustment: 
+キーフレームを追加: 写真 %@	Add keyframe: photo %@
+キーフレームの切り替え: 写真 %@	Toggle keyframe: photo %@
+キーフレームを削除	Delete keyframe
+調整をコピー: 写真 %@ → %@ 個のキーフレーム（%@ 項目）	Copy adjustments: photo %@ → %@ keyframes (%@ items)
+キーフレームへのコピー	Copy to Keyframes
+フレーム %@ の調整（%@ 項目）を %@ 個のキーフレームにコピーしました	Copied the adjustments of frame %@ (%@ items) to %@ keyframes
+すべてのキーフレームにコピー: 	Copy to all keyframes: 
+キーフレームをすべて削除	Delete all keyframes
+キーフレームを作る: %@ 個	Make keyframes: %@
+（明るさで）	 (by brightness)
+明るさの測定: すべて測り直す	Brightness measurement: measure all again
+明るさの測定: 未測定のフレーム	Brightness measurement: frames not measured
+明るさを測定中…	Measuring brightness…
+測定を中止しました（測り終えた %@ 枚の結果は残しています）	Measurement stopped (the results of the %@ images measured are kept)
+明るさを測定しました（%@ 枚は読めませんでした）	Brightness measured (%@ images could not be read)
+明るさを測定しました	Brightness measured
+ — Auto Transition・デフリッカーは「適用」ボタンで写真に反映されます	 — Auto Transition and deflicker are applied to the photos with the "Apply" buttons
+調整のちらつき防止: すべて測り直す	Adjustment anti-flicker: measure all again
+調整のちらつき防止: 未測定の写真を測る	Adjustment anti-flicker: measure the photos not measured
+調整のちらつき防止：すべての写真を測定済みです	Adjustment anti-flicker: all photos are measured
+調整のちらつき防止の測定中…	Measuring for the adjustment anti-flicker…
+調整のちらつき防止の測定中… %@ / %@	Measuring for the adjustment anti-flicker… %@ / %@
+測定を中止しました（測り終えた %@ 枚は残しています）	Measurement stopped (the %@ images measured are kept)
+測定できません: 	Cannot measure: 
+調整のちらつき防止：%d 枚を測りました（%.0f 秒）	Adjustment anti-flicker: %d images measured (%.0f s)
+（明るさの測定）	 (brightness measurement)
+（調整のちらつき防止の測定）	 (adjustment anti-flicker measurement)
+（動画プレビュー）	 (video preview)
+（書き出し）	 (export)
+%@  %@  %@ 秒	%@  %@  %@ s
+書き出し: %@	Export: %@
+書き出し中…	Exporting…
+調整のちらつき防止: %d 枚を測りました（%.0f 秒）	Adjustment anti-flicker: %d images measured (%.0f s)
+%@：%d 枚を %.0f 秒（%.2f 枚/秒、%d 枚同時、%@）\n	%@: %d images in %.0f s (%.2f images/s, %d at a time, %@)\n
+GPU 使用	GPU used
+CPU のみ	CPU only
+\n調整のちらつき防止：%d 枚の写真で、フレームごとに測る調整の測定値を前後 %d 枚でなめらかに%@	\nAdjustment anti-flicker: for %d photos, the per-frame measurements were smoothed over ±%d images%@
+（書き出しの前に %d 枚を測定、%.0f 秒）	 (%d images measured before the export, %.0f s)
+書き出しました: 	Exported: 
+（%.0f 秒）	 (%.0f s)
+書き出しを中止しました	Export cancelled
+書き出せません: 	Cannot export: 
+動画の保存先	Where to save the video
+連番画像の名前（同じフォルダに 名前_00001.%@ … と書き出します）	Name of the image sequence (written in the same folder as name_00001.%@ …)
+明るさを測定すると、デフリッカーと Auto Transition が使えます	Measure the brightness to use deflicker and Auto Transition
+Auto Transition にはキーフレームが必要です	Auto Transition needs keyframes
+見た目のデフリッカーは、動画プレビューを作ると測定されます	The visual deflicker is measured when the video preview is made
+画面の分割には明るさの測定し直しが必要です（分割ごとの明るさがありません）	Dividing the frame needs the brightness measured again (no brightness per area)
+HD 720p（1280）	HD 720p (1280)
+フルHD 1080p（1920）	Full HD 1080p (1920)
+2K DCI（2048）	2K DCI (2048)
+4K UHD（3840）	4K UHD (3840)
+4K DCI（4096）	4K DCI (4096)
+5K（5120）	5K (5120)
+6K（6144）	6K (6144)
+8K UHD（7680）	8K UHD (7680)
+8K DCI（8192）	8K DCI (8192)
+元の画素数（切り抜いた範囲）	Original pixels (the cropped area)
+サイズを指定	Custom size
+16:9（テレビ・YouTube）	16:9 (TV, YouTube)
+17:9（DCI 1.90:1）	17:9 (DCI 1.90:1)
+1.85:1（ビスタ）	1.85:1 (Vista)
+21:9（2.37:1）	21:9 (2.37:1)
+2.39:1（シネマスコープ）	2.39:1 (CinemaScope)
+3:2（写真）	3:2 (photo)
+1:1（正方形）	1:1 (square)
+4:5（縦）	4:5 (portrait)
+9:16（縦・スマートフォン）	9:16 (portrait, smartphones)
+写真と同じ	Same as the photos
+MP4（H.264）	MP4 (H.264)
+MP4（HEVC / H.265）	MP4 (HEVC / H.265)
+MOV（HEVC / H.265）	MOV (HEVC / H.265)
+MP4（HEVC 10 bit）	MP4 (HEVC 10 bit)
+MOV（HEVC 10 bit）	MOV (HEVC 10 bit)
+MOV（ProRes 422・10 bit）	MOV (ProRes 422, 10 bit)
+MOV（ProRes 422 HQ・10 bit）	MOV (ProRes 422 HQ, 10 bit)
+MOV（ProRes 4444・12 bit）	MOV (ProRes 4444, 12 bit)
+連番 TIFF（16 bit）	Image sequence TIFF (16 bit)
+連番 PNG（8 bit）	Image sequence PNG (8 bit)
+連番 JPEG	Image sequence JPEG
+調整後	After
+調整前	Before
+左右で比較	Side by side (split)
+並べて表示	Side by side
+動画プレビューを作成	Make video preview
+動画プレビューを作成中…	Making the video preview…
+動画プレビュー：調整のちらつき防止の測定中… %@ / %@	Video preview: measuring for the adjustment anti-flicker… %@ / %@
+動画プレビューを作成中… %@ / %@	Making the video preview… %@ / %@
+（残り約 %d 分 %02d 秒）	 (about %d min %02d s left)
+動画プレビューの作成を中止しました	Video preview cancelled
+動画プレビューを作れません: 	Cannot make the video preview: 
+動画プレビューを作りました（%d 枚、%d×%d、%.0f 秒）	Video preview made (%d images, %d×%d, %.0f s)
+動画プレビューを中止	Cancel video preview
+ディスクの順番待ち	waiting for the disk
+ファイルの読み込み	reading the file
+RAW の展開	unpacking the RAW
+現像・調整	developing and adjusting
+GPU の順番待ち	waiting for the GPU
+GPU での処理	processing on the GPU
+準備	preparing
+%@ 秒進んでいません	No progress for %@ s
+（処理中のフレームはありません）	 (no frame in progress)
+：	: 
+で %@ 秒	 for %@ s
+（ほかに	 (others:
+ %@ 枚	 %@ images
+。ファイルが読めていません：iCloud Drive の未ダウンロードのファイル、スリープ中や接続の不安定な外付けディスク、	. Files are not being read: check for iCloud Drive files not downloaded, external disks asleep or with an unstable connection,
+ネットワークのフォルダでないか確認してください	 and network folders
+。GPU で止まっています：右の「出力」の「GPU（Metal）で処理する」をオフにして試してください	. Stuck on the GPU: turn off "Process with the GPU (Metal)" in "Output" on the right and try again
+。RAW の展開で止まっています（このファイルが壊れていないか確認してください）	. Stuck unpacking the RAW (check that this file is not damaged)
+黒・白レベルとWB	Black/white levels and WB
+色の補間	Color interpolation
+画像の準備	Preparing the image
+縮小	Downscale
+カラーマトリクス	Color matrix
+露出補正	Exposure
+切り抜き	Crop
+動画の大きさへ	To the video size
+表示用の階調	Display tone
+GPU から受け取り	Receiving from the GPU
+同時に読むファイル	Files read at a time
+RAW の展開（LibRaw）	Unpacking the RAW (LibRaw)
+RAW の変換	Converting the RAW
+1 枚あたり：RAW の読み込み %.2f・現像 %.2f・調整 %.2f・仕上げ %.2f・書き込み %.3f 秒	Per image: reading the RAW %.2f, developing %.2f, adjusting %.2f, finishing %.2f, writing %.3f s
+（%@ 高速現像）	 (%@ quick development)
+すべて	all
+%@ 枚	%@ images
+（GPU %@ 枚・CPU %@ 枚）	 (GPU %@ images, CPU %@ images)
+（%.0f MB・1 ファイル %.0f MB/秒	 (%.0f MB, %.0f MB/s per file
+・同時に %.1f ファイル	, %.1f files at a time
+\n内訳（秒・1 枚あたり）：	\nBreakdown (s per image): 
+映像が入っていません（またはこの形式は読めません）	No video in the file (or this format cannot be read)
+映像の大きさが分かりません	Unknown video size
+%d×%d → %d×%d（画素の縦横比 %.3f を正方形に）	%d×%d → %d×%d (pixel aspect ratio %.3f made square)
+処理セットのファイルではありません: 	Not a process set file: 
+ビビッド	Vivid
+鮮やかでくっきり	Vivid and crisp
+暖かい	Warm
+夕方の光のような暖色	Warm like evening light
+クール	Cool
+青みのある涼しい色	Cool bluish colors
+高コントラスト	High contrast
+メリハリを強く	Stronger contrast
+ソフト	Soft
+やわらかく明るい	Soft and bright
+白黒（コントラスト強め）	Black and white (more contrast)
+セピア	Sepia
+古い写真のような色	Colors like an old photo
+フェード（フィルム調）	Fade (film look)
+黒を浮かせた落ち着いた色	Calm colors with lifted blacks
+霞をとる（風景）	Dehaze (landscape)
+霞・光害の白っぽさを除いてくっきり	Removes the whitish haze and light pollution for a crisp look
+星空くっきり	Crisp starry sky
+天の川・星景向け	For the Milky Way and starscapes
+夕景・朝焼け	Sunset / sunrise
+空の色を豊かに	Richer sky colors
+周辺減光（ビネット）	Vignette
+四隅を暗くして中央に視線を集める	Darkens the corners to draw the eye to the centre
+円形・楕円	Circle / ellipse
+円・楕円の内側（境界をぼかせます）	Inside a circle or ellipse (with feathered edges)
+円形グラデーション	Radial gradient
+中心から外側へなめらかに弱くなる	Fades smoothly from the centre outwards
+矩形	Rectangle
+四角形の内側	Inside a rectangle
+線形グラデーション	Linear gradient
+始点から終点へなめらかに弱くなる（空・地上など）	Fades smoothly from the start to the end (sky, ground …)
+ブラシ（塗る）	Brush (paint)
+マウスで塗った部分（⌥ で消す）	Areas painted with the mouse (⌥ to erase)
+星マスク	Star mask
+検出した星（反転で星以外）	Detected stars (inverted: everything else)
+明るさの範囲	Brightness range
+指定した明るさの部分	Parts within a brightness range
+ブラシ	Brush
+楕円	Ellipse
+32 bit 浮動小数点	32-bit floating point
+8 bit 整数	8-bit integer
+16 bit 整数	16-bit integer
+32 bit 整数	32-bit integer
+64 bit 浮動小数点	64-bit floating point
+ で書き出します	 export
+画像を変換できません	Cannot convert the image
+BMP に変換できません	Cannot convert to BMP
+別名で保存	Save as
+保存	Save
+AstroStudio 形式：元の画像と調整（処理・マスク・レイヤー・切り抜き）をまとめて保存します。開くと再調整できます	AstroStudio format: saves the original image together with the adjustments (processes, masks, layers, crop). Open it to adjust again
+保存する内容を作れません	Cannot make the content to save
+保存中…	Saving…
+（画像が見つからないレイヤー「	 (layers whose image was not found: "
+」「	", "
+」はファイルの場所だけを保存）	" are saved with the file location only)
+AstroStudio ファイルを開く: %@	Open AstroStudio file: %@
+読み込み中…	Loading…
+欠陥画素のマップを保存します（ピクセルマッピングの「マップファイル」で読み込めます）	Saves the map of defective pixels (it can be read as the "Map file" of Pixel mapping)
+マップを保存しました（%@ 件）: 	Map saved (%@ entries): 
+処理セットをファイルに書き出します（ほかの Mac の AstroStudio で読み込めます）	Exports the process set to a file (it can be read by AstroStudio on another Mac)
+処理セットのファイル（.astroset）を選んでください	Choose a process set file (.astroset)
+ライブラリに追加しました: 	Added to the library: 
+、	, 
+重ねる画像ファイルを指定してください	Give the image file to overlay
+形を編集	Edit the shape
+ブラシで塗る	Paint with the brush
+ブラシで消す	Erase with the brush
+メッセージ: 	Message: 
+調整する画像（FITS・TIFF・カメラRAW・DNG）または AstroStudio ファイルを選んでください	Choose the image to adjust (FITS, TIFF, camera RAW, DNG) or an AstroStudio file
+画像を開く: %@	Open image: %@
+「%@」を削除しました	"%@" removed
+%@ 件を削除しました	%@ items removed
+履歴をすべて削除しました	All history removed
+スナップショット「%@」	Snapshot "%@"
+「%@」を重ねる	Overlay "%@"
+直前の画像を計算中…	Computing the previous image…
+直前の画像を計算中 (%@/%@) %@	Computing the previous image (%@/%@) %@
+再計算中 (%@/%@) %@	Recomputing (%@/%@) %@
+適用できなかった処理を無効にしました — 	Processes that could not be applied were turned off — 
+調整を始める: %@	Start adjusting: %@
+RAW（ベイヤー配列）のままでは色が混ざるため、先に「カラー現像」を入れました（履歴から方式を変えられます）	A RAW (Bayer) image would mix colors, so "Debayer" was added first (its method can be changed in the history)
+適用	Apply
+ の設定を変更しました	 settings changed
+マスク「%@」を追加しました。左の処理を選ぶと、このマスクの中に適用されます	Mask "%@" added. Processes chosen on the left are applied inside this mask
+ を適用しました	 applied
+レイヤー %@	Layer %@
+レイヤーとして重ねる画像（FITS・TIFF・カメラRAW・DNG）を選んでください	Choose the image to overlay as a layer (FITS, TIFF, camera RAW, DNG)
+レイヤーの画像を読み込み中…	Loading the layer image…
+レイヤーの画像を読み込めません: 	Cannot load the layer image: 
+レイヤー	Layer
+レイヤー「%@」を追加しました。左の処理を選ぶと、このレイヤーの画像に適用されます	Layer "%@" added. Processes chosen on the left are applied to this layer's image
+（RAW のため、先にカラー現像を入れました）	 (it is RAW, so Debayer was added first)
+レイヤー「%@」の設定を変更しました	Layer "%@" settings changed
+レイヤーマスクを編集	Edit layer mask
+レイヤー「%@」のマスクを設定しました	Mask of layer "%@" set
+削除しました	removed
+オンにしました	turned on
+オフにしました	turned off
+レイヤー「%@」のマスクを	Mask of layer "%@" 
+処理のセットを適用: %@	Apply process set: %@
+「%@」を適用しました（%@ 件。履歴から個別に再調整できます）	"%@" applied (%@ items; each can be adjusted again in the history)
+保存する処理がありません	No processes to save
+ライブラリに「%@」を保存しました	"%@" saved to the library
+ライブラリに保存できません: 	Cannot save to the library: 
+マスクの中	Inside the mask
+レイヤーマスクの中	Inside the layer mask
+値のまま表示	Shown with its values
+リニア画像のため表示用に引き伸ばし	Stretched for display (linear image)
+・カメラの色で表示（データは未補正）	, shown in camera colors (the data is not corrected)
+（画像の %.0f%%）	 (%.0f%% of the image)
+描いているレイヤーマスクの中	Inside the layer mask being drawn
+描いているマスクの中	Inside the mask being drawn
+レイヤーの画像のプレビューを作れません	Cannot make the preview of the layer image
+プレビューは、レイヤーの中の処理をかける前の画像を重ねています	The preview overlays the image before the processes inside the layer
+　	  
+複数ファイルの合成: %@  %@ 枚	Combine files: %@  %@ files
+中止しました	Stopped
+（%@ 枚）	 (%@ files)
+ が完了しました	 finished
+整合性チェック（サイズ・露出・温度・ISO）	Consistency check (size, exposure, temperature, ISO)
+対象を撮影したフレーム。カメラRAW（各社。富士フイルムのX-Transは未対応）・DNG・FITSを指定できます。フォルダのドロップにも対応。	Frames of the subject. Camera RAW (all makers; Fujifilm X-Trans is not supported), DNG and FITS. Folders can be dropped too.
+ライトと同じ露出時間・温度・ISO（ゲイン）で、レンズキャップをして撮影したフレーム。	Frames taken with the lens cap on, with the same exposure, temperature and ISO (gain) as the lights.
+均一な光源（フラットパネル・薄明の空など）を、ライトと同じ光学系・ピント・回転角で撮影したフレーム。	Frames of an even light source (flat panel, twilight sky …) taken with the same optics, focus and rotation as the lights.
+最短露出で遮光して撮影したフレーム。ダークフラットがない場合のフラットのオフセットに使います。	Frames taken covered with the shortest exposure. Used as the offset of the flats when there are no dark flats.
+フラットと同じ露出時間で遮光して撮影したフレーム（フラットのオフセット）。	Frames taken covered with the same exposure as the flats (the flats' offset).
+%@ファイルをここにドロップ\nまたは「追加…」	Drop %@ files here\nor "Add…"
+追加…	Add…
+削除	Remove
+すべて削除	Remove all
+%@ファイル（またはフォルダ）を選択	Choose %@ files (or folders)
+輝度	Luminance
+ヒストグラム	Histogram
+対数	Log
+縦軸（画素数）を対数で表示します。少ない画素数の部分も見えます	Shows the vertical axis (pixel count) on a log scale, so that small counts show too
+ピーク	Peak
+最も多い明るさ（ふつうは空の背景）を表示します	Shows the most common brightness (usually the sky background)
+画像がありません	No image
+値 %@（%@ ADU）  	Value %@ (%@ ADU)  
+ピーク  	Peak  
+%@ %@（%@）	%@ %@ (%@)
+横軸 0〜1（16bit換算 0〜65535 ADU）	Horizontal axis 0–1 (0–65535 ADU in 16 bit)
+表示	Display
+自動のときの見え方（重ねたデータはそのまま）。細かくは右の「表示の調整」で	How it looks when automatic (the stacked data does not change). For more, "Display adjustments" on the right
+自動	Auto
+オン：ブラック・ミッド・ホワイトを重ねた像から自動で決めます	On: black, mid and white are set automatically from the stacked image
+1 枚撮るたびに保存して、星で位置を合わせて重ね、だんだんノイズの少ない像になります	Each frame is saved as it is taken, aligned on the stars and stacked: the image gets less and less noisy
+新しいフレームが保存されるたびに、星で位置を合わせて重ね、だんだんノイズの少ない像になります	Each time a new frame is saved, it is aligned on the stars and stacked: the image gets less and less noisy
+フォルダを選ぶ…	Choose Folder…
+始める	Start
+最初のフレームを撮っています…	Taking the first frame…
+カメラを選んで「接続」、露出とゲインを決めて「撮影開始」を押してください	Choose a camera and "Connect", set the exposure and gain, then press "Start capture"
+露出とゲインを決めて「撮影開始」を押してください	Set the exposure and gain, then press "Start capture"
+最初のフレームを待っています…	Waiting for the first frame…
+撮影ソフトがフレームを保存するフォルダを選んで「始める」を押してください	Choose the folder where the capture software saves the frames and press "Start"
+一時停止中	Paused
+%@を撮影中	Capturing %@
+フォルダを見ています	Watching the folder
+止まっています	Stopped
+待ち %@ 枚	%@ waiting
+設定を変えました。「リセット」で反映します（それまでは前の設定で重ねます）	Settings changed. They take effect with "Reset" (until then, stacking goes on with the previous settings)
+見るフォルダ	Folder to watch
+選ぶ…	Choose…
+撮影ソフト（SharpCap・NINA・APT・ASIAIR など）の保存先	Where the capture software (SharpCap, NINA, APT, ASIAIR …) saves
+今あるファイルも重ねる	Stack the files already there too
+オフ：始めた後に保存されたフレームだけ。オン：フォルダにすでにあるフレームから（撮影順）	Off: only frames saved after starting. On: from the frames already in the folder (in capture order)
+サブフォルダも見る	Watch subfolders too
+日付・対象ごとにフォルダを分けて保存する撮影ソフトのとき	For capture software that saves into folders per date or object
+止める	Stop
+一時停止：新しいフレームは待たせておき、再開したら重ねます（雲が通る間など）	Pause: new frames wait and are stacked when resumed (while clouds pass …)
+リセット：重ねた像を捨てて、次のフレームから新しく重ねます（構図を変えたとき・設定を変えたとき）	Reset: discards the stacked image and starts again from the next frame (after changing the framing or the settings)
+位置合わせ	Alignment
+星で位置を合わせる	Align on the stars
+回転も合わせる（経緯台・視野回転）	Align the rotation too (alt-az mounts, field rotation)
+最初に重ねたフレームが基準になります	The first frame stacked is the reference
+外すフレーム	Frames to leave out
+星がぼけたフレーム（基準の %@ 倍より太い）	Blurred stars (wider than %@× the reference)
+風・ピントずれ・追尾の失敗	Wind, focus drift, tracking errors
+星が少ないフレーム（基準の %@% 未満）	Few stars (under %@% of the reference)
+雲・夜露・明るくなった空	Clouds, dew, a brightening sky
+重ね方	Stacking
+飛び出した値を外す（κ %@）	Reject outliers (κ %@)
+人工衛星・飛行機・宇宙線を、5 枚目から外します。オフ：ただの平均	Rejects satellites, aircraft and cosmic rays from the 5th frame on. Off: a plain average
+空の明るさをそろえる	Match the sky brightness
+薄明・月明かりで空の明るさが変わっても、むらにしません	No unevenness when twilight or moonlight changes the sky brightness
+ホットピクセルを除く	Remove hot pixels
+ダークがないとき、ぽつんと明るい画素を周りの値で置き換えます	Without a dark, replaces isolated bright pixels with the values around them
+キャリブレーション	Calibration
+マスターフレーム（同じカメラ・同じ大きさ）。ダークを引き、フラット（バイアスを引いたもの）で割ってから重ねます	Master frames (same camera, same size). The dark is subtracted and the frame divided by the flat (bias subtracted) before stacking
+なし	None
+止めたときに自動で保存（FITS）	Save automatically when stopped (FITS)
+撮影したフレームの保存先、または見ているフォルダの中の「%@」フォルダへ	To the folder of the captured frames, or a "%@" folder inside the watched folder
+保存…	Save…
+FITS・TIFF：重ねたデータのまま（後で処理する）。PNG・JPEG：画面の見え方のまま	FITS, TIFF: the stacked data as it is (to process later). PNG, JPEG: as shown on screen
+表示の調整	Display adjustments
+重ねた	Stacked
+外した	Left out
+露出の合計	Total exposure
+始めてから	Since start
+フレーム（ダブルクリックで表示）	Frames (double-click to show)
+星 %d  FWHM %.1f px  ずれ %+.1f, %+.1f  回転 %+.2f°  %.1f 秒	Stars %d  FWHM %.1f px  shift %+.1f, %+.1f  rotation %+.2f°  %.1f s
+重ねています…	Stacking…
+待っています	Waiting
+フレームごと	Per frame
+— 星の数	— stars
+▲ 外した	▲ left out
+シミュレーター（練習用の空）	Simulator (practice sky)
+つながっているカメラを探し直す	Look for connected cameras again
+探しています…	Searching…
+見つかりません	None found
+接続	Connect
+切断	Disconnect
+接続の設定（INDI・ZWO）	Connection settings (INDI, ZWO)
+INDI サーバーのカメラも探す	Also look for cameras on an INDI server
+INDI（indiserver・KStars/Ekos・StellarMate・Astroberry）につながっているカメラ。キヤノン・ニコン・ソニーのデジカメも INDI の gPhoto ドライバーで使えます	Cameras connected to INDI (indiserver, KStars/Ekos, StellarMate, Astroberry). Canon, Nikon and Sony cameras work through INDI's gPhoto driver too
+ホスト	Host
+ポート	Port
+ZWO ASI SDK（libASICamera2.dylib）	ZWO ASI SDK (libASICamera2.dylib)
+自動（Application Support・/usr/local/lib など）	Automatic (Application Support, /usr/local/lib …)
+ターミナルで tools/install_zwo_sdk.sh を実行すると入ります（Apple silicon・Intel の両対応、libusb も）。設定を変えたら ↻ で探し直します	Run tools/install_zwo_sdk.sh in Terminal to install it (Apple silicon and Intel, libusb too). After changing the settings, press ↻ to look again
+露出時間	Exposure
+秒	s
+ 秒	 s
+1 枚の露出。星が流れない長さに（赤道儀の追尾・焦点距離による）	Exposure of one frame. Short enough that the stars do not trail (depends on tracking and focal length)
+対象	Object
+M42 など（ファイル名・FITS の OBJECT）	M42 … (file names, FITS OBJECT)
+枚数	Frames
+（0：止めるまで）	(0: until stopped)
+枚で止める	frames, then stop
+撮ったフレームを保存する（FITS 16 bit）	Save the captured frames (FITS 16 bit)
+後で本格的に重ね直すときのために、1 枚ずつ保存します（対象名_日時 フォルダ / Light_0001.fits …）	Saves each frame for stacking properly later (folder object_date / Light_0001.fits …)
+保存先：未設定	Save to: not set
+撮影を止める	Stop capturing
+撮影開始	Start capture
+一時停止：今のフレームを撮り終えたら次を撮らずに待ちます（雲が通る間など）	Pause: after the current frame, waits instead of taking the next one (while clouds pass …)
+シミュレーター	Simulator
+  冷却	  cooled
+カメラでマスターを撮る	Take Masters with the Camera
+枚を平均（飛び出した値は除く）	frames averaged (outliers rejected)
+フラットの露出を自動で	Automatic flat exposure
+試し撮りして、明るさが 45% くらいになる露出を探します	Takes test shots to find the exposure that gives about 45% brightness
+ダーク：鏡筒にふたをして、ライトと同じ露出・ゲイン・温度で。フラット：白い光（フラットパネル・薄明の空）を一様に当てて。バイアス：ふたをして最短の露出で	Dark: cap the telescope, same exposure, gain and temperature as the lights. Flat: an even white light (flat panel, twilight sky). Bias: capped, shortest exposure
+今の露出時間（%@ 秒）でふたをして撮り、マスターダークにします	Takes frames capped at the current exposure (%@ s) and makes the master dark
+フラットを撮り、マスターフラットにします（バイアスがあれば引きます）	Takes flats and makes the master flat (the bias is subtracted if there is one)
+最短の露出で撮り、マスターバイアスにします（フラットから引きます）	Takes frames at the shortest exposure and makes the master bias (subtracted from the flats)
+自動のレベル	Automatic levels
+オン：重ねた像からブラック・ミッド・ホワイトを決めます（枚数が増えると追いかけます）。スライダーを動かすと手動になります	On: black, mid and white are set from the stacked image (and follow as frames are added). Moving a slider makes it manual
+初期値に戻す	Reset
+ブラック	Black
+ミッド	Mid
+中間の明るさ（小さいほど明るく持ち上げます）	Midtone brightness (smaller lifts it more)
+ホワイト	White
+RGB 個別（色のバランス）	RGB separately (color balance)
+RGB をそろえる	Match RGB
+トーンカーブ	Curves
+見え方だけを変えます（重ねたデータ・FITS / TIFF の保存はそのまま）。PNG・JPEG はこの見え方で保存します	Changes only the look (the stacked data and FITS / TIFF saving are unchanged). PNG and JPEG are saved as shown
+黒	Black
+中間	Mid
+白	White
+赤い部分 = 合成する範囲	Red = area to combine
+ファイルを追加すると、最初のファイルが表示されます	When files are added, the first one is shown
+形	Shape
+線形	Linear
+マウス	Mouse
+塗る	Paint
+消す	Erase
+最後の描画を取り消す	Undo the last stroke
+すべて消す	Erase all
+初期値（空 = 上、地上 = 下）に戻す	Back to the default (sky = top, ground = bottom)
+画像の上をドラッグして塗ります（⌥ で反対の操作）	Drag over the image to paint (⌥ for the opposite)
+● 始点（100%）から ○ 終点（0%）へ。地平線の少し上に始点、少し下に終点を置きます	From ● start (100%) to ○ end (0%). Put the start a little above the horizon and the end a little below
+中をドラッグで移動、四辺の点で大きさ、上の ○ で回転	Drag inside to move, the points on the sides to resize, the ○ on top to rotate
+中をドラッグで移動、四方の点で大きさ、上の ○ で回転	Drag inside to move, the points around to resize, the ○ on top to rotate
+編集…	Edit…
+極軸合わせ・FITS（SITELAT / SITELONG）・シミュレーターがこの場所を使います	Polar alignment, FITS (SITELAT / SITELONG) and the simulator use this place
+閉じる	Close
+新しい場所	New place
+今の地図の位置で新しい場所を追加	Add a new place at the current map position
+選んだ場所を削除	Delete the selected place
+地名・住所で探す（例：富士山 五合目）	Search by place name or address (e.g. Mount Fuji 5th station)
+探す	Search
+地図をクリックした所に場所を移します（ドラッグで移動、ピンチ・スクロールで拡大）	Click the map to move the place there (drag to pan, pinch or scroll to zoom)
+名前	Name
+緯度	Latitude
+35.6812（南緯は −）	35.6812 (south: −)
+経度	Longitude
+139.7671（西経は −）	139.7671 (west: −)
+標高	Elevation
+メモ	Notes
+駐車場・電源・方角の見え方など	Parking, power, the view in each direction …
+この場所を使う	Use this place
+変更を保存	Save changes
+緯度・経度は 35°40′52″ の形でも入力できます	Latitude and longitude can also be entered as 35°40′52″
+名前のない場所	Unnamed place
+南	S
+西	W
+北	N
+東	E
+調整ウィンドウで編集…	Edit in the Adjustment Window…
+未選択	Not chosen
+選択…	Choose…
+指定を外す	Clear
+ダブルクリックで初期値に戻ります	Double-click to reset
+処理シーケンス	Process Sequence
+実行中	Running
+開始	Start
+各フレームに適用（スタックの前に1枚ずつ）	Applied to each frame (one by one before stacking)
+この処理を実行する	Run this process
+調整ウィンドウを開く	Open the adjustment window
+無効にする	Disable
+有効にする	Enable
+上へ移動	Move up
+下へ移動	Move down
+スキップ	Skipped
+エラー	Error
+＋で処理を挿入 / 処理をドラッグしてここへ移動	+ inserts a process / drag a process here to move it
+処理を追加	Add a process
+出力フォルダ未設定	No output folder set
+変更…	Change…
+同じ名前のファイル:	Files with the same name:
+シーケンスを実行	Run the sequence
+見え方（データは変えません）：	Display (the data is not changed): 
+＝	 = 
+仕上げ前	Before finishing
+仕上げ後	After finishing
+仕上げ（RGB のずれ補正・ウェーブレット）の前と後。比較：白い線をドラッグ（全体表示ではどこからでも、拡大中は線の上か ⌥ を押しながら）	Before and after finishing (RGB shift correction, wavelets). Compare: drag the white line (anywhere in the whole view; when zoomed, on the line or with ⌥)
+合わせる点	Alignment points
+位置を合わせた点（枠の色：緑ほど多くのフレームを重ねた）	Aligned points (frame color: the greener, the more frames stacked)
+月・惑星の動画（SER・AVI・MP4・MOV）か、連写した画像を開いてください	Open a video of the Moon or a planet (SER, AVI, MP4, MOV) or burst images
+すべてのフレームを評価し、良いフレームだけを位置を合わせて重ね、ウェーブレットで細部を引き出します	Evaluates every frame, stacks only the good ones aligned, and brings out the detail with wavelets
+開く…	Open…
+前のフレーム	Previous frame
+次のフレーム	Next frame
+ひとつ良いフレーム	One better frame
+ひとつ悪いフレーム	One worse frame
+最良	Best
+結果 %@×%@	Result %@×%@
+動画・画像	Video / images
+カメラのモザイク	Camera mosaic
+なし（モノクロ）	None (monochrome)
+カラーカメラで「モノクロ（RAW）」として撮った動画は、ここでモザイクを指定するとカラーになります	A video taken as "monochrome (RAW)" with a color camera becomes color when its mosaic is given here
+SER・無圧縮の AVI・MP4・MOV、または連写した画像（FITS・TIFF・RAW など、複数選択）	SER, uncompressed AVI, MP4, MOV, or burst images (FITS, TIFF, RAW …, several)
+評価	Evaluate
+写っているもの	Subject
+評価し直す	Evaluate again
+使えるフレーム %@ / %@ 枚	Usable frames %@ / %@
+（壊れた %@ 枚を除外）	 (%@ broken excluded)
+撮影のときの転送エラーで、行が横にずれたり色の並びが混ざったりしたフレームです。シャープに見えてしまうので、自動で外しました（フレームの表示で理由がわかります）	Frames broken by transfer errors during capture, with rows shifted sideways or mixed color order. They look sharp, so they were left out automatically (showing the frame tells why)
+重ね合わせ	Stacking
+良いフレームの上位 %@%	Best %@% of the frames
+合わせる点の大きさ	Alignment point size
+使わない（全体だけ）	None (whole image only)
+大気のゆらぎで場所ごとにずれる像を、この大きさの枠ごとに合わせます。小さいほど細かく合わせますが、模様の少ない所は合いにくくなります	Aligns the image, which seeing shifts differently in each place, box by box of this size. Smaller aligns more finely, but places with little detail align less well
+動く範囲	Search range
+自動（枠の 1/4）	Automatic (1/4 of the box)
+点ごとに良いフレームを選ぶ	Choose good frames per point
+場所ごとに、そこがシャープなフレームを選んで重ねます（候補は上位の 2 倍の枚数）	For each place, stacks the frames that are sharp there (from twice as many candidates)
+大きさ	Size
+1.5 倍	1.5×
+2 倍	2×
+細かくずれた多くのフレームから、元より細かい格子に重ねます（ドリズルと同じ考え方。枚数が多いときに）	Stacks many slightly shifted frames onto a finer grid than the original (the idea of drizzle; with many frames)
+明るさをそろえる（薄雲・かすみ）	Match brightness (thin cloud, haze)
+重ねる	Stack
+設定を変えました。「重ねる」で反映します	Settings changed. They take effect with "Stack"
+仕上げ	Finishing
+初期値	Defaults
+RGB のずれ補正（大気の分散）	RGB shift correction (atmospheric dispersion)
+低い空で赤と青がずれて写った（縁が赤・青になる）のを直します	Corrects red and blue shifted low in the sky (red and blue edges)
+ウェーブレット	Wavelets
+ノイズ	Noise
+倍率 1 で元のまま。細かい層（1・2 px）を上げるとノイズも増えるので、ノイズで小さな粒を先に取り除きます	Factor 1 leaves it as is. Raising the fine layers (1, 2 px) adds noise too, so Noise removes the small grain first
+さらに処理（トーン・ノイズ低減・デコンボリューション・レイヤー…）を続けます	Continue processing (tone, noise reduction, deconvolution, layers …)
+フレームの良さ	Frame quality
+■ 重ねるフレーム（上位 %@ 枚）	■ Frames stacked (best %@)
+■ ほか	■ Others
+クリックでそのフレームを表示	Click to show that frame
+評価すると、ここにフレームごとの良さが出ます	After evaluating, the quality of each frame shows here
+月・惑星の画面を開く	Open the Moon & Planets Window
+動画・画像を開く…	Open Video or Images…
+つながっているカメラを探し直す（INDI・ZWO の設定はライブスタックの画面で）	Look for connected cameras again (INDI and ZWO settings are in the Live Stack window)
+接続して写す	Connect and Show
+写す	Show
+極軸望遠鏡の代わりのカメラ（ZWO・QHY の極軸カメラ、ガイドカメラ＋短い焦点のレンズ）。画角 3〜20° くらいが合わせやすいです	A camera instead of a polar scope (ZWO or QHY polar cameras, a guide camera with a short lens). A field of about 3–20° is easiest
+星が 30 個以上写る長さに（ふつう 0.5〜3 秒）。ねじを回している間も次々に撮ります	Long enough to show 30 stars or more (usually 0.5–3 s). Frames keep coming while you turn the screws
+シミュレーター（練習用の空と赤道儀）	Simulator (practice sky and mount)
+「極軸の高度・方位のずれ」が赤道儀のねじの代わりです	"Polar axis altitude / azimuth error" stands in for the mount's screws
+星の位置の解析	Plate solving
+写る範囲（横）	Field of view (width)
+空欄：自動で探します。焦点距離 f mm・センサーの横 w mm なら 2·atan(w / 2f)	Empty: found automatically. With focal length f mm and sensor width w mm: 2·atan(w / 2f)
+大気差を補正する	Correct for refraction
+オン：赤道儀の軸を本当の天の極へ（大気で星が浮き上がって見える分を差し引く）。オフ：見かけの極へ（北極星が見える位置に合わせる極軸望遠鏡と同じ）	On: points the mount's axis at the true celestial pole (taking off the lift of the stars by the atmosphere). Off: the apparent pole (like a polar scope aligned on where Polaris is seen)
+極の高さで大気差 %.1f′（場所の緯度から）	Refraction at the pole's altitude: %.1f′ (from the site's latitude)
+天の極のまわり（赤緯 ±70° より極側、10.5 等までの星 6,693 個）の星の並びから、写っている場所を計算します	Works out where the camera points from the pattern of the stars around the celestial pole (6,693 stars down to magnitude 10.5, poleward of declination ±70°)
+全体	Whole
+拡大：軸（＋）・追いかけている星の付近	Zoom: around the axis (+) and the tracked star
+星の名前	Star names
+星 %d 個  %.2f°  %.1f″/px  %.0f ms	%d stars  %.2f°  %.1f″/px  %.0f ms
+カメラを選んで「接続して写す」を押してください	Choose a camera and press "Connect and Show"
+カメラがなくても、シミュレーター（極軸カメラ）で練習できます	Without a camera, you can practise with the simulator (polar camera)
+北極星 Polaris	Polaris
+天の北極	North celestial pole
+天の南極	South celestial pole
+回転の中心（%.0f°）	Centre of rotation (%.0f°)
+目標	Target
+高度＋	Alt +
+赤経軸	RA axis
+見失いました（クリックで選び直す）	Lost (click to choose again)
+追いかけている星	Tracked star
+極軸カメラの像から、赤経軸の向き（回転の中心）と天の極を求め、ずれを高度・方位に分けて示します。SharpCap の極軸合わせと同じ考え方です	Finds the direction of the RA axis (the centre of rotation) and the celestial pole from the polar camera's image, and shows the error split into altitude and azimuth. The same idea as SharpCap's polar alignment
+星を写して、この向きを記録	Show the stars and record this position
+この向きを記録	Record this position
+保存した軸を使う	Use the saved axis
+前回求めた軸の位置（%@）。カメラを付け直していなければ回さずに合わせられます	The axis position found last time (%@). If the camera was not re-mounted, you can align without turning
+鏡筒は好きな向きのままで大丈夫です（ウェイトを下にした位置が楽です）	The telescope can point anywhere (counterweight down is easiest)
+赤経軸を 60〜90° 回す	Turn the RA axis by 60–90°
+%.0f° 回しました	Turned %.0f°
+回すと、ここに角度が出ます	The angle shows here when you turn
+クランプをゆるめて手で回すか、ハンドコントローラーで赤経だけ動かします。回し終えたら、像が止まってから	Loosen the clutch and turn by hand, or move only RA with the hand controller. When done, wait until the image is still
+軸を求める	Find the axis
+1 からやり直す	Start over
+（試験）赤経軸を 70° 回す	(Test) Turn the RA axis 70°
+高度・方位のねじで合わせる	Adjust with the altitude and azimuth screws
+保存した軸	Saved axis
+ねじを少し回すたびに数秒待つと、次のフレームで数字が変わります。合わせ終えたら、ねじを締めて最後にもう一度確認します	After each small turn of a screw, wait a few seconds: the numbers change with the next frame. When aligned, tighten the screws and check once more
+シミュレーター：左の「極軸の高度・方位のずれ」をねじの代わりに動かします	Simulator: move "Polar axis altitude / azimuth error" on the left instead of the screws
+解析できました：星 %d 個・画角 %.2f°	Solved: %d stars, field %.2f°
+解析しています…	Solving…
+写すと解析を始めます	Solving starts when frames come
+高度	Altitude
+極軸が高い → 下げる	Axis too high → lower
+極軸が低い → 上げる	Axis too low → raise
+方位	Azimuth
+東にずれている → 西へ	East of the pole → move west
+西にずれている → 東へ	West of the pole → move east
+大気差 %.1f′ を補正した、本当の極へのずれです	Error to the true pole, corrected for %.1f′ of refraction
+見かけの極（大気差で浮き上がった位置）へのずれです	Error to the apparent pole (lifted by refraction)
+目標が画面の外です。数字の向きにねじを回してください	The target is outside the picture. Turn the screws in the direction of the numbers
+次のフレームを待っています…	Waiting for the next frame…
+上	Up
+下	Down
+●：今の極軸、◯：目標（真ん中）。極の方を向いて見た向きです	●: the polar axis now, ◯: the target (centre). As seen facing the pole
+ずれの移り変わり	Error over time
+ずれ（最大 %@）	Error (max %@)
+見え方	View
+極軸望遠鏡（倒立像）	Polar scope (inverted image)
+肉眼・正立像	Naked eye / upright image
+時計の位置	Clock position
+北極星	Polaris
+はちぶんぎ座σ	σ Octantis
+の時角	 hour angle
+極からの距離	Distance from the pole
+地方恒星時	Local sidereal time
+時刻	Time
+極軸望遠鏡の円の上で、	On the polar scope's circle, put 
+を図の位置（文字盤の %@）に入れます。極軸望遠鏡の 0 時（12 時）を真上にしてから合わせてください。像の向きは極軸望遠鏡によって違うので、天頂側が上になる「見え方」を選びます	 at the position shown (%@ on the dial). Turn the polar scope's 0 h (12 o'clock) to the top first. The image orientation differs between polar scopes, so choose the "View" that puts the zenith side up
+大気差 %.1f′：北極星は本当の位置より少し高く見えます（目で合わせる精度ではほぼ影響しません）	Refraction %.1f′: Polaris looks a little higher than its true position (hardly matters for visual alignment)
+カメラの像でも天の極（＋）の位置を示しています	The camera image also shows the celestial pole (+)
+%@ 時 %@ 分	%@ h %@ min
+天頂側 ↑	Zenith side ↑
+極が見えない場所でも使える、昔ながらの方法です。主鏡筒のカメラで赤道付近の星を追尾し、赤緯方向にずれていく速さから極軸のずれを求めます。子午線の星で方位、東か西の低めの星で高度がわかります	The classic method that works even where the pole cannot be seen. Track a star near the celestial equator with the main telescope's camera and find the polar axis error from how fast it drifts in declination. A star on the meridian gives the azimuth, a lowish star in the east or west the altitude
+星を選ぶ	Choose a star
+写すと明るい星を自動で選びます。画面をクリックして選び直せます	A bright star is chosen automatically when frames come. Click the image to choose another
+黄色の丸の星を使います（クリックで選び直し）	Using the star in the yellow circle (click to choose another)
+向きを測る（追尾を止める）	Measure the direction (stop tracking)
+追尾を止めると星は西へ流れます。その向きで、画面の東西南北を決めます	With the tracking stopped, the stars drift west. That direction sets east, west, north and south on the screen
+向きを測る	Measure the direction
+赤道儀の追尾を止めてください（星が 40 ピクセル流れたら自動で終わります）	Stop the mount's tracking (it ends by itself when the star has drifted 40 pixels)
+今の位置で終える	Finish here
+やめる	Cancel
+追尾して、赤緯のずれを測る	Track and measure the drift in declination
+星の位置	Star position
+東（時角 −60°）	East (hour angle −60°)
+子午線（0°）	Meridian (0°)
+西（+60°）	West (+60°)
+時角 %.0f°	Hour angle %.0f°
+時角	Hour angle
+°（＋西）	° (+ west)
+赤緯	Dec
+像が裏返し（天頂ミラー・プリズム）	Mirrored image (diagonal, prism)
+北がどちらかを決めるのに使います。裏返しかわからないときは、赤緯を北へ少し動かして「北」の矢印の向きと比べてください	Used to tell where north is. If unsure whether it is mirrored, move a little north in declination and compare with the "N" arrow
+画素の角度	Pixel scale
+測る	Measure
+″/px（0：向きと一緒に測る）	″/px (0: measured with the direction)
+206.265 × 画素の大きさ(µm) ÷ 焦点距離(mm)	206.265 × pixel size (µm) ÷ focal length (mm)
+赤緯のずれ %+.2f″/分（%@）	Drift in declination %+.2f″/min (%@)
+北へ	northward
+南へ	southward
+大気差による見かけのずれ %+.2f″/分 を差し引いています（低い星ほど大きい）	The apparent drift from refraction, %+.2f″/min, is taken off (larger for lower stars)
+%.1f 分測りました。長く測るほど正確です（ねじを回したら「測り直す」）	Measured %.1f min. The longer, the more accurate (after turning a screw, "Measure again")
+測っています…（30 秒ほどで速さが出ます）	Measuring… (the rate shows in about 30 s)
+測り直す	Measure again
+この結果を残す	Keep this result
+別の時角の星でも測ると、高度と方位をまとめて計算します	Measuring a star at another hour angle too gives the altitude and azimuth together
+最初から	From the start
+追尾を始めて、星を画面の真ん中あたりに戻してから押してください	Start tracking, bring the star back to about the centre, then press
+測り始める	Start measuring
+測った画素の角度 %.2f″/px	Measured pixel scale %.2f″/px
+残した結果	Kept results
+時角 %+.0f°・赤緯 %+.0f°：%+.2f″/分（%.1f 分）	Hour angle %+.0f°, dec %+.0f°: %+.2f″/min (%.1f min)
+まとめると：高度 %@・方位 %@	Together: altitude %@, azimuth %@
+シミュレーターで練習	Practise with the simulator
+子午線の星	Star on the meridian
+東の星	Eastern star
+西の星	Western star
+極に戻す	Back to the pole
+シミュレーターの時間は実際の時間です（1 分で数″ずれるので、数分かかります）	The simulator runs in real time (a few ″ per minute, so it takes several minutes)
+ずれのグラフ	Drift graph
+赤緯（北＋）±%.0f″	Dec (north +) ±%.0f″
+赤経	RA
+%.1f 分	%.1f min
+カメラなし	No camera
+%@ フレーム	%@ frames
+ライブスタックを開く	Open Live Stack
+極軸合わせを開く	Open Polar Alignment
+処理後ライト	Processed lights
+実行後に処理結果を表示できます	The results can be shown after running
+表示する画像	Image to show
+カラー表示	Color display
+ベイヤー画像を簡易カラー（2×2スーパーピクセル）で表示します	Shows a Bayer image in simple color (2×2 superpixels)
+調整画面で開く	Open in Adjustment
+この画像を「画像の調整」で開き、すべての処理・フィルターを個別に試せます	Opens this image in "Image Adjustment", where every process and filter can be tried one by one
+ドラッグで移動・ダブルクリックで等倍／全体・⌘＋スクロールやピンチで拡大縮小	Drag to move, double-click for 100% / whole, ⌘+scroll or pinch to zoom
+ファイルを選択するとプレビューを表示します	Choose a file to see its preview
+画像の上にマウスを置くと画素の値を表示します	Hover over the image to see the pixel values
+この処理の手前の1枚目のライトフレーム（各フレームに同じ処理をします）: 	The first light frame before this process (the same process is applied to each frame): 
+この処理の手前の画像: 	The image before this process: 
+（プレビュー用に縮小）	 (reduced for the preview)
+　選択マスクあり	  with a selection mask
+拡大すると %@×%@ のフル解像度で表示します	Zooming in shows the full resolution of %@×%@
+拡大部分をフル解像度で見るには「この処理の手前まで実行」を押してください	To see zoomed parts at full resolution, press "Run up to this process"
+（スタック済みの画像を再利用するので短時間で終わります）	 (it reuses the stacked image, so it is quick)
+この処理の手前の画像がまだありません。「この処理の手前まで実行」を押すか、シーケンスを実行してください。	There is no image before this process yet. Press "Run up to this process" or run the sequence.
+（スタック前の各フレームに適用される処理は、1枚目のライトフレームでプレビューします）	 (processes applied to each frame before stacking are previewed on the first light frame)
+値のまま表示しています（保存される値と同じ）	Shown with its values (the same as the saved values)
+表示用に引き伸ばしています（値は変えていません）	Stretched for display (the values are not changed)
+階調処理済みの画像なので値のまま表示しています（結果プレビュー・TIFFと同じ見え方）	Shown with its values because the image is tone-processed (looks like the result preview and the TIFF)
+リニア画像なので表示用に引き伸ばしています（調整前・調整後とも同じ引き伸ばし方）	Stretched for display because the image is linear (the same stretch before and after)
+切り抜き・回転の範囲を枠で表示しています（枠をドラッグして変更できます）	The crop and rotation area is shown as a frame (drag the frame to change it)
+この処理は画像の調整ではないため、調整後のプレビューはありません	This process is not an image adjustment, so there is no preview after it
+この処理はシーケンスから削除されました	This process was removed from the sequence
+自動：リニア画像は表示用に引き伸ばし、階調処理済みの画像は値のまま表示します（結果プレビュー・保存されるTIFFと同じ）。	Automatic: linear images are stretched for display, tone-processed images are shown with their values (the same as the result preview and the saved TIFF).
+処理結果には影響しません	It does not change the result
+マスク表示	Show mask
+選択マスクの部分を赤く表示します（処理はマスクの部分だけに適用されます）	Shows the selection mask in red (the process applies only inside the mask)
+プレビューなし	No preview
+この処理の手前まで実行	Run up to this process
+シーケンスをこの処理の直前まで実行して、プレビュー用の画像（フル解像度を含む）を作ります。ファイルは保存しません	Runs the sequence up to just before this process and makes the images for the preview (full resolution included). No files are saved
+仕上がりのプレビュー（回転・切り抜き後）	Preview of the result (after rotation and crop)
+プレビューをクリックすると、その画素を欠陥画素として追加します（拡大すると正確に指定できます）	Click the preview to add that pixel as a defective pixel (zoom in to point exactly)
+プレビューをクリックすると、その場所の明るさを「引き伸ばす階調」に設定します	Click the preview to set the brightness of that place as "Tone to stretch"
+設定項目はありません	No settings
+このカーブをリセット	Reset this curve
+%@ 点	%@ points
+点をドラッグして調整、空いている所をクリックして点を追加、枠の外へドラッグして削除します。	Drag a point to adjust, click an empty place to add a point, drag outside the frame to remove it.
+黒点	Black point
+中間調	Midtones
+白点	White point
+自動（色を保つ）	Auto (keep colors)
+自動（色ごと）	Auto (per channel)
+このチャンネルをリセット	Reset this channel
+下の三角（黒点・中間調・白点）をドラッグして調整します。RGB は全体、R・G・B はカラーバランスの調整です。	Drag the triangles below (black point, midtones, white point). RGB adjusts everything; R, G and B adjust the color balance.
+ドラッグして設定欄の幅を変えます	Drag to change the width of the settings
+調整ウィンドウ	Adjustment window
+この処理を別ウィンドウでプレビューしながら調整します（ボックスのダブルクリックでも開きます）	Adjusts this process in another window with a preview (double-clicking the box opens it too)
+この処理は無効です（実行時にスキップされます）	This process is disabled (skipped when running)
+左の処理フローから処理を選択してください	Choose a process in the process flow on the left
+共通設定	General settings
+出力フォルダ	Output folder
+未設定	Not set
+メモリ上限	Memory limit
+指定	Given
+%@ GB（搭載 %@ GB）	%@ GB (installed %@ GB)
+メモリに入る枚数はメモリ上で処理し、入りきらない分だけ作業フォルダ（_astrostudio_work）の一時ファイルを使います。	As many frames as fit are processed in memory; only the rest use temporary files in the work folder (_astrostudio_work).
+RAW対応: %@	RAW support: %@
+有効 (LibRaw)	On (LibRaw)
+無効（FITSのみ）— brew install libraw 後に再ビルド	Off (FITS only) — run tools/build_libraw.sh or brew install libraw, then rebuild
+フォルダ…	Folder…
+名前を付けて保存…	Save As…
+プロジェクト	Project
+明るさを測定	Measure brightness
+現像した各フレームの明るさを測ります（デフリッカー・キーフレームウィザードに使います）	Measures the brightness of each developed frame (for deflicker and the keyframe wizard)
+キーフレーム…	Keyframes…
+Auto Transition を計算し直して適用します（写真のプレビュー・書き出しに反映）	Recomputes and applies Auto Transition (shown in the photo previews and used for the export)
+デフリッカー	Deflicker
+デフリッカーを計算し直して適用します（写真のプレビュー・書き出しに反映）	Recomputes and applies deflicker (shown in the photo previews and used for the export)
+前のキーフレーム	Previous keyframe
+選んでいるフレームをキーフレームにする / やめる	Make the selected frame a keyframe / not a keyframe
+次のキーフレーム	Next keyframe
+選んでいるフレームの調整を、すべてまたは選んだキーフレームへコピー	Copy the adjustments of the selected frame to all or chosen keyframes
+書き出し…	Export…
+%@×%@  %@ fps  %@ フレーム  	%@×%@  %@ fps  %@ frames  
+%.1f 秒	%.1f s
+タイムラプスの写真が入ったフォルダを開いてください	Open a folder of time-lapse photos
+RAW（各社）・DNG・JPEG・TIFF・FITS・PNG・HEIC。RAW と JPEG が混在する場合は RAW を使います。\n	RAW (all makers), DNG, JPEG, TIFF, FITS, PNG, HEIC. When RAW and JPEG are mixed, RAW is used.\n
+撮影時刻・シャッター速度・絞り・ISO を読み取り、露出の変化（Holy Grail）とちらつきを補正できます。	Reads the capture time, shutter speed, aperture and ISO, and can correct exposure changes (Holy Grail) and flicker.
+フォルダを開く…	Open Folder…
+ファイル	File
+露出	Exposure
+測定	Measured
+移行	Transition
+サムネイルを表示	Show thumbnails
+HG 補正後	After HG correction
+なめらかな明るさ	Smooth brightness
+Auto Transition の目標	Auto Transition target
+結果（適用済み）	Result (applied)
+未適用の計算	Computed, not applied
+キーフレーム	Keyframes
+明るさ EV	Brightness EV
+補正 EV	Correction EV
+「明るさを測定」で明るさのグラフが表示されます	"Measure brightness" shows the brightness graph
+（調整前）	 (before)
+（調整後）	 (after)
+写真	Photo
+動画プレビュー	Video preview
+調整前 = 現像だけ（レシピ・露出の補正・デフリッカーなし）	Before = development only (no recipe, exposure correction or deflicker)
+ヒストグラムを表示する	Show the histogram
+動画にする範囲	Video area
+写真全体を表示して、動画にする範囲（切り抜き・傾き）を枠で指定します	Shows the whole photo and sets the area of the video (crop, tilt) with a frame
+リセット	Reset
+区画 %@×%@	Areas %@×%@
+明るさの補正なし	No brightness correction
+未適用の変更があります（「明るさ」の適用ボタンで反映）	There are changes not applied (apply them with the button in "Brightness")
+この写真に適用されている明るさの補正（EV）。書き出しにも同じ値が使われます	The brightness correction applied to this photo (EV). The export uses the same values
+小さいサイズで全フレームを作り、動画として再生します。調整前（現像だけ）と調整後を比べられます	Makes all frames small and plays them as a video. Before (development only) and after can be compared
+動画プレビューを作る	Make video preview
+作り直す	Rebuild
+全フレームを小さく描画します（複数のフレームを同時に処理）。適用済みの補正を使います。見た目の明るさも測ります	Renders all frames small (several frames at a time) with the applied corrections. Also measures the visual brightness
+繰り返し	Loop
+設定・適用した補正が変わりました。作り直すと反映されます	The settings or applied corrections changed. Rebuild to see them
+適用済みの補正で作ったプレビューです	Preview made with the applied corrections
+このフレームはプレビューにありません（作り直してください）	This frame is not in the preview (rebuild it)
+調整	Adjust
+明るさ	Brightness
+光跡	Light trails
+出力	Output
+キーフレームなし — すべてのフレームに同じ調整をします	No keyframes — the same adjustments apply to all frames
+フレーム %@ はキーフレームです。ここで調整します	Frame %@ is a keyframe. Adjust it here
+フレーム %@ の値は前後のキーフレームから補間されています。変更するとキーフレームになります	The values of frame %@ are interpolated from the keyframes around it. Changing them makes it a keyframe
+この調整を他のキーフレームへコピー…	Copy these adjustments to other keyframes…
+フレーム間の変化	Change between frames
+なめらか	Smooth
+直線	Linear
+次のキーフレームまで保持	Hold until the next keyframe
+現像（すべてのフレーム）	Development (all frames)
+カラー現像	Debayer
+RCD（高画質）	RCD (high quality)
+バイリニア（速い）	Bilinear (fast)
+ホワイトバランス	White balance
+撮影時の設定	As shot
+補正しない（色温度で調整）	Don't correct (adjust with the temperature)
+カメラのカラーマトリクス	Camera color matrix
+白飛びした部分	Blown highlights
+白のまま（推奨）	Keep white (recommended)
+そのまま（紫になることがあります）	As is (may turn purple)
+センサーが飽和した明かりは、ホワイトバランスをかけると赤と青だけが強くなり紫色になります。「白のまま」で白く保ちます	Lights that saturated the sensor turn purple with white balance, as only red and blue get stronger. "Keep white" keeps them white
+解像度に応じて高速現像	Quick development for the resolution
+動画に必要な画素数が写真の半分以下の時は、2×2 画素をまとめて現像します（デモザイクなし。細かさは動画と同じで数倍速い）	When the video needs half the photo's pixels or fewer, 2×2 pixels are developed together (no demosaicing; the same detail in the video and several times faster)
+処理は上から順に適用されます。「表示用の階調」より前は光の量（リニア）、後は見た目の明るさに対する調整です	The processes apply from the top down. Before "Display tone" they work on the amount of light (linear), after it on the visible brightness
+写真ごとに画像全体を測る処理ですが、測定値をなめらかにできません。動画がちらつく原因になります	This process measures the whole image of each photo, but its measurements cannot be smoothed. It can make the video flicker
+写真ごとに画像全体を測る処理です。タイムラプスでは測定値を前後 %@ 枚でなめらかにして使います（明るさタブの「調整のちらつき防止」）	This process measures the whole image of each photo. In a time-lapse its measurements are smoothed over ±%@ photos ("Adjustment anti-flicker" in the Brightness tab)
+写真ごとに画像全体を測る処理です。動画がちらつく原因になります（明るさタブの「調整のちらつき防止」をオンにしてください）	This process measures the whole image of each photo. It can make the video flicker (turn on "Adjustment anti-flicker" in the Brightness tab)
+値を戻す	Reset values
+この処理の値をすべてのキーフレームにコピー	Copy this process's values to all keyframes
+この処理だけ選んでコピー…	Copy only this process…
+上へ	Up
+下へ	Down
+未適用	Not applied
+変更あり（未適用）	Changed (not applied)
+適用済み 	Applied 
+適用（再計算）	Apply (recompute)
+解除	Remove
+反映される所	Where it shows
+写真のプレビュー：適用するとすぐ反映（左上に補正量を表示）	Photo preview: right away when applied (the correction shows at the top left)
+書き出し：適用済みの補正を使います（未適用の変更は使われません）	Export: uses the applied corrections (changes not applied are not used)
+動画プレビュー：作ると反映	Video preview: when it is made
+動画プレビュー：作り直すと反映（今のプレビューは古い補正）	Video preview: when it is rebuilt (the current preview has old corrections)
+動画プレビュー：反映済み	Video preview: up to date
+下の設定を変えると、グラフの点線（計算結果）だけが変わります。適用ボタンで写真に反映されます。Holy Grail のオン・オフはすぐに反映されます	Changing the settings below changes only the dotted line in the graph (the computation). The apply buttons put it on the photos. Turning Holy Grail on or off shows right away
+明るさの測定	Brightness measurement
+測定済み %@ / %@ 枚（分割用 %@ 枚）	Measured %@ / %@ (for areas %@)
+未測定のフレームを測定	Measure frames not measured
+すべて測り直す	Measure all again
+測定から除く明るい部分	Bright parts left out of the measurement
+現像した写真の明るさを、複数のフレームを同時に測ります。星・街の明かり・月などの明るい点は除きます。値を変えたら測り直してください	Measures the brightness of the developed photos, several frames at a time. Bright points such as stars, city lights and the Moon are left out. Measure again after changing the values
+シャッター速度・絞り・ISO の変化を打ち消す	Cancel changes of shutter speed, aperture and ISO
+夕方から夜・夜明けなど、撮影中にカメラの露出（シャッター速度・絞り・ISO）を変えた時に使います。	For when the exposure (shutter speed, aperture, ISO) was changed during capture, from dusk into night or toward dawn.
+設定を変えた所で明るさが段になって飛ぶのを、撮影データ（EXIF）から計算して打ち消します	The steps in brightness where the settings changed are computed from the capture data (EXIF) and cancelled
+（例：15 秒→30 秒で以降のフレームを −1 EV）。打ち消した後の明るさの変化は Auto Transition・キーフレームの露出で整えます	 (e.g. 15 s → 30 s: −1 EV for the frames after it). The brightness change left after that is shaped with Auto Transition and keyframe exposures
+撮影中に露出の設定が %@ 回変わっています（一覧の HG 列・グラフの橙）	The exposure settings changed %@ times during capture (HG column in the list, orange in the graph)
+この撮影では露出の設定が変わっていないので、補正はありません	The exposure settings did not change in this capture, so there is no correction
+露出設定の変化（Holy Grail）	Exposure setting changes (Holy Grail)
+キーフレームの明るさに合わせて移り変わる	Follow the brightness of the keyframes
+強さ	Strength
+キーフレームで仕上げた明るさ（グラフの点）を結ぶように、間のフレームの露出を自動で補正します。	Corrects the exposure of the frames in between so that they connect the brightness finished in the keyframes (the points in the graph).
+夕暮れ・夜明けなどで、明るさの変化をキーフレームどおりのなめらかな変化にします。キーフレームの「露出」を変えると、それに合わせて変わります	At dusk or dawn, the brightness changes smoothly as set by the keyframes. Changing a keyframe's "Exposure" changes it accordingly
+明るさの変化を抑える	Reduce brightness changes
+100% ですべてのフレームが同じ明るさになります	At 100% all frames have the same brightness
+Auto Transition（移り変わり）	Auto Transition
+ちらつきを除く	Remove flicker
+なめらかにする幅  %@ フレーム	Smoothing width  %@ frames
+繰り返し  %@ 回	Passes  %@
+ちらつきを除く強さ	Flicker removal strength
+画面の分割	Divide the frame
+分割しない（画面全体）	Don't divide (whole frame)
+%@ × %@（%@ 区画）	%@ × %@ (%@ areas)
+区画ごとの補正の強さ	Correction strength per area
+画面を区画に分けて、区画ごとのちらつき（雲の影・街灯・一部だけの明るさの揺れ）も除きます。補正はなめらかにつながります。	Divides the frame into areas and also removes the flicker of each area (cloud shadows, street lights, brightness changes in one part). The corrections join smoothly.
+\n分割用の明るさがありません。「すべて測り直す」を実行してください	\nNo brightness per area. Run "Measure all again"
+デフリッカー（ちらつきの除去）	Deflicker (flicker removal)
+仕上がった映像の明るさでもう一度均す	Even out again with the brightness of the finished video
+動画プレビューを作ると、トーンカーブなどの調整を含めた仕上がりの明るさを測ります（測定済み %@ 枚）。	Making the video preview measures the finished brightness including curves and other adjustments (%@ measured).
+その明るさのちらつきも除きます（グラフの青の点線）。効果を見るにはプレビューを作り直してください	Its flicker is removed too (blue dotted line in the graph). Rebuild the preview to see the effect
+見た目のデフリッカー	Visual deflicker
+測定：現像した写真の明るさ	Measured: brightness of the developed photos
+結果：すべての補正の後の明るさ	Result: brightness after all corrections
+一覧とグラフの色	Colors of the list and graph
+写真ごとに測る調整を、前後の写真でなめらかにする	Smooth per-photo measured adjustments over the photos around
+なめらかにする幅  %@ 枚	Smoothing width  %@ photos
+今のレシピには、写真ごとに画像全体を測る調整はありません	The current recipe has no adjustments that measure the whole image of each photo
+対象：	Applies to: 
+測定済み %@ / %@ 枚	Measured %@ / %@
+（足りない写真は、動画プレビュー・書き出しの前に測ります）	 (photos missing are measured before the video preview and the export)
+未測定の写真を測る	Measure photos not measured
+なめらかにできない調整：	Adjustments that cannot be smoothed: 
+（ちらつく場合は外してください）	 (remove them if the video flickers)
+オフ：これらの調整は写真ごとに測り直すため、動画がちらつく原因になります	Off: these adjustments are measured again for each photo, which can make the video flicker
+カブリ補正（自動）・霞の除去・オートストレッチなどは、写真ごとに画像全体を測り直します（背景の曲面・霞の色・統計）。	Gradient removal (automatic), dehaze, auto stretch and others measure the whole image of each photo again (background surface, haze color, statistics).
+星・天の川・雲が動き、ノイズもあるので測定値が写真ごとに少しずつ違い、写真そのものはちらついていなくても動画がちらつきます。	Stars, the Milky Way and clouds move and there is noise, so the measurements differ slightly between photos and the video flickers even when the photos themselves do not.
+その測定値を前後の写真で平均して使います（写真のプレビュー・動画プレビュー・書き出し）。	The measurements are averaged over the photos around (photo preview, video preview, export).
+明るさの測定のときに一緒に測り、足りない写真は動画プレビュー・書き出しの前に小さく現像して測ります。	They are measured with the brightness; photos missing are developed small and measured before the video preview and the export.
+調整・切り抜きを変えた写真、露出の補正が 0.15 EV 以上変わった写真は測り直します	Photos whose adjustments or crop changed, or whose exposure correction changed by 0.15 EV or more, are measured again
+調整のちらつき防止	Adjustment anti-flicker
+光の軌跡	Light trails
+軌跡	Trails
+なし（普通のタイムラプス）	None (a plain time-lapse)
+最初から伸び続ける	Keep growing from the start
+最近のフレームだけ（一定の長さ）	Recent frames only (a fixed length)
+尾を引いて消えていく	Fading tails
+軌跡の長さ  %@ フレーム	Trail length  %@ frames
+長さ × 動画の画素数 × 6 バイトのメモリを使います（4K・30 フレームで約 1.5 GB）	Uses length × video pixels × 6 bytes of memory (about 1.5 GB for 4K and 30 frames)
+1 フレームごとに残す明るさ	Brightness kept per frame
+星や車の光が線になって伸びていく動画を作ります（比較明合成）。軌跡は書き出しの時に計算され、プレビューは 1 枚分です	Makes a video where stars and car lights stretch into lines (lighten blending). Trails are computed at export; the preview shows one frame
+軌跡を付ける範囲	Area with trails
+マスクで範囲を指定する（地上の景色には付けない）	Give the area with a mask (no trails on the landscape)
+マスクを描く…	Draw Mask…
+動画の画面（切り抜いた範囲）に対するマスクです	The mask covers the video frame (the cropped area)
+光跡を付ける範囲	Area with light trails
+赤い部分 = 光跡を付ける範囲	Red = area with light trails
+H.264 は 4096 ピクセルまでです。HEVC か ProRes を選んでください	H.264 is limited to 4096 pixels. Choose HEVC or ProRes
+HEVC は 8192 × 4320 までです	HEVC is limited to 8192 × 4320
+形式	Format
+10 bit：薄明・夕焼けのなだらかな空に段（バンディング）が出にくくなります。HEVC 10 bit は対応する Mac（Apple シリコンなど）で作れます	10 bit: less banding in the gentle gradients of twilight and sunset skies. HEVC 10 bit can be made on Macs that support it (Apple silicon …)
+10 bit 以上：薄明・夕焼けのなだらかな空に段（バンディング）が出にくく、編集ソフトでの色調整にも向きます	10 bit or more: less banding in the gentle gradients of twilight and sunset skies, and better for color grading in editing software
+画質	Quality
+ビットレート（Mbps、0 = 画質から）	Bit rate (Mbps, 0 = from the quality)
+約 %.0f Mbps	about %.0f Mbps
+画面	Frame
+解像度	Resolution
+幅	Width
+高さ	Height
+縦横比	Aspect ratio
+動画の画素数	Video pixels
+動画にする範囲（切り抜き）を編集	Edit the video area (crop)
+写真の上の枠で、動画にする範囲と傾きを指定します。枠は縦横比に合わせて動きます	Sets the video area and tilt with the frame on the photo. The frame follows the aspect ratio
+再生	Playback
+フレームレート	Frame rate
+長さの決め方	Length set by
+1 枚を何フレーム表示するか	Frames per photo
+動画の長さ（秒）	Video length (s)
+実際の時間の何倍速か	Speed relative to real time
+倍速	Speed
+撮影間隔（秒、0 = 撮影時刻から）	Interval (s, 0 = from the capture times)
+撮影間隔 %.1f 秒	Interval %.1f s
+1 枚 = %@ フレーム	1 photo = %@ frames
+写真の間	Between photos
+なめらかにつなぐ（クロスフェード）	Blend smoothly (crossfade)
+そのまま（コマ送り）	As is (frame by frame)
+最初の写真  %@	First photo  %@
+最後の写真  	Last photo  
+最後まで	to the end
+処理の速さ	Speed of processing
+GPU（Metal）で処理する	Process with the GPU (Metal)
+写真ごとの処理（黒・白レベル、WB、色の補間、縮小、切り抜き、レシピの調整、表示用の階調）を、	The per-photo processing (black and white levels, WB, color interpolation, downscaling, crop, recipe adjustments, display tone)
+写真を GPU に置いたまま続けて処理し、最後の動画の 1 枚だけを受け取ります。	runs one step after another with the photo kept on the GPU, and only the final video frame is received.
+最初に GPU と CPU で同じ結果になるかを検査し、違う時は自動で CPU にします。	First a check runs to see that the GPU and CPU give the same results; if not, the CPU is used automatically.
+GPU にない調整があると、そこから先は CPU で処理します（書き出しの記録の内訳に GPU / CPU が出ます）	From an adjustment the GPU does not have, the rest runs on the CPU (the export report shows GPU / CPU)
+動画に必要な画素数が写真の半分以下（例：24 M の写真からフル HD）の時は、自動で高速現像（2×2 画素をまとめる）にします。	When the video needs half the photo's pixels or fewer (e.g. Full HD from 24 MP photos), quick development (2×2 pixels together) is used automatically.
+仕上がりの細かさは同じで、数倍速くなります。動画の圧縮は Mac のハードウェア（メディアエンジン）で行います	The detail of the result is the same, several times faster. The video is compressed by the Mac's hardware (media engine)
+内訳は 1 枚の処理の中の時間です。何枚も同時に処理するので、GPU の時は他の写真の処理を待つ時間も含みます	The breakdown is the time within the processing of one image. Many images are processed at a time, so with the GPU it includes waiting for other photos
+動画	Video
+%d フレーム・%.2f 秒	%d frames, %.2f s
+写真 1 枚の表示	Each photo shown for
+%.3f 秒	%.3f s
+実際の時間	Real time
+%.0f 分（%.0f 倍速）	%.0f min (%.0f× speed)
+連番画像は動画編集ソフトで読み込めます（TIFF は 16 bit・sRGB）	Image sequences can be read by video editing software (TIFF: 16 bit, sRGB)
+キーフレームウィザード	Keyframe Wizard
+キーフレームで調整した値は、間のフレームでなめらかに変わります。夕暮れ・夜明けなどでは、明るさが大きく変わる所にキーフレームを置くと調整しやすくなります。	Values adjusted at keyframes change smoothly through the frames in between. At dusk or dawn, keyframes where the brightness changes a lot make adjusting easier.
+キーフレームの数  %@	Number of keyframes  %@
+置く場所	Placement
+明るさの変化が同じになるように	Equal brightness steps
+等間隔	Equal spacing
+明るさが測定されていないので等間隔に置きます	The brightness is not measured, so they are placed at equal spacing
+今のキーフレームは置き換えます（同じフレームのキーフレームの値は残ります）	The current keyframes are replaced (values of keyframes on the same frames are kept)
+すべてのキーフレームを削除	Delete all keyframes
+キーフレームを置く	Place Keyframes
+調整を他のキーフレームへコピー	Copy Adjustments to Other Keyframes
+コピー元	Copy from
+◆ キーフレーム  	◆ Keyframe  
+フレーム（補間された値）  	Frame (interpolated values)  
+コピーする調整（%@ 項目）	Adjustments to copy (%@ items)
+▸ を開くと、項目ごとに選べます（右の数値はコピー元の値）	Open ▸ to choose item by item (the numbers on the right are the source values)
+コピー先のキーフレーム（%@ / %@）	Keyframes to copy to (%@ / %@)
+前	Before
+コピー元より前のキーフレーム	Keyframes before the source
+後	After
+コピー元より後のキーフレーム	Keyframes after the source
+ほかにキーフレームがありません	No other keyframes
+フレーム %@	Frame %@
+すべてのキーフレームに同じ値をコピーすると、その調整は動画全体で一定になります。コピーした後は ⌘Z（編集 → 取り消す）で元に戻せます	Copying the same values to all keyframes makes that adjustment constant over the whole video. After copying, ⌘Z (Edit → Undo) restores it
+コピー	Copy
+%@ / %@ 項目	%@ / %@ items
+（オフ）	(off)
+タイムラプス画面を開く	Open the Time-lapse Window
+調整を他のキーフレームへコピー…	Copy Adjustments to Other Keyframes…
+効果	Effects
+ライブラリ	Library
+マスク	Masks
+レイヤー「%@」の画像に追加します	Added to the image of layer "%@"
+マスク「%@」の中に追加します	Added inside mask "%@"
+画像全体に	To the whole image
+レイヤーではなく、重ねたあとの画像全体に処理を追加します	Adds the process to the whole image after overlaying, not to the layer
+マスクを使わずに、画像全体に処理を追加します	Adds the process to the whole image without a mask
+レイヤー「%@」のレイヤーマスクを作ります	Making the layer mask of layer "%@"
+画像全体のマスクに	As a mask for the whole image
+レイヤーではなく、重ねたあとの画像全体の処理に使うマスクを追加します	Adds a mask for processes on the whole image after overlaying, not for the layer
+ここで選ぶマスクは、このレイヤーを重ねる範囲になります	The mask chosen here becomes the area where this layer is overlaid
+（いまのレイヤーマスクは、設定すると置き換わります。描き直すには下の「編集」）。	 (the current layer mask is replaced when set; to redraw it, "Edit" below).
+。	.
+マスクを追加すると、そのあとに選んだ処理はマスクの部分だけに適用されます。マスクを削除すると、その中の処理も削除されます。	After adding a mask, the processes chosen next apply only inside the mask. Deleting a mask deletes the processes inside it too.
+処理を追加するマスク	Mask to add processes to
+（処理 %@ 件）	 (%@ processes)
+レイヤーマスク（レイヤーを重ねる範囲）	Layer mask (where the layer is overlaid)
+：なし	: none
+編集	Edit
+レイヤーは、その下の画像に重ねるもう1枚の画像です。レイヤーに入れた処理はレイヤーの画像だけにかかり、	A layer is another image overlaid on the image below. Processes in a layer apply only to the layer's image,
+描画モード（比較（明）・比較（暗）・スクリーン …）と不透明度で下の画像に重なります。目のアイコンで表示／非表示を切り替えられます。	which is overlaid on the image below with a blend mode (lighten, darken, screen …) and opacity. The eye icon shows or hides it.
+今の画像を複製してレイヤーに	Duplicate the current image as a layer
+複製に処理をかけて元の画像と重ねます（例：星を強調して比較（明）、ぼかしてソフトライト）	Process the duplicate and overlay it on the original (e.g. enhance the stars and lighten, blur and soft light)
+画像ファイルを重ねる…	Overlay an Image File…
+別の画像（FITS・TIFF・RAW …）を比較（明）・比較（暗）などで重ねます（流星・星景の合成など）	Overlays another image (FITS, TIFF, RAW …) with lighten, darken and others (meteors, starscape composites …)
+レイヤー（下にあるものほど上に重なります）	Layers (lower in the list is overlaid on top)
+非表示にする	Hide
+表示する	Show
+ここに処理を追加する	Add processes here
+設定	Settings
+複製	duplicate
+処理なし	no processes
+処理 %@ 件	%@ processes
+マスク: 	mask: 
+非表示	hidden
+レイヤーマスクを編集…	Edit Layer Mask…
+レイヤーマスクをオフにする	Turn Layer Mask Off
+レイヤーマスクをオンにする	Turn Layer Mask On
+別の種類のマスクにする	Change to Another Kind of Mask
+レイヤーマスクを削除	Delete Layer Mask
+レイヤーマスクを追加（重ねる範囲）	Add Layer Mask (overlay area)
+レイヤーマスクを追加（重ねる範囲を限定）	Add a layer mask (limit where it is overlaid)
+レイヤーマスク: 	Layer mask: 
+レイヤーはマスクの部分（赤）にだけ重なります。編集すると、いま変えた設定は先に適用されます。	The layer is overlaid only inside the mask (red). Editing applies the settings changed now first.
+マスクなし（画像全体に重ねる）	No mask (overlaid on the whole image)
+空だけ・地上だけ・星だけに重ねるには、レイヤーマスクを追加します（グラデーション・ブラシ・星マスク …）。	To overlay only on the sky, the ground or the stars, add a layer mask (gradient, brush, star mask …).
+レイヤーマスク	Layer mask
+効果は個別の処理として履歴に追加されるので、あとから1つずつ再調整・削除できます。	Effects are added to the history as separate processes, so each can be adjusted again or removed later.
+現在の処理を保存…	Save Current Processes…
+読み込み…	Import…
+「現在の処理を保存」で、調整に使った処理（マスクを含む）に名前をつけて保存できます。保存したセットはどの画像にも適用できます。	"Save current processes" saves the processes used (masks included) under a name. A saved set can be applied to any image.
+名前を変更…	Rename…
+ファイルに書き出す…	Export to File…
+名前を変更	Rename
+変更	Change
+キャンセルして一覧へ戻る	Cancel and go back to the list
+レイヤーの設定を変更しています。「変更を適用」で重ね方と後に続く処理を再計算します	Changing the layer's settings. "Apply changes" recomputes the overlay and the processes after it
+履歴の処理を再調整しています。「変更を適用」で後に続く処理も再計算します	Adjusting a process in the history again. "Apply changes" recomputes the processes after it too
+マスクの部分だけに適用されます（赤い部分）	Applies only inside the mask (red)
+レイヤー「%@」の画像に適用されます（表示はレイヤーを重ねた結果）	Applies to the image of layer "%@" (shown overlaid)
+比べる表示の「前」はレイヤーを重ねる前の画像、「後」は重ねた結果です。	In the comparison, "Before" is the image before overlaying the layer and "After" the result.
+レイヤー「%@」を重ねる範囲です（赤い部分にだけ重なります）。星マスク・明るさの範囲は、レイヤーの元の画像（レイヤーの中の処理の前）から作ります。	Where layer "%@" is overlaid (only on the red parts). Star masks and brightness ranges are made from the layer's own image (before the processes in the layer).
+レイヤーマスク：	Layer mask: 
+マスクを編集	Edit Mask
+マスクを追加：	Add mask: 
+レイヤーの設定	Layer Settings
+レイヤーを追加	Add Layer
+レイヤーマスクを設定	Set Layer Mask
+変更を適用	Apply Changes
+マスクを追加	Add Mask
+切り抜く	Crop
+画像をクリックすると、その場所の明るさを指定できます	Click the image to pick the brightness of that place
+スナップショット	Snapshot
+履歴にスナップショットがありません（「演算・ブレンド」→「スナップショット」で追加）	No snapshot in the history (add one with "Math & blend" → "Snapshot")
+「%@」	"%@"
+（未選択）	(not chosen)
+「%@」（見つかりません）	"%@" (not found)
+式の書き方	Writing expressions
+t：計算中の色の値、r g b：画素の色、l：輝度、s：もう1枚の画像（sr sg sb sl）	t: the value of the channel being computed, r g b: the pixel's colour, l: luminance, s: the other image (sr sg sb sl)
+x y：位置（0〜1）、w h：画像の大きさ、med mad mean：画像の中央値・MAD・平均	x y: position (0–1), w h: image size, med mad mean: the image's median, MAD and mean
++ - * / ^、比較 < > <= >= == !=、&& || !、条件 a ? b : c	+ - * / ^, comparisons < > <= >= == !=, && || !, conditions a ? b : c
+abs sqrt exp ln log10 sin cos pow min max clamp floor round mix(a,b,t) iif(条件,a,b) mtf(m,t) smoothstep(e0,e1,t)	abs sqrt exp ln log10 sin cos pow min max clamp floor round mix(a,b,t) iif(condition,a,b) mtf(m,t) smoothstep(e0,e1,t)
+例：t*1.2 ／ max(t, s) ／ iif(l > 0.7, s, t) ／ mtf(0.15, t) ／ mix(t, s, 0.5) ／ t - med + 0.1	Examples: t*1.2 / max(t, s) / iif(l > 0.7, s, t) / mtf(0.15, t) / mix(t, s, 0.5) / t - med + 0.1
+直したい部分（人工衛星の軌跡・ゴミ・ホットピクセルなど）を画像の上でなぞります（⌥ で消す）。拡大すると細かく塗れます	Trace the parts to fix (satellite trails, dust, hot pixels …) on the image (⌥ to erase). Zoom in to paint finely
+補修した場所（なぞった軌跡）を表示	Show the repaired places (traced strokes)
+オフにすると赤い軌跡を隠して、補修の仕上がりだけを確認できます（なぞっている間の線は表示されます）	Off hides the red strokes so that only the repaired result shows (strokes being drawn still show)
+仕上がり	Result
+塗らずに適用すると、マスク「%@」の部分を補修します	Applying without painting repairs the area of mask "%@"
+画像をクリックすると、その画素を欠陥画素として追加します（拡大すると正確に指定できます）	Click the image to add that pixel as a defective pixel (zoom in to point exactly)
+クリックで追加した画素: %@ 個	Pixels added by clicking: %@
+最後の点を取り消す	Undo the last point
+点をすべて消す	Clear all points
+マップをファイルに保存…	Save the Map to a File…
+ダーク・フラットから見つけた欠陥とクリックした画素をテキストファイルに保存します。次からは「マップファイル」で読み込めます	Saves the defects found from the darks and flats and the clicked pixels to a text file. Next time it can be read as the "Map file"
+仕上がりのプレビュー	Preview of the result
+描画をすべて消す	Erase all strokes
+効き方	Effect
+数値で指定	Given values
+画像の上をドラッグして塗ります（⌥ を押しながらで反対の操作）。大きさ・ぼかしは下で変えられます	Drag over the image to paint (hold ⌥ for the opposite). Size and feather can be changed below
+● 始点（効果 100%）と ○ 終点（効果 0%）をドラッグ。中央の点で全体を移動します	Drag ● start (100% effect) and ○ end (0% effect). The middle point moves the whole
+中をドラッグで移動、四辺の点で大きさ（⇧ で正方形）、上の ○ で回転（⇧ で 15° 単位）	Drag inside to move, the points on the sides to resize (⇧ for a square), the ○ on top to rotate (⇧ for 15° steps)
+中をドラッグで移動、四方の点で大きさ（⇧ で正円）、上の ○ で回転（⇧ で 15° 単位）	Drag inside to move, the points around to resize (⇧ for a circle), the ○ on top to rotate (⇧ for 15° steps)
+画像の上で枠をドラッグ：中で移動、角・辺で大きさ、枠の外で回転（⇧ で 5° 単位）	Drag the frame on the image: inside to move, corners and sides to resize, outside to rotate (⇧ for 5° steps)
+範囲	Area
+回転したとき画像の内側に収める	Keep inside the image when rotated
+切り抜き後の大きさ	Size after cropping
+回転	Rotation
+傾きの補正	Straighten
+左に 90°	90° left
+右に 90°	90° right
+左右反転	Flip horizontally
+上下反転	Flip vertically
+回転・反転の結果は「切り抜く」で画像に反映され、あとから履歴で再調整できます。	Rotation and flips are applied to the image with "Crop" and can be adjusted again later in the history.
+履歴	History
+選択した処理をライブラリに保存…	Save Selected Processes to the Library…
+有効な処理をシーケンスの最後に追加	Add the Enabled Processes to the End of the Sequence
+すべて削除…	Remove All…
+元の画像: 	Original image: 
+適用した処理がここに並びます	Applied processes are listed here
+再調整	Adjust again
+%@ 件を削除	Remove %@ items
+選んだ処理（マスク・レイヤーはその中の処理ごと）を削除します（delete キーでも削除できます）	Removes the selected processes (masks and layers with the processes in them) (the delete key works too)
+ダブルクリックで再調整、チェックで有効／無効、目のアイコンでレイヤーの表示／非表示、行をドラッグして順番を変更（マスク・レイヤーの中へも移動できます）。レイヤーマスクはレイヤーのすぐ下の行です。	Double-click to adjust again, check to enable or disable, the eye icon to show or hide a layer, drag a row to reorder (also into masks and layers). A layer mask is the row just below its layer.
+履歴の処理をすべて削除して、開いたときの画像に戻しますか？	Remove all processes in the history and go back to the image as opened?
+ドラッグして順番を変更	Drag to reorder
+このレイヤーを非表示にする	Hide this layer
+このレイヤーを表示する	Show this layer
+このマスク（と中の処理）の有効／無効	Enable / disable this mask (and the processes in it)
+この処理の有効／無効	Enable / disable this process
+前回、この処理を適用できませんでした	Last time this process could not be applied
+この%@に処理を追加中（クリックで画像全体に戻す）	Adding processes to this %@ (click to go back to the whole image)
+この%@に処理を追加する	Add processes to this %@
+マスクの形を編集	Edit the mask shape
+レイヤーの設定（描画モード・不透明度・画像）	Layer settings (blend mode, opacity, image)
+マスクを削除（中の処理も削除されます）	Delete the mask (the processes in it are deleted too)
+レイヤーを削除（中の処理も削除されます）	Delete the layer (the processes in it are deleted too)
+この処理を削除	Delete this process
+マスクの形を編集…	Edit the Mask Shape…
+レイヤーの設定…	Layer Settings…
+再調整…	Adjust Again…
+レイヤーマスクを追加	Add Layer Mask
+画像全体に処理を追加する	Add Processes to the Whole Image
+このレイヤーに処理を追加する	Add Processes to This Layer
+このマスクに処理を追加する	Add Processes to This Mask
+マスクを削除（中の処理も削除）	Delete the Mask (and the processes in it)
+レイヤーを削除（中の処理も削除）	Delete the Layer (and the processes in it)
+反転	inverted
+強さ %@%	strength %@%
+（(	（(
+ オン	 on
+ オフ	 off
+レイヤーマスクのオン／オフ（オフ：レイヤーを画像全体に重ねる）	Layer mask on / off (off: the layer is overlaid on the whole image)
+レイヤーマスクを編集（長押しで別の種類に）	Edit the layer mask (long press for another kind)
+レイヤーマスクを削除（レイヤーは画像全体に重なります）	Delete the layer mask (the layer is overlaid on the whole image)
+レイヤー「%@」を重ねる範囲（ダブルクリックで編集）	Where layer "%@" is overlaid (double-click to edit)
+編集中（「レイヤーマスクを設定」で決定）	Editing ("Set layer mask" to confirm)
+編集中	editing
+重ねる範囲	overlay area
+オフ（画像全体に重ねる）	Off (overlaid on the whole image)
+処理を選ぶか、ここへドラッグして%@に追加	Choose a process or drag one here to add it to the %@
+ここへドラッグして%@に追加	Drag here to add it to the %@
+書き出し	Export
+ビット深度	Bit depth
+階調	Tone
+表示どおり（リニア画像は自動で引き伸ばす）	As shown (linear images are stretched automatically)
+値のまま（リニアのデータ・後処理用）	The values as they are (linear data, for post-processing)
+画面の表示どおり（sRGB）で書き出します	Exported as shown on screen (sRGB)
+縮小する	Downscale
+長辺	Long side
+元の大きさ	Original size
+調整をあとで再調整したいときは「保存（AstroStudio 形式）」を使ってください	To adjust again later, use "Save (AstroStudio format)"
+書き出す…	Export…
+ライブラリに保存	Save to the Library
+保存する処理	Processes to save
+有効な処理すべて（%@ 件）	All enabled processes (%@)
+選択した処理（%@ 件）	Selected processes (%@)
+マスク・レイヤーも中の処理ごと保存されます（ファイルのレイヤーはファイルの場所を保存）。同じ名前のセットは置き換えます。	Masks and layers are saved with the processes in them (file layers save the file's location). A set with the same name is replaced.
+画像の調整 — 	Image Adjustment — 
+ファイルを開く…（画像・AstroStudio）	Open a file… (image, AstroStudio)
+プレビュー中の画像（結果画像など）を開く	Open the image being previewed (the result …)
+開く	Open
+保存（AstroStudio 形式）	Save (AstroStudio format)
+別名で保存（AstroStudio 形式）…	Save As (AstroStudio format)…
+元の画像と調整（処理・マスク・切り抜き）をまとめて保存します。開くと再調整できます	Saves the original image together with the adjustments (processes, masks, crop). Open it to adjust again
+JPEG・PNG・TIFF・BMP・FITS で書き出します	Exports as JPEG, PNG, TIFF, BMP or FITS
+複数ファイルの合成	Combine files
+チャンネル合成	Channel combination
+RGB・LRGB・ナローバンド（SAO・HOO など）のモノクロ画像からカラー画像を作ります	Makes a color image from RGB, LRGB or narrowband (SAO, HOO …) monochrome images
+撮影時の色	Camera colors
+現像前の RAW を、カメラの色（撮影時のホワイトバランスとカメラのカラーマトリクス）で表示します。表示だけで、データには「ホワイトバランス」「カラーマトリクス」の処理で適用します。オフ：センサーの色のまま	Shows an undeveloped RAW in the camera's colors (the white balance at capture and the camera's color matrix). Display only; to apply to the data use the "White balance" and "Color matrix" processes. Off: the sensor's colors
+レイヤーマスク（レイヤーを重ねる範囲）を赤く表示します。表示だけで、結果には影響しません	Shows the layer mask (where the layer is overlaid) in red. Display only; the result is not affected
+マスクの部分を赤く表示します。表示だけで、結果には影響しません	Shows the mask in red. Display only; the result is not affected
+仕上がりを右下に表示	Show the result at the bottom right
+仕上がり（回転・切り抜き後）	Result (after rotation and crop)
+「開く」から画像（FITS・TIFF・RAW）や AstroStudio ファイルを選ぶか、メインウインドウのプレビュー中の画像を開いてください	Choose an image (FITS, TIFF, RAW) or an AstroStudio file with "Open", or open the image previewed in the main window
+ファイルを開く…	Open File…
+プレビュー中の画像を開く	Open the Previewed Image
+複数ファイルの合成…	Combine Files…
+切り抜き・回転：枠をドラッグして範囲を指定	Crop and rotate: drag the frame to set the area
+マスク：赤い部分に効果がかかります	Mask: the effect applies to the red parts
+重ねる前	Before overlaying
+この処理の直前	Just before this process
+マスクの中だけ重ねた結果（赤：マスク）	Overlaid only inside the mask (red: mask)
+重ねた結果	Overlaid result
+この処理の調整後（後の処理は適用時に再計算）	After adjusting this process (later processes are recomputed when applied)
+プレビュー中の画像がありません（シーケンスを実行してください）	No image being previewed (run the sequence)
+効果（ビビッド・暖かい …）	Effects (vivid, warm …)
+ライブラリ（保存した処理セット）	Library (saved process sets)
+マスク（範囲・グラデーション・ブラシ）	Masks (ranges, gradients, brush)
+レイヤー（複製・ほかの画像を比較（明）・比較（暗）などで重ねる）	Layers (overlay a duplicate or other images with lighten, darken …)
+チャンネル合成（RGB・LRGB・ナローバンド）	Channel combination (RGB, LRGB, narrowband)
+複数ファイルの合成（比較明・平均・被写界深度・超解像 …）	Combine files (lighten, average, focus stacking, super resolution …)
+切り抜き・回転（傾き補正・90° 回転・反転）	Crop and rotate (straighten, 90° rotation, flips)
+（%@ の結果）	 (result of %@)
+ファイル（%@ 枚）	Files (%@)
+ドラッグ＆ドロップでも追加できます	Files can also be dragged in
+合成の種類	Combination
+景色（地上）を重ねない	Don't overlay the landscape (ground)
+合成する範囲をマスクで指定する	Give the area to combine with a mask
+星空だけを合成し、地上の景色はぶれたり光跡が重なったりしないようにします。	Combines only the starry sky, so the ground does not blur or collect trails.
+マスクは右の画像の上で描くか、白黒の画像ファイルで指定します	Draw the mask on the image on the right or give a black-and-white image file
+赤い部分 = 合成する範囲（それ以外は「範囲の外」の設定）	Red = area to combine (elsewhere: the "Outside the area" setting)
+結果は「画像の調整」で開きます。ファイルの読み込みには「ファイル読み込み」と同じ仕組み（RAW・FITS・TIFF）を使います	The result opens in "Image Adjustment". Files are read the same way as in "Load files" (RAW, FITS, TIFF)
+合成	Combine
+合成するファイルを選んでください	Choose the files to combine
+チャンネル合成の処理が見つかりません	The channel combination process was not found
+結果は「画像の調整」で開きます。シーケンスでは「入力」の「チャンネル合成」として使えます	The result opens in "Image Adjustment". In a sequence it is available as "Channel combination" in "Input"
+画像の調整画面を開く	Open the Image Adjustment Window
+プレビュー中の画像を調整画面で開く	Open the Previewed Image in Adjustment
+ファイルを開いて調整…（画像・AstroStudio）	Open a File to Adjust… (image, AstroStudio)
+AstroStudio 形式で保存	Save in AstroStudio Format
+書き出し（JPEG・PNG・TIFF・BMP・FITS）…	Export (JPEG, PNG, TIFF, BMP, FITS)…
+切り抜き・回転	Crop and Rotate
+チャンネル合成（RGB・LRGB・ナローバンド）…	Channel Combination (RGB, LRGB, narrowband)…
+比較	Compare
+全体を表示（ダブルクリックでも切り替え）	Show all (double-click switches too)
+等倍表示（画像の1画素＝画面の1画素）	100% (one image pixel = one screen pixel)
+縮小（⌘＋スクロールでも拡大縮小できます）	Zoom out (⌘+scroll also zooms)
+表示倍率	Zoom
+拡大	Zoom in
+拡大部分をフル解像度で描画しています	Zoomed parts are drawn at full resolution
+ライト	Lights
+ダークフラット	Dark flats
+引き伸ばす（色を保つ）	Stretch (keep colors)
+引き伸ばす（色ごと）	Stretch (per channel)
+そのまま（保存される値）	As is (saved values)
+リニア画像は表示用に引き伸ばし、階調処理済みの画像は値のまま表示します（TIFF保存の「自動」と同じ見え方）	Linear images are stretched for display, tone-processed images are shown with their values (the same as "Automatic" for TIFF saving)
+常に表示用に引き伸ばします（R・G・Bを同じ量だけ。色のバランスは保存される画像と同じ）	Always stretched for display (R, G and B equally; the color balance is the same as the saved image)
+常に色ごとに引き伸ばします（色かぶりを除いた見え方。保存される画像とは色が異なります）	Always stretched per channel (the look without color casts; the colors differ from the saved image)
+値をそのまま表示します（保存されるTIFF・FITSの値と同じ）	Shows the values as they are (the same as the saved TIFF and FITS)
+描画モード	Blend mode
+通常	Normal
+不透明度 (%)	Opacity (%)
+下の画像に、このレイヤーの画像（中に入れた処理を適用したもの）を描画モードと不透明度で重ねます。	Overlays this layer's image (with the processes in it applied) on the image below with a blend mode and opacity.
+比較（明）で星や流星を重ね、比較（暗）で明るいものを除き、スクリーンでやわらかく明るく重ねます。	Lighten adds stars and meteors, darken removes bright things, screen brightens softly.
+レイヤーマスクで重ねる範囲（空だけ・地上だけ・星だけ …）を限定できます。	A layer mask limits where it is overlaid (only the sky, the ground, the stars …).
+履歴に表示する名前	Name shown in the history
+レイヤーの画像	Layer image
+下の画像の複製か、ほかの画像ファイル	A duplicate of the image below, or another image file
+下の画像を複製	Duplicate the image below
+画像ファイル	Image file
+重ねる画像（FITS・TIFF・カメラRAW・DNG）。大きさが違うときは合わせて重ねます	The image to overlay (FITS, TIFF, camera RAW, DNG). A different size is fitted
+%@枚スタック	%@ stacked
+%@ 中央値 %.1f  σ %.1f  最大 %.0f	%@ median %.1f  σ %.1f  max %.0f
+  (ADU換算)	  (in ADU)
+   %@ %@  (ベイヤー)	   %@ %@  (Bayer)
+フレームを作れませんでした	Could not make the frame
+処理できません	Cannot process
+カメラを開けません	Cannot open the camera
+画像を受け取れません	Cannot receive the image
+撮影できませんでした	The capture failed
+カメラが応答しません（露出の後 2 分）	The camera does not respond (2 minutes after the exposure)
+解析できません	Cannot solve
+==== 起動  AstroStudio %@（コア %@）  macOS %@.%@.%@  	==== Start  AstroStudio %@ (core %@)  macOS %@.%@.%@  
+CPU %@ コア  メモリ %@ GB	CPU %@ cores  memory %@ GB
+…（%@ 文字）	… (%@ characters)
+（変更）	(changed)
+追加: %@  	Added: %@  
+有効に: 	Enabled: 
+無効に: 	Disabled: 
+変更: %@  	Changed: %@  
+名前: %@ → %@	Name: %@ → %@
+適用できずにオフ: %@	Turned off, could not be applied: %@
+順番を変更	Reordered
+履歴: %@ 件の変更	History: %@ changes
+履歴: 	History: 

@@ -59,14 +59,14 @@ struct LiveStackView: View {
             .pickerStyle(.segmented)
             .labelsHidden()
             .frame(width: 200)
-            Picker("表示", selection: $lm.stretchMode) {
+            Picker(L("表示"), selection: $lm.stretchMode) {
                 ForEach(StretchMode.allCases) { Text($0.label).tag($0) }
             }
             .frame(width: 210)
-            .help("自動のときの見え方（重ねたデータはそのまま）。細かくは右の「表示の調整」で")
-            Toggle("自動", isOn: Binding(get: { lm.display.auto }, set: { lm.display.auto = $0 }))
+            .help(L("自動のときの見え方（重ねたデータはそのまま）。細かくは右の「表示の調整」で"))
+            Toggle(L("自動"), isOn: Binding(get: { lm.display.auto }, set: { lm.display.auto = $0 }))
                 .toggleStyle(.checkbox)
-                .help("オン：ブラック・ミッド・ホワイトを重ねた像から自動で決めます")
+                .help(L("オン：ブラック・ミッド・ホワイトを重ねた像から自動で決めます"))
             Spacer(minLength: 8)
             ViewThatFits(in: .horizontal) {
                 ViewerZoomBar(controller: viewer).fixedSize()
@@ -87,15 +87,15 @@ struct LiveStackView: View {
             VStack(spacing: 12) {
                 Image(systemName: "sparkles.rectangle.stack").font(.system(size: 44)).foregroundStyle(.secondary)
                 Text(emptyMessage).foregroundStyle(.secondary)
-                Text(lm.source == .camera ? "1 枚撮るたびに保存して、星で位置を合わせて重ね、だんだんノイズの少ない像になります"
-                     : "新しいフレームが保存されるたびに、星で位置を合わせて重ね、だんだんノイズの少ない像になります")
+                Text(lm.source == .camera ? L("1 枚撮るたびに保存して、星で位置を合わせて重ね、だんだんノイズの少ない像になります")
+                     : L("新しいフレームが保存されるたびに、星で位置を合わせて重ね、だんだんノイズの少ない像になります"))
                     .font(.caption).foregroundStyle(.secondary)
                 if lm.source == .camera, lm.camera == nil {
-                    Button("カメラを探す") { lm.refreshCameras() }.controlSize(.large)
+                    Button(L("カメラを探す")) { lm.refreshCameras() }.controlSize(.large)
                 } else if lm.source == .folder, !lm.watching {
                     HStack {
-                        Button("フォルダを選ぶ…") { lm.chooseFolder() }
-                        Button("始める") { lm.start() }
+                        Button(L("フォルダを選ぶ…")) { lm.chooseFolder() }
+                        Button(L("始める")) { lm.start() }
                             .buttonStyle(.borderedProminent)
                             .disabled(lm.folder == nil)
                     }
@@ -109,11 +109,11 @@ struct LiveStackView: View {
 
     private var emptyMessage: String {
         if lm.source == .camera {
-            if lm.capturing { return "最初のフレームを撮っています…" }
-            return lm.camera == nil ? "カメラを選んで「接続」、露出とゲインを決めて「撮影開始」を押してください"
-                : "露出とゲインを決めて「撮影開始」を押してください"
+            if lm.capturing { return L("最初のフレームを撮っています…") }
+            return lm.camera == nil ? L("カメラを選んで「接続」、露出とゲインを決めて「撮影開始」を押してください")
+                : L("露出とゲインを決めて「撮影開始」を押してください")
         }
-        return lm.watching ? "最初のフレームを待っています…" : "撮影ソフトがフレームを保存するフォルダを選んで「始める」を押してください"
+        return lm.watching ? L("最初のフレームを待っています…") : L("撮影ソフトがフレームを保存するフォルダを選んで「始める」を押してください")
     }
 
     private var running: Bool { lm.watching || lm.cameraBusy }
@@ -124,14 +124,14 @@ struct LiveStackView: View {
             Circle()
                 .fill(running ? (lm.paused ? Color.orange : Color.green) : Color.gray)
                 .frame(width: 8, height: 8)
-            Text(lm.paused && running ? "一時停止中" : lm.makingMaster != nil ? "\(lm.makingMaster!.label)を撮影中"
-                 : lm.capturing ? "撮影中" : lm.watching ? "フォルダを見ています" : "止まっています")
+            Text(lm.paused && running ? L("一時停止中") : lm.makingMaster != nil ? L("%@を撮影中", lm.makingMaster!.label)
+                 : lm.capturing ? L("撮影中") : lm.watching ? L("フォルダを見ています") : L("止まっています"))
                 .font(.caption.weight(.semibold))
             if lm.cameraBusy, lm.exposureProgress > 0 {
                 ProgressView(value: lm.exposureProgress).frame(width: 90)
                 Text(lm.captureNote).font(.caption.monospacedDigit()).foregroundStyle(.secondary)
             }
-            if lm.queued > 0 { Text("待ち \(lm.queued) 枚").font(.caption).foregroundStyle(.secondary) }
+            if lm.queued > 0 { Text(L("待ち %@ 枚", lm.queued)).font(.caption).foregroundStyle(.secondary) }
             Text(lm.status).font(.caption).foregroundStyle(.secondary).lineLimit(1).help(lm.status)
             Spacer()
         }
@@ -170,7 +170,7 @@ private struct LiveSettingsSidebar: View {
                 Divider()
                 calibration
                 if lm.optionsPending {
-                    Label("設定を変えました。「リセット」で反映します（それまでは前の設定で重ねます）", systemImage: "exclamationmark.circle")
+                    Label(L("設定を変えました。「リセット」で反映します（それまでは前の設定で重ねます）"), systemImage: "exclamationmark.circle")
                         .font(.caption).foregroundStyle(.orange).fixedSize(horizontal: false, vertical: true)
                 }
                 Divider()
@@ -187,17 +187,17 @@ private struct LiveSettingsSidebar: View {
     private var folder: some View {
         VStack(alignment: .leading, spacing: 6) {
             HStack {
-                header("見るフォルダ", "folder")
+                header(L("見るフォルダ"), "folder")
                 Spacer()
-                Button("選ぶ…") { lm.chooseFolder() }
+                Button(L("選ぶ…")) { lm.chooseFolder() }
             }
-            Text(lm.folder?.path ?? "撮影ソフト（SharpCap・NINA・APT・ASIAIR など）の保存先")
+            Text(lm.folder?.path ?? L("撮影ソフト（SharpCap・NINA・APT・ASIAIR など）の保存先"))
                 .font(.caption).foregroundStyle(lm.folder == nil ? .secondary : .primary)
                 .lineLimit(3).truncationMode(.middle)
-            Toggle("今あるファイルも重ねる", isOn: $lm.includeExisting)
-                .help("オフ：始めた後に保存されたフレームだけ。オン：フォルダにすでにあるフレームから（撮影順）")
-            Toggle("サブフォルダも見る", isOn: $lm.includeSubfolders)
-                .help("日付・対象ごとにフォルダを分けて保存する撮影ソフトのとき")
+            Toggle(L("今あるファイルも重ねる"), isOn: $lm.includeExisting)
+                .help(L("オフ：始めた後に保存されたフレームだけ。オン：フォルダにすでにあるフレームから（撮影順）"))
+            Toggle(L("サブフォルダも見る"), isOn: $lm.includeSubfolders)
+                .help(L("日付・対象ごとにフォルダを分けて保存する撮影ソフトのとき"))
         }
         .disabled(lm.watching)
     }
@@ -207,12 +207,12 @@ private struct LiveSettingsSidebar: View {
             HStack {
                 if lm.watching {
                     Button { lm.stop() } label: {
-                        Label("止める", systemImage: "stop.fill").frame(maxWidth: .infinity)
+                        Label(L("止める"), systemImage: "stop.fill").frame(maxWidth: .infinity)
                     }
                     .controlSize(.large)
                 } else {
                     Button { lm.start() } label: {
-                        Label("始める", systemImage: "play.fill").frame(maxWidth: .infinity)
+                        Label(L("始める"), systemImage: "play.fill").frame(maxWidth: .infinity)
                     }
                     .buttonStyle(.borderedProminent)
                     .controlSize(.large)
@@ -221,66 +221,66 @@ private struct LiveSettingsSidebar: View {
                 Toggle(isOn: $lm.paused) { Image(systemName: "pause.fill") }
                     .toggleStyle(.button)
                     .controlSize(.large)
-                    .help("一時停止：新しいフレームは待たせておき、再開したら重ねます（雲が通る間など）")
+                    .help(L("一時停止：新しいフレームは待たせておき、再開したら重ねます（雲が通る間など）"))
                     .disabled(!lm.watching)
                 Button { lm.reset() } label: { Image(systemName: "arrow.counterclockwise") }
                     .controlSize(.large)
-                    .help("リセット：重ねた像を捨てて、次のフレームから新しく重ねます（構図を変えたとき・設定を変えたとき）")
+                    .help(L("リセット：重ねた像を捨てて、次のフレームから新しく重ねます（構図を変えたとき・設定を変えたとき）"))
             }
         }
     }
 
     private var alignment: some View {
         VStack(alignment: .leading, spacing: 6) {
-            header("位置合わせ", "scope")
-            Toggle("星で位置を合わせる", isOn: $lm.align)
-            Toggle("回転も合わせる（経緯台・視野回転）", isOn: $lm.rotation)
+            header(L("位置合わせ"), "scope")
+            Toggle(L("星で位置を合わせる"), isOn: $lm.align)
+            Toggle(L("回転も合わせる（経緯台・視野回転）"), isOn: $lm.rotation)
                 .disabled(!lm.align)
-            Text("最初に重ねたフレームが基準になります").font(.caption).foregroundStyle(.secondary)
+            Text(L("最初に重ねたフレームが基準になります")).font(.caption).foregroundStyle(.secondary)
         }
     }
 
     private var filters: some View {
         VStack(alignment: .leading, spacing: 6) {
-            header("外すフレーム", "line.3.horizontal.decrease.circle")
+            header(L("外すフレーム"), "line.3.horizontal.decrease.circle")
             Toggle(isOn: $lm.filterFwhm) {
-                Text("星がぼけたフレーム（基準の \(String(format: "%.1f", lm.maxFwhmRatio)) 倍より太い）")
+                Text(L("星がぼけたフレーム（基準の %@ 倍より太い）", String(format: "%.1f", lm.maxFwhmRatio)))
             }
             Slider(value: $lm.maxFwhmRatio, in: 1.2...3, step: 0.1)
                 .disabled(!lm.filterFwhm)
-                .help("風・ピントずれ・追尾の失敗")
+                .help(L("風・ピントずれ・追尾の失敗"))
             Toggle(isOn: $lm.filterStars) {
-                Text("星が少ないフレーム（基準の \(Int((lm.minStarsRatio * 100).rounded()))% 未満）")
+                Text(L("星が少ないフレーム（基準の %@% 未満）", Int((lm.minStarsRatio * 100).rounded())))
             }
             Slider(value: $lm.minStarsRatio, in: 0.1...0.9, step: 0.05)
                 .disabled(!lm.filterStars)
-                .help("雲・夜露・明るくなった空")
+                .help(L("雲・夜露・明るくなった空"))
         }
     }
 
     private var combine: some View {
         VStack(alignment: .leading, spacing: 6) {
-            header("重ね方", "square.stack.3d.up")
+            header(L("重ね方"), "square.stack.3d.up")
             Toggle(isOn: $lm.sigmaClip) {
-                Text("飛び出した値を外す（κ \(String(format: "%.1f", lm.kappa))）")
+                Text(L("飛び出した値を外す（κ %@）", String(format: "%.1f", lm.kappa)))
             }
-            .help("人工衛星・飛行機・宇宙線を、5 枚目から外します。オフ：ただの平均")
+            .help(L("人工衛星・飛行機・宇宙線を、5 枚目から外します。オフ：ただの平均"))
             Slider(value: $lm.kappa, in: 1.5...4, step: 0.1)
                 .disabled(!lm.sigmaClip)
-            Toggle("空の明るさをそろえる", isOn: $lm.matchBackground)
-                .help("薄明・月明かりで空の明るさが変わっても、むらにしません")
-            Toggle("ホットピクセルを除く", isOn: $lm.hotPixels)
-                .help("ダークがないとき、ぽつんと明るい画素を周りの値で置き換えます")
+            Toggle(L("空の明るさをそろえる"), isOn: $lm.matchBackground)
+                .help(L("薄明・月明かりで空の明るさが変わっても、むらにしません"))
+            Toggle(L("ホットピクセルを除く"), isOn: $lm.hotPixels)
+                .help(L("ダークがないとき、ぽつんと明るい画素を周りの値で置き換えます"))
         }
     }
 
     private var calibration: some View {
         VStack(alignment: .leading, spacing: 6) {
-            header("キャリブレーション", "slider.horizontal.below.square.filled.and.square")
+            header(L("キャリブレーション"), "slider.horizontal.below.square.filled.and.square")
             master(.dark, lm.dark)
             master(.flat, lm.flat)
             master(.bias, lm.bias)
-            Text("マスターフレーム（同じカメラ・同じ大きさ）。ダークを引き、フラット（バイアスを引いたもの）で割ってから重ねます")
+            Text(L("マスターフレーム（同じカメラ・同じ大きさ）。ダークを引き、フラット（バイアスを引いたもの）で割ってから重ねます"))
                 .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
             if lm.source == .camera {
                 LiveMasterCapture()
@@ -291,7 +291,7 @@ private struct LiveSettingsSidebar: View {
     private func master(_ kind: LiveStackModel.MasterKind, _ url: URL?) -> some View {
         HStack {
             Text(kind.label).frame(width: 56, alignment: .leading)
-            Text(url?.lastPathComponent ?? "なし").font(.caption).foregroundStyle(url == nil ? .secondary : .primary)
+            Text(url?.lastPathComponent ?? L("なし")).font(.caption).foregroundStyle(url == nil ? .secondary : .primary)
                 .lineLimit(1).truncationMode(.middle)
                 .help(url?.path ?? "")
             Spacer()
@@ -305,20 +305,20 @@ private struct LiveSettingsSidebar: View {
                 } label: { Image(systemName: "xmark.circle") }
                     .buttonStyle(.borderless)
             }
-            Button("選ぶ…") { lm.chooseMaster(kind) }
+            Button(L("選ぶ…")) { lm.chooseMaster(kind) }
         }
         .disabled(lm.makingMaster != nil)
     }
 
     private var output: some View {
         VStack(alignment: .leading, spacing: 6) {
-            header("重ねた像", "square.and.arrow.down")
-            Toggle("止めたときに自動で保存（FITS）", isOn: $lm.autoSave)
-                .help("撮影したフレームの保存先、または見ているフォルダの中の「\(LiveStackModel.outputFolderName)」フォルダへ")
+            header(L("重ねた像"), "square.and.arrow.down")
+            Toggle(L("止めたときに自動で保存（FITS）"), isOn: $lm.autoSave)
+                .help(L("撮影したフレームの保存先、または見ているフォルダの中の「%@」フォルダへ", LiveStackModel.outputFolderName))
             HStack {
-                Button("保存…") { lm.save() }
-                    .help("FITS・TIFF：重ねたデータのまま（後で処理する）。PNG・JPEG：画面の見え方のまま")
-                Button("画像の調整で開く") { openInWorkspace() }
+                Button(L("保存…")) { lm.save() }
+                    .help(L("FITS・TIFF：重ねたデータのまま（後で処理する）。PNG・JPEG：画面の見え方のまま"))
+                Button(L("画像の調整で開く")) { openInWorkspace() }
             }
             .disabled(!lm.hasStack)
         }
@@ -335,15 +335,15 @@ private struct LiveResultsPanel: View {
         VStack(alignment: .leading, spacing: 10) {
             stats
             Picker("", selection: $tab) {
-                Text("フレーム").tag(0)
-                Text("表示の調整").tag(1)
+                Text(L("フレーム")).tag(0)
+                Text(L("表示の調整")).tag(1)
             }
             .pickerStyle(.segmented)
             .labelsHidden()
             if tab == 1 {
                 LiveDisplayPanel()
             } else {
-                HistogramView(histogram: lm.histogram, title: "重ねた像", height: 96)
+                HistogramView(histogram: lm.histogram, title: L("重ねた像"), height: 96)
                 LiveFrameGraph()
                     .frame(height: 96)
                 frameList
@@ -355,14 +355,14 @@ private struct LiveResultsPanel: View {
     private var stats: some View {
         Grid(alignment: .leading, horizontalSpacing: 14, verticalSpacing: 4) {
             GridRow {
-                stat("重ねた", "\(lm.stacked) 枚", .primary)
-                stat("外した", "\(lm.rejected) 枚", lm.rejected > 0 ? .orange : .secondary)
+                stat(L("重ねた"), L("%@ 枚", lm.stacked), .primary)
+                stat(L("外した"), L("%@ 枚", lm.rejected), lm.rejected > 0 ? .orange : .secondary)
             }
             GridRow {
-                stat("露出の合計", lm.exposureText, .primary)
+                stat(L("露出の合計"), lm.exposureText, .primary)
                 if let t = lm.startedAt {
                     TimelineView(.periodic(from: .now, by: 1)) { _ in
-                        stat("始めてから", Self.elapsed(since: t), .secondary)
+                        stat(L("始めてから"), Self.elapsed(since: t), .secondary)
                     }
                 }
             }
@@ -383,7 +383,7 @@ private struct LiveResultsPanel: View {
 
     private var frameList: some View {
         VStack(alignment: .leading, spacing: 4) {
-            Text("フレーム（ダブルクリックで表示）").font(.caption.weight(.semibold))
+            Text(L("フレーム（ダブルクリックで表示）")).font(.caption.weight(.semibold))
             List(selection: $lm.selection) {
                 ForEach(lm.entries.reversed()) { e in
                     LiveFrameRow(entry: e)
@@ -408,13 +408,13 @@ private struct LiveFrameRow: View {
                 Text(entry.name).font(.caption).lineLimit(1).truncationMode(.middle)
                 if let r = entry.report {
                     if r.accepted {
-                        Text(String(format: "星 %d  FWHM %.1f px  ずれ %+.1f, %+.1f  回転 %+.2f°  %.1f 秒", r.stars, r.fwhm, r.dx, r.dy, r.rotation, r.seconds))
+                        Text(String(format: L("星 %d  FWHM %.1f px  ずれ %+.1f, %+.1f  回転 %+.2f°  %.1f 秒"), r.stars, r.fwhm, r.dx, r.dy, r.rotation, r.seconds))
                             .font(.caption2.monospacedDigit()).foregroundStyle(.secondary).lineLimit(1)
                     } else {
                         Text(r.reason).font(.caption2).foregroundStyle(.orange).lineLimit(2)
                     }
                 } else {
-                    Text(entry.state == .working ? "重ねています…" : "待っています").font(.caption2).foregroundStyle(.secondary)
+                    Text(entry.state == .working ? L("重ねています…") : L("待っています")).font(.caption2).foregroundStyle(.secondary)
                 }
             }
         }
@@ -441,10 +441,10 @@ private struct LiveFrameGraph: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 2) {
             HStack(spacing: 8) {
-                Text("フレームごと").font(.caption.weight(.semibold))
+                Text(L("フレームごと")).font(.caption.weight(.semibold))
                 Text("— FWHM").font(.caption2).foregroundStyle(.orange)
-                Text("— 星の数").font(.caption2).foregroundStyle(Color(red: 0.4, green: 0.6, blue: 1))
-                Text("▲ 外した").font(.caption2).foregroundStyle(.red)
+                Text(L("— 星の数")).font(.caption2).foregroundStyle(Color(red: 0.4, green: 0.6, blue: 1))
+                Text(L("▲ 外した")).font(.caption2).foregroundStyle(.red)
             }
             Canvas { ctx, size in draw(ctx, size) }
                 .background(RoundedRectangle(cornerRadius: 5).fill(Color.black.opacity(0.8)))
@@ -501,7 +501,7 @@ private struct LiveCameraPanel: View {
                     CameraControlRow(control: c, enabled: !lm.cameraBusy || Self.liveControls.contains(c.id)) { lm.setControl(c.id, $0) }
                 }
                 if !lm.simulatorControls.isEmpty {
-                    DisclosureGroup("シミュレーター（練習用の空）", isExpanded: $showSimulator) {
+                    DisclosureGroup(L("シミュレーター（練習用の空）"), isExpanded: $showSimulator) {
                         VStack(alignment: .leading, spacing: 6) {
                             ForEach(lm.simulatorControls) { c in
                                 CameraControlRow(control: c, enabled: true) { lm.setControl(c.id, $0) }
@@ -526,16 +526,16 @@ private struct LiveCameraPanel: View {
     private var cameraChoice: some View {
         VStack(alignment: .leading, spacing: 6) {
             HStack {
-                Label("カメラ", systemImage: "camera").font(.headline)
+                Label(L("カメラ"), systemImage: "camera").font(.headline)
                 Spacer()
                 if lm.listing || lm.connecting { ProgressView().controlSize(.small) }
                 Button { lm.refreshCameras() } label: { Image(systemName: "arrow.clockwise") }
                     .buttonStyle(.borderless)
-                    .help("つながっているカメラを探し直す")
+                    .help(L("つながっているカメラを探し直す"))
                     .disabled(lm.listing || lm.camera != nil)
             }
             Picker("", selection: $lm.cameraID) {
-                if lm.cameraList.cameras.isEmpty { Text(lm.listing ? "探しています…" : "見つかりません").tag("") }
+                if lm.cameraList.cameras.isEmpty { Text(lm.listing ? L("探しています…") : L("見つかりません")).tag("") }
                 ForEach(lm.cameraList.cameras) { c in
                     Text(c.name + "  ·  " + Self.driverLabel(c.driver)).tag(c.id)
                 }
@@ -547,33 +547,33 @@ private struct LiveCameraPanel: View {
             }
             HStack {
                 if lm.camera == nil {
-                    Button { lm.connect() } label: { Label("接続", systemImage: "cable.connector").frame(maxWidth: .infinity) }
+                    Button { lm.connect() } label: { Label(L("接続"), systemImage: "cable.connector").frame(maxWidth: .infinity) }
                         .buttonStyle(.borderedProminent)
                         .disabled(lm.selectedCamera == nil || lm.connecting)
                 } else {
-                    Button { lm.disconnect() } label: { Label("切断", systemImage: "cable.connector.slash").frame(maxWidth: .infinity) }
+                    Button { lm.disconnect() } label: { Label(L("切断"), systemImage: "cable.connector.slash").frame(maxWidth: .infinity) }
                         .disabled(lm.cameraBusy)
                 }
             }
             ForEach(lm.cameraList.notes, id: \.self) { n in
                 Text(n).font(.caption2).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
             }
-            DisclosureGroup("接続の設定（INDI・ZWO）", isExpanded: $showConnection) {
+            DisclosureGroup(L("接続の設定（INDI・ZWO）"), isExpanded: $showConnection) {
                 VStack(alignment: .leading, spacing: 6) {
-                    Toggle("INDI サーバーのカメラも探す", isOn: $lm.indiEnabled)
-                        .help("INDI（indiserver・KStars/Ekos・StellarMate・Astroberry）につながっているカメラ。キヤノン・ニコン・ソニーのデジカメも INDI の gPhoto ドライバーで使えます")
+                    Toggle(L("INDI サーバーのカメラも探す"), isOn: $lm.indiEnabled)
+                        .help(L("INDI（indiserver・KStars/Ekos・StellarMate・Astroberry）につながっているカメラ。キヤノン・ニコン・ソニーのデジカメも INDI の gPhoto ドライバーで使えます"))
                     HStack {
-                        TextField("ホスト", text: $lm.indiHost).textFieldStyle(.roundedBorder)
-                        TextField("ポート", value: $lm.indiPort, format: .number.grouping(.never))
+                        TextField(L("ホスト"), text: $lm.indiHost).textFieldStyle(.roundedBorder)
+                        TextField(L("ポート"), value: $lm.indiPort, format: .number.grouping(.never))
                             .textFieldStyle(.roundedBorder).frame(width: 64)
                     }
                     .disabled(!lm.indiEnabled)
-                    Text("ZWO ASI SDK（libASICamera2.dylib）").font(.caption)
+                    Text(L("ZWO ASI SDK（libASICamera2.dylib）")).font(.caption)
                     HStack {
-                        TextField("自動（Application Support・/usr/local/lib など）", text: $lm.zwoLibrary).textFieldStyle(.roundedBorder)
-                        Button("選ぶ…") { chooseLibrary() }
+                        TextField(L("自動（Application Support・/usr/local/lib など）"), text: $lm.zwoLibrary).textFieldStyle(.roundedBorder)
+                        Button(L("選ぶ…")) { chooseLibrary() }
                     }
-                    Text("ターミナルで tools/install_zwo_sdk.sh を実行すると入ります（Apple silicon・Intel の両対応、libusb も）。設定を変えたら ↻ で探し直します")
+                    Text(L("ターミナルで tools/install_zwo_sdk.sh を実行すると入ります（Apple silicon・Intel の両対応、libusb も）。設定を変えたら ↻ で探し直します"))
                         .font(.caption2).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
                 }
                 .padding(.top, 4)
@@ -585,17 +585,17 @@ private struct LiveCameraPanel: View {
 
     private var exposure: some View {
         HStack {
-            Text("露出時間").frame(width: 76, alignment: .leading)
-            TextField("秒", text: $exposureText)
+            Text(L("露出時間")).frame(width: 76, alignment: .leading)
+            TextField(L("秒"), text: $exposureText)
                 .textFieldStyle(.roundedBorder)
                 .frame(width: 72)
                 .onSubmit { commitExposure() }
                 .onAppear { exposureText = Self.seconds(lm.exposureSeconds) }
                 .onChange(of: lm.exposureSeconds) { v in exposureText = Self.seconds(v) }
-            Text("秒").font(.caption)
+            Text(L("秒")).font(.caption)
             Menu {
                 ForEach([0.001, 0.01, 0.1, 0.5, 1, 2, 5, 10, 15, 30, 60, 120, 180, 300], id: \.self) { v in
-                    Button(Self.seconds(v) + " 秒") { lm.exposureSeconds = v }
+                    Button(Self.seconds(v) + L(" 秒")) { lm.exposureSeconds = v }
                 }
             } label: { Image(systemName: "clock") }
                 .menuStyle(.borderlessButton)
@@ -603,7 +603,7 @@ private struct LiveCameraPanel: View {
             Spacer()
         }
         .disabled(lm.cameraBusy)
-        .help("1 枚の露出。星が流れない長さに（赤道儀の追尾・焦点距離による）")
+        .help(L("1 枚の露出。星が流れない長さに（赤道儀の追尾・焦点距離による）"))
     }
 
     private func commitExposure() {
@@ -618,25 +618,25 @@ private struct LiveCameraPanel: View {
     private var capture: some View {
         VStack(alignment: .leading, spacing: 6) {
             HStack {
-                Text("対象").frame(width: 76, alignment: .leading)
-                TextField("M42 など（ファイル名・FITS の OBJECT）", text: $lm.objectName).textFieldStyle(.roundedBorder)
+                Text(L("対象")).frame(width: 76, alignment: .leading)
+                TextField(L("M42 など（ファイル名・FITS の OBJECT）"), text: $lm.objectName).textFieldStyle(.roundedBorder)
             }
             .disabled(lm.cameraBusy)
             HStack {
-                Text("枚数").frame(width: 76, alignment: .leading)
+                Text(L("枚数")).frame(width: 76, alignment: .leading)
                 TextField("", value: $lm.frameLimit, format: .number).textFieldStyle(.roundedBorder).frame(width: 60)
-                Text(lm.frameLimit == 0 ? "（0：止めるまで）" : "枚で止める").font(.caption).foregroundStyle(.secondary)
+                Text(lm.frameLimit == 0 ? L("（0：止めるまで）") : L("枚で止める")).font(.caption).foregroundStyle(.secondary)
             }
             .disabled(lm.cameraBusy)
-            Toggle("撮ったフレームを保存する（FITS 16 bit）", isOn: $lm.saveFrames)
+            Toggle(L("撮ったフレームを保存する（FITS 16 bit）"), isOn: $lm.saveFrames)
                 .disabled(lm.cameraBusy)
-                .help("後で本格的に重ね直すときのために、1 枚ずつ保存します（対象名_日時 フォルダ / Light_0001.fits …）")
+                .help(L("後で本格的に重ね直すときのために、1 枚ずつ保存します（対象名_日時 フォルダ / Light_0001.fits …）"))
             HStack {
-                Text(lm.captureFolder?.path ?? "保存先：未設定").font(.caption)
+                Text(lm.captureFolder?.path ?? L("保存先：未設定")).font(.caption)
                     .foregroundStyle(lm.captureFolder == nil ? .secondary : .primary)
                     .lineLimit(2).truncationMode(.middle)
                 Spacer()
-                Button("選ぶ…") { _ = lm.chooseCaptureFolder() }.disabled(lm.cameraBusy)
+                Button(L("選ぶ…")) { _ = lm.chooseCaptureFolder() }.disabled(lm.cameraBusy)
             }
             if let f = lm.sessionFolder {
                 Button { NSWorkspace.shared.activateFileViewerSelecting([f]) } label: {
@@ -646,10 +646,10 @@ private struct LiveCameraPanel: View {
             }
             HStack {
                 if lm.capturing {
-                    Button { lm.stopCapture() } label: { Label("撮影を止める", systemImage: "stop.fill").frame(maxWidth: .infinity) }
+                    Button { lm.stopCapture() } label: { Label(L("撮影を止める"), systemImage: "stop.fill").frame(maxWidth: .infinity) }
                         .controlSize(.large)
                 } else {
-                    Button { lm.startCapture() } label: { Label("撮影開始", systemImage: "record.circle").frame(maxWidth: .infinity) }
+                    Button { lm.startCapture() } label: { Label(L("撮影開始"), systemImage: "record.circle").frame(maxWidth: .infinity) }
                         .buttonStyle(.borderedProminent)
                         .controlSize(.large)
                         .disabled(lm.makingMaster != nil)
@@ -657,11 +657,11 @@ private struct LiveCameraPanel: View {
                 Toggle(isOn: $lm.paused) { Image(systemName: "pause.fill") }
                     .toggleStyle(.button)
                     .controlSize(.large)
-                    .help("一時停止：今のフレームを撮り終えたら次を撮らずに待ちます（雲が通る間など）")
+                    .help(L("一時停止：今のフレームを撮り終えたら次を撮らずに待ちます（雲が通る間など）"))
                     .disabled(!lm.capturing)
                 Button { lm.reset() } label: { Image(systemName: "arrow.counterclockwise") }
                     .controlSize(.large)
-                    .help("リセット：重ねた像を捨てて、次のフレームから新しく重ねます（構図を変えたとき・設定を変えたとき）")
+                    .help(L("リセット：重ねた像を捨てて、次のフレームから新しく重ねます（構図を変えたとき・設定を変えたとき）"))
             }
         }
     }
@@ -685,16 +685,16 @@ enum CameraText {
         switch d {
         case "zwo": return "ZWO"
         case "indi": return "INDI"
-        case "simulator": return "シミュレーター"
+        case "simulator": return L("シミュレーター")
         default: return d
         }
     }
 
     static func describe(_ c: CameraListing.Item) -> String {
-        var t = "\(c.width)×\(c.height)  " + (c.color ? "カラー" + (c.bayer.isEmpty ? "" : "（\(c.bayer)）") : "モノクロ")
+        var t = "\(c.width)×\(c.height)  " + (c.color ? L("カラー") + (c.bayer.isEmpty ? "" : L("（%@）", c.bayer)) : L("モノクロ"))
         if c.pixelSize > 0 { t += String(format: "  %.2f µm", c.pixelSize) }
         if c.bits > 0 { t += "  \(c.bits) bit" }
-        if c.cooler { t += "  冷却" }
+        if c.cooler { t += L("  冷却") }
         if !c.note.isEmpty { t += "\n" + c.note }
         return t
     }
@@ -777,18 +777,18 @@ private struct LiveMasterCapture: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
-            Text("カメラでマスターを撮る").font(.callout.weight(.semibold))
+            Text(L("カメラでマスターを撮る")).font(.callout.weight(.semibold))
             HStack {
-                Text("枚数")
+                Text(L("枚数"))
                 TextField("", value: $lm.masterCount, format: .number).textFieldStyle(.roundedBorder).frame(width: 50)
-                Text("枚を平均（飛び出した値は除く）").font(.caption).foregroundStyle(.secondary)
+                Text(L("枚を平均（飛び出した値は除く）")).font(.caption).foregroundStyle(.secondary)
             }
             HStack {
-                Toggle("フラットの露出を自動で", isOn: $lm.flatAuto)
-                    .help("試し撮りして、明るさが 45% くらいになる露出を探します")
+                Toggle(L("フラットの露出を自動で"), isOn: $lm.flatAuto)
+                    .help(L("試し撮りして、明るさが 45% くらいになる露出を探します"))
                 if !lm.flatAuto {
                     TextField("", value: $lm.flatExposure, format: .number).textFieldStyle(.roundedBorder).frame(width: 60)
-                    Text("秒").font(.caption)
+                    Text(L("秒")).font(.caption)
                 }
             }
             HStack {
@@ -799,10 +799,10 @@ private struct LiveMasterCapture: View {
                 }
                 if lm.makingMaster != nil {
                     ProgressView().controlSize(.small)
-                    Button("中止") { lm.cancelMaster() }
+                    Button(L("中止")) { lm.cancelMaster() }
                 }
             }
-            Text("ダーク：鏡筒にふたをして、ライトと同じ露出・ゲイン・温度で。フラット：白い光（フラットパネル・薄明の空）を一様に当てて。バイアス：ふたをして最短の露出で")
+            Text(L("ダーク：鏡筒にふたをして、ライトと同じ露出・ゲイン・温度で。フラット：白い光（フラットパネル・薄明の空）を一様に当てて。バイアス：ふたをして最短の露出で"))
                 .font(.caption2).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
         }
         .padding(8)
@@ -811,9 +811,9 @@ private struct LiveMasterCapture: View {
 
     private func help(_ k: LiveStackModel.MasterKind) -> String {
         switch k {
-        case .dark: return "今の露出時間（\(LiveCameraPanel.seconds(lm.exposureSeconds)) 秒）でふたをして撮り、マスターダークにします"
-        case .flat: return "フラットを撮り、マスターフラットにします（バイアスがあれば引きます）"
-        case .bias: return "最短の露出で撮り、マスターバイアスにします（フラットから引きます）"
+        case .dark: return L("今の露出時間（%@ 秒）でふたをして撮り、マスターダークにします", LiveCameraPanel.seconds(lm.exposureSeconds))
+        case .flat: return L("フラットを撮り、マスターフラットにします（バイアスがあれば引きます）")
+        case .bias: return L("最短の露出で撮り、マスターバイアスにします（フラットから引きます）")
         }
     }
 }
@@ -829,25 +829,25 @@ private struct LiveDisplayPanel: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 10) {
                 HStack {
-                    Toggle("自動のレベル", isOn: Binding(get: { lm.display.auto }, set: { lm.display.auto = $0 }))
-                        .help("オン：重ねた像からブラック・ミッド・ホワイトを決めます（枚数が増えると追いかけます）。スライダーを動かすと手動になります")
+                    Toggle(L("自動のレベル"), isOn: Binding(get: { lm.display.auto }, set: { lm.display.auto = $0 }))
+                        .help(L("オン：重ねた像からブラック・ミッド・ホワイトを決めます（枚数が増えると追いかけます）。スライダーを動かすと手動になります"))
                     Spacer()
-                    Button("初期値に戻す") { lm.resetDisplay() }
+                    Button(L("初期値に戻す")) { lm.resetDisplay() }
                 }
-                level("ブラック", value: lm.display.black, range: 0...max(0.02, min(0.6, lm.display.white * 0.95)), log: false, digits: 4) {
+                level(L("ブラック"), value: lm.display.black, range: 0...max(0.02, min(0.6, lm.display.white * 0.95)), log: false, digits: 4) {
                     lm.setLevel(\.black, min($0, lm.display.white - 1e-4))
                 }
-                level("ミッド", value: lm.display.mid, range: 0.0005...0.6, log: true, digits: 4) { lm.setLevel(\.mid, $0) }
-                    .help("中間の明るさ（小さいほど明るく持ち上げます）")
-                level("ホワイト", value: lm.display.white, range: max(0.002, lm.display.black + 0.001)...1, log: true, digits: 4) {
+                level(L("ミッド"), value: lm.display.mid, range: 0.0005...0.6, log: true, digits: 4) { lm.setLevel(\.mid, $0) }
+                    .help(L("中間の明るさ（小さいほど明るく持ち上げます）"))
+                level(L("ホワイト"), value: lm.display.white, range: max(0.002, lm.display.black + 0.001)...1, log: true, digits: 4) {
                     lm.setLevel(\.white, max($0, lm.display.black + 1e-4))
                 }
-                DisclosureGroup("RGB 個別（色のバランス）", isExpanded: $showRGB) {
+                DisclosureGroup(L("RGB 個別（色のバランス）"), isExpanded: $showRGB) {
                     VStack(alignment: .leading, spacing: 8) {
                         channel("R", .red, \.r)
                         channel("G", .green, \.g)
                         channel("B", Color(red: 0.35, green: 0.55, blue: 1), \.b)
-                        Button("RGB をそろえる") {
+                        Button(L("RGB をそろえる")) {
                             lm.display.r = .init()
                             lm.display.g = .init()
                             lm.display.b = .init()
@@ -856,9 +856,9 @@ private struct LiveDisplayPanel: View {
                     .padding(.top, 4)
                 }
                 Divider()
-                Text("トーンカーブ").font(.callout.weight(.semibold))
+                Text(L("トーンカーブ")).font(.callout.weight(.semibold))
                 CurveEditorView(params: lm.curveAccess, histogram: lm.displayHistogram)
-                Text("見え方だけを変えます（重ねたデータ・FITS / TIFF の保存はそのまま）。PNG・JPEG はこの見え方で保存します")
+                Text(L("見え方だけを変えます（重ねたデータ・FITS / TIFF の保存はそのまま）。PNG・JPEG はこの見え方で保存します"))
                     .font(.caption2).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
             }
             .padding(.trailing, 4)
@@ -877,13 +877,13 @@ private struct LiveDisplayPanel: View {
     private func channel(_ name: String, _ color: Color, _ key: WritableKeyPath<LiveDisplay, LiveDisplay.Channel>) -> some View {
         VStack(alignment: .leading, spacing: 2) {
             Text(name).font(.caption.weight(.bold)).foregroundStyle(color)
-            row("黒", lm.display[keyPath: key].black, -0.05...0.05, log: false, text: String(format: "%+.4f", lm.display[keyPath: key].black)) {
+            row(L("黒"), lm.display[keyPath: key].black, -0.05...0.05, log: false, text: String(format: "%+.4f", lm.display[keyPath: key].black)) {
                 lm.display[keyPath: key].black = $0
             }
-            row("中間", lm.display[keyPath: key].mid, 0.25...4, log: true, text: String(format: "×%.2f", lm.display[keyPath: key].mid)) {
+            row(L("中間"), lm.display[keyPath: key].mid, 0.25...4, log: true, text: String(format: "×%.2f", lm.display[keyPath: key].mid)) {
                 lm.display[keyPath: key].mid = $0
             }
-            row("白", lm.display[keyPath: key].white, 0.5...2, log: true, text: String(format: "×%.2f", lm.display[keyPath: key].white)) {
+            row(L("白"), lm.display[keyPath: key].white, 0.5...2, log: true, text: String(format: "×%.2f", lm.display[keyPath: key].white)) {
                 lm.display[keyPath: key].white = $0
             }
         }

@@ -25,9 +25,9 @@ enum PreviewSource: Hashable {
     var title: String {
         switch self {
         case .file(let p): return (p as NSString).lastPathComponent
-        case .light(let i): return "処理後ライト #\(i + 1)"
-        case .master(let r): return "マスター\(r.label)"
-        case .result: return "結果画像"
+        case .light(let i): return L("処理後ライト #%@", i + 1)
+        case .master(let r): return L("マスター%@", r.label)
+        case .result: return L("結果画像")
         }
     }
 }
@@ -61,12 +61,12 @@ final class StudioModel: ObservableObject, @unchecked Sendable {
 
     @Published var isRunning = false
     @Published var progress = 0.0
-    @Published var statusText = "準備完了" { didSet { OpLog.status("処理", statusText) } }
+    @Published var statusText = L("準備完了") { didSet { OpLog.status(L("処理"), statusText) } }
     @Published var log: [LogLine] = [] {
         didSet {
             guard log.count > oldValue.count else { return }
             for l in log[oldValue.count...] {
-                OpLog.write("処理", (l.level == 2 ? "エラー: " : l.level == 1 ? "注意: " : "") + l.text)
+                OpLog.write(L("処理"), (l.level == 2 ? L("エラー: ") : l.level == 1 ? L("注意: ") : "") + l.text)
             }
         }
     }
@@ -147,14 +147,14 @@ final class StudioModel: ObservableObject, @unchecked Sendable {
     /// The image for the workspace: the image shown in the preview, otherwise the result
     func fetchImageForWorkspace(completion: @escaping (AstroImage?, String) -> Void) {
         if let img = previewAstro {
-            completion(img, previewSource?.title ?? "画像")
+            completion(img, previewSource?.title ?? L("画像"))
             return
         }
         guard !isRunning else { completion(nil, ""); return }
         let core = self.core
         coreQueue.async {
             let img = try? core.image(target: resultTarget, index: 0)
-            DispatchQueue.main.async { completion(img, "結果画像") }
+            DispatchQueue.main.async { completion(img, L("結果画像")) }
         }
     }
 
@@ -206,7 +206,7 @@ final class StudioModel: ObservableObject, @unchecked Sendable {
                 let n = core.param(i, r.paramKey).split(separator: "\n").count
                 return n > 0 ? "\(r.label) \(n)" : nil
             }
-            return parts.isEmpty ? "ファイル未指定" : parts.joined(separator: " / ")
+            return parts.isEmpty ? L("ファイル未指定") : parts.joined(separator: " / ")
         }
         var parts: [String] = []
         for spec in d.params.prefix(3) {
@@ -262,7 +262,7 @@ final class StudioModel: ObservableObject, @unchecked Sendable {
 
     /// Replace the sequence with a preset, keeping the output folder and the selected files.
     func loadPreset(_ name: String) {
-        OpLog.write("処理", "プリセット: \(name)")
+        OpLog.write(L("処理"), L("プリセット: %@", name))
         let out = core.outputDirectory
         var keep: [String: String] = [:]
         if let i = firstInputStepIndex {
@@ -287,11 +287,11 @@ final class StudioModel: ObservableObject, @unchecked Sendable {
     }
 
     static let presets: [Preset] = [
-        Preset(id: "calibration", title: "キャリブレーションのみ"),
-        Preset(id: "stack_color", title: "キャリブレーション＋位置合わせ＋スタック＋カラー現像"),
-        Preset(id: "calibration_color", title: "キャリブレーション＋カラー現像（各フレーム）"),
-        Preset(id: "develop_image", title: "1枚の画像をカラー現像（スタック済みベイヤー画像など）"),
-        Preset(id: "finish_image", title: "1枚の画像を仕上げる（ストレッチ・トーンカーブ・レベル）"),
+        Preset(id: "calibration", title: L("キャリブレーションのみ")),
+        Preset(id: "stack_color", title: L("キャリブレーション＋位置合わせ＋スタック＋カラー現像")),
+        Preset(id: "calibration_color", title: L("キャリブレーション＋カラー現像（各フレーム）")),
+        Preset(id: "develop_image", title: L("1枚の画像をカラー現像（スタック済みベイヤー画像など）")),
+        Preset(id: "finish_image", title: L("1枚の画像を仕上げる（ストレッチ・トーンカーブ・レベル）")),
     ]
 
     // MARK: parameters
@@ -329,9 +329,9 @@ final class StudioModel: ObservableObject, @unchecked Sendable {
     }
 
     static let outputModes: [OutputModeOption] = [
-        OutputModeOption(id: "number", label: "連番を付ける（上書きしない）"),
-        OutputModeOption(id: "ask", label: "実行前に確認する"),
-        OutputModeOption(id: "overwrite", label: "上書きする"),
+        OutputModeOption(id: "number", label: L("連番を付ける（上書きしない）")),
+        OutputModeOption(id: "ask", label: L("実行前に確認する")),
+        OutputModeOption(id: "overwrite", label: L("上書きする")),
     ]
 
     var memoryBudgetMB: Int {
@@ -409,7 +409,7 @@ final class StudioModel: ObservableObject, @unchecked Sendable {
     /// Runs the sequence. `until`: run only the steps before this step (its editor needs the input image).
     @MainActor
     func run(until stepID: StepItem.ID? = nil) {
-        OpLog.write("処理", "実行")
+        OpLog.write(L("処理"), L("実行"))
         guard !isRunning else { return }
         let stopIndex = stepID.flatMap { index(of: $0) }
         if core.outputDirectory.isEmpty {
@@ -419,7 +419,7 @@ final class StudioModel: ObservableObject, @unchecked Sendable {
         if core.outputMode == "ask" && !confirmOverwrite() { return }
         isRunning = true
         progress = 0
-        statusText = "実行中…"
+        statusText = L("実行中…")
         log.removeAll()
         stepStatus = [:]
         let token = CancelToken()
@@ -456,7 +456,7 @@ final class StudioModel: ObservableObject, @unchecked Sendable {
                 switch outcome {
                 case .ok:
                     self.progress = 1
-                    self.statusText = stopIndex == nil ? "完了" : "途中まで完了"
+                    self.statusText = stopIndex == nil ? L("完了") : L("途中まで完了")
                     self.partialRunBefore = stopIndex.flatMap { i in
                         i < self.steps.count ? "\(i + 1). " + (self.steps[i].descriptor?.name ?? "") : nil
                     }
@@ -464,9 +464,9 @@ final class StudioModel: ObservableObject, @unchecked Sendable {
                         self.previewSource = core.hasResult ? .result : (core.frameCount(.light) > 0 ? .light(0) : nil)
                     }
                 case .cancelled:
-                    self.statusText = "キャンセルしました"
+                    self.statusText = L("キャンセルしました")
                 case .failed(let msg):
-                    self.statusText = "エラー: \(msg)"
+                    self.statusText = L("エラー: %@", msg)
                 }
                 self.refreshPreview()
             }
@@ -474,7 +474,7 @@ final class StudioModel: ObservableObject, @unchecked Sendable {
     }
 
     func cancel() {
-        OpLog.write("処理", "中止")
+        OpLog.write(L("処理"), L("中止"))
         cancelToken?.cancel()
     }
 
@@ -485,13 +485,13 @@ final class StudioModel: ObservableObject, @unchecked Sendable {
         guard !existing.isEmpty else { return true }
         let number = String(format: "%04d", core.nextRunNumber)
         let alert = NSAlert()
-        alert.messageText = "出力フォルダに同じ名前のファイルがあります"
-        var list = existing.prefix(8).map { "・" + $0 }.joined(separator: "\n")
-        if existing.count > 8 { list += "\n…ほか \(existing.count - 8) 件" }
-        alert.informativeText = list + "\n\n連番を付けると、今回の出力はすべて「_\(number)」付きの名前で保存されます。"
-        alert.addButton(withTitle: "連番を付けて保存（_\(number)）")
-        alert.addButton(withTitle: "上書き")
-        alert.addButton(withTitle: "キャンセル")
+        alert.messageText = L("出力フォルダに同じ名前のファイルがあります")
+        var list = existing.prefix(8).map { L("・") + $0 }.joined(separator: "\n")
+        if existing.count > 8 { list += L("\n…ほか %@ 件", existing.count - 8) }
+        alert.informativeText = list + L("\n\n連番を付けると、今回の出力はすべて「_%@」付きの名前で保存されます。", number)
+        alert.addButton(withTitle: L("連番を付けて保存（_%@）", number))
+        alert.addButton(withTitle: L("上書き"))
+        alert.addButton(withTitle: L("キャンセル"))
         alert.buttons.last?.keyEquivalent = "\u{1b}"
         switch alert.runModal() {
         case .alertFirstButtonReturn:
@@ -565,8 +565,8 @@ final class StudioModel: ObservableObject, @unchecked Sendable {
         panel.canChooseDirectories = true
         panel.canChooseFiles = false
         panel.canCreateDirectories = true
-        panel.prompt = "選択"
-        panel.message = "処理結果を保存するフォルダを選択してください"
+        panel.prompt = L("選択")
+        panel.message = L("処理結果を保存するフォルダを選択してください")
         if panel.runModal() == .OK, let url = panel.url { outputDirectory = url.path }
     }
 
@@ -574,22 +574,22 @@ final class StudioModel: ObservableObject, @unchecked Sendable {
 
     @MainActor
     func savePipeline() {
-        OpLog.write("処理", "処理フローを保存…")
+        OpLog.write(L("処理"), L("処理フローを保存…"))
         let panel = NSSavePanel()
         panel.allowedContentTypes = [.json]
-        panel.nameFieldStringValue = "処理フロー.astroflow.json"
+        panel.nameFieldStringValue = L("処理フロー.astroflow.json")
         guard panel.runModal() == .OK, let url = panel.url else { return }
         do {
             try core.toJSON().write(to: url, atomically: true, encoding: .utf8)
-            statusText = "保存しました: \(url.lastPathComponent)"
+            statusText = L("保存しました: %@", url.lastPathComponent)
         } catch {
-            statusText = "保存できません: \(error.localizedDescription)"
+            statusText = L("保存できません: %@", error.localizedDescription)
         }
     }
 
     @MainActor
     func openPipeline() {
-        OpLog.write("処理", "処理フローを開く…")
+        OpLog.write(L("処理"), L("処理フローを開く…"))
         let panel = NSOpenPanel()
         panel.allowedContentTypes = [.json]
         guard panel.runModal() == .OK, let url = panel.url else { return }
@@ -600,9 +600,9 @@ final class StudioModel: ObservableObject, @unchecked Sendable {
             selection = steps.first?.id
             hasRunResults = false
             changed()
-            statusText = "読み込みました: \(url.lastPathComponent)"
+            statusText = L("読み込みました: %@", url.lastPathComponent)
         } catch {
-            statusText = "読み込めません: \(error.localizedDescription)"
+            statusText = L("読み込めません: %@", error.localizedDescription)
         }
     }
 
@@ -645,19 +645,19 @@ final class StudioModel: ObservableObject, @unchecked Sendable {
                 }
                 let h = img.info
                 info = h.summary
-                if let partial { info = "途中までの実行の画像（「\(partial)」の手前）  " + info }
+                if let partial { info = L("途中までの実行の画像（「%@」の手前）  ", partial) + info }
                 stats = img.statistics().text(isCFA: h.cfa != "NONE")
                 hist = img.histogram4(bins: 512)
                 // one display stretch for the overview and every zoomed part
                 display = img.displayStretch(color: color, stretch: stretch)
                 if display.linear == 1 {
-                    note = img.isDisplayReferred ? "表示: 階調処理済みの値のまま（保存されるTIFFと同じ見え方）"
-                                                 : "表示: 値のまま（リニア画像は暗く見えます）"
+                    note = img.isDisplayReferred ? L("表示: 階調処理済みの値のまま（保存されるTIFFと同じ見え方）")
+                                                 : L("表示: 値のまま（リニア画像は暗く見えます）")
                 } else {
                     note = img.isDisplayReferred
-                        ? "表示: 階調処理済みの画像をさらに表示用に引き伸ばしています（保存される画像より明るく見えます）"
-                        : "表示: リニア画像のため表示用に引き伸ばしています（値は変えていません）"
-                    if stretch == .auto { note += "・色ごと" }
+                        ? L("表示: 階調処理済みの画像をさらに表示用に引き伸ばしています（保存される画像より明るく見えます）")
+                        : L("表示: リニア画像のため表示用に引き伸ばしています（値は変えていません）")
+                    if stretch == .auto { note += L("・色ごと") }
                 }
                 overview = img.renderOverview(maxDimension: 2400, color: color, stretch: display)
                 loaded = img

@@ -20,9 +20,9 @@ enum CompareMode: String, CaseIterable, Identifiable {
     var id: String { rawValue }
     var label: String {
         switch self {
-        case .split: return "比較"
-        case .after: return "調整後"
-        case .before: return "調整前"
+        case .split: return L("比較")
+        case .after: return L("調整後")
+        case .before: return L("調整前")
         }
     }
 }
@@ -116,27 +116,27 @@ struct ViewerZoomBar: View {
             Button { controller.zoomToFit() } label: {
                 Image(systemName: "arrow.up.left.and.down.right.magnifyingglass")
             }
-            .help("全体を表示（ダブルクリックでも切り替え）")
+            .help(L("全体を表示（ダブルクリックでも切り替え）"))
             Button("100%") { controller.zoomActual() }
-                .help("等倍表示（画像の1画素＝画面の1画素）")
+                .help(L("等倍表示（画像の1画素＝画面の1画素）"))
             Button { controller.zoomOut() } label: { Image(systemName: "minus.magnifyingglass") }
-                .help("縮小（⌘＋スクロールでも拡大縮小できます）")
+                .help(L("縮小（⌘＋スクロールでも拡大縮小できます）"))
             if !compact {
                 Slider(value: Binding(get: { log2(max(controller.minPercent, controller.zoomPercent)) },
                                       set: { controller.setZoom(percent: pow(2, $0)) }),
                        in: log2(controller.minPercent)...log2(ViewerController.maxPercent))
                     .frame(width: 120)
-                    .help("表示倍率")
+                    .help(L("表示倍率"))
             }
             Button { controller.zoomIn() } label: { Image(systemName: "plus.magnifyingglass") }
-                .help("拡大")
+                .help(L("拡大"))
             Text(controller.zoomText)
                 .font(.caption.monospacedDigit())
                 .frame(width: 50, alignment: .trailing)
             ProgressView()
                 .controlSize(.small)
                 .opacity(controller.detailBusy ? 1 : 0)
-                .help("拡大部分をフル解像度で描画しています")
+                .help(L("拡大部分をフル解像度で描画しています"))
         }
         .buttonStyle(.borderless)
     }

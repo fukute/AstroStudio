@@ -34,6 +34,18 @@ Windows・Linux・Android・iPhone へは同じコアを使って移植する予
 
 詳しくは [機能と使い方](docs/MANUAL.md) を見てください。
 
+### 言語 / Language
+
+画面は日本語と英語です。macOS の言語が日本語なら日本語、それ以外は英語で表示します。
+メニューの **Language / 言語** で切り替えられます（再起動すると切り替わります）。
+
+*The app is in Japanese and English: Japanese when macOS's first language is Japanese, English otherwise.
+Change it with **Language / 言語** in the app menu (takes effect after a restart).*
+
+翻訳を直す・増やすときは `tools/i18n/core_en.tsv`（コア）と `tools/i18n/app_en.tsv`（アプリ）を編集し、
+`python3 tools/i18n_core.py table` と `python3 tools/i18n_app.py table` で表を作り直します
+（新しい文字列は `wrap` で翻訳の対象にし、`check` で漏れを確認します）。
+
 ## 動作環境
 
 * macOS 13 以降、Apple silicon と Intel の Mac

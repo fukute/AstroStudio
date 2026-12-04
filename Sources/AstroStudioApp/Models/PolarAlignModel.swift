@@ -84,7 +84,7 @@ final class CameraLink: ObservableObject, @unchecked Sendable {
         guard let item = selected, !connecting else { return }
         disconnect()
         connecting = true
-        status = "\(item.name) につないでいます…"
+        status = L("%@ につないでいます…", item.name)
         Self.configureDrivers()
         queue.async {
             do {
@@ -95,16 +95,16 @@ final class CameraLink: ObservableObject, @unchecked Sendable {
                     self.camera = d
                     self.controls = c
                     if let e = c.first(where: { $0.id == "exposure" }), self.exposure < e.min { self.exposure = e.min }
-                    self.status = "\(d.item.name) につなぎました"
+                    self.status = L("%@ につなぎました", d.item.name)
                     self.timer?.invalidate()
                     self.timer = Timer.scheduledTimer(withTimeInterval: 5, repeats: true) { [weak self] _ in self?.refreshControls() }
-                    OpLog.write("カメラ", "接続: \(d.item.name)")
+                    OpLog.write(L("カメラ"), L("接続: %@", d.item.name))
                     then?()
                 }
             } catch {
                 DispatchQueue.main.async {
                     self.connecting = false
-                    self.status = "つなげません: \(error.localizedDescription)"
+                    self.status = L("つなげません: %@", error.localizedDescription)
                 }
             }
         }
@@ -118,7 +118,7 @@ final class CameraLink: ObservableObject, @unchecked Sendable {
         camera = nil
         controls = []
         queue.async { withExtendedLifetime(c) {} }
-        status = "\(c.item.name) を切り離しました"
+        status = L("%@ を切り離しました", c.item.name)
     }
 
     func refreshControls() {
@@ -132,10 +132,10 @@ final class CameraLink: ObservableObject, @unchecked Sendable {
     func set(_ id: String, _ value: Double) {
         guard let c = camera else { return }
         if let i = controls.firstIndex(where: { $0.id == id }) { controls[i].value = value }
-        OpLog.change("カメラ", key: key + "." + id, "カメラ: \(id) = \(value)")
+        OpLog.change(L("カメラ"), key: key + "." + id, L("カメラ: %@ = %@", id, value))
         DispatchQueue.global(qos: .userInitiated).async {
             var message: String?
-            do { try c.set(id, value) } catch { message = "設定できません: \(error.localizedDescription)" }
+            do { try c.set(id, value) } catch { message = L("設定できません: %@", error.localizedDescription) }
             let v = c.controls()
             DispatchQueue.main.async {
                 if let message { self.status = message }
@@ -150,7 +150,7 @@ final class CameraLink: ObservableObject, @unchecked Sendable {
         flags.setCancelled(false)
         flags.setExposure(exposure)
         looping = true
-        status = "撮影中"
+        status = L("撮影中")
         let flags = self.flags
         queue.async {
             var message: String?
@@ -166,14 +166,14 @@ final class CameraLink: ObservableObject, @unchecked Sendable {
                 } catch is CancellationError {
                     break
                 } catch {
-                    message = "撮影できません: " + error.localizedDescription
+                    message = L("撮影できません: ") + error.localizedDescription
                     break
                 }
             }
             DispatchQueue.main.async {
                 self.looping = false
                 self.progress = 0
-                self.status = message ?? "止めました"
+                self.status = message ?? L("止めました")
             }
         }
     }
@@ -190,16 +190,16 @@ final class PolarAlignModel: ObservableObject, @unchecked Sendable {
         var id: String { rawValue }
         var label: String {
             switch self {
-            case .rotate: return "回転法"
-            case .reticle: return "極軸望遠鏡"
-            case .drift: return "ドリフト法"
+            case .rotate: return L("回転法")
+            case .reticle: return L("極軸望遠鏡")
+            case .drift: return L("ドリフト法")
             }
         }
         var title: String {
             switch self {
-            case .rotate: return "回転法（極軸カメラ・星の位置の解析）"
-            case .reticle: return "北極星の時角（極軸望遠鏡のスケール）"
-            case .drift: return "ドリフト法（主鏡筒のカメラ）"
+            case .rotate: return L("回転法（極軸カメラ・星の位置の解析）")
+            case .reticle: return L("北極星の時角（極軸望遠鏡のスケール）")
+            case .drift: return L("ドリフト法（主鏡筒のカメラ）")
             }
         }
     }
@@ -236,7 +236,7 @@ final class PolarAlignModel: ObservableObject, @unchecked Sendable {
     @Published var method: Method = Method(rawValue: UserDefaults.standard.string(forKey: "AstroStudio.polar.method") ?? "") ?? .rotate {
         didSet {
             UserDefaults.standard.set(method.rawValue, forKey: "AstroStudio.polar.method")
-            OpLog.write("極軸合わせ", "方法: " + method.title)
+            OpLog.write(L("極軸合わせ"), L("方法: ") + method.title)
         }
     }
 
@@ -396,15 +396,15 @@ final class PolarAlignModel: ObservableObject, @unchecked Sendable {
             return
         }
         if failedInARow > 0 || solvedCount == 0 {
-            OpLog.write("極軸合わせ", String(format: "解析: 星 %d 個、画角 %.2f°、%.2f″/px", r.matched ?? 0, r.fov ?? 0, r.scale ?? 0))
+            OpLog.write(L("極軸合わせ"), String(format: L("解析: 星 %d 個、画角 %.2f°、%.2f″/px"), r.matched ?? 0, r.fov ?? 0, r.scale ?? 0))
         }
         failedInARow = 0
         solvedCount += 1
         if fov == 0 { learnedFov = r.fov }
         solution = r
         solutionTime = time
-        status = String(format: "星 %d 個で位置がわかりました（画角 %.2f°・%.1f″/px%@）", r.matched ?? 0, r.fov ?? 0, r.scale ?? 0,
-                        (r.mirrored ?? 0) != 0 ? "・裏返し" : "")
+        status = String(format: L("星 %d 個で位置がわかりました（画角 %.2f°・%.1f″/px%@）"), r.matched ?? 0, r.fov ?? 0, r.scale ?? 0,
+                        (r.mirrored ?? 0) != 0 ? L("・裏返し") : "")
         switch step {
         case .first:
             break
@@ -437,8 +437,8 @@ final class PolarAlignModel: ObservableObject, @unchecked Sendable {
         first = s
         step = .second
         turned = nil
-        OpLog.write("極軸合わせ", "回転法: 1 枚目を記録")
-        status = "赤経軸を 60〜90° ほど回してください（どちら向きでも）"
+        OpLog.write(L("極軸合わせ"), L("回転法: 1 枚目を記録"))
+        status = L("赤経軸を 60〜90° ほど回してください（どちら向きでも）")
     }
 
     /// enough of a turn to find the axis well
@@ -446,7 +446,7 @@ final class PolarAlignModel: ObservableObject, @unchecked Sendable {
 
     func computeAxis() {
         guard let f = first?.wcs, let s = solution?.wcs, let a = PolarAlign.axis(f, s) else {
-            status = "軸を求められません。もう少し回してください"
+            status = L("軸を求められません。もう少し回してください")
             return
         }
         axis = a.point
@@ -455,9 +455,9 @@ final class PolarAlignModel: ObservableObject, @unchecked Sendable {
         history = []
         error = nil
         saveAxis(a.point)
-        OpLog.write("極軸合わせ", String(format: "回転法: 赤経軸 %.1f, %.1f px（%.0f° 回転）", a.point.x, a.point.y, a.angle))
+        OpLog.write(L("極軸合わせ"), String(format: L("回転法: 赤経軸 %.1f, %.1f px（%.0f° 回転）"), a.point.x, a.point.y, a.angle))
         recomputeError()
-        status = "高度・方位のねじを回して、目標（◎）を軸（＋）に重ねてください"
+        status = L("高度・方位のねじを回して、目標（◎）を軸（＋）に重ねてください")
     }
 
     func restart() {
@@ -468,7 +468,7 @@ final class PolarAlignModel: ObservableObject, @unchecked Sendable {
         axis = nil
         error = nil
         history = []
-        status = "1 枚目：星が写ったら「この向きを記録」"
+        status = L("1 枚目：星が写ったら「この向きを記録」")
     }
 
     // the axis kept for each camera and size (a polar camera fixed on the mount: no turning next time)
@@ -494,9 +494,9 @@ final class PolarAlignModel: ObservableObject, @unchecked Sendable {
         step = .adjust
         history = []
         error = nil
-        OpLog.write("極軸合わせ", "保存した赤経軸を使う")
+        OpLog.write(L("極軸合わせ"), L("保存した赤経軸を使う"))
         recomputeError()
-        status = "保存した軸の位置を使います。カメラを付け直したときは回転法でやり直してください"
+        status = L("保存した軸の位置を使います。カメラを付け直したときは回転法でやり直してください")
     }
 
     /// the simulator's RA axis turned (practice)
@@ -508,10 +508,10 @@ final class PolarAlignModel: ObservableObject, @unchecked Sendable {
     var errorQuality: (text: String, color: Color) {
         guard let e = error else { return ("", .secondary) }
         switch e.total {
-        case ..<1: return ("とても良い（1′ 未満）", .green)
-        case ..<3: return ("良い（3′ 未満）", .green)
-        case ..<10: return ("まずまず（眼視・広角なら十分）", .yellow)
-        default: return ("もっと合わせましょう", .orange)
+        case ..<1: return (L("とても良い（1′ 未満）"), .green)
+        case ..<3: return (L("良い（3′ 未満）"), .green)
+        case ..<10: return (L("まずまず（眼視・広角なら十分）"), .yellow)
+        default: return (L("もっと合わせましょう"), .orange)
         }
     }
 
@@ -606,8 +606,8 @@ final class PolarAlignModel: ObservableObject, @unchecked Sendable {
         calStart = (p, Date().timeIntervalSince1970)
         driftStep = .calibrate
         if link.isSimulator { link.set("sim_track", 0) }
-        status = "追尾を止めてください。星が西へ流れる向きと速さを測ります（自動で終わります）"
-        OpLog.write("極軸合わせ", "ドリフト法: 向きを測る")
+        status = L("追尾を止めてください。星が西へ流れる向きと速さを測ります（自動で終わります）")
+        OpLog.write(L("極軸合わせ"), L("ドリフト法: 向きを測る"))
     }
 
     func finishCalibration() {
@@ -618,15 +618,15 @@ final class PolarAlignModel: ObservableObject, @unchecked Sendable {
         let d = hypot(dx, dy)
         let dt = Date().timeIntervalSince1970 - c.t
         guard d >= 5, dt > 1 else {
-            status = "星があまり動きませんでした。追尾を止めて、もう一度測ってください"
+            status = L("星があまり動きませんでした。追尾を止めて、もう一度測ってください")
             driftStep = .star
             return
         }
         west = CGVector(dx: dx / d, dy: dy / d)
         // sidereal: 15.04″ per second at the equator
         measuredScale = 15.041 * cos(driftDec * .pi / 180) * dt / Double(d)
-        status = String(format: "向きがわかりました（%.2f″/px）。追尾をして、星を真ん中に戻してから「測り始める」", measuredScale ?? 0)
-        OpLog.write("極軸合わせ", String(format: "ドリフト法: 西 %.3f, %.3f  %.2f″/px", Double(dx / d), Double(dy / d), measuredScale ?? 0))
+        status = String(format: L("向きがわかりました（%.2f″/px）。追尾をして、星を真ん中に戻してから「測り始める」"), measuredScale ?? 0)
+        OpLog.write(L("極軸合わせ"), String(format: L("ドリフト法: 西 %.3f, %.3f  %.2f″/px"), Double(dx / d), Double(dy / d), measuredScale ?? 0))
         driftStep = .measure
         track = []
         rate = nil
@@ -638,7 +638,7 @@ final class PolarAlignModel: ObservableObject, @unchecked Sendable {
         trackStart = (p, Date().timeIntervalSince1970)
         track = []
         rate = nil
-        status = "赤緯方向のずれを測っています。2〜5 分ほど待ってください"
+        status = L("赤緯方向のずれを測っています。2〜5 分ほど待ってください")
     }
 
     var measuring: Bool { trackStart != nil && driftStep == .measure }
@@ -653,7 +653,7 @@ final class PolarAlignModel: ObservableObject, @unchecked Sendable {
     func recordMeasurement() {
         guard let r = rate else { return }
         measurements.insert(DriftMeasurement(hourAngle: driftHA, dec: driftDec, rate: r, minutes: track.last?.minutes ?? 0), at: 0)
-        OpLog.write("極軸合わせ", String(format: "ドリフト法: 時角 %.0f° 赤緯 %.0f° で %.2f″/分", driftHA, driftDec, r))
+        OpLog.write(L("極軸合わせ"), String(format: L("ドリフト法: 時角 %.0f° 赤緯 %.0f° で %.2f″/分"), driftHA, driftDec, r))
         startMeasuring()
     }
 
@@ -693,7 +693,7 @@ final class PolarAlignModel: ObservableObject, @unchecked Sendable {
         west = nil
         measuredScale = nil
         if link.isSimulator { link.set("sim_track", 1) }
-        status = "星を選んでください（クリック）"
+        status = L("星を選んでください（クリック）")
     }
 
     /// the simulator turned to a star field (practice of the drift method)

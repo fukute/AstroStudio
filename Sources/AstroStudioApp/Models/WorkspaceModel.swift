@@ -18,9 +18,9 @@ enum MaskOperation: String, CaseIterable, Identifiable {
     var id: String { rawValue }
     var label: String {
         switch self {
-        case .shape: return "形を編集"
-        case .paint: return "ブラシで塗る"
-        case .erase: return "ブラシで消す"
+        case .shape: return L("形を編集")
+        case .paint: return L("ブラシで塗る")
+        case .erase: return L("ブラシで消す")
         }
     }
 }
@@ -92,7 +92,7 @@ final class WorkspaceModel: ObservableObject {
     @Published var previewBusy = false    // the preview of the active process is being computed
     @Published var status = ""
     @Published var message = "" {
-        didSet { if !message.isEmpty && message != oldValue { OpLog.write("画像の調整", "メッセージ: " + message) } }
+        didSet { if !message.isEmpty && message != oldValue { OpLog.write(L("画像の調整"), L("メッセージ: ") + message) } }
     }
     @Published var displayNote = ""
     @Published var showComposite = false
@@ -179,15 +179,15 @@ final class WorkspaceModel: ObservableObject {
         let panel = NSOpenPanel()
         panel.allowsMultipleSelection = false
         panel.canChooseDirectories = false
-        panel.message = "調整する画像（FITS・TIFF・カメラRAW・DNG）または AstroStudio ファイルを選んでください"
+        panel.message = L("調整する画像（FITS・TIFF・カメラRAW・DNG）または AstroStudio ファイルを選んでください")
         guard panel.runModal() == .OK, let url = panel.url else { return }
         if url.pathExtension.lowercased() == "astrostudio" { openDocument(path: url.path) } else { open(path: url.path) }
     }
 
     func open(path: String) {
-        OpLog.write("画像の調整", "画像を開く: \(path)")
+        OpLog.write(L("画像の調整"), L("画像を開く: %@", path))
         busy = true
-        status = "読み込み中…"
+        status = L("読み込み中…")
         queue.async {
             do {
                 let img = try AstroImage.load(path: path)
@@ -206,7 +206,7 @@ final class WorkspaceModel: ObservableObject {
 
     /// Opens an image (e.g. the result of the sequence)
     func open(image: AstroImage, title: String) {
-        OpLog.write("画像の調整", "画像を開く: \(title)")
+        OpLog.write(L("画像の調整"), L("画像を開く: %@", title))
         start(image, title: title, source: "")
     }
 
@@ -321,7 +321,7 @@ final class WorkspaceModel: ObservableObject {
         }
         selection.subtract(ids)
         endEditing()
-        replay(from: first, done: removed.count == 1 ? "「\(removed[0].title)」を削除しました" : "\(removed.count) 件を削除しました")
+        replay(from: first, done: removed.count == 1 ? L("「%@」を削除しました", removed[0].title) : L("%@ 件を削除しました", removed.count))
     }
 
     func deleteAll() {
@@ -334,7 +334,7 @@ final class WorkspaceModel: ObservableObject {
         AstroImage.clearSnapshots()  // the snapshots of the deleted entries are gone too
         endEditing()
         current = original
-        status = "履歴をすべて削除しました"
+        status = L("履歴をすべて削除しました")
         setBase(current)
     }
 
@@ -441,7 +441,7 @@ final class WorkspaceModel: ObservableObject {
     }
 
     private func title(for d: ComponentDescriptor, _ p: [String: String]) -> String {
-        if d.id == "snapshot.take" { return "スナップショット「\(p["name"] ?? "")」" }
+        if d.id == "snapshot.take" { return L("スナップショット「%@」", p["name"] ?? "") }
         return d.name
     }
 
@@ -544,7 +544,7 @@ final class WorkspaceModel: ObservableObject {
             }
             if skipped { if op.active { k += 1 }; continue }
             k += 1
-            progress(k, count, op.end ? "「\(op.item.title)」を重ねる" : op.item.title)
+            progress(k, count, op.end ? L("「%@」を重ねる", op.item.title) : op.item.title)
             do {
                 st = try run(op, on: st, ctx)
                 if isSnapshot { AstroImage.setSnapshot(name: op.item.params["name"] ?? "", image: st.image) }
@@ -575,11 +575,11 @@ final class WorkspaceModel: ObservableObject {
         let todo = Array(c[from..<max(from, min(index, c.count))])
         if todo.allSatisfy({ !$0.active }) { completion(start); return }
         busy = true
-        status = "直前の画像を計算中…"
+        status = L("直前の画像を計算中…")
         let ctx = runContext
         queue.async {
             let r = WorkspaceModel.runAll(todo, from: start, keep: 2, ctx) { k, n, title in
-                let text = "直前の画像を計算中 (\(k)/\(n)) \(title)"
+                let text = L("直前の画像を計算中 (%@/%@) %@", k, n, title)
                 DispatchQueue.main.async { self.status = text }
             }
             DispatchQueue.main.async {
@@ -612,7 +612,7 @@ final class WorkspaceModel: ObservableObject {
         let ctx = runContext
         queue.async {
             let r = WorkspaceModel.runAll(todo, from: start, keep: keep, ctx) { k, n, title in
-                let text = "再計算中 (\(k)/\(n)) \(title)"
+                let text = L("再計算中 (%@/%@) %@", k, n, title)
                 DispatchQueue.main.async { self.status = text }
             }
             DispatchQueue.main.async {
@@ -624,7 +624,7 @@ final class WorkspaceModel: ObservableObject {
                 for (key, s) in r.made where live.contains(key) { self.remember(key, s) }
                 self.current = r.state
                 self.status = done
-                self.message = r.errors.isEmpty ? "" : "適用できなかった処理を無効にしました — " + r.errors.joined(separator: " / ")
+                self.message = r.errors.isEmpty ? "" : L("適用できなかった処理を無効にしました — ") + r.errors.joined(separator: " / ")
                 self.afterReplay()
                 self.runIdleActions()
             }
@@ -702,7 +702,7 @@ final class WorkspaceModel: ObservableObject {
     }
 
     private func begin(_ d: ComponentDescriptor, params extra: [String: String]) {
-        OpLog.write("画像の調整", "調整を始める: \(d.name)")
+        OpLog.write(L("画像の調整"), L("調整を始める: %@", d.name))
         if developFirst(for: [d.id], at: insertionPoint(for: d.id), then: { [weak self] in self?.begin(d, params: extra) }) {
             return
         }
@@ -752,7 +752,7 @@ final class WorkspaceModel: ObservableObject {
             items.append(item)
         }
         replay(from: chainIndex(of: item.id) ?? 0,
-               done: "RAW（ベイヤー配列）のままでは色が混ざるため、先に「カラー現像」を入れました（履歴から方式を変えられます）")
+               done: L("RAW（ベイヤー配列）のままでは色が混ざるため、先に「カラー現像」を入れました（履歴から方式を変えられます）"))
         whenIdle(then)
         return true
     }
@@ -783,7 +783,7 @@ final class WorkspaceModel: ObservableObject {
     }
 
     func cancel() {
-        OpLog.write("画像の調整", "キャンセル" + (active.map { ": \($0.name)" } ?? ""))
+        OpLog.write(L("画像の調整"), L("キャンセル") + (active.map { ": \($0.name)" } ?? ""))
         endEditing()
         afterReplay()
     }
@@ -828,7 +828,7 @@ final class WorkspaceModel: ObservableObject {
 
     /// Applies the active process: a new entry, or the new settings of the entry being re-adjusted
     func apply() {
-        OpLog.write("画像の調整", "適用" + (active.map { ": \($0.name)" } ?? ""))
+        OpLog.write(L("画像の調整"), L("適用") + (active.map { ": \($0.name)" } ?? ""))
         guard let d = active, !busy, hasImage else { return }
         let p = params
         if let lid = editingLayerMaskID {
@@ -845,10 +845,10 @@ final class WorkspaceModel: ObservableObject {
                 item.enabled = true
                 item.failed = false
                 if item.isMask { item.title = WorkspaceModel.maskTitle(d.id, p, existing: item.title) }
-                if d.id == "snapshot.take" { item.title = "スナップショット「\(p["name"] ?? "")」" }
+                if d.id == "snapshot.take" { item.title = L("スナップショット「%@」", p["name"] ?? "") }
             }
             endEditing()
-            replay(from: i, done: d.name + " の設定を変更しました")
+            replay(from: i, done: d.name + L(" の設定を変更しました"))
             return
         }
         if ComponentCatalog.isMaskOperation(d.id) {
@@ -859,7 +859,7 @@ final class WorkspaceModel: ObservableObject {
             selection = [item.id]
             endEditing()
             replay(from: chainIndex(of: item.id) ?? 0,
-                   done: "マスク「\(item.title)」を追加しました。左の処理を選ぶと、このマスクの中に適用されます")
+                   done: L("マスク「%@」を追加しました。左の処理を選ぶと、このマスクの中に適用されます", item.title))
             return
         }
         let item = HistoryItem(componentId: d.id, title: title(for: d, p), params: p)
@@ -871,7 +871,7 @@ final class WorkspaceModel: ObservableObject {
         }
         selection = [item.id]
         endEditing()
-        replay(from: chainIndex(of: item.id) ?? ins.index, done: d.name + " を適用しました")
+        replay(from: chainIndex(of: item.id) ?? ins.index, done: d.name + L(" を適用しました"))
     }
 
     // MARK: layers
@@ -880,7 +880,7 @@ final class WorkspaceModel: ObservableObject {
     /// (blend mode, opacity — the preview shows the result); "レイヤーを追加" adds it.
     func newLayer(path: String?) {
         guard hasImage, !busy else { return }
-        var p: [String: String] = ["name": "レイヤー \(items.filter(\.isLayer).count + 1)"]
+        var p: [String: String] = ["name": L("レイヤー %@", items.filter(\.isLayer).count + 1)]
         if let path {
             p["source"] = "file"
             p["path"] = path
@@ -893,7 +893,7 @@ final class WorkspaceModel: ObservableObject {
         let panel = NSOpenPanel()
         panel.allowsMultipleSelection = false
         panel.canChooseDirectories = false
-        panel.message = "レイヤーとして重ねる画像（FITS・TIFF・カメラRAW・DNG）を選んでください"
+        panel.message = L("レイヤーとして重ねる画像（FITS・TIFF・カメラRAW・DNG）を選んでください")
         guard panel.runModal() == .OK, let url = panel.url else { return }
         if active != nil { leaveActive() }
         whenIdle { [weak self] in self?.newLayer(path: url.path) }
@@ -904,7 +904,7 @@ final class WorkspaceModel: ObservableObject {
     private func readLayerFile(_ id: UUID, _ p: [String: String], _ then: @escaping (Bool) -> Void) {
         guard p["source"] == "file" else { then(false); return }
         busy = true
-        status = "レイヤーの画像を読み込み中…"
+        status = L("レイヤーの画像を読み込み中…")
         let store = layerImages, path = p["path"] ?? ""
         queue.async {
             var bayer = false
@@ -916,7 +916,7 @@ final class WorkspaceModel: ObservableObject {
                 if failure.isEmpty {
                     then(bayer)
                 } else {
-                    self.message = "レイヤーの画像を読み込めません: " + failure
+                    self.message = L("レイヤーの画像を読み込めません: ") + failure
                 }
                 self.runIdleActions()
             }
@@ -929,16 +929,16 @@ final class WorkspaceModel: ObservableObject {
             guard let self else { return }
             var q = p
             let name = (q["name"] ?? "").trimmingCharacters(in: .whitespaces)
-            if name.isEmpty { q["name"] = "レイヤー \(self.items.filter(\.isLayer).count + 1)" }
-            var item = HistoryItem(id: id, componentId: HistoryItem.layerID, title: q["name"] ?? "レイヤー", params: q)
+            if name.isEmpty { q["name"] = L("レイヤー %@", self.items.filter(\.isLayer).count + 1) }
+            var item = HistoryItem(id: id, componentId: HistoryItem.layerID, title: q["name"] ?? L("レイヤー"), params: q)
             if bayer { item.children = [.process("color.debayer")] }
             self.items.append(item)
             self.targetMaskID = id
             self.selection = [id]
             self.endEditing()
             self.replay(from: self.chainIndex(of: id) ?? 0,
-                        done: "レイヤー「\(item.title)」を追加しました。左の処理を選ぶと、このレイヤーの画像に適用されます"
-                            + (bayer ? "（RAW のため、先にカラー現像を入れました）" : ""))
+                        done: L("レイヤー「%@」を追加しました。左の処理を選ぶと、このレイヤーの画像に適用されます", item.title)
+                            + (bayer ? L("（RAW のため、先にカラー現像を入れました）") : ""))
         }
     }
 
@@ -965,7 +965,7 @@ final class WorkspaceModel: ObservableObject {
             self.endEditing()
             let start = self.chainIndex(of: id) ?? 0
             self.replay(from: sourceChanged ? start : (self.endIndex(of: id) ?? start),
-                        done: "レイヤー「\(title)」の設定を変更しました")
+                        done: L("レイヤー「%@」の設定を変更しました", title))
         }
         if sourceChanged { readLayerFile(id, p, commit) } else { commit(false) }
     }
@@ -975,7 +975,7 @@ final class WorkspaceModel: ObservableObject {
     /// Draws the mask of a layer (kind: a new mask of this kind, nil: the layer's mask as it is). The
     /// preview shows the layer blended inside the mask; "レイヤーマスクを設定" keeps it.
     func editLayerMask(_ layerID: UUID, kind: MaskKind? = nil) {
-        OpLog.write("画像の調整", "レイヤーマスクを編集" + (kind.map { ": \($0.name)" } ?? ""))
+        OpLog.write(L("画像の調整"), L("レイヤーマスクを編集") + (kind.map { ": \($0.name)" } ?? ""))
         guard hasImage, !busy, let layer = items.find(layerID), layer.isLayer else { return }
         if active != nil {  // other settings open: kept first
             leaveActive()
@@ -1016,7 +1016,7 @@ final class WorkspaceModel: ObservableObject {
             title = item.title
         }
         endEditing()
-        replay(from: endIndex(of: layerID) ?? 0, done: "レイヤー「\(title)」のマスクを設定しました")
+        replay(from: endIndex(of: layerID) ?? 0, done: L("レイヤー「%@」のマスクを設定しました", title))
     }
 
     /// removes (nil) or switches the mask of a layer on / off
@@ -1032,8 +1032,8 @@ final class WorkspaceModel: ObservableObject {
             }
         }
         endEditing()
-        let what = on == nil ? "削除しました" : (on! ? "オンにしました" : "オフにしました")
-        replay(from: endIndex(of: layerID) ?? 0, done: "レイヤー「\(layer.title)」のマスクを" + what)
+        let what = on == nil ? L("削除しました") : (on! ? L("オンにしました") : L("オフにしました"))
+        replay(from: endIndex(of: layerID) ?? 0, done: L("レイヤー「%@」のマスクを", layer.title) + what)
     }
 
     private static func maskTitle(_ id: String, _ p: [String: String], existing: String) -> String {
@@ -1047,7 +1047,7 @@ final class WorkspaceModel: ObservableObject {
 
     /// Applies a set of processes (effect or library entry): into the target mask, or at the end
     func applySet(_ set: ProcessSet) {
-        OpLog.write("画像の調整", "処理のセットを適用: \(set.name)")
+        OpLog.write(L("画像の調整"), L("処理のセットを適用: %@", set.name))
         guard hasImage else { return }
         if active != nil { leaveActive() }
         guard !busy else { whenIdle { [weak self] in self?.applySet(set) }; return }
@@ -1068,7 +1068,7 @@ final class WorkspaceModel: ObservableObject {
         let indices = fresh.compactMap { chainIndex(of: $0.id) }
         selection = Set(fresh.map(\.id))
         replay(from: indices.min() ?? chainIndex(of: firstID) ?? 0,
-               done: "「\(set.name)」を適用しました（\(fresh.count) 件。履歴から個別に再調整できます）")
+               done: L("「%@」を適用しました（%@ 件。履歴から個別に再調整できます）", set.name, fresh.count))
     }
 
     /// Saves entries as a named set in the library (selected entries, or all enabled entries)
@@ -1092,12 +1092,12 @@ final class WorkspaceModel: ObservableObject {
             c.children = c.children.filter(\.enabled)
             return c
         }
-        guard !list.isEmpty else { message = "保存する処理がありません"; return }
+        guard !list.isEmpty else { message = L("保存する処理がありません"); return }
         do {
             try library.add(ProcessSet(name: name, note: note, items: list, icon: "books.vertical"))
-            status = "ライブラリに「\(name)」を保存しました"
+            status = L("ライブラリに「%@」を保存しました", name)
         } catch {
-            message = "ライブラリに保存できません: " + error.localizedDescription
+            message = L("ライブラリに保存できません: ") + error.localizedDescription
         }
     }
 
@@ -1215,7 +1215,7 @@ final class WorkspaceModel: ObservableObject {
         let layerMask = baseMaskPreview
         // red overlay: the mask, inside a layer its layer mask (while it is drawn the new one is shown)
         let overlayMask = mask ?? (isLayerMaskEditing ? nil : layerMask)
-        let insideTitle = mask != nil ? "マスクの中" : "レイヤーマスクの中"
+        let insideTitle = mask != nil ? L("マスクの中") : L("レイヤーマスクの中")
         queue.async {
             var shown: AstroImage?
             if let below {
@@ -1242,8 +1242,8 @@ final class WorkspaceModel: ObservableObject {
                 self.beforeOverview = cg
                 self.overlayOverview = ov
                 self.histogram = hist
-                self.displayNote = (st.linear == 1 ? "値のまま表示" : "リニア画像のため表示用に引き伸ばし")
-                    + (view.displaysCameraWhiteBalance ? "・カメラの色で表示（データは未補正）" : "")
+                self.displayNote = (st.linear == 1 ? L("値のまま表示") : L("リニア画像のため表示用に引き伸ばし"))
+                    + (view.displaysCameraWhiteBalance ? L("・カメラの色で表示（データは未補正）") : "")
                 if self.active == nil {
                     self.histogramData = hist4
                     self.setMaskHistogram(inside, insideTitle)
@@ -1257,7 +1257,7 @@ final class WorkspaceModel: ObservableObject {
 
     private func setMaskHistogram(_ inside: (histogram: HistogramData, coverage: Double)?, _ title: String) {
         maskHistogram = inside?.histogram
-        maskHistogramTitle = inside.map { title + String(format: "（画像の %.0f%%）", $0.coverage * 100) } ?? ""
+        maskHistogramTitle = inside.map { title + String(format: L("（画像の %.0f%%）"), $0.coverage * 100) } ?? ""
     }
 
     /// no active process: the viewer shows the image only
@@ -1303,7 +1303,7 @@ final class WorkspaceModel: ObservableObject {
             var curves: [Int: [Float]] = [:]
             var hist: HistogramData?
             var inside: (histogram: HistogramData, coverage: Double)?  // the part inside the mask
-            var insideTitle = mask != nil ? "マスクの中" : "レイヤーマスクの中"
+            var insideTitle = mask != nil ? L("マスクの中") : L("レイヤーマスクの中")
             var thumb: CGImage?
             let size = pv.pixelSize
             let whole = CGRect(origin: .zero, size: size)
@@ -1321,11 +1321,11 @@ final class WorkspaceModel: ObservableObject {
                                                  stretch: afterSt)
                         hist = out.histogram4(bins: 256)
                         inside = m.map { out.histogram4(bins: 256, mask: $0) }
-                        insideTitle = "描いているレイヤーマスクの中"
+                        insideTitle = L("描いているレイヤーマスクの中")
                     } else {
                         hist = pv.histogram4(bins: 256)
                         inside = m.map { pv.histogram4(bins: 256, mask: $0) }
-                        insideTitle = "描いているマスクの中"
+                        insideTitle = L("描いているマスクの中")
                     }
                 } else if ComponentCatalog.changesGeometry(d.id) {
                     // crop / rotate: the frame is drawn over the image; the result is shown as a picture
@@ -1347,7 +1347,7 @@ final class WorkspaceModel: ObservableObject {
                             let src = try WorkspaceModel.layerSource(p, layer: nil, geometry: geometry, below: under,
                                                                      originalSize: originalSize, store: store)
                             guard var small = AstroImage.preview(of: src, maxDimension: WorkspaceModel.previewSize) else {
-                                throw CoreError(message: "レイヤーの画像のプレビューを作れません")
+                                throw CoreError(message: L("レイヤーの画像のプレビューを作れません"))
                             }
                             if small.isBayer {
                                 small = try ComponentCatalog.apply("color.debayer", params: HistoryItem.process("color.debayer").params,
@@ -1355,7 +1355,7 @@ final class WorkspaceModel: ObservableObject {
                             }
                             return small
                         }
-                        if hasOwnProcesses { msg = "プレビューは、レイヤーの中の処理をかける前の画像を重ねています" }
+                        if hasOwnProcesses { msg = L("プレビューは、レイヤーの中の処理をかける前の画像を重ねています") }
                     } else {
                         layerImage = under
                     }
@@ -1370,11 +1370,11 @@ final class WorkspaceModel: ObservableObject {
                                              stretch: afterSt)
                     hist = out.histogram4(bins: 256)
                     inside = lm.map { out.histogram4(bins: 256, mask: $0) }
-                    insideTitle = "レイヤーマスクの中"
+                    insideTitle = L("レイヤーマスクの中")
                 } else {
                     var out = try ComponentCatalog.apply(d.id, params: p, to: pv, mask: mask)
                     // what the process says (e.g. why it changed nothing)
-                    msg = ComponentCatalog.lastMessages().replacingOccurrences(of: "\n", with: "　")
+                    msg = ComponentCatalog.lastMessages().replacingOccurrences(of: "\n", with: L("　"))
                     if let below, let blend {
                         out = try AstroImage.blend(below: below, above: out, mode: blend.mode, opacity: blend.opacity,
                                                    mask: layerMask)
@@ -1500,7 +1500,7 @@ final class WorkspaceModel: ObservableObject {
 
     /// Runs a composite of several files and opens the result
     func composite(files: [String], component: ComponentDescriptor, params: [String: String]) {
-        OpLog.write("画像の調整", "複数ファイルの合成: \(component.name)  \(files.count) 枚")
+        OpLog.write(L("画像の調整"), L("複数ファイルの合成: %@  %@ 枚", component.name, files.count))
         guard !files.isEmpty || !component.isTransform, !busy else { return }
         busy = true
         status = component.name + "…"
@@ -1531,15 +1531,15 @@ final class WorkspaceModel: ObservableObject {
             switch outcome {
             case .ok:
                 do { result = try core.image(target: resultTarget, index: 0) } catch { failure = error.localizedDescription }
-            case .cancelled: failure = "中止しました"
+            case .cancelled: failure = L("中止しました")
             case .failed(let m): failure = m
             }
             DispatchQueue.main.async {
                 self.busy = false
                 self.compositeToken = nil
                 if let result {
-                    self.start(result, title: component.name + (files.isEmpty ? "" : "（\(files.count) 枚）"), source: "")
-                    self.status = component.name + " が完了しました"
+                    self.start(result, title: component.name + (files.isEmpty ? "" : L("（%@ 枚）", files.count)), source: "")
+                    self.status = component.name + L(" が完了しました")
                 } else {
                     self.status = ""
                     self.message = failure

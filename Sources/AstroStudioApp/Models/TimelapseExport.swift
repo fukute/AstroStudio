@@ -44,13 +44,13 @@ final class TimelapseRenderJob {
     private(set) var smoothedPhotos = 0
 
     func run(token: CancelToken, progress: @escaping (Double, String) -> Void) -> RunOutcome {
-        guard timing.videoFrames > 0 else { return .failed("書き出すフレームがありません") }
+        guard timing.videoFrames > 0 else { return .failed(L("書き出すフレームがありません")) }
         let photos = plan.neededPhotos(timing)
         // 調整のちらつき防止: the whole-photo measurements of the adjustments, smoothed over the photos
         // (photos without usable ones are measured first, small)
         let m0 = Date()
         let prepared = TLAdaptiveMeasures.prepare(plan, photos: photos, token: token) { d, n in
-            progress(0, "調整のちらつき防止の測定中… \(d) / \(n)（書き出しの前に、小さく現像して測ります）")
+            progress(0, L("調整のちらつき防止の測定中… %@ / %@（書き出しの前に、小さく現像して測ります）", d, n))
         }
         newAdaptive = prepared.fresh
         smoothedPhotos = photos.filter { $0 < prepared.plan.measures.count && prepared.plan.measures[$0] != nil }.count
@@ -110,11 +110,11 @@ final class TimelapseRenderJob {
                     let elapsed = Date().timeIntervalSince(started)
                     let left = done > 0.02 ? elapsed / done * (1 - done) : 0
                     let rate = Double(v) / max(0.001, elapsed)
-                    progress(done, String(format: "書き出し中… %d / %d フレーム（%d 枚同時、%.2f フレーム/秒）", v, total, threads, rate)
-                             + (left > 1 ? String(format: "　残り約 %d 分 %02d 秒", Int(left) / 60, Int(left) % 60) : ""))
+                    progress(done, String(format: L("書き出し中… %d / %d フレーム（%d 枚同時、%.2f フレーム/秒）"), v, total, threads, rate)
+                             + (left > 1 ? String(format: L("　残り約 %d 分 %02d 秒"), Int(left) / 60, Int(left) % 60) : ""))
                 }
             })
-            guard v == total else { throw CoreError(message: "書き出せなかったフレームがあります（\(v) / \(total)）") }
+            guard v == total else { throw CoreError(message: L("書き出せなかったフレームがあります（%@ / %@）", v, total)) }
             try writer.finish()
         } catch is CancellationError {
             writer.cancel()
@@ -174,7 +174,7 @@ final class VideoFrameWriter: FrameWriter {
         switch codec {
         case "h264":
             if w > 4096 || h > 4096 {
-                throw CoreError(message: "H.264 は 4096 ピクセルまでです。8K などは HEVC か ProRes を選んでください")
+                throw CoreError(message: L("H.264 は 4096 ピクセルまでです。8K などは HEVC か ProRes を選んでください"))
             }
             settings[AVVideoCodecKey] = AVVideoCodecType.h264
             settings[AVVideoCompressionPropertiesKey] = [
@@ -221,9 +221,9 @@ final class VideoFrameWriter: FrameWriter {
         ]
         guard writer.canApply(outputSettings: settings, forMediaType: .video) else {
             if pixels == .yuv10 {
-                throw CoreError(message: "この Mac では HEVC 10 bit の動画を作れません（\(w)×\(h)）。ProRes 422 なら 10 bit で書き出せます")
+                throw CoreError(message: L("この Mac では HEVC 10 bit の動画を作れません（%@×%@）。ProRes 422 なら 10 bit で書き出せます", w, h))
             }
-            throw CoreError(message: "この形式・サイズの動画は作れません（\(w)×\(h)）")
+            throw CoreError(message: L("この形式・サイズの動画は作れません（%@×%@）", w, h))
         }
         input = AVAssetWriterInput(mediaType: .video, outputSettings: settings)
         input.expectsMediaDataInRealTime = false
@@ -239,12 +239,12 @@ final class VideoFrameWriter: FrameWriter {
             kCVPixelBufferWidthKey as String: w,
             kCVPixelBufferHeightKey as String: h,
         ])
-        guard writer.canAdd(input) else { throw CoreError(message: "動画を作れません") }
+        guard writer.canAdd(input) else { throw CoreError(message: L("動画を作れません")) }
         writer.add(input)
         writer.movieTimeScale = r.scale
         guard writer.startWriting() else {
-            let why = writer.error?.localizedDescription ?? "動画を書き始められません"
-            throw CoreError(message: pixels == .yuv10 ? why + "（HEVC 10 bit に対応していない Mac かもしれません。ProRes 422 なら 10 bit で書き出せます）" : why)
+            let why = writer.error?.localizedDescription ?? L("動画を書き始められません")
+            throw CoreError(message: pixels == .yuv10 ? why + L("（HEVC 10 bit に対応していない Mac かもしれません。ProRes 422 なら 10 bit で書き出せます）") : why)
         }
         writer.startSession(atSourceTime: .zero)
     }
@@ -261,14 +261,14 @@ final class VideoFrameWriter: FrameWriter {
     func append(_ image: AstroImage, index: Int, timing: TLOutput) throws {
         let z = image.pixelSize
         guard Int(z.width) == Int(size.width), Int(z.height) == Int(size.height) else {
-            throw CoreError(message: "フレームの大きさが動画と違います")
+            throw CoreError(message: L("フレームの大きさが動画と違います"))
         }
         guard let pool = adaptor.pixelBufferPool else {
-            throw CoreError(message: writer.error?.localizedDescription ?? "動画のバッファを作れません")
+            throw CoreError(message: writer.error?.localizedDescription ?? L("動画のバッファを作れません"))
         }
         var pb: CVPixelBuffer?
         guard CVPixelBufferPoolCreatePixelBuffer(nil, pool, &pb) == kCVReturnSuccess, let buffer = pb else {
-            throw CoreError(message: "動画のバッファを作れません")
+            throw CoreError(message: L("動画のバッファを作れません"))
         }
         CVPixelBufferLockBaseAddress(buffer, [])
         let ok: Bool
@@ -295,14 +295,14 @@ final class VideoFrameWriter: FrameWriter {
             }
         }
         CVPixelBufferUnlockBaseAddress(buffer, [])
-        guard ok else { throw CoreError(message: "フレームを書き込めません") }
+        guard ok else { throw CoreError(message: L("フレームを書き込めません")) }
         while !input.isReadyForMoreMediaData {
             if writer.status == .failed { break }
             Thread.sleep(forTimeInterval: 0.003)
         }
         let t = CMTime(value: Int64(index) * duration, timescale: scale)
         guard adaptor.append(buffer, withPresentationTime: t) else {
-            throw CoreError(message: writer.error?.localizedDescription ?? "フレームを書き込めません")
+            throw CoreError(message: writer.error?.localizedDescription ?? L("フレームを書き込めません"))
         }
     }
 
@@ -312,7 +312,7 @@ final class VideoFrameWriter: FrameWriter {
         writer.finishWriting { done.signal() }
         done.wait()
         if writer.status != .completed {
-            throw CoreError(message: writer.error?.localizedDescription ?? "動画を完成できませんでした")
+            throw CoreError(message: writer.error?.localizedDescription ?? L("動画を完成できませんでした"))
         }
     }
 
@@ -342,15 +342,15 @@ final class ImageSequenceWriter: FrameWriter {
             try image.saveTIFF(path: file.path, bits: 16, stretch: 0)
             return
         }
-        guard let cg = image.displayCGImage() else { throw CoreError(message: "画像を作れません") }
+        guard let cg = image.displayCGImage() else { throw CoreError(message: L("画像を作れません")) }
         let type = (format == "png" ? UTType.png : UTType.jpeg).identifier as CFString
         guard let dest = CGImageDestinationCreateWithURL(file as CFURL, type, 1, nil) else {
-            throw CoreError(message: "書き込めません: " + file.path)
+            throw CoreError(message: L("書き込めません: ") + file.path)
         }
         var props: [CFString: Any] = [:]
         if format == "jpeg" { props[kCGImageDestinationLossyCompressionQuality] = quality }
         CGImageDestinationAddImage(dest, cg, props as CFDictionary)
-        guard CGImageDestinationFinalize(dest) else { throw CoreError(message: "書き込めません: " + file.path) }
+        guard CGImageDestinationFinalize(dest) else { throw CoreError(message: L("書き込めません: ") + file.path) }
     }
 
     func finish() throws {}

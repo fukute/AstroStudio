@@ -49,11 +49,11 @@ enum FrameRole: Int32, CaseIterable, Identifiable {
     var id: Int32 { rawValue }
     var label: String {
         switch self {
-        case .light: return "ライト"
-        case .dark: return "ダーク"
-        case .flat: return "フラット"
-        case .bias: return "バイアス"
-        case .darkFlat: return "ダークフラット"
+        case .light: return L("ライト")
+        case .dark: return L("ダーク")
+        case .flat: return L("フラット")
+        case .bias: return L("バイアス")
+        case .darkFlat: return L("ダークフラット")
         }
     }
     /// parameter key of the input.files component
@@ -74,19 +74,19 @@ enum StretchMode: Int32, CaseIterable, Identifiable {
     var id: Int32 { rawValue }
     var label: String {
         switch self {
-        case .automatic: return "自動"
-        case .autoLinked: return "引き伸ばす（色を保つ）"
-        case .auto: return "引き伸ばす（色ごと）"
-        case .linear: return "そのまま（保存される値）"
+        case .automatic: return L("自動")
+        case .autoLinked: return L("引き伸ばす（色を保つ）")
+        case .auto: return L("引き伸ばす（色ごと）")
+        case .linear: return L("そのまま（保存される値）")
         }
     }
     var help: String {
         switch self {
         case .automatic:
-            return "リニア画像は表示用に引き伸ばし、階調処理済みの画像は値のまま表示します（TIFF保存の「自動」と同じ見え方）"
-        case .autoLinked: return "常に表示用に引き伸ばします（R・G・Bを同じ量だけ。色のバランスは保存される画像と同じ）"
-        case .auto: return "常に色ごとに引き伸ばします（色かぶりを除いた見え方。保存される画像とは色が異なります）"
-        case .linear: return "値をそのまま表示します（保存されるTIFF・FITSの値と同じ）"
+            return L("リニア画像は表示用に引き伸ばし、階調処理済みの画像は値のまま表示します（TIFF保存の「自動」と同じ見え方）")
+        case .autoLinked: return L("常に表示用に引き伸ばします（R・G・Bを同じ量だけ。色のバランスは保存される画像と同じ）")
+        case .auto: return L("常に色ごとに引き伸ばします（色かぶりを除いた見え方。保存される画像とは色が異なります）")
+        case .linear: return L("値をそのまま表示します（保存されるTIFF・FITSの値と同じ）")
         }
     }
 }
@@ -124,12 +124,21 @@ struct ComponentDescriptor: Identifiable, Hashable {
     let description: String
     let isTransform: Bool
     let params: [ParamSpecInfo]
+    /// the category as shown (category itself stays Japanese: it is a key)
+    var categoryTitle: String { categoryName(category) }
+}
+
+/// a category of the processes as shown: the core's, or the app's own ("レイヤー")
+func categoryName(_ category: String) -> String {
+    let t = coreText(category)
+    return t != category ? t : L(category)
 }
 
 struct ComponentGroup: Identifiable {
     var id: String { category }
     let category: String
     let items: [ComponentDescriptor]
+    var title: String { categoryName(category) }
 }
 
 enum ComponentCatalog {
@@ -175,21 +184,21 @@ enum ComponentCatalog {
                           minValue: 0, maxValue: 0, options: options)
         }
         let mode = blend?.params.first { $0.key == "mode" }
-            ?? spec("mode", "描画モード", "", .enumeration, "normal", [ParamOption(value: "normal", label: "通常")])
+            ?? spec("mode", L("描画モード"), "", .enumeration, "normal", [ParamOption(value: "normal", label: L("通常"))])
         let opacity = blend?.params.first { $0.key == "opacity" }
-            ?? ParamSpecInfo(key: "opacity", label: "不透明度 (%)", description: "", type: .float, defaultValue: "100",
+            ?? ParamSpecInfo(key: "opacity", label: L("不透明度 (%)"), description: "", type: .float, defaultValue: "100",
                              minValue: 0, maxValue: 100, options: [])
         return ComponentDescriptor(
-            id: HistoryItem.layerID, name: "レイヤー", category: "レイヤー",
-            description: "下の画像に、このレイヤーの画像（中に入れた処理を適用したもの）を描画モードと不透明度で重ねます。"
-                + "比較（明）で星や流星を重ね、比較（暗）で明るいものを除き、スクリーンでやわらかく明るく重ねます。"
-                + "レイヤーマスクで重ねる範囲（空だけ・地上だけ・星だけ …）を限定できます。",
+            id: HistoryItem.layerID, name: L("レイヤー"), category: "レイヤー", // i18n: key
+            description: L("下の画像に、このレイヤーの画像（中に入れた処理を適用したもの）を描画モードと不透明度で重ねます。")
+                + L("比較（明）で星や流星を重ね、比較（暗）で明るいものを除き、スクリーンでやわらかく明るく重ねます。")
+                + L("レイヤーマスクで重ねる範囲（空だけ・地上だけ・星だけ …）を限定できます。"),
             isTransform: true,
             params: [
-                spec("name", "名前", "履歴に表示する名前", .string, ""),
-                spec("source", "レイヤーの画像", "下の画像の複製か、ほかの画像ファイル", .enumeration, "this",
-                     [ParamOption(value: "this", label: "下の画像を複製"), ParamOption(value: "file", label: "画像ファイル")]),
-                spec("path", "画像ファイル", "重ねる画像（FITS・TIFF・カメラRAW・DNG）。大きさが違うときは合わせて重ねます",
+                spec("name", L("名前"), L("履歴に表示する名前"), .string, ""),
+                spec("source", L("レイヤーの画像"), L("下の画像の複製か、ほかの画像ファイル"), .enumeration, "this",
+                     [ParamOption(value: "this", label: L("下の画像を複製")), ParamOption(value: "file", label: L("画像ファイル"))]),
+                spec("path", L("画像ファイル"), L("重ねる画像（FITS・TIFF・カメラRAW・DNG）。大きさが違うときは合わせて重ねます"),
                      .file, ""),
                 mode,
                 opacity,
@@ -338,7 +347,7 @@ struct ImageHeaderInfo: Hashable {
         if iso > 0 { parts.append("ISO\(Int(iso))") }
         if gain.isFinite { parts.append("Gain \(String(format: "%g", gain))") }
         if temperature.isFinite { parts.append(String(format: "%.1f℃", temperature)) }
-        if stackCount > 1 { parts.append("\(stackCount)枚スタック") }
+        if stackCount > 1 { parts.append(L("%@枚スタック", stackCount)) }
         return parts.joined(separator: "  ")
     }
 
@@ -360,9 +369,9 @@ struct ImageStatistics {
     func text(isCFA: Bool) -> String {
         let names = groups == 1 ? ["L"] : ["R", "G", "B"]
         return (0..<groups).map { g in
-            String(format: "%@ 中央値 %.1f  σ %.1f  最大 %.0f", names[g], median[g] * 65535, 1.4826 * mad[g] * 65535,
+            String(format: L("%@ 中央値 %.1f  σ %.1f  最大 %.0f"), names[g], median[g] * 65535, 1.4826 * mad[g] * 65535,
                    max[g] * 65535)
-        }.joined(separator: "\n") + "  (ADU換算)"
+        }.joined(separator: "\n") + L("  (ADU換算)")
     }
 }
 
@@ -624,7 +633,7 @@ final class AstroImage {
         if i.cfa != "NONE", i.cfa.count == 4 {
             let pattern = Array(i.cfa)
             let color = pattern[(y & 1) * 2 + (x & 1)]
-            return pos + "   \(color) \(v(pixel(x: x, y: y)))  (ベイヤー)"
+            return pos + L("   %@ %@  (ベイヤー)", color, v(pixel(x: x, y: y)))
         }
         return pos + "   \(v(pixel(x: x, y: y)))"
     }
@@ -909,7 +918,7 @@ extension AstroImage {
             if let p = path { return as_tl_render(p, input?.handle, stepsJSON, optionsJSON, eb, el) }
             return as_tl_render(nil, input?.handle, stepsJSON, optionsJSON, eb, el)
         }
-        guard let h = r.0 else { throw CoreError(message: r.1.isEmpty ? "フレームを作れませんでした" : r.1) }
+        guard let h = r.0 else { throw CoreError(message: r.1.isEmpty ? L("フレームを作れませんでした") : r.1) }
         return AstroImage(handle: h)
     }
 
@@ -1081,7 +1090,7 @@ final class LuckySession: @unchecked Sendable {
         let user = Unmanaged.passRetained(box).toOpaque()
         defer { Unmanaged<LuckyProgress>.fromOpaque(user).release() }
         let (ok, msg) = withErrorBuffer { as_lucky_analyze(handle, js, LuckyProgress.callback, user, $0, $1) }
-        if ok != 1 { throw CoreError(message: token.isCancelled ? "中止しました" : msg) }
+        if ok != 1 { throw CoreError(message: token.isCancelled ? L("中止しました") : msg) }
     }
 
     /// quality of every frame (0: not usable)
@@ -1116,7 +1125,7 @@ final class LuckySession: @unchecked Sendable {
         let user = Unmanaged.passRetained(box).toOpaque()
         defer { Unmanaged<LuckyProgress>.fromOpaque(user).release() }
         let (h, msg) = withErrorBuffer { as_lucky_stack(handle, js, LuckyProgress.callback, user, $0, $1) }
-        guard let h else { throw CoreError(message: token.isCancelled ? "中止しました" : msg) }
+        guard let h else { throw CoreError(message: token.isCancelled ? L("中止しました") : msg) }
         return AstroImage(handle: h)
     }
 
@@ -1241,10 +1250,10 @@ final class LiveStacker: @unchecked Sendable {
     deinit { as_live_free(handle) }
 
     private static func report(_ p: UnsafeMutablePointer<CChar>?, name: String) -> Report {
-        guard let p else { return Report(name: name, reason: "処理できません") }
+        guard let p else { return Report(name: name, reason: L("処理できません")) }
         defer { as_string_free(p) }
         let text = String(cString: p)
-        return (try? JSONDecoder().decode(Report.self, from: Data(text.utf8))) ?? Report(name: name, reason: "処理できません")
+        return (try? JSONDecoder().decode(Report.self, from: Data(text.utf8))) ?? Report(name: name, reason: L("処理できません"))
     }
 
     func addFile(_ path: String) -> Report {
@@ -1412,7 +1421,7 @@ final class CameraDevice: @unchecked Sendable {
 
     static func open(_ item: CameraListing.Item) throws -> CameraDevice {
         let (h, msg) = withErrorBuffer { as_camera_open(item.id, $0, $1) }
-        guard let h else { throw CoreError(message: msg.isEmpty ? "カメラを開けません" : msg) }
+        guard let h else { throw CoreError(message: msg.isEmpty ? L("カメラを開けません") : msg) }
         // the size etc. as the camera reports it once open
         var it = item
         if let p = as_camera_info(h) {
@@ -1456,7 +1465,7 @@ final class CameraDevice: @unchecked Sendable {
 
     func download() throws -> AstroImage {
         let (h, msg) = withErrorBuffer { as_camera_download(handle, $0, $1) }
-        guard let h else { throw CoreError(message: msg.isEmpty ? "画像を受け取れません" : msg) }
+        guard let h else { throw CoreError(message: msg.isEmpty ? L("画像を受け取れません") : msg) }
         return AstroImage(handle: h)
     }
 
@@ -1479,13 +1488,13 @@ final class CameraDevice: @unchecked Sendable {
             let (s, p, msg) = state()
             switch s {
             case .ready: return try download()
-            case .failed, .idle: throw CoreError(message: msg.isEmpty ? "撮影できませんでした" : msg)
+            case .failed, .idle: throw CoreError(message: msg.isEmpty ? L("撮影できませんでした") : msg)
             default: break
             }
             progress(p)
             if Date().timeIntervalSince(started) > seconds + 120 {
                 abort()
-                throw CoreError(message: "カメラが応答しません（露出の後 2 分）")
+                throw CoreError(message: L("カメラが応答しません（露出の後 2 分）"))
             }
             Thread.sleep(forTimeInterval: seconds < 0.5 ? 0.01 : 0.05)
         }
@@ -1616,7 +1625,7 @@ enum PolarAlign {
         var o = options
         if let hint, let d = try? JSONEncoder().encode(hint), let h = try? JSONSerialization.jsonObject(with: d) { o["hint"] = h }
         return decode(as_polar_solve(image.handle, json(o)), PolarSolution.self)
-            ?? PolarSolution(ok: 0, message: "解析できません", detected: 0, seconds: 0)
+            ?? PolarSolution(ok: 0, message: L("解析できません"), detected: 0, seconds: 0)
     }
 
     /// the RA axis from two solutions with the axis turned in between

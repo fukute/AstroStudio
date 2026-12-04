@@ -40,7 +40,7 @@ struct FunctionPanel: View {
             Spacer()
             Button { ws.panel = nil } label: { Image(systemName: "xmark.circle.fill").foregroundStyle(.secondary) }
                 .buttonStyle(.plain)
-                .help("閉じる")
+                .help(L("閉じる"))
         }
         .padding(.horizontal, 12)
         .padding(.vertical, 10)
@@ -48,11 +48,11 @@ struct FunctionPanel: View {
 
     private func title(_ p: RailPanel) -> String {
         switch p {
-        case .effects: return "効果"
-        case .library: return "ライブラリ"
-        case .masks: return "マスク"
-        case .layers: return "レイヤー"
-        case .category(let c): return c
+        case .effects: return L("効果")
+        case .library: return L("ライブラリ")
+        case .masks: return L("マスク")
+        case .layers: return L("レイヤー")
+        case .category(let c): return categoryName(c)
         }
     }
 
@@ -76,13 +76,13 @@ private struct TargetBanner: View {
             let tint = stepColor(m.isLayer ? HistoryItem.layerID : "mask.shape")
             HStack(spacing: 6) {
                 Image(systemName: m.isLayer ? componentIcon(HistoryItem.layerID) : "theatermasks.fill").foregroundStyle(tint)
-                Text(m.isLayer ? "レイヤー「\(m.title)」の画像に追加します" : "マスク「\(m.title)」の中に追加します")
+                Text(m.isLayer ? L("レイヤー「%@」の画像に追加します", m.title) : L("マスク「%@」の中に追加します", m.title))
                     .font(.caption)
                 Spacer()
-                Button("画像全体に") { ws.setTarget(nil) }
+                Button(L("画像全体に")) { ws.setTarget(nil) }
                     .font(.caption)
-                    .help(m.isLayer ? "レイヤーではなく、重ねたあとの画像全体に処理を追加します"
-                                    : "マスクを使わずに、画像全体に処理を追加します")
+                    .help(m.isLayer ? L("レイヤーではなく、重ねたあとの画像全体に処理を追加します")
+                                    : L("マスクを使わずに、画像全体に処理を追加します"))
             }
             .padding(8)
             .background(RoundedRectangle(cornerRadius: 6).fill(tint.opacity(0.12)))
@@ -131,21 +131,21 @@ private struct MaskList: View {
             VStack(alignment: .leading, spacing: 4) {
                 HStack(spacing: 6) {
                     Image(systemName: componentIcon(HistoryItem.layerID)).foregroundStyle(tint)
-                    Text("レイヤー「\(t.title)」のレイヤーマスクを作ります").font(.caption.weight(.semibold))
+                    Text(L("レイヤー「%@」のレイヤーマスクを作ります", t.title)).font(.caption.weight(.semibold))
                     Spacer()
-                    Button("画像全体のマスクに") { ws.setTarget(nil) }
+                    Button(L("画像全体のマスクに")) { ws.setTarget(nil) }
                         .font(.caption)
-                        .help("レイヤーではなく、重ねたあとの画像全体の処理に使うマスクを追加します")
+                        .help(L("レイヤーではなく、重ねたあとの画像全体の処理に使うマスクを追加します"))
                 }
-                Text("ここで選ぶマスクは、このレイヤーを重ねる範囲になります"
-                     + (t.layerMask != nil ? "（いまのレイヤーマスクは、設定すると置き換わります。描き直すには下の「編集」）。" : "。"))
+                Text(L("ここで選ぶマスクは、このレイヤーを重ねる範囲になります")
+                     + (t.layerMask != nil ? L("（いまのレイヤーマスクは、設定すると置き換わります。描き直すには下の「編集」）。") : L("。")))
                     .font(.caption2).foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
             }
             .padding(8)
             .background(RoundedRectangle(cornerRadius: 6).fill(tint.opacity(0.12)))
         } else {
-            Text("マスクを追加すると、そのあとに選んだ処理はマスクの部分だけに適用されます。マスクを削除すると、その中の処理も削除されます。")
+            Text(L("マスクを追加すると、そのあとに選んだ処理はマスクの部分だけに適用されます。マスクを削除すると、その中の処理も削除されます。"))
                 .font(.caption).foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)
         }
@@ -169,15 +169,15 @@ private struct MaskList: View {
         let masks = ws.items.filter(\.isMask)
         if !masks.isEmpty {
             Divider().padding(.vertical, 4)
-            Text("処理を追加するマスク").font(.headline)
+            Text(L("処理を追加するマスク")).font(.headline)
             ForEach(masks) { m in
                 HStack {
                     Image(systemName: m.id == ws.targetMaskID ? "largecircle.fill.circle" : "circle")
                         .foregroundStyle(stepColor("mask.shape"))
                     Text(m.title)
-                    Text("（処理 \(m.children.count) 件）").font(.caption).foregroundStyle(.secondary)
+                    Text(L("（処理 %@ 件）", m.children.count)).font(.caption).foregroundStyle(.secondary)
                     Spacer()
-                    Button("形を編集") { ws.edit(m.id) }.font(.caption)
+                    Button(L("形を編集")) { ws.edit(m.id) }.font(.caption)
                 }
                 .contentShape(Rectangle())
                 .onTapGesture { ws.setTarget(m.id == ws.targetMaskID ? nil : m.id) }
@@ -186,18 +186,18 @@ private struct MaskList: View {
         let layers = ws.items.filter(\.isLayer)
         if !layers.isEmpty {
             Divider().padding(.vertical, 4)
-            Text("レイヤーマスク（レイヤーを重ねる範囲）").font(.headline)
+            Text(L("レイヤーマスク（レイヤーを重ねる範囲）")).font(.headline)
             ForEach(layers) { l in
                 HStack(spacing: 6) {
                     Image(systemName: l.layerMask.map { MaskKind.icon(for: $0.componentId, params: $0.params) } ?? "theatermasks")
                         .foregroundStyle(l.layerMask == nil ? Color.secondary : stepColor("mask.shape"))
                         .frame(width: 18)
                     Text(l.title).lineLimit(1)
-                    Text(l.layerMaskName.map { "：" + $0 + (l.layerMaskOn ? "" : "（オフ）") } ?? "：なし")
+                    Text(l.layerMaskName.map { L("：") + $0 + (l.layerMaskOn ? "" : L("（オフ）")) } ?? L("：なし"))
                         .font(.caption).foregroundStyle(.secondary).lineLimit(1)
                     Spacer()
                     if l.layerMask != nil {
-                        Button("編集") { ws.editLayerMask(l.id) }.font(.caption).disabled(ws.busy)
+                        Button(L("編集")) { ws.editLayerMask(l.id) }.font(.caption).disabled(ws.busy)
                     }
                     LayerMaskMenu(layer: l)
                 }
@@ -214,38 +214,38 @@ private struct LayerList: View {
     @EnvironmentObject var ws: WorkspaceModel
 
     var body: some View {
-        Text("レイヤーは、その下の画像に重ねるもう1枚の画像です。レイヤーに入れた処理はレイヤーの画像だけにかかり、"
-             + "描画モード（比較（明）・比較（暗）・スクリーン …）と不透明度で下の画像に重なります。目のアイコンで表示／非表示を切り替えられます。")
+        Text(L("レイヤーは、その下の画像に重ねるもう1枚の画像です。レイヤーに入れた処理はレイヤーの画像だけにかかり、")
+             + L("描画モード（比較（明）・比較（暗）・スクリーン …）と不透明度で下の画像に重なります。目のアイコンで表示／非表示を切り替えられます。"))
             .font(.caption).foregroundStyle(.secondary)
             .fixedSize(horizontal: false, vertical: true)
-        button("square.on.square", "今の画像を複製してレイヤーに",
-               "複製に処理をかけて元の画像と重ねます（例：星を強調して比較（明）、ぼかしてソフトライト）") {
+        button("square.on.square", L("今の画像を複製してレイヤーに"),
+               L("複製に処理をかけて元の画像と重ねます（例：星を強調して比較（明）、ぼかしてソフトライト）")) {
             ws.newLayer(path: nil)
         }
-        button("photo.on.rectangle.angled", "画像ファイルを重ねる…",
-               "別の画像（FITS・TIFF・RAW …）を比較（明）・比較（暗）などで重ねます（流星・星景の合成など）") {
+        button("photo.on.rectangle.angled", L("画像ファイルを重ねる…"),
+               L("別の画像（FITS・TIFF・RAW …）を比較（明）・比較（暗）などで重ねます（流星・星景の合成など）")) {
             ws.chooseLayerFile()
         }
         let layers = ws.items.filter(\.isLayer)
         if !layers.isEmpty {
             Divider().padding(.vertical, 4)
-            Text("レイヤー（下にあるものほど上に重なります）").font(.headline)
+            Text(L("レイヤー（下にあるものほど上に重なります）")).font(.headline)
             ForEach(layers) { l in
                 HStack(spacing: 6) {
                     Button { ws.toggle(l.id) } label: { Image(systemName: l.enabled ? "eye" : "eye.slash") }
                         .buttonStyle(.borderless)
-                        .help(l.enabled ? "非表示にする" : "表示する")
+                        .help(l.enabled ? L("非表示にする") : L("表示する"))
                         .disabled(ws.busy)
                     Image(systemName: l.id == ws.targetMaskID ? "largecircle.fill.circle" : "circle")
                         .foregroundStyle(stepColor(HistoryItem.layerID))
-                        .help("ここに処理を追加する")
+                        .help(L("ここに処理を追加する"))
                     VStack(alignment: .leading, spacing: 1) {
                         Text(l.title).lineLimit(1)
                         Text(LayerText.summary(l)).font(.caption2).foregroundStyle(.secondary).lineLimit(1)
                     }
                     Spacer()
                     LayerMaskMenu(layer: l)
-                    Button("設定") { ws.edit(l.id) }.font(.caption).disabled(ws.busy)
+                    Button(L("設定")) { ws.edit(l.id) }.font(.caption).disabled(ws.busy)
                 }
                 .opacity(l.enabled ? 1 : 0.55)
                 .contentShape(Rectangle())
@@ -282,10 +282,10 @@ enum LayerText {
     /// "比較（明） · 100% · IMG_0012.NEF · 処理 2 件"
     static func summary(_ l: HistoryItem) -> String {
         var parts = [modeName(l.params["mode"] ?? "normal"), "\(Int((WorkspaceModel.layerOpacity(l.params) * 100).rounded()))%"]
-        parts.append(l.isFileLayer ? ((l.params["path"] ?? "") as NSString).lastPathComponent : "複製")
-        parts.append(l.children.isEmpty ? "処理なし" : "処理 \(l.children.count) 件")
-        if let m = l.layerMaskName { parts.append("マスク: " + m + (l.layerMaskOn ? "" : "（オフ）")) }
-        if !l.enabled { parts.append("非表示") }
+        parts.append(l.isFileLayer ? ((l.params["path"] ?? "") as NSString).lastPathComponent : L("複製"))
+        parts.append(l.children.isEmpty ? L("処理なし") : L("処理 %@ 件", l.children.count))
+        if let m = l.layerMaskName { parts.append(L("マスク: ") + m + (l.layerMaskOn ? "" : L("（オフ）"))) }
+        if !l.enabled { parts.append(L("非表示")) }
         return parts.joined(separator: " · ")
     }
 }
@@ -298,15 +298,15 @@ struct LayerMaskMenu: View {
     var body: some View {
         Menu {
             if layer.layerMask != nil {
-                Button("レイヤーマスクを編集…") { ws.editLayerMask(layer.id) }
-                Button(layer.layerMaskOn ? "レイヤーマスクをオフにする" : "レイヤーマスクをオンにする") {
+                Button(L("レイヤーマスクを編集…")) { ws.editLayerMask(layer.id) }
+                Button(layer.layerMaskOn ? L("レイヤーマスクをオフにする") : L("レイヤーマスクをオンにする")) {
                     ws.setLayerMaskOn(layer.id, !layer.layerMaskOn)
                 }
-                Menu("別の種類のマスクにする") { kinds }
+                Menu(L("別の種類のマスクにする")) { kinds }
                 Divider()
-                Button("レイヤーマスクを削除", role: .destructive) { ws.setLayerMaskOn(layer.id, nil) }
+                Button(L("レイヤーマスクを削除"), role: .destructive) { ws.setLayerMaskOn(layer.id, nil) }
             } else {
-                Section("レイヤーマスクを追加（重ねる範囲）") { kinds }
+                Section(L("レイヤーマスクを追加（重ねる範囲）")) { kinds }
             }
         } label: {
             Image(systemName: layer.layerMask == nil ? "theatermasks" : (layer.layerMaskOn ? "theatermasks.fill" : "theatermasks"))
@@ -316,8 +316,8 @@ struct LayerMaskMenu: View {
         .menuIndicator(.hidden)
         .fixedSize()
         .disabled(ws.busy)
-        .help(layer.layerMask == nil ? "レイヤーマスクを追加（重ねる範囲を限定）"
-                                     : "レイヤーマスク: " + (layer.layerMaskName ?? "") + (layer.layerMaskOn ? "" : "（オフ）"))
+        .help(layer.layerMask == nil ? L("レイヤーマスクを追加（重ねる範囲を限定）")
+                                     : L("レイヤーマスク: ") + (layer.layerMaskName ?? "") + (layer.layerMaskOn ? "" : L("（オフ）")))
     }
 
     @ViewBuilder private var kinds: some View {
@@ -339,26 +339,26 @@ struct LayerMaskBox: View {
                     if let name = l.layerMaskName {
                         HStack {
                             Image(systemName: "theatermasks.fill").foregroundStyle(stepColor("mask.shape"))
-                            Text(name + (l.layerMaskOn ? "" : "（オフ）"))
+                            Text(name + (l.layerMaskOn ? "" : L("（オフ）")))
                             Spacer()
                             LayerMaskMenu(layer: l)
                         }
-                        Text("レイヤーはマスクの部分（赤）にだけ重なります。編集すると、いま変えた設定は先に適用されます。")
+                        Text(L("レイヤーはマスクの部分（赤）にだけ重なります。編集すると、いま変えた設定は先に適用されます。"))
                             .font(.caption2).foregroundStyle(.secondary)
                             .fixedSize(horizontal: false, vertical: true)
                     } else {
                         HStack {
-                            Text("マスクなし（画像全体に重ねる）").foregroundStyle(.secondary)
+                            Text(L("マスクなし（画像全体に重ねる）")).foregroundStyle(.secondary)
                             Spacer()
                             LayerMaskMenu(layer: l)
                         }
-                        Text("空だけ・地上だけ・星だけに重ねるには、レイヤーマスクを追加します（グラデーション・ブラシ・星マスク …）。")
+                        Text(L("空だけ・地上だけ・星だけに重ねるには、レイヤーマスクを追加します（グラデーション・ブラシ・星マスク …）。"))
                             .font(.caption2).foregroundStyle(.secondary)
                             .fixedSize(horizontal: false, vertical: true)
                     }
                 }
             } label: {
-                Text("レイヤーマスク").font(.caption.weight(.semibold))
+                Text(L("レイヤーマスク")).font(.caption.weight(.semibold))
             }
         }
     }
@@ -370,7 +370,7 @@ private struct EffectsList: View {
 
     var body: some View {
         TargetBanner()
-        Text("効果は個別の処理として履歴に追加されるので、あとから1つずつ再調整・削除できます。")
+        Text(L("効果は個別の処理として履歴に追加されるので、あとから1つずつ再調整・削除できます。"))
             .font(.caption).foregroundStyle(.secondary)
             .fixedSize(horizontal: false, vertical: true)
         LazyVGrid(columns: columns, spacing: 8) {
@@ -406,13 +406,13 @@ private struct LibraryList: View {
         VStack(alignment: .leading, spacing: 6) {
             TargetBanner()
             HStack {
-                Button { ws.showSaveSet = true } label: { Label("現在の処理を保存…", systemImage: "plus") }
+                Button { ws.showSaveSet = true } label: { Label(L("現在の処理を保存…"), systemImage: "plus") }
                     .disabled(ws.items.isEmpty)
                 Spacer()
-                Button("読み込み…") { ws.importSet() }
+                Button(L("読み込み…")) { ws.importSet() }
             }
             if library.sets.isEmpty {
-                Text("「現在の処理を保存」で、調整に使った処理（マスクを含む）に名前をつけて保存できます。保存したセットはどの画像にも適用できます。")
+                Text(L("「現在の処理を保存」で、調整に使った処理（マスクを含む）に名前をつけて保存できます。保存したセットはどの画像にも適用できます。"))
                     .font(.caption).foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
                     .padding(.top, 6)
@@ -427,28 +427,28 @@ private struct LibraryList: View {
                         if !set.note.isEmpty { Text(set.note).font(.caption2).foregroundStyle(.secondary) }
                     }
                     Spacer(minLength: 0)
-                    Button("適用") { ws.applySet(set) }
+                    Button(L("適用")) { ws.applySet(set) }
                         .disabled(!ws.hasImage)
                 }
                 .padding(8)
                 .background(RoundedRectangle(cornerRadius: 7).fill(Color(nsColor: .controlBackgroundColor)))
                 .contextMenu {
-                    Button("適用") { ws.applySet(set) }
-                    Button("名前を変更…") { newName = set.name; renaming = set }
-                    Button("ファイルに書き出す…") { ws.exportSet(set) }
+                    Button(L("適用")) { ws.applySet(set) }
+                    Button(L("名前を変更…")) { newName = set.name; renaming = set }
+                    Button(L("ファイルに書き出す…")) { ws.exportSet(set) }
                     Divider()
-                    Button("削除", role: .destructive) { try? library.delete(set.id) }
+                    Button(L("削除"), role: .destructive) { try? library.delete(set.id) }
                 }
             }
         }
         .sheet(item: $renaming) { set in
             VStack(alignment: .leading, spacing: 12) {
-                Text("名前を変更").font(.headline)
-                TextField("名前", text: $newName).frame(width: 280)
+                Text(L("名前を変更")).font(.headline)
+                TextField(L("名前"), text: $newName).frame(width: 280)
                 HStack {
                     Spacer()
-                    Button("キャンセル") { renaming = nil }.keyboardShortcut(.cancelAction)
-                    Button("変更") {
+                    Button(L("キャンセル")) { renaming = nil }.keyboardShortcut(.cancelAction)
+                    Button(L("変更")) {
                         try? library.rename(set.id, to: newName.trimmingCharacters(in: .whitespaces))
                         renaming = nil
                     }
@@ -472,7 +472,7 @@ private struct ProcessEditorPanel: View {
             HStack(spacing: 8) {
                 Button { ws.cancel() } label: { Image(systemName: "chevron.left") }
                     .buttonStyle(.borderless)
-                    .help("キャンセルして一覧へ戻る")
+                    .help(L("キャンセルして一覧へ戻る"))
                 Image(systemName: componentIcon(descriptor.id))
                     .font(.title3)
                     .foregroundStyle(stepColor(descriptor.id))
@@ -485,8 +485,8 @@ private struct ProcessEditorPanel: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 12) {
                     if ws.isEditing {
-                        Label(ws.isLayerProcess ? "レイヤーの設定を変更しています。「変更を適用」で重ね方と後に続く処理を再計算します"
-                                                : "履歴の処理を再調整しています。「変更を適用」で後に続く処理も再計算します",
+                        Label(ws.isLayerProcess ? L("レイヤーの設定を変更しています。「変更を適用」で重ね方と後に続く処理を再計算します")
+                                                : L("履歴の処理を再調整しています。「変更を適用」で後に続く処理も再計算します"),
                               systemImage: "pencil.circle")
                             .font(.caption)
                             .foregroundStyle(stepColor(descriptor.id))
@@ -497,23 +497,23 @@ private struct ProcessEditorPanel: View {
                     Text(descriptor.description).font(.caption).foregroundStyle(.secondary)
                         .fixedSize(horizontal: false, vertical: true)
                     if ws.hasMask && !ws.isMaskProcess && !ws.isGeometryProcess {
-                        Label("マスクの部分だけに適用されます（赤い部分）", systemImage: "theatermasks")
+                        Label(L("マスクの部分だけに適用されます（赤い部分）"), systemImage: "theatermasks")
                             .font(.caption).foregroundStyle(.red)
                     }
                     if let l = ws.baseLayer, ws.isEditing, !ws.isLayerProcess, !ws.isMaskProcess, !ws.isGeometryProcess {
-                        Label("レイヤー「\(l.title)」の画像に適用されます（表示はレイヤーを重ねた結果）",
+                        Label(L("レイヤー「%@」の画像に適用されます（表示はレイヤーを重ねた結果）", l.title),
                               systemImage: componentIcon(HistoryItem.layerID))
                             .font(.caption).foregroundStyle(stepColor(HistoryItem.layerID))
                             .fixedSize(horizontal: false, vertical: true)
                     }
                     if ws.isLayerProcess {
-                        Text("比べる表示の「前」はレイヤーを重ねる前の画像、「後」は重ねた結果です。")
+                        Text(L("比べる表示の「前」はレイヤーを重ねる前の画像、「後」は重ねた結果です。"))
                             .font(.caption2).foregroundStyle(.secondary)
                             .fixedSize(horizontal: false, vertical: true)
                         if ws.isEditing, let id = ws.editingID { LayerMaskBox(layerID: id) }
                     }
                     if ws.isLayerMaskEditing, let l = ws.editingLayerMaskID.flatMap({ ws.items.find($0) }) {
-                        Label("レイヤー「\(l.title)」を重ねる範囲です（赤い部分にだけ重なります）。星マスク・明るさの範囲は、レイヤーの元の画像（レイヤーの中の処理の前）から作ります。",
+                        Label(L("レイヤー「%@」を重ねる範囲です（赤い部分にだけ重なります）。星マスク・明るさの範囲は、レイヤーの元の画像（レイヤーの中の処理の前）から作ります。", l.title),
                               systemImage: "theatermasks")
                             .font(.caption).foregroundStyle(stepColor(HistoryItem.layerID))
                             .fixedSize(horizontal: false, vertical: true)
@@ -532,10 +532,10 @@ private struct ProcessEditorPanel: View {
             }
             Divider()
             HStack {
-                Button("キャンセル") { ws.cancel() }
+                Button(L("キャンセル")) { ws.cancel() }
                     .keyboardShortcut(.cancelAction)
                 Spacer()
-                Button("初期値") { ws.descriptorIsCrop ? ws.resetCrop() : ws.resetParams() }
+                Button(L("初期値")) { ws.descriptorIsCrop ? ws.resetCrop() : ws.resetParams() }
                 Button(applyTitle) { ws.apply() }
                     .keyboardShortcut(.defaultAction)
                     .disabled(ws.busy)
@@ -545,21 +545,21 @@ private struct ProcessEditorPanel: View {
     }
 
     private var title: String {
-        if ws.isLayerMaskEditing { return "レイヤーマスク：" + MaskKind.name(for: descriptor.id, params: ws.params) }
+        if ws.isLayerMaskEditing { return L("レイヤーマスク：") + MaskKind.name(for: descriptor.id, params: ws.params) }
         if descriptor.id == "mask.shape" || descriptor.id == "mask.create" {
-            return ws.isEditing ? "マスクを編集" : "マスクを追加：" + MaskKind.name(for: descriptor.id, params: ws.params)
+            return ws.isEditing ? L("マスクを編集") : L("マスクを追加：") + MaskKind.name(for: descriptor.id, params: ws.params)
         }
-        if ws.isLayerProcess { return ws.isEditing ? "レイヤーの設定" : "レイヤーを追加" }
+        if ws.isLayerProcess { return ws.isEditing ? L("レイヤーの設定") : L("レイヤーを追加") }
         return descriptor.name
     }
 
     private var applyTitle: String {
-        if ws.isLayerMaskEditing { return "レイヤーマスクを設定" }
-        if ws.isEditing { return "変更を適用" }
-        if ws.isMaskProcess { return "マスクを追加" }
-        if ws.isLayerProcess { return "レイヤーを追加" }
-        if ws.isGeometryProcess { return "切り抜く" }
-        return "適用"
+        if ws.isLayerMaskEditing { return L("レイヤーマスクを設定") }
+        if ws.isEditing { return L("変更を適用") }
+        if ws.isMaskProcess { return L("マスクを追加") }
+        if ws.isLayerProcess { return L("レイヤーを追加") }
+        if ws.isGeometryProcess { return L("切り抜く") }
+        return L("適用")
     }
 }
 
@@ -583,7 +583,7 @@ private struct GenericEditor: View {
             }
         }
         if descriptor.params.contains(where: { $0.key == "point" }) {
-            Label("画像をクリックすると、その場所の明るさを指定できます", systemImage: "hand.tap")
+            Label(L("画像をクリックすると、その場所の明るさを指定できます"), systemImage: "hand.tap")
                 .font(.caption).foregroundStyle(.secondary)
         }
         let specs = descriptor.params.filter { $0.type != .curve && visible($0) }
@@ -602,7 +602,7 @@ private struct GenericEditor: View {
             }
             .formStyle(.grouped)
         } else if specs.isEmpty && descriptor.id != "tone.curves" {
-            Text("設定項目はありません").foregroundStyle(.secondary)
+            Text(L("設定項目はありません")).foregroundStyle(.secondary)
         }
         if descriptor.id == "math.pixel" { PixelMathHelp() }
     }
@@ -631,15 +631,15 @@ struct SnapshotPicker: View {
 
     var body: some View {
         if names.isEmpty {
-            LabeledContent("スナップショット") {
-                Text("履歴にスナップショットがありません（「演算・ブレンド」→「スナップショット」で追加）")
+            LabeledContent(L("スナップショット")) {
+                Text(L("履歴にスナップショットがありません（「演算・ブレンド」→「スナップショット」で追加）"))
                     .font(.caption).foregroundStyle(.orange)
                     .fixedSize(horizontal: false, vertical: true)
             }
         } else {
-            Picker("スナップショット", selection: $value) {
-                ForEach(names, id: \.self) { Text("「\($0)」").tag($0) }
-                if !names.contains(value) { Text(value.isEmpty ? "（未選択）" : "「\(value)」（見つかりません）").tag(value) }
+            Picker(L("スナップショット"), selection: $value) {
+                ForEach(names, id: \.self) { Text(L("「%@」", $0)).tag($0) }
+                if !names.contains(value) { Text(value.isEmpty ? L("（未選択）") : L("「%@」（見つかりません）", value)).tag(value) }
             }
         }
     }
@@ -647,14 +647,14 @@ struct SnapshotPicker: View {
 
 private struct PixelMathHelp: View {
     var body: some View {
-        DisclosureGroup("式の書き方") {
+        DisclosureGroup(L("式の書き方")) {
             VStack(alignment: .leading, spacing: 4) {
-                Text("t：計算中の色の値、r g b：画素の色、l：輝度、s：もう1枚の画像（sr sg sb sl）")
-                Text("x y：位置（0〜1）、w h：画像の大きさ、med mad mean：画像の中央値・MAD・平均")
-                Text("+ - * / ^、比較 < > <= >= == !=、&& || !、条件 a ? b : c")
-                Text("abs sqrt exp ln log10 sin cos pow min max clamp floor round mix(a,b,t) iif(条件,a,b) mtf(m,t) smoothstep(e0,e1,t)")
+                Text(L("t：計算中の色の値、r g b：画素の色、l：輝度、s：もう1枚の画像（sr sg sb sl）"))
+                Text(L("x y：位置（0〜1）、w h：画像の大きさ、med mad mean：画像の中央値・MAD・平均"))
+                Text(L("+ - * / ^、比較 < > <= >= == !=、&& || !、条件 a ? b : c"))
+                Text(L("abs sqrt exp ln log10 sin cos pow min max clamp floor round mix(a,b,t) iif(条件,a,b) mtf(m,t) smoothstep(e0,e1,t)"))
                 Divider()
-                Text("例：t*1.2 ／ max(t, s) ／ iif(l > 0.7, s, t) ／ mtf(0.15, t) ／ mix(t, s, 0.5) ／ t - med + 0.1")
+                Text(L("例：t*1.2 ／ max(t, s) ／ iif(l > 0.7, s, t) ／ mtf(0.15, t) ／ mix(t, s, 0.5) ／ t - med + 0.1"))
             }
             .font(.caption)
             .foregroundStyle(.secondary)
@@ -677,36 +677,36 @@ private struct HealEditor: View {
     }
 
     var body: some View {
-        Picker("マウス", selection: $ws.maskOperation) {
-            Text("塗る").tag(MaskOperation.paint)
-            Text("消す").tag(MaskOperation.erase)
+        Picker(L("マウス"), selection: $ws.maskOperation) {
+            Text(L("塗る")).tag(MaskOperation.paint)
+            Text(L("消す")).tag(MaskOperation.erase)
         }
         .pickerStyle(.segmented)
-        Label("直したい部分（人工衛星の軌跡・ゴミ・ホットピクセルなど）を画像の上でなぞります（⌥ で消す）。拡大すると細かく塗れます",
+        Label(L("直したい部分（人工衛星の軌跡・ゴミ・ホットピクセルなど）を画像の上でなぞります（⌥ で消す）。拡大すると細かく塗れます"),
               systemImage: "bandage")
             .font(.caption).foregroundStyle(.secondary)
             .fixedSize(horizontal: false, vertical: true)
         Toggle(isOn: $ws.showRepairStrokes) {
-            Label("補修した場所（なぞった軌跡）を表示", systemImage: ws.showRepairStrokes ? "eye" : "eye.slash")
+            Label(L("補修した場所（なぞった軌跡）を表示"), systemImage: ws.showRepairStrokes ? "eye" : "eye.slash")
         }
-        .help("オフにすると赤い軌跡を隠して、補修の仕上がりだけを確認できます（なぞっている間の線は表示されます）")
+        .help(L("オフにすると赤い軌跡を隠して、補修の仕上がりだけを確認できます（なぞっている間の線は表示されます）"))
         Form {
-            Section("ブラシ") {
+            Section(L("ブラシ")) {
                 editor("brushSize")
                 editor("brushFeather")
                 HStack {
-                    Button("最後の描画を取り消す") { ws.undoLastStroke() }
-                    Button("すべて消す") { ws.setValue("strokes", "") }
+                    Button(L("最後の描画を取り消す")) { ws.undoLastStroke() }
+                    Button(L("すべて消す")) { ws.setValue("strokes", "") }
                 }
                 .disabled(ws.value("strokes").isEmpty)
             }
-            Section("仕上がり") {
+            Section(L("仕上がり")) {
                 editor("noise")
             }
         }
         .formStyle(.grouped)
         if ws.targetMask?.isMask == true && ws.value("strokes").isEmpty {
-            Text("塗らずに適用すると、マスク「\(ws.targetMask?.title ?? "")」の部分を補修します")
+            Text(L("塗らずに適用すると、マスク「%@」の部分を補修します", ws.targetMask?.title ?? ""))
                 .font(.caption).foregroundStyle(.secondary)
         }
     }
@@ -720,31 +720,31 @@ private struct PixelMapExtras: View {
     private var pointCount: Int { ws.value("points").split(separator: ";").filter { !$0.isEmpty }.count }
 
     var body: some View {
-        Label("画像をクリックすると、その画素を欠陥画素として追加します（拡大すると正確に指定できます）", systemImage: "hand.tap")
+        Label(L("画像をクリックすると、その画素を欠陥画素として追加します（拡大すると正確に指定できます）"), systemImage: "hand.tap")
             .font(.caption).foregroundStyle(.secondary)
             .fixedSize(horizontal: false, vertical: true)
         HStack {
-            Text("クリックで追加した画素: \(pointCount) 個").font(.caption)
+            Text(L("クリックで追加した画素: %@ 個", pointCount)).font(.caption)
             Spacer()
-            Button("最後の点を取り消す") {
+            Button(L("最後の点を取り消す")) {
                 var list = ws.value("points").split(separator: ";").map(String.init)
                 if !list.isEmpty { list.removeLast() }
                 ws.setValue("points", list.joined(separator: ";"))
             }
             .disabled(pointCount == 0)
-            Button("点をすべて消す") { ws.setValue("points", "") }
+            Button(L("点をすべて消す")) { ws.setValue("points", "") }
                 .disabled(pointCount == 0)
         }
         .font(.caption)
-        Button { ws.savePixelMap() } label: { Label("マップをファイルに保存…", systemImage: "square.and.arrow.down") }
-            .help("ダーク・フラットから見つけた欠陥とクリックした画素をテキストファイルに保存します。次からは「マップファイル」で読み込めます")
+        Button { ws.savePixelMap() } label: { Label(L("マップをファイルに保存…"), systemImage: "square.and.arrow.down") }
+            .help(L("ダーク・フラットから見つけた欠陥とクリックした画素をテキストファイルに保存します。次からは「マップファイル」で読み込めます"))
     }
 }
 
 /// picture of the result of the crop / rotation (the frame is drawn over the original)
 struct ResultThumbnail: View {
     let image: CGImage?
-    var title = "仕上がりのプレビュー"
+    var title = L("仕上がりのプレビュー")
     var height: CGFloat = 210
 
     var body: some View {
@@ -782,24 +782,24 @@ private struct MaskShapeEditor: View {
     }
 
     var body: some View {
-        Picker("形", selection: Binding(get: { shape }, set: { v in
+        Picker(L("形"), selection: Binding(get: { shape }, set: { v in
             ws.setValue("shape", v)
             ws.maskOperation = v == "brush" ? .paint : .shape
         })) {
-            Text("楕円").tag("ellipse")
-            Text("矩形").tag("rect")
-            Text("線形").tag("linear")
-            Text("ブラシ").tag("brush")
+            Text(L("楕円")).tag("ellipse")
+            Text(L("矩形")).tag("rect")
+            Text(L("線形")).tag("linear")
+            Text(L("ブラシ")).tag("brush")
         }
         .pickerStyle(.segmented)
         if shape == "brush" {
-            Picker("マウス", selection: $ws.maskOperation) {
-                Text("塗る").tag(MaskOperation.paint)
-                Text("消す").tag(MaskOperation.erase)
+            Picker(L("マウス"), selection: $ws.maskOperation) {
+                Text(L("塗る")).tag(MaskOperation.paint)
+                Text(L("消す")).tag(MaskOperation.erase)
             }
             .pickerStyle(.segmented)
         } else {
-            Picker("マウス", selection: $ws.maskOperation) {
+            Picker(L("マウス"), selection: $ws.maskOperation) {
                 ForEach(MaskOperation.allCases) { Text($0.label).tag($0) }
             }
             .pickerStyle(.segmented)
@@ -809,28 +809,28 @@ private struct MaskShapeEditor: View {
             .fixedSize(horizontal: false, vertical: true)
         Form {
             if shape == "ellipse" || shape == "rect" {
-                Section("形") {
+                Section(L("形")) {
                     editor("feather")
                     editor("angle")
                 }
             }
             if shape == "brush" || ws.maskOperation != .shape {
-                Section("ブラシ") {
+                Section(L("ブラシ")) {
                     editor("brushSize")
                     editor("brushFeather")
                     editor("brushFlow")
                     HStack {
-                        Button("最後の描画を取り消す") { ws.undoLastStroke() }
-                        Button("描画をすべて消す") { ws.setValue("strokes", "") }
+                        Button(L("最後の描画を取り消す")) { ws.undoLastStroke() }
+                        Button(L("描画をすべて消す")) { ws.setValue("strokes", "") }
                     }
                     .disabled(ws.value("strokes").isEmpty)
                 }
             }
-            Section("効き方") {
+            Section(L("効き方")) {
                 editor("invert")
                 editor("amount")
             }
-            Section("数値で指定") {
+            Section(L("数値で指定")) {
                 if shape == "linear" {
                     editor("x1"); editor("y1"); editor("x2"); editor("y2")
                 } else if shape != "brush" {
@@ -843,12 +843,12 @@ private struct MaskShapeEditor: View {
 
     private var instructions: String {
         if shape == "brush" || ws.maskOperation != .shape {
-            return "画像の上をドラッグして塗ります（⌥ を押しながらで反対の操作）。大きさ・ぼかしは下で変えられます"
+            return L("画像の上をドラッグして塗ります（⌥ を押しながらで反対の操作）。大きさ・ぼかしは下で変えられます")
         }
         switch shape {
-        case "linear": return "● 始点（効果 100%）と ○ 終点（効果 0%）をドラッグ。中央の点で全体を移動します"
-        case "rect": return "中をドラッグで移動、四辺の点で大きさ（⇧ で正方形）、上の ○ で回転（⇧ で 15° 単位）"
-        default: return "中をドラッグで移動、四方の点で大きさ（⇧ で正円）、上の ○ で回転（⇧ で 15° 単位）"
+        case "linear": return L("● 始点（効果 100%）と ○ 終点（効果 0%）をドラッグ。中央の点で全体を移動します")
+        case "rect": return L("中をドラッグで移動、四辺の点で大きさ（⇧ で正方形）、上の ○ で回転（⇧ で 15° 単位）")
+        default: return L("中をドラッグで移動、四方の点で大きさ（⇧ で正円）、上の ○ で回転（⇧ で 15° 単位）")
         }
     }
 }
@@ -872,27 +872,27 @@ private struct CropEditor: View {
 
     var body: some View {
         ResultThumbnail(image: ws.resultThumbnail)
-        Label("画像の上で枠をドラッグ：中で移動、角・辺で大きさ、枠の外で回転（⇧ で 5° 単位）", systemImage: "crop")
+        Label(L("画像の上で枠をドラッグ：中で移動、角・辺で大きさ、枠の外で回転（⇧ で 5° 単位）"), systemImage: "crop")
             .font(.caption).foregroundStyle(.secondary)
             .fixedSize(horizontal: false, vertical: true)
         Form {
-            Section("範囲") {
-                Picker("縦横比", selection: Binding(get: { ws.value("aspect") }, set: { ws.setCropAspect($0) })) {
+            Section(L("範囲")) {
+                Picker(L("縦横比"), selection: Binding(get: { ws.value("aspect") }, set: { ws.setCropAspect($0) })) {
                     ForEach(descriptor.params.first(where: { $0.key == "aspect" })?.options ?? [], id: \.value) { o in
                         Text(o.label).tag(o.value)
                     }
                 }
-                Toggle("回転したとき画像の内側に収める", isOn: Binding(get: { ws.cropInside }, set: { on in
+                Toggle(L("回転したとき画像の内側に収める"), isOn: Binding(get: { ws.cropInside }, set: { on in
                     ws.setValue("inside", on ? "1" : "0")
                     if on { ws.setCropRect(ws.cropRect) }
                 }))
                 let z = ws.cropOutputSize
-                LabeledContent("切り抜き後の大きさ", value: "\(Int(z.width)) × \(Int(z.height)) px")
+                LabeledContent(L("切り抜き後の大きさ"), value: "\(Int(z.width)) × \(Int(z.height)) px")
             }
-            Section("回転") {
+            Section(L("回転")) {
                 VStack(alignment: .leading, spacing: 4) {
                     HStack {
-                        Text("傾きの補正")
+                        Text(L("傾きの補正"))
                         Spacer()
                         Text(String(format: "%.2f°", fineAngle)).monospacedDigit()
                     }
@@ -901,19 +901,19 @@ private struct CropEditor: View {
                                    defaultValue: 0)
                 }
                 HStack {
-                    Button { ws.cropRotate90(clockwise: false) } label: { Label("左に 90°", systemImage: "rotate.left") }
-                    Button { ws.cropRotate90(clockwise: true) } label: { Label("右に 90°", systemImage: "rotate.right") }
+                    Button { ws.cropRotate90(clockwise: false) } label: { Label(L("左に 90°"), systemImage: "rotate.left") }
+                    Button { ws.cropRotate90(clockwise: true) } label: { Label(L("右に 90°"), systemImage: "rotate.right") }
                 }
                 HStack {
-                    Toggle("左右反転", isOn: Binding(get: { ws.value("flipH") == "1" || ws.value("flipH") == "true" },
+                    Toggle(L("左右反転"), isOn: Binding(get: { ws.value("flipH") == "1" || ws.value("flipH") == "true" },
                                                  set: { ws.setValue("flipH", $0 ? "1" : "0") }))
-                    Toggle("上下反転", isOn: Binding(get: { ws.value("flipV") == "1" || ws.value("flipV") == "true" },
+                    Toggle(L("上下反転"), isOn: Binding(get: { ws.value("flipV") == "1" || ws.value("flipV") == "true" },
                                                  set: { ws.setValue("flipV", $0 ? "1" : "0") }))
                 }
             }
         }
         .formStyle(.grouped)
-        Text("回転・反転の結果は「切り抜く」で画像に反映され、あとから履歴で再調整できます。")
+        Text(L("回転・反転の結果は「切り抜く」で画像に反映され、あとから履歴で再調整できます。"))
             .font(.caption).foregroundStyle(.secondary)
             .fixedSize(horizontal: false, vertical: true)
     }
@@ -936,14 +936,14 @@ struct HistoryPanel: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
             HStack {
-                Label("履歴", systemImage: "clock.arrow.circlepath").font(.headline)
+                Label(L("履歴"), systemImage: "clock.arrow.circlepath").font(.headline)
                 Spacer()
                 Menu {
-                    Button("選択した処理をライブラリに保存…") { ws.showSaveSet = true }.disabled(ws.items.isEmpty)
-                    Button("有効な処理をシーケンスの最後に追加") { model.appendSteps(ws.sequenceSteps) }
+                    Button(L("選択した処理をライブラリに保存…")) { ws.showSaveSet = true }.disabled(ws.items.isEmpty)
+                    Button(L("有効な処理をシーケンスの最後に追加")) { model.appendSteps(ws.sequenceSteps) }
                         .disabled(ws.sequenceSteps.isEmpty)
                     Divider()
-                    Button("すべて削除…", role: .destructive) { confirmDeleteAll = true }.disabled(ws.items.isEmpty)
+                    Button(L("すべて削除…"), role: .destructive) { confirmDeleteAll = true }.disabled(ws.items.isEmpty)
                 } label: {
                     Image(systemName: "ellipsis.circle")
                 }
@@ -955,7 +955,7 @@ struct HistoryPanel: View {
                     if ws.hasImage {
                         HStack(spacing: 6) {
                             Image(systemName: "photo").foregroundStyle(stepColor("input.")).frame(width: 18)
-                            Text("元の画像: " + ws.documentTitle).lineLimit(1).foregroundStyle(.secondary)
+                            Text(L("元の画像: ") + ws.documentTitle).lineLimit(1).foregroundStyle(.secondary)
                             Spacer()
                         }
                         .font(.callout)
@@ -978,7 +978,7 @@ struct HistoryPanel: View {
                     Rectangle()
                         .fill(endHover ? Color.accentColor.opacity(0.25) : Color.clear)
                         .frame(height: 26)
-                        .overlay(Text(ws.items.isEmpty ? "適用した処理がここに並びます" : "").font(.caption).foregroundStyle(.secondary))
+                        .overlay(Text(ws.items.isEmpty ? L("適用した処理がここに並びます") : "").font(.caption).foregroundStyle(.secondary))
                         .dropDestination(for: String.self) { list, _ in
                             guard let s = list.first, let id = UUID(uuidString: s) else { return false }
                             ws.move(id, before: nil)
@@ -995,24 +995,24 @@ struct HistoryPanel: View {
                 Button {
                     if let id = ws.selection.first, ws.selection.count == 1 { ws.edit(id) }
                 } label: {
-                    Label("再調整", systemImage: "slider.horizontal.3")
+                    Label(L("再調整"), systemImage: "slider.horizontal.3")
                 }
                 .disabled(ws.selection.count != 1 || ws.busy)
                 Button(role: .destructive) { ws.delete(ws.selection) } label: {
-                    Label(ws.selection.count > 1 ? "\(ws.selection.count) 件を削除" : "削除", systemImage: "trash")
+                    Label(ws.selection.count > 1 ? L("%@ 件を削除", ws.selection.count) : L("削除"), systemImage: "trash")
                 }
                 .disabled(ws.selection.isEmpty || ws.busy)
-                .help("選んだ処理（マスク・レイヤーはその中の処理ごと）を削除します（delete キーでも削除できます）")
+                .help(L("選んだ処理（マスク・レイヤーはその中の処理ごと）を削除します（delete キーでも削除できます）"))
                 Spacer()
             }
             .labelStyle(.titleAndIcon)
-            Text("ダブルクリックで再調整、チェックで有効／無効、目のアイコンでレイヤーの表示／非表示、行をドラッグして順番を変更（マスク・レイヤーの中へも移動できます）。レイヤーマスクはレイヤーのすぐ下の行です。")
+            Text(L("ダブルクリックで再調整、チェックで有効／無効、目のアイコンでレイヤーの表示／非表示、行をドラッグして順番を変更（マスク・レイヤーの中へも移動できます）。レイヤーマスクはレイヤーのすぐ下の行です。"))
                 .font(.caption2).foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)
         }
         .padding(10)
-        .confirmationDialog("履歴の処理をすべて削除して、開いたときの画像に戻しますか？", isPresented: $confirmDeleteAll) {
-            Button("すべて削除", role: .destructive) { ws.deleteAll() }
+        .confirmationDialog(L("履歴の処理をすべて削除して、開いたときの画像に戻しますか？"), isPresented: $confirmDeleteAll) {
+            Button(L("すべて削除"), role: .destructive) { ws.deleteAll() }
         }
     }
 
@@ -1052,18 +1052,18 @@ private struct HistoryRow: View {
             Image(systemName: "line.3.horizontal")
                 .font(.caption)
                 .foregroundStyle(.tertiary)
-                .help("ドラッグして順番を変更")
+                .help(L("ドラッグして順番を変更"))
             if item.isLayer {
                 Button { ws.toggle(item.id) } label: {
                     Image(systemName: item.enabled ? "eye" : "eye.slash").frame(width: 16)
                 }
                 .buttonStyle(.borderless)
-                .help(item.enabled ? "このレイヤーを非表示にする" : "このレイヤーを表示する")
+                .help(item.enabled ? L("このレイヤーを非表示にする") : L("このレイヤーを表示する"))
             } else {
                 Toggle("", isOn: Binding(get: { item.enabled }, set: { _ in ws.toggle(item.id) }))
                     .toggleStyle(.checkbox)
                     .labelsHidden()
-                    .help(item.isMask ? "このマスク（と中の処理）の有効／無効" : "この処理の有効／無効")
+                    .help(item.isMask ? L("このマスク（と中の処理）の有効／無効") : L("この処理の有効／無効"))
             }
             Image(systemName: item.isMask ? maskIcon : componentIcon(item.componentId))
                 .foregroundStyle(tint)
@@ -1077,19 +1077,19 @@ private struct HistoryRow: View {
             Spacer(minLength: 2)
             if item.failed {
                 Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(.orange)
-                    .help("前回、この処理を適用できませんでした")
+                    .help(L("前回、この処理を適用できませんでした"))
             }
             if item.isLayer && item.layerMask == nil && ws.editingLayerMaskID != item.id {
                 LayerMaskMenu(layer: item)  // add one (an existing mask has its own row below)
             }
             if item.isGroup {
-                let what = item.isLayer ? "レイヤー" : "マスク"
+                let what = item.isLayer ? L("レイヤー") : L("マスク")
                 Button { ws.setTarget(isTarget ? nil : item.id) } label: {
                     Image(systemName: isTarget ? "plus.circle.fill" : "plus.circle")
                 }
                 .buttonStyle(.borderless)
                 .foregroundStyle(tint)
-                .help(isTarget ? "この\(what)に処理を追加中（クリックで画像全体に戻す）" : "この\(what)に処理を追加する")
+                .help(isTarget ? L("この%@に処理を追加中（クリックで画像全体に戻す）", what) : L("この%@に処理を追加する", what))
             }
             if ws.editingID == item.id {
                 Image(systemName: "pencil.circle.fill").foregroundStyle(tint)
@@ -1098,12 +1098,12 @@ private struct HistoryRow: View {
                     Image(systemName: item.isMask ? "pencil.and.outline" : (item.isLayer ? "slider.horizontal.3" : "pencil"))
                 }
                 .buttonStyle(.borderless)
-                .help(item.isMask ? "マスクの形を編集" : (item.isLayer ? "レイヤーの設定（描画モード・不透明度・画像）" : "再調整"))
+                .help(item.isMask ? L("マスクの形を編集") : (item.isLayer ? L("レイヤーの設定（描画モード・不透明度・画像）") : L("再調整")))
             }
             Button { ws.delete([item.id]) } label: { Image(systemName: "trash") }
                 .buttonStyle(.borderless)
-                .help(item.isMask ? "マスクを削除（中の処理も削除されます）"
-                                  : (item.isLayer ? "レイヤーを削除（中の処理も削除されます）" : "この処理を削除"))
+                .help(item.isMask ? L("マスクを削除（中の処理も削除されます）")
+                                  : (item.isLayer ? L("レイヤーを削除（中の処理も削除されます）") : L("この処理を削除")))
         }
         .padding(.vertical, 3)
         .padding(.leading, parentID == nil ? 6 : 26)
@@ -1132,33 +1132,33 @@ private struct HistoryRow: View {
             return true
         } isTargeted: { dropHover = $0 }
         .contextMenu {
-            Button(item.isMask ? "マスクの形を編集…" : (item.isLayer ? "レイヤーの設定…" : "再調整…")) { ws.edit(item.id) }
+            Button(item.isMask ? L("マスクの形を編集…") : (item.isLayer ? L("レイヤーの設定…") : L("再調整…"))) { ws.edit(item.id) }
             if item.isLayer {
-                Button(item.enabled ? "非表示にする" : "表示する") { ws.toggle(item.id) }
+                Button(item.enabled ? L("非表示にする") : L("表示する")) { ws.toggle(item.id) }
                 if item.layerMask != nil {
-                    Button("レイヤーマスクを編集…") { ws.editLayerMask(item.id) }
-                    Button(item.layerMaskOn ? "レイヤーマスクをオフにする" : "レイヤーマスクをオンにする") {
+                    Button(L("レイヤーマスクを編集…")) { ws.editLayerMask(item.id) }
+                    Button(item.layerMaskOn ? L("レイヤーマスクをオフにする") : L("レイヤーマスクをオンにする")) {
                         ws.setLayerMaskOn(item.id, !item.layerMaskOn)
                     }
-                    Button("レイヤーマスクを削除") { ws.setLayerMaskOn(item.id, nil) }
+                    Button(L("レイヤーマスクを削除")) { ws.setLayerMaskOn(item.id, nil) }
                 } else {
-                    Menu("レイヤーマスクを追加") {
+                    Menu(L("レイヤーマスクを追加")) {
                         ForEach(MaskKind.all) { k in Button(k.name) { ws.editLayerMask(item.id, kind: k) } }
                     }
                 }
             } else {
-                Button(item.enabled ? "無効にする" : "有効にする") { ws.toggle(item.id) }
+                Button(item.enabled ? L("無効にする") : L("有効にする")) { ws.toggle(item.id) }
             }
             if item.isGroup {
-                Button(isTarget ? "画像全体に処理を追加する" : (item.isLayer ? "このレイヤーに処理を追加する" : "このマスクに処理を追加する")) {
+                Button(isTarget ? L("画像全体に処理を追加する") : (item.isLayer ? L("このレイヤーに処理を追加する") : L("このマスクに処理を追加する"))) {
                     ws.setTarget(isTarget ? nil : item.id)
                 }
             }
             Divider()
-            Button("上へ移動") { ws.nudge(item.id, by: -1) }
-            Button("下へ移動") { ws.nudge(item.id, by: 1) }
+            Button(L("上へ移動")) { ws.nudge(item.id, by: -1) }
+            Button(L("下へ移動")) { ws.nudge(item.id, by: 1) }
             Divider()
-            Button(item.isMask ? "マスクを削除（中の処理も削除）" : (item.isLayer ? "レイヤーを削除（中の処理も削除）" : "削除"),
+            Button(item.isMask ? L("マスクを削除（中の処理も削除）") : (item.isLayer ? L("レイヤーを削除（中の処理も削除）") : L("削除")),
                    role: .destructive) {
                 let ids = ws.selection.contains(item.id) ? ws.selection : [item.id]
                 ws.delete(ids)
@@ -1173,9 +1173,9 @@ private struct HistoryRow: View {
         if item.isLayer { return LayerText.summary(item) }
         if item.isMask {
             let n = item.children.count
-            var parts = [n == 0 ? "処理なし" : "処理 \(n) 件"]
-            if item.params["invert"] == "1" || item.params["invert"] == "true" { parts.append("反転") }
-            if let a = item.params["amount"], let v = Double(a), v < 100 { parts.append("強さ \(Int(v))%") }
+            var parts = [n == 0 ? L("処理なし") : L("処理 %@ 件", n)]
+            if item.params["invert"] == "1" || item.params["invert"] == "true" { parts.append(L("反転")) }
+            if let a = item.params["amount"], let v = Double(a), v < 100 { parts.append(L("強さ %@%", Int(v))) }
             return parts.joined(separator: " · ")
         }
         guard let d = ComponentCatalog.find(item.componentId) else { return nil }
@@ -1183,9 +1183,9 @@ private struct HistoryRow: View {
             guard let v = item.params[spec.key], v != spec.defaultValue,
                   spec.type == .float || spec.type == .int || spec.type == .bool || spec.type == .enumeration else { return nil }
             if item.componentId == "geometry.crop" && !["angle", "flipH", "flipV"].contains(spec.key) { return nil }
-            let label = spec.label.components(separatedBy: CharacterSet(charactersIn: "（(")).first ?? spec.label
+            let label = spec.label.components(separatedBy: CharacterSet(charactersIn: "（(")).first ?? spec.label // i18n: key
             switch spec.type {
-            case .bool: return label + (v == "true" || v == "1" ? " オン" : " オフ")
+            case .bool: return label + (v == "true" || v == "1" ? L(" オン") : L(" オフ"))
             case .enumeration: return label + " " + (spec.options.first { $0.value == v }?.label ?? v)
             default: return label + " " + v
             }
@@ -1213,12 +1213,12 @@ private struct LayerMaskRow: View {
                 .toggleStyle(.checkbox)
                 .labelsHidden()
                 .disabled(layer.layerMask == nil || editing || ws.busy)
-                .help("レイヤーマスクのオン／オフ（オフ：レイヤーを画像全体に重ねる）")
+                .help(L("レイヤーマスクのオン／オフ（オフ：レイヤーを画像全体に重ねる）"))
             Image(systemName: spec.map { MaskKind.icon(for: $0.componentId, params: $0.params) } ?? "theatermasks")
                 .foregroundStyle(tint)
                 .frame(width: 18)
             VStack(alignment: .leading, spacing: 1) {
-                Text("レイヤーマスク：" + name).font(.callout).lineLimit(1)
+                Text(L("レイヤーマスク：") + name).font(.callout).lineLimit(1)
                 Text(note(spec, editing: editing)).font(.caption2).foregroundStyle(.secondary).lineLimit(1)
             }
             Spacer(minLength: 2)
@@ -1226,8 +1226,8 @@ private struct LayerMaskRow: View {
                 Image(systemName: "pencil.circle.fill").foregroundStyle(tint)
             } else {
                 Menu {
-                    Button("レイヤーマスクを編集…") { ws.editLayerMask(layer.id) }
-                    Menu("別の種類のマスクにする") {
+                    Button(L("レイヤーマスクを編集…")) { ws.editLayerMask(layer.id) }
+                    Menu(L("別の種類のマスクにする")) {
                         ForEach(MaskKind.all) { k in
                             Button { ws.editLayerMask(layer.id, kind: k) } label: { Label(k.name, systemImage: k.icon) }
                         }
@@ -1241,11 +1241,11 @@ private struct LayerMaskRow: View {
                 .menuIndicator(.hidden)
                 .fixedSize()
                 .disabled(ws.busy)
-                .help("レイヤーマスクを編集（長押しで別の種類に）")
+                .help(L("レイヤーマスクを編集（長押しで別の種類に）"))
                 Button { ws.setLayerMaskOn(layer.id, nil) } label: { Image(systemName: "trash") }
                     .buttonStyle(.borderless)
                     .disabled(ws.busy)
-                    .help("レイヤーマスクを削除（レイヤーは画像全体に重なります）")
+                    .help(L("レイヤーマスクを削除（レイヤーは画像全体に重なります）"))
             }
         }
         .padding(.vertical, 3)
@@ -1258,31 +1258,31 @@ private struct LayerMaskRow: View {
         .opacity(layer.enabled && (layer.layerMaskOn || editing) ? 1 : 0.5)
         .contentShape(Rectangle())
         .onTapGesture(count: 2) { if !editing { ws.editLayerMask(layer.id) } }
-        .help("レイヤー「\(layer.title)」を重ねる範囲（ダブルクリックで編集）")
+        .help(L("レイヤー「%@」を重ねる範囲（ダブルクリックで編集）", layer.title))
         .contextMenu {
-            Button("レイヤーマスクを編集…") { ws.editLayerMask(layer.id) }
-            Menu("別の種類のマスクにする") {
+            Button(L("レイヤーマスクを編集…")) { ws.editLayerMask(layer.id) }
+            Menu(L("別の種類のマスクにする")) {
                 ForEach(MaskKind.all) { k in Button(k.name) { ws.editLayerMask(layer.id, kind: k) } }
             }
             if layer.layerMask != nil {
-                Button(layer.layerMaskOn ? "レイヤーマスクをオフにする" : "レイヤーマスクをオンにする") {
+                Button(layer.layerMaskOn ? L("レイヤーマスクをオフにする") : L("レイヤーマスクをオンにする")) {
                     ws.setLayerMaskOn(layer.id, !layer.layerMaskOn)
                 }
                 Divider()
-                Button("レイヤーマスクを削除", role: .destructive) { ws.setLayerMaskOn(layer.id, nil) }
+                Button(L("レイヤーマスクを削除"), role: .destructive) { ws.setLayerMaskOn(layer.id, nil) }
             }
         }
     }
 
     /// "重ねる範囲 · 反転 · 強さ 50%"
     private func note(_ spec: (componentId: String, params: [String: String])?, editing: Bool) -> String {
-        if editing && layer.layerMask == nil { return "編集中（「レイヤーマスクを設定」で決定）" }
-        var parts = [editing ? "編集中" : "重ねる範囲"]
+        if editing && layer.layerMask == nil { return L("編集中（「レイヤーマスクを設定」で決定）") }
+        var parts = [editing ? L("編集中") : L("重ねる範囲")]
         if let p = spec?.params {
-            if p["invert"] == "1" || p["invert"] == "true" { parts.append("反転") }
-            if let a = p["amount"], let v = Double(a), v < 100 { parts.append("強さ \(Int(v))%") }
+            if p["invert"] == "1" || p["invert"] == "true" { parts.append(L("反転")) }
+            if let a = p["amount"], let v = Double(a), v < 100 { parts.append(L("強さ %@%", Int(v))) }
         }
-        if !editing && !layer.layerMaskOn { parts.append("オフ（画像全体に重ねる）") }
+        if !editing && !layer.layerMaskOn { parts.append(L("オフ（画像全体に重ねる）")) }
         return parts.joined(separator: " · ")
     }
 }
@@ -1294,10 +1294,10 @@ private struct MaskDropZone: View {
     @State private var hover = false
 
     var body: some View {
-        let what = mask.isLayer ? "レイヤー" : "マスク"
+        let what = mask.isLayer ? L("レイヤー") : L("マスク")
         HStack(spacing: 4) {
             Image(systemName: "arrow.turn.down.right").font(.caption2)
-            Text(mask.children.isEmpty ? "処理を選ぶか、ここへドラッグして\(what)に追加" : "ここへドラッグして\(what)に追加")
+            Text(mask.children.isEmpty ? L("処理を選ぶか、ここへドラッグして%@に追加", what) : L("ここへドラッグして%@に追加", what))
                 .font(.caption2)
             Spacer()
         }
@@ -1330,17 +1330,17 @@ struct ExportSheet: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
-            Label("書き出し", systemImage: "square.and.arrow.up").font(.title2.bold())
+            Label(L("書き出し"), systemImage: "square.and.arrow.up").font(.title2.bold())
             Form {
-                Picker("形式", selection: $formatRaw) {
+                Picker(L("形式"), selection: $formatRaw) {
                     ForEach(ExportFormat.allCases) { Text($0.label).tag($0.rawValue) }
                 }
                 .pickerStyle(.segmented)
-                Picker("ビット深度", selection: $depth) {
+                Picker(L("ビット深度"), selection: $depth) {
                     ForEach(format.depths) { Text($0.label).tag($0.value) }
                 }
                 if format == .jpeg {
-                    LabeledContent("画質") {
+                    LabeledContent(L("画質")) {
                         HStack {
                             Slider(value: $quality, in: 0.4...1.0)
                             Text("\(Int(quality * 100))").monospacedDigit().frame(width: 34)
@@ -1348,17 +1348,17 @@ struct ExportSheet: View {
                     }
                 }
                 if format.canKeepValues {
-                    Picker("階調", selection: $asDisplayed) {
-                        Text("表示どおり（リニア画像は自動で引き伸ばす）").tag(true)
-                        Text("値のまま（リニアのデータ・後処理用）").tag(false)
+                    Picker(L("階調"), selection: $asDisplayed) {
+                        Text(L("表示どおり（リニア画像は自動で引き伸ばす）")).tag(true)
+                        Text(L("値のまま（リニアのデータ・後処理用）")).tag(false)
                     }
                     .pickerStyle(.radioGroup)
                 } else {
-                    Text("画面の表示どおり（sRGB）で書き出します").font(.caption).foregroundStyle(.secondary)
+                    Text(L("画面の表示どおり（sRGB）で書き出します")).font(.caption).foregroundStyle(.secondary)
                 }
-                Toggle("縮小する", isOn: $resize)
+                Toggle(L("縮小する"), isOn: $resize)
                 if resize {
-                    LabeledContent("長辺") {
+                    LabeledContent(L("長辺")) {
                         HStack {
                             TextField("", value: $maxDim, format: .number).frame(width: 80)
                             Text("px")
@@ -1367,17 +1367,17 @@ struct ExportSheet: View {
                 }
                 if let img = ws.currentImage {
                     let z = img.pixelSize
-                    LabeledContent("元の大きさ", value: "\(Int(z.width)) × \(Int(z.height)) px")
+                    LabeledContent(L("元の大きさ"), value: "\(Int(z.width)) × \(Int(z.height)) px")
                 }
             }
             .formStyle(.grouped)
             HStack {
-                Text("調整をあとで再調整したいときは「保存（AstroStudio 形式）」を使ってください")
+                Text(L("調整をあとで再調整したいときは「保存（AstroStudio 形式）」を使ってください"))
                     .font(.caption).foregroundStyle(.secondary)
                 Spacer()
-                Button("キャンセル") { dismiss() }
+                Button(L("キャンセル")) { dismiss() }
                     .keyboardShortcut(.cancelAction)
-                Button("書き出す…") {
+                Button(L("書き出す…")) {
                     let o = ExportOptions(format: format, depth: depth, quality: quality, asDisplayed: asDisplayed,
                                           maxDimension: resize ? max(16, maxDim) : nil)
                     dismiss()
@@ -1404,25 +1404,25 @@ struct SaveSetSheet: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
-            Label("ライブラリに保存", systemImage: "books.vertical").font(.title2.bold())
+            Label(L("ライブラリに保存"), systemImage: "books.vertical").font(.title2.bold())
             Form {
-                TextField("名前", text: $name)
-                TextField("メモ", text: $note)
-                Picker("保存する処理", selection: $selectedOnly) {
-                    Text("有効な処理すべて（\(ws.items.filter(\.enabled).count) 件）").tag(false)
-                    Text("選択した処理（\(ws.selection.count) 件）").tag(true)
+                TextField(L("名前"), text: $name)
+                TextField(L("メモ"), text: $note)
+                Picker(L("保存する処理"), selection: $selectedOnly) {
+                    Text(L("有効な処理すべて（%@ 件）", ws.items.filter(\.enabled).count)).tag(false)
+                    Text(L("選択した処理（%@ 件）", ws.selection.count)).tag(true)
                 }
                 .pickerStyle(.radioGroup)
                 .disabled(ws.selection.isEmpty)
             }
             .formStyle(.grouped)
-            Text("マスク・レイヤーも中の処理ごと保存されます（ファイルのレイヤーはファイルの場所を保存）。同じ名前のセットは置き換えます。")
+            Text(L("マスク・レイヤーも中の処理ごと保存されます（ファイルのレイヤーはファイルの場所を保存）。同じ名前のセットは置き換えます。"))
                 .font(.caption).foregroundStyle(.secondary)
             HStack {
                 Spacer()
-                Button("キャンセル") { dismiss() }
+                Button(L("キャンセル")) { dismiss() }
                     .keyboardShortcut(.cancelAction)
-                Button("保存") {
+                Button(L("保存")) {
                     ws.saveSet(name: name.trimmingCharacters(in: .whitespaces), note: note, selectedOnly: selectedOnly)
                     dismiss()
                 }

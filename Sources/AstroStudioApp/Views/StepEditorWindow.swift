@@ -17,9 +17,9 @@ enum EditorDisplay: String, CaseIterable, Identifiable {
     var id: String { rawValue }
     var label: String {
         switch self {
-        case .automatic: return "自動"
-        case .stretch: return "引き伸ばす"
-        case .asIs: return "そのまま"
+        case .automatic: return L("自動")
+        case .stretch: return L("引き伸ばす")
+        case .asIs: return L("そのまま")
         }
     }
 }
@@ -123,16 +123,16 @@ final class EditorPreviewModel: ObservableObject {
             self.fullSize = snap?.fullSize
             self.hasOverlay = self.isMaskStep || snap?.mask != nil
             if let snap {
-                var text = (snap.isFrame ? "この処理の手前の1枚目のライトフレーム（各フレームに同じ処理をします）: "
-                                         : "この処理の手前の画像: ") + snap.image.info.summary + "（プレビュー用に縮小）"
-                if snap.mask != nil { text += "　選択マスクあり" }
+                var text = (snap.isFrame ? L("この処理の手前の1枚目のライトフレーム（各フレームに同じ処理をします）: ")
+                                         : L("この処理の手前の画像: ")) + snap.image.info.summary + L("（プレビュー用に縮小）")
+                if snap.mask != nil { text += L("　選択マスクあり") }
                 self.inputDescription = text
                 self.message = ""
                 if let full = snap.fullSize {
-                    self.detailNote = "拡大すると \(Int(full.width))×\(Int(full.height)) のフル解像度で表示します"
+                    self.detailNote = L("拡大すると %@×%@ のフル解像度で表示します", Int(full.width), Int(full.height))
                 } else {
-                    self.detailNote = "拡大部分をフル解像度で見るには「この処理の手前まで実行」を押してください"
-                        + (snap.canReuseStack ? "（スタック済みの画像を再利用するので短時間で終わります）" : "")
+                    self.detailNote = L("拡大部分をフル解像度で見るには「この処理の手前まで実行」を押してください")
+                        + (snap.canReuseStack ? L("（スタック済みの画像を再利用するので短時間で終わります）") : "")
                 }
             } else {
                 self.inputDescription = ""
@@ -142,8 +142,8 @@ final class EditorPreviewModel: ObservableObject {
                 self.overlayOverview = nil
                 self.content = nil
                 self.histogram = []
-                self.message = "この処理の手前の画像がまだありません。「この処理の手前まで実行」を押すか、シーケンスを実行してください。"
-                    + "（スタック前の各フレームに適用される処理は、1枚目のライトフレームでプレビューします）"
+                self.message = L("この処理の手前の画像がまだありません。「この処理の手前まで実行」を押すか、シーケンスを実行してください。")
+                    + L("（スタック前の各フレームに適用される処理は、1枚目のライトフレームでプレビューします）")
             }
             self.renderBefore()
             self.update(immediate: true)
@@ -191,11 +191,11 @@ final class EditorPreviewModel: ObservableObject {
             let st = EditorPreviewModel.inputStretch(input, mode)
             let note: String
             switch mode {
-            case .asIs: note = "値のまま表示しています（保存される値と同じ）"
-            case .stretch: note = "表示用に引き伸ばしています（値は変えていません）"
+            case .asIs: note = L("値のまま表示しています（保存される値と同じ）")
+            case .stretch: note = L("表示用に引き伸ばしています（値は変えていません）")
             case .automatic:
-                note = st.linear == 1 ? "階調処理済みの画像なので値のまま表示しています（結果プレビュー・TIFFと同じ見え方）"
-                                      : "リニア画像なので表示用に引き伸ばしています（調整前・調整後とも同じ引き伸ばし方）"
+                note = st.linear == 1 ? L("階調処理済みの画像なので値のまま表示しています（結果プレビュー・TIFFと同じ見え方）")
+                                      : L("リニア画像なので表示用に引き伸ばしています（調整前・調整後とも同じ引き伸ばし方）")
             }
             let size = input.pixelSize
             let whole = CGRect(origin: .zero, size: size)
@@ -254,9 +254,9 @@ final class EditorPreviewModel: ObservableObject {
                         let z = out.pixelSize
                         thumbnail = out.renderRegion(CGRect(origin: .zero, size: z), width: Int(z.width), height: Int(z.height),
                                                      color: true, stretch: st)
-                        msg = "切り抜き・回転の範囲を枠で表示しています（枠をドラッグして変更できます）"
+                        msg = L("切り抜き・回転の範囲を枠で表示しています（枠をドラッグして変更できます）")
                     } else {
-                        msg = "この処理は画像の調整ではないため、調整後のプレビューはありません"
+                        msg = L("この処理は画像の調整ではないため、調整後のプレビューはありません")
                     }
                 } catch {
                     msg = error.localizedDescription
@@ -386,7 +386,7 @@ struct StepEditorView: View {
                             }
                             editor(for: desc)
                             HStack {
-                                Button("初期値に戻す") { model.resetParams(stepID) }
+                                Button(L("初期値に戻す")) { model.resetParams(stepID) }
                                 Spacer()
                             }
                         }
@@ -403,7 +403,7 @@ struct StepEditorView: View {
             } else {
                 VStack(spacing: 8) {
                     Image(systemName: "questionmark.square.dashed").font(.largeTitle)
-                    Text("この処理はシーケンスから削除されました")
+                    Text(L("この処理はシーケンスから削除されました"))
                 }
                 .foregroundStyle(.secondary)
                 .padding(40)
@@ -419,15 +419,15 @@ struct StepEditorView: View {
             .pickerStyle(.segmented)
             .labelsHidden()
             .frame(width: 170)
-            Picker("表示", selection: $preview.display) {
+            Picker(L("表示"), selection: $preview.display) {
                 ForEach(EditorDisplay.allCases) { Text($0.label).tag($0) }
             }
             .fixedSize()
-            .help("自動：リニア画像は表示用に引き伸ばし、階調処理済みの画像は値のまま表示します（結果プレビュー・保存されるTIFFと同じ）。"
-                  + "処理結果には影響しません")
+            .help(L("自動：リニア画像は表示用に引き伸ばし、階調処理済みの画像は値のまま表示します（結果プレビュー・保存されるTIFFと同じ）。")
+                  + L("処理結果には影響しません"))
             if preview.hasOverlay {
-                Toggle("マスク表示", isOn: $preview.showMask)
-                    .help("選択マスクの部分を赤く表示します（処理はマスクの部分だけに適用されます）")
+                Toggle(L("マスク表示"), isOn: $preview.showMask)
+                    .help(L("選択マスクの部分を赤く表示します（処理はマスクの部分だけに適用されます）"))
             }
             if preview.busy { ProgressView().controlSize(.small) }
             Spacer(minLength: 0)
@@ -438,7 +438,7 @@ struct StepEditorView: View {
 
     private var zoomRow: some View {
         HStack {
-            Text("ドラッグで移動・ダブルクリックで等倍／全体・⌘＋スクロールやピンチで拡大縮小")
+            Text(L("ドラッグで移動・ダブルクリックで等倍／全体・⌘＋スクロールやピンチで拡大縮小"))
                 .font(.caption2).foregroundStyle(.tertiary)
                 .lineLimit(1)
                 .frame(minWidth: 0, idealWidth: 0, maxWidth: .infinity, alignment: .leading)
@@ -462,7 +462,7 @@ struct StepEditorView: View {
             } else {
                 VStack(spacing: 8) {
                     Image(systemName: "photo").font(.largeTitle)
-                    Text("プレビューなし")
+                    Text(L("プレビューなし"))
                 }
                 .foregroundStyle(.secondary)
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -475,14 +475,14 @@ struct StepEditorView: View {
         HStack {
             switch mode {
             case .split:
-                badge("調整前")
+                badge(L("調整前"))
                 Spacer()
-                badge("調整後")
+                badge(L("調整後"))
             case .after:
-                badge("調整後")
+                badge(L("調整後"))
                 Spacer()
             case .before:
-                badge("調整前")
+                badge(L("調整前"))
                 Spacer()
             }
         }
@@ -506,7 +506,7 @@ struct StepEditorView: View {
                     Text(preview.inputDescription).font(.caption).foregroundStyle(.secondary)
                 }
                 if !preview.displayNote.isEmpty {
-                    Text("表示: " + preview.displayNote).font(.caption).foregroundStyle(.secondary)
+                    Text(L("表示: ") + preview.displayNote).font(.caption).foregroundStyle(.secondary)
                 }
                 if !preview.detailNote.isEmpty {
                     Text(preview.detailNote).font(.caption).foregroundStyle(.secondary)
@@ -517,9 +517,9 @@ struct StepEditorView: View {
                 }
             }
             Spacer()
-            Button("この処理の手前まで実行") { model.run(until: stepID) }
+            Button(L("この処理の手前まで実行")) { model.run(until: stepID) }
                 .disabled(model.isRunning)
-                .help("シーケンスをこの処理の直前まで実行して、プレビュー用の画像（フル解像度を含む）を作ります。ファイルは保存しません")
+                .help(L("シーケンスをこの処理の直前まで実行して、プレビュー用の画像（フル解像度を含む）を作ります。ファイルは保存しません"))
         }
         .padding(8)
     }
@@ -540,10 +540,10 @@ struct StepEditorView: View {
                              input: preview.input)
         default:
             if preview.isGeometryStep {
-                ResultThumbnail(image: preview.resultThumbnail, title: "仕上がりのプレビュー（回転・切り抜き後）", height: 240)
+                ResultThumbnail(image: preview.resultThumbnail, title: L("仕上がりのプレビュー（回転・切り抜き後）"), height: 240)
             }
             if desc.id == "repair.pixelmap" {
-                Label("プレビューをクリックすると、その画素を欠陥画素として追加します（拡大すると正確に指定できます）",
+                Label(L("プレビューをクリックすると、その画素を欠陥画素として追加します（拡大すると正確に指定できます）"),
                       systemImage: "hand.tap")
                     .font(.caption).foregroundStyle(.secondary)
             }
@@ -552,12 +552,12 @@ struct StepEditorView: View {
                     .frame(height: 220)
             }
             if desc.params.contains(where: { $0.key == "point" }) {
-                Label("プレビューをクリックすると、その場所の明るさを「引き伸ばす階調」に設定します",
+                Label(L("プレビューをクリックすると、その場所の明るさを「引き伸ばす階調」に設定します"),
                       systemImage: "hand.tap")
                     .font(.caption).foregroundStyle(.secondary)
             }
             if desc.params.isEmpty {
-                Text("設定項目はありません").foregroundStyle(.secondary)
+                Text(L("設定項目はありません")).foregroundStyle(.secondary)
             } else {
                 Form {
                     ForEach(desc.params) { spec in
@@ -740,12 +740,12 @@ struct CurveEditorView: View {
             .overlay(RoundedRectangle(cornerRadius: 4).stroke(Color.gray.opacity(0.4)))
 
             HStack {
-                Button("このカーブをリセット") { params.set(key, "0,0;1,1") }
+                Button(L("このカーブをリセット")) { params.set(key, "0,0;1,1") }
                 Spacer()
-                Text("\(CurveMath.parse(params.get(key)).count) 点")
+                Text(L("%@ 点", CurveMath.parse(params.get(key)).count))
                     .font(.caption).foregroundStyle(.secondary)
             }
-            Text("点をドラッグして調整、空いている所をクリックして点を追加、枠の外へドラッグして削除します。")
+            Text(L("点をドラッグして調整、空いている所をクリックして点を追加、枠の外へドラッグして削除します。"))
                 .font(.caption).foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)
         }
@@ -864,25 +864,25 @@ struct LevelsEditorView: View {
 
             Grid(alignment: .leading, horizontalSpacing: 10, verticalSpacing: 6) {
                 GridRow {
-                    Text("黒点")
+                    Text(L("黒点"))
                     numberField("black")
-                    Text("中間調")
+                    Text(L("中間調"))
                     numberField("mid")
-                    Text("白点")
+                    Text(L("白点"))
                     numberField("white")
                 }
             }
             .font(.callout)
 
             HStack {
-                Button("自動（色を保つ）") { auto(linked: true) }
-                Button("自動（色ごと）") { auto(linked: false) }
+                Button(L("自動（色を保つ）")) { auto(linked: true) }
+                Button(L("自動（色ごと）")) { auto(linked: false) }
                 Spacer()
-                Button("このチャンネルをリセット") {
+                Button(L("このチャンネルをリセット")) {
                     setParam("black", 0); setParam("mid", 0.5); setParam("white", 1)
                 }
             }
-            Text("下の三角（黒点・中間調・白点）をドラッグして調整します。RGB は全体、R・G・B はカラーバランスの調整です。")
+            Text(L("下の三角（黒点・中間調・白点）をドラッグして調整します。RGB は全体、R・G・B はカラーバランスの調整です。"))
                 .font(.caption).foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)
         }
@@ -986,6 +986,6 @@ struct PanelDivider: View {
                     }
                     .onEnded { _ in start = nil }
             )
-            .help("ドラッグして設定欄の幅を変えます")
+            .help(L("ドラッグして設定欄の幅を変えます"))
     }
 }

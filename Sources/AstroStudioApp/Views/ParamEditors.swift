@@ -71,7 +71,7 @@ private struct CurveParamRow: View {
                 }
                 .frame(width: 44, height: 44)
                 .overlay(RoundedRectangle(cornerRadius: 3).stroke(Color.gray.opacity(0.4)))
-                Button("調整ウィンドウで編集…") { openWindow(id: "step-editor", value: stepID) }
+                Button(L("調整ウィンドウで編集…")) { openWindow(id: "step-editor", value: stepID) }
             }
         }
     }
@@ -167,11 +167,11 @@ private struct PathField: View {
     var body: some View {
         LabeledContent(label) {
             HStack {
-                Text(value.isEmpty ? "未選択" : (value as NSString).lastPathComponent)
+                Text(value.isEmpty ? L("未選択") : (value as NSString).lastPathComponent)
                     .lineLimit(1).truncationMode(.middle)
                     .foregroundStyle(value.isEmpty ? .secondary : .primary)
                     .help(value)
-                Button("選択…") {
+                Button(L("選択…")) {
                     let panel = NSOpenPanel()
                     panel.canChooseDirectories = directory
                     panel.canChooseFiles = !directory
@@ -182,13 +182,13 @@ private struct PathField: View {
                     }
                 }
                 if !directory && !value.isEmpty {
-                    Button("表示") { model.show(.file(value)) }
+                    Button(L("表示")) { model.show(.file(value)) }
                 }
                 if !value.isEmpty {
                     Button { value = "" } label: { Image(systemName: "xmark.circle.fill") }
                         .buttonStyle(.borderless)
                         .foregroundStyle(.secondary)
-                        .help("指定を外す")
+                        .help(L("指定を外す"))
                 }
             }
         }

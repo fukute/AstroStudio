@@ -165,6 +165,6 @@ struct GradientSlider: View {
             .simultaneousGesture(TapGesture(count: 2).onEnded { value = defaultValue })
         }
         .frame(height: 20)
-        .help("ダブルクリックで初期値に戻ります")
+        .help(L("ダブルクリックで初期値に戻ります"))
     }
 }

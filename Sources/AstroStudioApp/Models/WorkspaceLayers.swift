@@ -73,7 +73,7 @@ final class LayerImageStore {
     }
 
     private func file(_ path: String) throws -> AstroImage {
-        guard !path.isEmpty else { throw CoreError(message: "重ねる画像ファイルを指定してください") }
+        guard !path.isEmpty else { throw CoreError(message: L("重ねる画像ファイルを指定してください")) }
         lock.lock()
         if let img = byPath[path] {
             pathOrder.removeAll { $0 == path }

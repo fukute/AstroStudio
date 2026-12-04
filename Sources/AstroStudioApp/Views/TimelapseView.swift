@@ -73,42 +73,42 @@ private struct TLToolbar: View {
 
     var body: some View {
         HStack(spacing: 10) {
-            Button { tl.chooseFolder() } label: { Label("フォルダ…", systemImage: "folder") }
+            Button { tl.chooseFolder() } label: { Label(L("フォルダ…"), systemImage: "folder") }
             Menu {
-                Button("プロジェクトを開く…") { tl.openProject() }
-                Button("プロジェクトを保存") { tl.saveProject() }
-                Button("名前を付けて保存…") { tl.saveProject(saveAs: true) }
-            } label: { Label("プロジェクト", systemImage: "doc") }
+                Button(L("プロジェクトを開く…")) { tl.openProject() }
+                Button(L("プロジェクトを保存")) { tl.saveProject() }
+                Button(L("名前を付けて保存…")) { tl.saveProject(saveAs: true) }
+            } label: { Label(L("プロジェクト"), systemImage: "doc") }
                 .fixedSize()
             Divider().frame(height: 20)
-            Button { tl.analyze(all: false) } label: { Label("明るさを測定", systemImage: "chart.xyaxis.line") }
+            Button { tl.analyze(all: false) } label: { Label(L("明るさを測定"), systemImage: "chart.xyaxis.line") }
                 .disabled(!tl.hasFrames || tl.busy)
-                .help("現像した各フレームの明るさを測ります（デフリッカー・キーフレームウィザードに使います）")
-            Button { tl.showKeyframeWizard = true } label: { Label("キーフレーム…", systemImage: "wand.and.stars") }
+                .help(L("現像した各フレームの明るさを測ります（デフリッカー・キーフレームウィザードに使います）"))
+            Button { tl.showKeyframeWizard = true } label: { Label(L("キーフレーム…"), systemImage: "wand.and.stars") }
                 .disabled(!tl.hasFrames)
             TLApplyButton(title: "Auto Transition", icon: "point.topleft.down.to.point.bottomright.curvepath",
                           color: TLColors.transition, dirty: tl.transitionDirty,
                           applied: tl.project.applied.transitionDate != nil) { tl.applyTransition() }
-                .help("Auto Transition を計算し直して適用します（写真のプレビュー・書き出しに反映）")
-            TLApplyButton(title: "デフリッカー", icon: "waveform.path.ecg", color: TLColors.deflicker, dirty: tl.deflickerDirty,
+                .help(L("Auto Transition を計算し直して適用します（写真のプレビュー・書き出しに反映）"))
+            TLApplyButton(title: L("デフリッカー"), icon: "waveform.path.ecg", color: TLColors.deflicker, dirty: tl.deflickerDirty,
                           applied: tl.project.applied.deflickerDate != nil) { tl.applyDeflicker() }
-                .help("デフリッカーを計算し直して適用します（写真のプレビュー・書き出しに反映）")
+                .help(L("デフリッカーを計算し直して適用します（写真のプレビュー・書き出しに反映）"))
             HStack(spacing: 2) {
                 Button { tl.selectKeyframe(next: false) } label: { Image(systemName: "chevron.left") }
-                    .help("前のキーフレーム")
+                    .help(L("前のキーフレーム"))
                 Button { if let s = tl.selection { tl.toggleKeyframe(s) } } label: {
                     Image(systemName: tl.editingKeyframe ? "diamond.fill" : "diamond")
                 }
-                .help("選んでいるフレームをキーフレームにする / やめる")
+                .help(L("選んでいるフレームをキーフレームにする / やめる"))
                 Button { tl.selectKeyframe(next: true) } label: { Image(systemName: "chevron.right") }
-                    .help("次のキーフレーム")
+                    .help(L("次のキーフレーム"))
                 Button { tl.copyOnlyStep = nil; tl.showCopySheet = true } label: { Image(systemName: "doc.on.doc") }
-                    .help("選んでいるフレームの調整を、すべてまたは選んだキーフレームへコピー")
+                    .help(L("選んでいるフレームの調整を、すべてまたは選んだキーフレームへコピー"))
                     .disabled(tl.copyTargets(from: tl.selection ?? 0).isEmpty)
             }
             .disabled(!tl.hasFrames)
             Spacer()
-            Button { tl.chooseOutputAndRender() } label: { Label("書き出し…", systemImage: "film") }
+            Button { tl.chooseOutputAndRender() } label: { Label(L("書き出し…"), systemImage: "film") }
                 .keyboardShortcut("e", modifiers: [.command, .option])
                 .disabled(!tl.hasFrames || tl.busy)
         }
@@ -124,7 +124,7 @@ private struct TLStatusBar: View {
         HStack(spacing: 10) {
             if tl.busy {
                 ProgressView(value: tl.progress).frame(width: 180)
-                Button("中止") { tl.cancel() }.controlSize(.small)
+                Button(L("中止")) { tl.cancel() }.controlSize(.small)
             }
             Text(tl.status).font(.caption).foregroundStyle(.secondary).lineLimit(1).help(tl.status)
             if !tl.stallNote.isEmpty {
@@ -138,8 +138,8 @@ private struct TLStatusBar: View {
             if tl.hasFrames {
                 let v = tl.videoSize
                 let t = TLTiming(output: tl.project.output, frames: tl.frames)
-                Text("\(Int(v.width))×\(Int(v.height))  \(tl.project.output.fps) fps  \(t.videoFrames) フレーム  "
-                     + String(format: "%.1f 秒", t.seconds))
+                Text(L("%@×%@  %@ fps  %@ フレーム  ", Int(v.width), Int(v.height), tl.project.output.fps, t.videoFrames)
+                     + String(format: L("%.1f 秒"), t.seconds))
                     .font(.caption.monospacedDigit()).foregroundStyle(.secondary)
             }
         }
@@ -154,13 +154,13 @@ private struct TLEmptyState: View {
     var body: some View {
         VStack(spacing: 14) {
             Image(systemName: "timelapse").font(.system(size: 48)).foregroundStyle(.secondary)
-            Text("タイムラプスの写真が入ったフォルダを開いてください").font(.title3)
-            Text("RAW（各社）・DNG・JPEG・TIFF・FITS・PNG・HEIC。RAW と JPEG が混在する場合は RAW を使います。\n"
-                 + "撮影時刻・シャッター速度・絞り・ISO を読み取り、露出の変化（Holy Grail）とちらつきを補正できます。")
+            Text(L("タイムラプスの写真が入ったフォルダを開いてください")).font(.title3)
+            Text(L("RAW（各社）・DNG・JPEG・TIFF・FITS・PNG・HEIC。RAW と JPEG が混在する場合は RAW を使います。\n")
+                 + L("撮影時刻・シャッター速度・絞り・ISO を読み取り、露出の変化（Holy Grail）とちらつきを補正できます。"))
                 .font(.callout).foregroundStyle(.secondary).multilineTextAlignment(.center)
             HStack {
-                Button("フォルダを開く…") { tl.chooseFolder() }.keyboardShortcut(.defaultAction)
-                Button("プロジェクトを開く…") { tl.openProject() }
+                Button(L("フォルダを開く…")) { tl.chooseFolder() }.keyboardShortcut(.defaultAction)
+                Button(L("プロジェクトを開く…")) { tl.openProject() }
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -228,37 +228,37 @@ private struct TLFrameTable: View {
                 }
             }
             .width(min: thumbnails ? 72 : 30, ideal: thumbnails ? 80 : 38)
-            TableColumn("ファイル") { f in Text(f.name).lineLimit(1) }
+            TableColumn(L("ファイル")) { f in Text(f.name).lineLimit(1) }
                 .width(min: 80, ideal: 105, max: 180)
-            TableColumn("時刻") { f in Text(f.date.map { Self.time.string(from: $0) } ?? "—").monospacedDigit() }
+            TableColumn(L("時刻")) { f in Text(f.date.map { Self.time.string(from: $0) } ?? "—").monospacedDigit() }
                 .width(min: 54, ideal: 60)
-            TableColumn("露出") { f in
+            TableColumn(L("露出")) { f in
                 Text([f.apertureText, f.shutter == nil ? nil : f.shutterText,
                       f.iso.map { "ISO\(Int($0))" }].compactMap { $0 }.joined(separator: " "))
                     .monospacedDigit().lineLimit(1)
             }
             .width(min: 70, ideal: 95, max: 150)
-            TableColumn("測定") { f in
+            TableColumn(L("測定")) { f in
                 Text(ev(value(b.measured, f.id))).monospacedDigit().foregroundStyle(TLColors.measured)
             }
             .width(min: 44, ideal: 50)
             TableColumn("HG") { f in correction(value(b.holyGrail, f.id), TLColors.holyGrail) }
                 .width(min: 40, ideal: 46)
-            TableColumn("移行") { f in correction(value(b.transition, f.id), TLColors.transition) }
+            TableColumn(L("移行")) { f in correction(value(b.transition, f.id), TLColors.transition) }
                 .width(min: 40, ideal: 46)
-            TableColumn("デフリッカー") { f in
+            TableColumn(L("デフリッカー")) { f in
                 let d = value(b.deflicker, f.id).map { $0 + (value(b.visual, f.id) ?? 0) }
                 correction(d, TLColors.deflicker)
             }
             .width(min: 50, ideal: 60)
-            TableColumn("結果") { f in
+            TableColumn(L("結果")) { f in
                 Text(ev(value(b.result, f.id))).monospacedDigit().foregroundStyle(TLColors.result)
             }
             .width(min: 44, ideal: 50)
         }
         .font(.caption)
         .contextMenu {
-            Toggle("サムネイルを表示", isOn: $thumbnails)
+            Toggle(L("サムネイルを表示"), isOn: $thumbnails)
         }
     }
 }
@@ -271,17 +271,17 @@ private struct TLBrightnessGraph: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 2) {
             HStack(spacing: 10) {
-                legend(TLColors.measured, "測定", dashed: false)
-                legend(TLColors.holyGrail, "HG 補正後", dashed: false)
-                legend(TLColors.deflicker, "なめらかな明るさ", dashed: true)
-                legend(TLColors.transition, "Auto Transition の目標", dashed: true)
-                legend(TLColors.result, "結果（適用済み）", dashed: false)
+                legend(TLColors.measured, L("測定"), dashed: false)
+                legend(TLColors.holyGrail, L("HG 補正後"), dashed: false)
+                legend(TLColors.deflicker, L("なめらかな明るさ"), dashed: true)
+                legend(TLColors.transition, L("Auto Transition の目標"), dashed: true)
+                legend(TLColors.result, L("結果（適用済み）"), dashed: false)
                 if tl.transitionDirty || tl.deflickerDirty {
-                    legend(TLColors.result.opacity(0.6), "未適用の計算", dashed: true)
+                    legend(TLColors.result.opacity(0.6), L("未適用の計算"), dashed: true)
                 }
                 Spacer()
                 Image(systemName: "diamond.fill").font(.caption2).foregroundStyle(TLColors.keyframe)
-                Text("キーフレーム").font(.caption2).foregroundStyle(.secondary)
+                Text(L("キーフレーム")).font(.caption2).foregroundStyle(.secondary)
             }
             .padding(.horizontal, 8)
             .padding(.top, 4)
@@ -369,9 +369,9 @@ private struct TLBrightnessGraph: View {
         zero.addLine(to: CGPoint(x: bottom.maxX, y: bottom.midY))
         ctx.stroke(grid, with: .color(.secondary.opacity(0.15)), lineWidth: 0.5)
         ctx.stroke(zero, with: .color(.secondary.opacity(0.4)), lineWidth: 0.5)
-        ctx.draw(Text("明るさ EV").font(.system(size: 9)).foregroundColor(.secondary),
+        ctx.draw(Text(L("明るさ EV")).font(.system(size: 9)).foregroundColor(.secondary),
                  at: CGPoint(x: 2, y: top.minY - 2), anchor: .topLeading)
-        ctx.draw(Text("補正 EV").font(.system(size: 9)).foregroundColor(.secondary),
+        ctx.draw(Text(L("補正 EV")).font(.system(size: 9)).foregroundColor(.secondary),
                  at: CGPoint(x: 2, y: bottom.minY), anchor: .topLeading)
         ctx.draw(Text(String(format: "±%.1f", cmax)).font(.system(size: 9)).foregroundColor(.secondary),
                  at: CGPoint(x: bottom.minX - 4, y: bottom.minY + 6), anchor: .trailing)
@@ -432,7 +432,7 @@ private struct TLBrightnessGraph: View {
             ctx.stroke(l, with: .color(.accentColor), lineWidth: 1.5)
         }
         if all.isEmpty {
-            ctx.draw(Text("「明るさを測定」で明るさのグラフが表示されます").font(.caption).foregroundColor(.secondary),
+            ctx.draw(Text(L("「明るさを測定」で明るさのグラフが表示されます")).font(.caption).foregroundColor(.secondary),
                      at: CGPoint(x: top.midX, y: top.midY))
         }
     }
@@ -456,7 +456,7 @@ private struct TLPreview: View {
                 photoTools
                 if showHistogram {
                     HistogramView(histogram: tl.compare == .before && !tl.framing ? tl.beforeHistogram : tl.afterHistogram,
-                                  title: tl.compare == .before && !tl.framing ? "（調整前）" : "（調整後）", height: 64)
+                                  title: tl.compare == .before && !tl.framing ? L("（調整前）") : L("（調整後）"), height: 64)
                 }
             }
             Divider()
@@ -468,8 +468,8 @@ private struct TLPreview: View {
     private var modeBar: some View {
         HStack(spacing: 8) {
             Picker("", selection: $video) {
-                Label("写真", systemImage: "photo").tag(false)
-                Label("動画プレビュー", systemImage: "play.rectangle").tag(true)
+                Label(L("写真"), systemImage: "photo").tag(false)
+                Label(L("動画プレビュー"), systemImage: "play.rectangle").tag(true)
             }
             .pickerStyle(.segmented)
             .labelsHidden()
@@ -478,19 +478,19 @@ private struct TLPreview: View {
                 TLVideoComparePicker(player: tl.player)
             } else if !tl.framing {
                 Picker("", selection: $tl.compare) {
-                    Text("調整後").tag(CompareMode.after)
-                    Text("左右で比較").tag(CompareMode.split)
-                    Text("調整前").tag(CompareMode.before)
+                    Text(L("調整後")).tag(CompareMode.after)
+                    Text(L("左右で比較")).tag(CompareMode.split)
+                    Text(L("調整前")).tag(CompareMode.before)
                 }
                 .pickerStyle(.segmented)
                 .labelsHidden()
                 .frame(maxWidth: 250)
-                .help("調整前 = 現像だけ（レシピ・露出の補正・デフリッカーなし）")
+                .help(L("調整前 = 現像だけ（レシピ・露出の補正・デフリッカーなし）"))
             }
             Spacer()
             Toggle(isOn: $showHistogram) { Image(systemName: "chart.bar.xaxis") }
                 .toggleStyle(.button)
-                .help("ヒストグラムを表示する")
+                .help(L("ヒストグラムを表示する"))
         }
         .padding(.horizontal, 8)
         .padding(.vertical, 5)
@@ -519,13 +519,13 @@ private struct TLPreview: View {
 
     private var photoTools: some View {
         HStack(spacing: 10) {
-            Toggle(isOn: $tl.framing) { Label("動画にする範囲", systemImage: "crop") }
+            Toggle(isOn: $tl.framing) { Label(L("動画にする範囲"), systemImage: "crop") }
                 .toggleStyle(.button)
-                .help("写真全体を表示して、動画にする範囲（切り抜き・傾き）を枠で指定します")
+                .help(L("写真全体を表示して、動画にする範囲（切り抜き・傾き）を枠で指定します"))
             if tl.framing {
                 Button { tl.cropRotate90(clockwise: false) } label: { Image(systemName: "rotate.left") }
                 Button { tl.cropRotate90(clockwise: true) } label: { Image(systemName: "rotate.right") }
-                Button("リセット") { tl.resetCrop() }
+                Button(L("リセット")) { tl.resetCrop() }
             }
             Spacer()
             if let s = tl.selection, s < tl.frames.count {
@@ -573,28 +573,28 @@ private struct TLCorrectionBadges: View {
         VStack(alignment: .leading, spacing: 3) {
             HStack(spacing: 4) {
                 if abs(hg) >= 0.005 { badge("HG", hg, TLColors.holyGrail) }
-                if abs(at) >= 0.005 { badge("移行", at, TLColors.transition) }
-                if abs(df) >= 0.005 { badge("デフリッカー", df, TLColors.deflicker) }
+                if abs(at) >= 0.005 { badge(L("移行"), at, TLColors.transition) }
+                if abs(df) >= 0.005 { badge(L("デフリッカー"), df, TLColors.deflicker) }
                 if area {
-                    Text("区画 \(b.areaDivision)×\(b.areaDivision)").font(.caption2.bold())
+                    Text(L("区画 %@×%@", b.areaDivision, b.areaDivision)).font(.caption2.bold())
                         .padding(.horizontal, 5).padding(.vertical, 2)
                         .background(TLColors.deflicker.opacity(0.6), in: RoundedRectangle(cornerRadius: 4))
                         .foregroundStyle(.white)
                 }
                 if abs(hg) < 0.005 && abs(at) < 0.005 && abs(df) < 0.005 && !area {
-                    Text("明るさの補正なし").font(.caption2).padding(.horizontal, 5).padding(.vertical, 2)
+                    Text(L("明るさの補正なし")).font(.caption2).padding(.horizontal, 5).padding(.vertical, 2)
                         .background(.black.opacity(0.5), in: RoundedRectangle(cornerRadius: 4)).foregroundStyle(.white)
                 }
             }
             if tl.transitionDirty || tl.deflickerDirty {
-                Label("未適用の変更があります（「明るさ」の適用ボタンで反映）", systemImage: "exclamationmark.triangle.fill")
+                Label(L("未適用の変更があります（「明るさ」の適用ボタンで反映）"), systemImage: "exclamationmark.triangle.fill")
                     .font(.caption2.bold())
                     .padding(.horizontal, 5).padding(.vertical, 2)
                     .background(Color.orange.opacity(0.9), in: RoundedRectangle(cornerRadius: 4))
                     .foregroundStyle(.black)
             }
         }
-        .help("この写真に適用されている明るさの補正（EV）。書き出しにも同じ値が使われます")
+        .help(L("この写真に適用されている明るさの補正（EV）。書き出しにも同じ値が使われます"))
     }
 }
 
@@ -611,7 +611,7 @@ private struct TLVideoScreen: View {
             if player.isEmpty {
                 VStack(spacing: 10) {
                     Image(systemName: "play.rectangle").font(.system(size: 40)).foregroundStyle(.secondary)
-                    Text("小さいサイズで全フレームを作り、動画として再生します。調整前（現像だけ）と調整後を比べられます")
+                    Text(L("小さいサイズで全フレームを作り、動画として再生します。調整前（現像だけ）と調整後を比べられます"))
                         .foregroundStyle(.secondary).multilineTextAlignment(.center)
                     if !player.building { TLBuildPreviewButton(player: player) }
                 }
@@ -624,8 +624,8 @@ private struct TLVideoScreen: View {
                     Spacer()
                     HStack {
                         ProgressView(value: player.progress).frame(width: 220)
-                        Text("\(player.count) 枚").font(.caption).monospacedDigit()
-                        Button("中止") { tl.cancelVideoPreview() }.controlSize(.small)
+                        Text(L("%@ 枚", player.count)).font(.caption).monospacedDigit()
+                        Button(L("中止")) { tl.cancelVideoPreview() }.controlSize(.small)
                     }
                     .padding(8)
                     .background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: 8))
@@ -648,10 +648,10 @@ private struct TLBuildPreviewButton: View {
 
     var body: some View {
         Button { tl.makeVideoPreview() } label: {
-            Label(player.isEmpty ? "動画プレビューを作る" : "作り直す", systemImage: "arrow.clockwise")
+            Label(player.isEmpty ? L("動画プレビューを作る") : L("作り直す"), systemImage: "arrow.clockwise")
         }
         .disabled(tl.busy)
-        .help("全フレームを小さく描画します（複数のフレームを同時に処理）。適用済みの補正を使います。見た目の明るさも測ります")
+        .help(L("全フレームを小さく描画します（複数のフレームを同時に処理）。適用済みの補正を使います。見た目の明るさも測ります"))
     }
 }
 
@@ -677,18 +677,18 @@ private struct TLVideoControls: View {
                        in: 0...Double(max(1, t.videoFrames - 1)))
                 Text(clock(Double(player.position) / max(1, t.fps)) + " / " + clock(t.seconds))
                     .font(.caption.monospacedDigit())
-                Toggle("繰り返し", isOn: $player.loop).toggleStyle(.checkbox).controlSize(.small)
+                Toggle(L("繰り返し"), isOn: $player.loop).toggleStyle(.checkbox).controlSize(.small)
             }
             .disabled(player.isEmpty)
             HStack(spacing: 10) {
                 if player.stale && !player.building {
-                    Label("設定・適用した補正が変わりました。作り直すと反映されます", systemImage: "exclamationmark.arrow.circlepath")
+                    Label(L("設定・適用した補正が変わりました。作り直すと反映されます"), systemImage: "exclamationmark.arrow.circlepath")
                         .font(.caption).foregroundStyle(.orange)
                 } else if !player.isEmpty {
-                    Text("適用済みの補正で作ったプレビューです").font(.caption).foregroundStyle(.secondary)
+                    Text(L("適用済みの補正で作ったプレビューです")).font(.caption).foregroundStyle(.secondary)
                 }
                 Spacer()
-                Picker("大きさ", selection: $player.maxSide) {
+                Picker(L("大きさ"), selection: $player.maxSide) {
                     Text("480").tag(480)
                     Text("640").tag(640)
                     Text("960").tag(960)
@@ -713,7 +713,7 @@ private struct TLVideoHistogram: View {
         let t = TLTiming(output: tl.project.output, frames: tl.frames)
         let s = t.source(min(player.position, max(0, t.videoFrames - 1)))
         let before = player.compare == .before
-        HistogramView(histogram: player.histogram(s.a, before: before), title: before ? "（調整前）" : "（調整後）", height: 64)
+        HistogramView(histogram: player.histogram(s.a, before: before), title: before ? L("（調整前）") : L("（調整後）"), height: 64)
     }
 }
 
@@ -742,7 +742,7 @@ private struct TLPlayerCanvas: View {
             if let a = p.a {
                 Image(decorative: a, scale: 1).resizable().aspectRatio(contentMode: .fit)
             } else {
-                Text("このフレームはプレビューにありません（作り直してください）").font(.caption).foregroundStyle(.secondary)
+                Text(L("このフレームはプレビューにありません（作り直してください）")).font(.caption).foregroundStyle(.secondary)
             }
             if let b = p.b {
                 Image(decorative: b, scale: 1).resizable().aspectRatio(contentMode: .fit).opacity(p.t)
@@ -760,11 +760,11 @@ private struct TLPlayerCanvas: View {
         case .after:
             frame(pictures(before: false))
         case .before:
-            frame(pictures(before: true)).overlay(alignment: .topLeading) { label("調整前").padding(8) }
+            frame(pictures(before: true)).overlay(alignment: .topLeading) { label(L("調整前")).padding(8) }
         case .side:
             HStack(spacing: 4) {
-                frame(pictures(before: true)).overlay(alignment: .topLeading) { label("調整前").padding(6) }
-                frame(pictures(before: false)).overlay(alignment: .topLeading) { label("調整後").padding(6) }
+                frame(pictures(before: true)).overlay(alignment: .topLeading) { label(L("調整前")).padding(6) }
+                frame(pictures(before: false)).overlay(alignment: .topLeading) { label(L("調整後")).padding(6) }
             }
         case .split:
             GeometryReader { geo in
@@ -778,8 +778,8 @@ private struct TLPlayerCanvas: View {
                         .mask(Rectangle().frame(width: max(0, size.width - x)).offset(x: x).frame(maxWidth: .infinity, alignment: .leading))
                     Rectangle().fill(Color.white).frame(width: dragging ? 2 : 1.5, height: fit.height)
                         .position(x: x, y: fit.midY)
-                    label("調整前").position(x: max(fit.minX + 34, x - 40), y: fit.minY + 16)
-                    label("調整後").position(x: min(fit.maxX - 34, x + 40), y: fit.minY + 16)
+                    label(L("調整前")).position(x: max(fit.minX + 34, x - 40), y: fit.minY + 16)
+                    label(L("調整後")).position(x: min(fit.maxX - 34, x + 40), y: fit.minY + 16)
                 }
                 .contentShape(Rectangle())
                 .gesture(DragGesture(minimumDistance: 0).onChanged { g in
@@ -817,10 +817,10 @@ private struct TLSettingsPanel: View {
     var body: some View {
         VStack(spacing: 0) {
             Picker("", selection: $tab) {
-                Text("調整").tag("adjust")
-                Text("明るさ").tag("deflicker")
-                Text("光跡").tag("trails")
-                Text("出力").tag("output")
+                Text(L("調整")).tag("adjust")
+                Text(L("明るさ")).tag("deflicker")
+                Text(L("光跡")).tag("trails")
+                Text(L("出力")).tag("output")
             }
             .pickerStyle(.segmented)
             .labelsHidden()
@@ -855,10 +855,10 @@ private struct TLRecipePanel: View {
     private var header: (String, String, Color) {
         let f = (tl.selection ?? 0) + 1
         if tl.project.keyframes.isEmpty {
-            return ("square.stack", "キーフレームなし — すべてのフレームに同じ調整をします", .secondary)
+            return ("square.stack", L("キーフレームなし — すべてのフレームに同じ調整をします"), .secondary)
         }
-        if tl.editingKeyframe { return ("diamond.fill", "フレーム \(f) はキーフレームです。ここで調整します", .orange) }
-        return ("arrow.left.and.right", "フレーム \(f) の値は前後のキーフレームから補間されています。変更するとキーフレームになります",
+        if tl.editingKeyframe { return ("diamond.fill", L("フレーム %@ はキーフレームです。ここで調整します", f), .orange) }
+        return ("arrow.left.and.right", L("フレーム %@ の値は前後のキーフレームから補間されています。変更するとキーフレームになります", f),
                 .secondary)
     }
 
@@ -869,33 +869,33 @@ private struct TLRecipePanel: View {
                     .fixedSize(horizontal: false, vertical: true)
                 if !tl.project.keyframes.isEmpty {
                     Button { tl.copyOnlyStep = nil; tl.showCopySheet = true } label: {
-                        Label("この調整を他のキーフレームへコピー…", systemImage: "doc.on.doc")
+                        Label(L("この調整を他のキーフレームへコピー…"), systemImage: "doc.on.doc")
                     }
                     .disabled(tl.copyTargets(from: tl.selection ?? 0).isEmpty)
                 }
-                Picker("フレーム間の変化", selection: $tl.project.interpolation) {
-                    Text("なめらか").tag("smooth")
-                    Text("直線").tag("linear")
-                    Text("次のキーフレームまで保持").tag("hold")
+                Picker(L("フレーム間の変化"), selection: $tl.project.interpolation) {
+                    Text(L("なめらか")).tag("smooth")
+                    Text(L("直線")).tag("linear")
+                    Text(L("次のキーフレームまで保持")).tag("hold")
                 }
             }
-            Section("現像（すべてのフレーム）") {
-                Picker("カラー現像", selection: $tl.project.develop.debayer) {
-                    Text("RCD（高画質）").tag("rcd")
-                    Text("バイリニア（速い）").tag("bilinear")
+            Section(L("現像（すべてのフレーム）")) {
+                Picker(L("カラー現像"), selection: $tl.project.develop.debayer) {
+                    Text(L("RCD（高画質）")).tag("rcd")
+                    Text(L("バイリニア（速い）")).tag("bilinear")
                 }
-                Picker("ホワイトバランス", selection: $tl.project.develop.wb) {
-                    Text("撮影時の設定").tag("camera")
-                    Text("補正しない（色温度で調整）").tag("none")
+                Picker(L("ホワイトバランス"), selection: $tl.project.develop.wb) {
+                    Text(L("撮影時の設定")).tag("camera")
+                    Text(L("補正しない（色温度で調整）")).tag("none")
                 }
-                Toggle("カメラのカラーマトリクス", isOn: $tl.project.develop.matrix)
-                Picker("白飛びした部分", selection: $tl.project.develop.highlights) {
-                    Text("白のまま（推奨）").tag("clip")
-                    Text("そのまま（紫になることがあります）").tag("none")
+                Toggle(L("カメラのカラーマトリクス"), isOn: $tl.project.develop.matrix)
+                Picker(L("白飛びした部分"), selection: $tl.project.develop.highlights) {
+                    Text(L("白のまま（推奨）")).tag("clip")
+                    Text(L("そのまま（紫になることがあります）")).tag("none")
                 }
-                .help("センサーが飽和した明かりは、ホワイトバランスをかけると赤と青だけが強くなり紫色になります。「白のまま」で白く保ちます")
-                Toggle("解像度に応じて高速現像", isOn: $tl.project.develop.fast)
-                    .help("動画に必要な画素数が写真の半分以下の時は、2×2 画素をまとめて現像します（デモザイクなし。細かさは動画と同じで数倍速い）")
+                .help(L("センサーが飽和した明かりは、ホワイトバランスをかけると赤と青だけが強くなり紫色になります。「白のまま」で白く保ちます"))
+                Toggle(L("解像度に応じて高速現像"), isOn: $tl.project.develop.fast)
+                    .help(L("動画に必要な画素数が写真の半分以下の時は、2×2 画素をまとめて現像します（デモザイクなし。細かさは動画と同じで数倍速い）"))
             }
             ForEach(tl.project.steps) { step in
                 TLStepSection(step: step)
@@ -903,14 +903,14 @@ private struct TLRecipePanel: View {
             Section {
                 Menu {
                     ForEach(addable) { g in
-                        Menu(g.category) {
+                        Menu(g.title) {
                             ForEach(g.items) { d in
                                 Button { tl.addStep(d.id) } label: { Label(d.name, systemImage: componentIcon(d.id)) }
                             }
                         }
                     }
-                } label: { Label("処理を追加", systemImage: "plus") }
-                Text("処理は上から順に適用されます。「表示用の階調」より前は光の量（リニア）、後は見た目の明るさに対する調整です")
+                } label: { Label(L("処理を追加"), systemImage: "plus") }
+                Text(L("処理は上から順に適用されます。「表示用の階調」より前は光の量（リニア）、後は見た目の明るさに対する調整です"))
                     .font(.caption).foregroundStyle(.secondary)
             }
         }
@@ -930,9 +930,9 @@ private struct TLStepSection: View {
     private var adaptiveNote: some View {
         let on = tl.project.deflicker.smoothAdjust
         let fixed = tl.adaptiveSummary.unsmoothableKeys.contains(step.key)
-        let text = fixed ? "写真ごとに画像全体を測る処理ですが、測定値をなめらかにできません。動画がちらつく原因になります"
-            : on ? "写真ごとに画像全体を測る処理です。タイムラプスでは測定値を前後 \(tl.project.deflicker.smoothWindow) 枚でなめらかにして使います（明るさタブの「調整のちらつき防止」）"
-            : "写真ごとに画像全体を測る処理です。動画がちらつく原因になります（明るさタブの「調整のちらつき防止」をオンにしてください）"
+        let text = fixed ? L("写真ごとに画像全体を測る処理ですが、測定値をなめらかにできません。動画がちらつく原因になります")
+            : on ? L("写真ごとに画像全体を測る処理です。タイムラプスでは測定値を前後 %@ 枚でなめらかにして使います（明るさタブの「調整のちらつき防止」）", tl.project.deflicker.smoothWindow)
+            : L("写真ごとに画像全体を測る処理です。動画がちらつく原因になります（明るさタブの「調整のちらつき防止」をオンにしてください）")
         return Label(text, systemImage: fixed || !on ? "exclamationmark.triangle" : "waveform.path.ecg")
             .font(.caption)
             .foregroundStyle(fixed || !on ? Color.orange : Color.secondary)
@@ -970,21 +970,21 @@ private struct TLStepSection: View {
                     Label(d.name, systemImage: componentIcon(d.id))
                     Spacer()
                     Menu {
-                        Button("値を戻す") { tl.resetStep(step) }
-                        Button("この処理の値をすべてのキーフレームにコピー") { tl.copyStepToAllKeyframes(step, undo: undoManager) }
+                        Button(L("値を戻す")) { tl.resetStep(step) }
+                        Button(L("この処理の値をすべてのキーフレームにコピー")) { tl.copyStepToAllKeyframes(step, undo: undoManager) }
                             .disabled(tl.copyTargets(from: tl.selection ?? 0).isEmpty)
-                        Button("この処理だけ選んでコピー…") {
+                        Button(L("この処理だけ選んでコピー…")) {
                             tl.copyOnlyStep = step.key
                             tl.showCopySheet = true
                         }
                             .disabled(tl.copyTargets(from: tl.selection ?? 0).isEmpty)
                         Divider()
-                        Button("上へ") { if let i = index, i > 0 { tl.moveSteps(from: IndexSet(integer: i), to: i - 1) } }
-                        Button("下へ") {
+                        Button(L("上へ")) { if let i = index, i > 0 { tl.moveSteps(from: IndexSet(integer: i), to: i - 1) } }
+                        Button(L("下へ")) {
                             if let i = index, i + 1 < tl.project.steps.count { tl.moveSteps(from: IndexSet(integer: i), to: i + 2) }
                         }
                         Divider()
-                        Button("削除", role: .destructive) { tl.removeStep(step) }
+                        Button(L("削除"), role: .destructive) { tl.removeStep(step) }
                     } label: { Image(systemName: "ellipsis.circle") }
                         .menuStyle(.borderlessButton)
                         .fixedSize()
@@ -1033,21 +1033,21 @@ private struct TLDeflickerPanel: View {
                 Text(title).fontWeight(.semibold)
                 Spacer()
                 if dirty {
-                    Label(date == nil ? "未適用" : "変更あり（未適用）", systemImage: "circle.fill")
+                    Label(date == nil ? L("未適用") : L("変更あり（未適用）"), systemImage: "circle.fill")
                         .font(.caption).foregroundStyle(.orange)
                 } else if let d = date {
-                    Label("適用済み " + Self.time.string(from: d), systemImage: "checkmark.circle.fill")
+                    Label(L("適用済み ") + Self.time.string(from: d), systemImage: "checkmark.circle.fill")
                         .font(.caption).foregroundStyle(.green)
                 } else {
-                    Text("なし").font(.caption).foregroundStyle(.secondary)
+                    Text(L("なし")).font(.caption).foregroundStyle(.secondary)
                 }
             }
             HStack {
-                Button(action: apply) { Label("適用（再計算）", systemImage: "arrow.triangle.2.circlepath") }
+                Button(action: apply) { Label(L("適用（再計算）"), systemImage: "arrow.triangle.2.circlepath") }
                     .buttonStyle(.borderedProminent)
                     .tint(dirty ? .orange : .accentColor)
                     .disabled(measuredCount < 2 || tl.busy)
-                Button("解除", action: clear).disabled(date == nil)
+                Button(L("解除"), action: clear).disabled(date == nil)
             }
             .controlSize(.small)
         }
@@ -1058,96 +1058,96 @@ private struct TLDeflickerPanel: View {
             Section {
                 applyRow("Auto Transition", TLColors.transition, dirty: tl.transitionDirty,
                          date: tl.project.applied.transitionDate, apply: { tl.applyTransition() }, clear: { tl.clearTransition() })
-                applyRow("デフリッカー", TLColors.deflicker, dirty: tl.deflickerDirty,
+                applyRow(L("デフリッカー"), TLColors.deflicker, dirty: tl.deflickerDirty,
                          date: tl.project.applied.deflickerDate, apply: { tl.applyDeflicker() }, clear: { tl.clearDeflicker() })
                 VStack(alignment: .leading, spacing: 3) {
-                    Text("反映される所").font(.caption.bold())
-                    Label("写真のプレビュー：適用するとすぐ反映（左上に補正量を表示）", systemImage: "photo")
-                    Label("書き出し：適用済みの補正を使います（未適用の変更は使われません）", systemImage: "film")
-                    Label(tl.player.isEmpty ? "動画プレビュー：作ると反映" : (tl.player.stale ? "動画プレビュー：作り直すと反映（今のプレビューは古い補正）"
-                                                                              : "動画プレビュー：反映済み"),
+                    Text(L("反映される所")).font(.caption.bold())
+                    Label(L("写真のプレビュー：適用するとすぐ反映（左上に補正量を表示）"), systemImage: "photo")
+                    Label(L("書き出し：適用済みの補正を使います（未適用の変更は使われません）"), systemImage: "film")
+                    Label(tl.player.isEmpty ? L("動画プレビュー：作ると反映") : (tl.player.stale ? L("動画プレビュー：作り直すと反映（今のプレビューは古い補正）")
+                                                                              : L("動画プレビュー：反映済み")),
                           systemImage: "play.rectangle")
                         .foregroundStyle(tl.player.stale ? Color.orange : Color.secondary)
-                    Text("下の設定を変えると、グラフの点線（計算結果）だけが変わります。適用ボタンで写真に反映されます。Holy Grail のオン・オフはすぐに反映されます")
+                    Text(L("下の設定を変えると、グラフの点線（計算結果）だけが変わります。適用ボタンで写真に反映されます。Holy Grail のオン・オフはすぐに反映されます"))
                         .foregroundStyle(.secondary)
                 }
                 .font(.caption)
                 .fixedSize(horizontal: false, vertical: true)
             } header: {
-                Text("適用")
+                Text(L("適用"))
             }
-            Section("明るさの測定") {
-                Text("測定済み \(measuredCount) / \(tl.frames.count) 枚（分割用 \(gridCount) 枚）").font(.caption)
+            Section(L("明るさの測定")) {
+                Text(L("測定済み %@ / %@ 枚（分割用 %@ 枚）", measuredCount, tl.frames.count, gridCount)).font(.caption)
                 HStack {
-                    Button("未測定のフレームを測定") { tl.analyze(all: false) }
-                    Button("すべて測り直す") { tl.analyze(all: true) }
+                    Button(L("未測定のフレームを測定")) { tl.analyze(all: false) }
+                    Button(L("すべて測り直す")) { tl.analyze(all: true) }
                 }
                 .disabled(tl.busy)
-                LabeledSlider(label: "測定から除く明るい部分", value: $tl.project.deflicker.trim, range: 0...20, format: "%.0f %%")
-                Text("現像した写真の明るさを、複数のフレームを同時に測ります。星・街の明かり・月などの明るい点は除きます。値を変えたら測り直してください")
+                LabeledSlider(label: L("測定から除く明るい部分"), value: $tl.project.deflicker.trim, range: 0...20, format: "%.0f %%")
+                Text(L("現像した写真の明るさを、複数のフレームを同時に測ります。星・街の明かり・月などの明るい点は除きます。値を変えたら測り直してください"))
                     .font(.caption).foregroundStyle(.secondary)
             }
             Section {
-                Toggle("シャッター速度・絞り・ISO の変化を打ち消す", isOn: $tl.project.deflicker.holyGrail)
-                Text("夕方から夜・夜明けなど、撮影中にカメラの露出（シャッター速度・絞り・ISO）を変えた時に使います。"
-                     + "設定を変えた所で明るさが段になって飛ぶのを、撮影データ（EXIF）から計算して打ち消します"
-                     + "（例：15 秒→30 秒で以降のフレームを −1 EV）。打ち消した後の明るさの変化は Auto Transition・キーフレームの露出で整えます")
+                Toggle(L("シャッター速度・絞り・ISO の変化を打ち消す"), isOn: $tl.project.deflicker.holyGrail)
+                Text(L("夕方から夜・夜明けなど、撮影中にカメラの露出（シャッター速度・絞り・ISO）を変えた時に使います。")
+                     + L("設定を変えた所で明るさが段になって飛ぶのを、撮影データ（EXIF）から計算して打ち消します")
+                     + L("（例：15 秒→30 秒で以降のフレームを −1 EV）。打ち消した後の明るさの変化は Auto Transition・キーフレームの露出で整えます"))
                     .font(.caption).foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
-                Label(cameraChanges > 0 ? "撮影中に露出の設定が \(cameraChanges) 回変わっています（一覧の HG 列・グラフの橙）"
-                                        : "この撮影では露出の設定が変わっていないので、補正はありません",
+                Label(cameraChanges > 0 ? L("撮影中に露出の設定が %@ 回変わっています（一覧の HG 列・グラフの橙）", cameraChanges)
+                                        : L("この撮影では露出の設定が変わっていないので、補正はありません"),
                       systemImage: cameraChanges > 0 ? "checkmark.circle" : "info.circle")
                     .font(.caption).foregroundStyle(cameraChanges > 0 ? Color.orange : Color.secondary)
             } header: {
-                HStack { swatch(TLColors.holyGrail); Text("露出設定の変化（Holy Grail）") }
+                HStack { swatch(TLColors.holyGrail); Text(L("露出設定の変化（Holy Grail）")) }
             }
             Section {
-                Toggle("キーフレームの明るさに合わせて移り変わる", isOn: $tl.project.deflicker.autoTransition)
-                LabeledSlider(label: "強さ", value: $tl.project.deflicker.transitionStrength, range: 0...100, format: "%.0f %%")
+                Toggle(L("キーフレームの明るさに合わせて移り変わる"), isOn: $tl.project.deflicker.autoTransition)
+                LabeledSlider(label: L("強さ"), value: $tl.project.deflicker.transitionStrength, range: 0...100, format: "%.0f %%")
                     .disabled(!tl.project.deflicker.autoTransition)
-                Text("キーフレームで仕上げた明るさ（グラフの点）を結ぶように、間のフレームの露出を自動で補正します。"
-                     + "夕暮れ・夜明けなどで、明るさの変化をキーフレームどおりのなめらかな変化にします。キーフレームの「露出」を変えると、それに合わせて変わります")
+                Text(L("キーフレームで仕上げた明るさ（グラフの点）を結ぶように、間のフレームの露出を自動で補正します。")
+                     + L("夕暮れ・夜明けなどで、明るさの変化をキーフレームどおりのなめらかな変化にします。キーフレームの「露出」を変えると、それに合わせて変わります"))
                     .font(.caption).foregroundStyle(.secondary)
-                LabeledSlider(label: "明るさの変化を抑える", value: $tl.project.deflicker.leveling, range: 0...100, format: "%.0f %%")
-                Text("100% ですべてのフレームが同じ明るさになります").font(.caption).foregroundStyle(.secondary)
+                LabeledSlider(label: L("明るさの変化を抑える"), value: $tl.project.deflicker.leveling, range: 0...100, format: "%.0f %%")
+                Text(L("100% ですべてのフレームが同じ明るさになります")).font(.caption).foregroundStyle(.secondary)
             } header: {
-                HStack { swatch(TLColors.transition); Text("Auto Transition（移り変わり）") }
+                HStack { swatch(TLColors.transition); Text(L("Auto Transition（移り変わり）")) }
             }
             .disabled(measuredCount < 2)
             Section {
-                Toggle("ちらつきを除く", isOn: $tl.project.deflicker.enabled)
+                Toggle(L("ちらつきを除く"), isOn: $tl.project.deflicker.enabled)
                 Stepper(value: $tl.project.deflicker.window, in: 3...301, step: 2) {
-                    Text("なめらかにする幅  \(tl.project.deflicker.window) フレーム")
+                    Text(L("なめらかにする幅  %@ フレーム", tl.project.deflicker.window))
                 }
                 Stepper(value: $tl.project.deflicker.passes, in: 1...5) {
-                    Text("繰り返し  \(tl.project.deflicker.passes) 回")
+                    Text(L("繰り返し  %@ 回", tl.project.deflicker.passes))
                 }
-                LabeledSlider(label: "ちらつきを除く強さ", value: $tl.project.deflicker.strength, range: 0...100, format: "%.0f %%")
-                Picker("画面の分割", selection: $tl.project.deflicker.division) {
+                LabeledSlider(label: L("ちらつきを除く強さ"), value: $tl.project.deflicker.strength, range: 0...100, format: "%.0f %%")
+                Picker(L("画面の分割"), selection: $tl.project.deflicker.division) {
                     ForEach(TLDeflicker.divisions, id: \.self) { d in
-                        Text(d == 1 ? "分割しない（画面全体）" : "\(d) × \(d)（\(d * d) 区画）").tag(d)
+                        Text(d == 1 ? L("分割しない（画面全体）") : L("%@ × %@（%@ 区画）", d, d, d * d)).tag(d)
                     }
                 }
                 if tl.project.deflicker.division > 1 {
-                    LabeledSlider(label: "区画ごとの補正の強さ", value: $tl.project.deflicker.areaStrength, range: 0...100, format: "%.0f %%")
-                    Text("画面を区画に分けて、区画ごとのちらつき（雲の影・街灯・一部だけの明るさの揺れ）も除きます。補正はなめらかにつながります。"
-                         + (gridCount < 2 ? "\n分割用の明るさがありません。「すべて測り直す」を実行してください" : ""))
+                    LabeledSlider(label: L("区画ごとの補正の強さ"), value: $tl.project.deflicker.areaStrength, range: 0...100, format: "%.0f %%")
+                    Text(L("画面を区画に分けて、区画ごとのちらつき（雲の影・街灯・一部だけの明るさの揺れ）も除きます。補正はなめらかにつながります。")
+                         + (gridCount < 2 ? L("\n分割用の明るさがありません。「すべて測り直す」を実行してください") : ""))
                         .font(.caption).foregroundStyle(gridCount < 2 ? Color.orange : Color.secondary)
                 }
             } header: {
-                HStack { swatch(TLColors.deflicker); Text("デフリッカー（ちらつきの除去）") }
+                HStack { swatch(TLColors.deflicker); Text(L("デフリッカー（ちらつきの除去）")) }
             }
             .disabled(measuredCount < 2)
             adaptiveSection
             Section {
-                Toggle("仕上がった映像の明るさでもう一度均す", isOn: $tl.project.deflicker.visual)
-                LabeledSlider(label: "強さ", value: $tl.project.deflicker.visualStrength, range: 0...100, format: "%.0f %%")
+                Toggle(L("仕上がった映像の明るさでもう一度均す"), isOn: $tl.project.deflicker.visual)
+                LabeledSlider(label: L("強さ"), value: $tl.project.deflicker.visualStrength, range: 0...100, format: "%.0f %%")
                     .disabled(!tl.project.deflicker.visual)
-                Text("動画プレビューを作ると、トーンカーブなどの調整を含めた仕上がりの明るさを測ります（測定済み \(visualCount) 枚）。"
-                     + "その明るさのちらつきも除きます（グラフの青の点線）。効果を見るにはプレビューを作り直してください")
+                Text(L("動画プレビューを作ると、トーンカーブなどの調整を含めた仕上がりの明るさを測ります（測定済み %@ 枚）。", visualCount)
+                     + L("その明るさのちらつきも除きます（グラフの青の点線）。効果を見るにはプレビューを作り直してください"))
                     .font(.caption).foregroundStyle(.secondary)
             } header: {
-                HStack { swatch(TLColors.deflicker.opacity(0.6)); Text("見た目のデフリッカー") }
+                HStack { swatch(TLColors.deflicker.opacity(0.6)); Text(L("見た目のデフリッカー")) }
             }
             if !tl.brightness.notes.isEmpty {
                 Section {
@@ -1157,9 +1157,9 @@ private struct TLDeflickerPanel: View {
                 }
             }
             Section {
-                HStack { swatch(TLColors.measured); Text("測定：現像した写真の明るさ").font(.caption) }
-                HStack { swatch(TLColors.result); Text("結果：すべての補正の後の明るさ").font(.caption) }
-            } header: { Text("一覧とグラフの色") }
+                HStack { swatch(TLColors.measured); Text(L("測定：現像した写真の明るさ")).font(.caption) }
+                HStack { swatch(TLColors.result); Text(L("結果：すべての補正の後の明るさ")).font(.caption) }
+            } header: { Text(L("一覧とグラフの色")) }
         }
         .formStyle(.grouped)
     }
@@ -1171,47 +1171,47 @@ extension TLDeflickerPanel {
     @ViewBuilder var adaptiveSection: some View {
         let s = tl.adaptiveSummary
         Section {
-            Toggle("写真ごとに測る調整を、前後の写真でなめらかにする", isOn: $tl.project.deflicker.smoothAdjust)
+            Toggle(L("写真ごとに測る調整を、前後の写真でなめらかにする"), isOn: $tl.project.deflicker.smoothAdjust)
             Stepper(value: $tl.project.deflicker.smoothWindow, in: 3...121, step: 2) {
-                Text("なめらかにする幅  \(tl.project.deflicker.smoothWindow) 枚")
+                Text(L("なめらかにする幅  %@ 枚", tl.project.deflicker.smoothWindow))
             }
             .disabled(!tl.project.deflicker.smoothAdjust)
             if s.steps.isEmpty {
-                Label("今のレシピには、写真ごとに画像全体を測る調整はありません", systemImage: "checkmark.circle")
+                Label(L("今のレシピには、写真ごとに画像全体を測る調整はありません"), systemImage: "checkmark.circle")
                     .font(.caption).foregroundStyle(.secondary)
             } else {
-                Label("対象：" + s.steps.joined(separator: "・"), systemImage: "waveform.path.ecg")
+                Label(L("対象：") + s.steps.joined(separator: L("・")), systemImage: "waveform.path.ecg")
                     .font(.caption)
                     .fixedSize(horizontal: false, vertical: true)
-                Text("測定済み \(s.valid) / \(s.total) 枚" + (s.valid < s.total && tl.project.deflicker.smoothAdjust
-                        ? "（足りない写真は、動画プレビュー・書き出しの前に測ります）" : ""))
+                Text(L("測定済み %@ / %@ 枚", s.valid, s.total) + (s.valid < s.total && tl.project.deflicker.smoothAdjust
+                        ? L("（足りない写真は、動画プレビュー・書き出しの前に測ります）") : ""))
                     .font(.caption)
                     .foregroundStyle(s.valid < s.total ? Color.orange : Color.secondary)
                 HStack {
-                    Button("未測定の写真を測る") { tl.measureAdaptive(all: false) }
-                    Button("すべて測り直す") { tl.measureAdaptive(all: true) }
+                    Button(L("未測定の写真を測る")) { tl.measureAdaptive(all: false) }
+                    Button(L("すべて測り直す")) { tl.measureAdaptive(all: true) }
                 }
                 .controlSize(.small)
                 .disabled(tl.busy || !tl.project.deflicker.smoothAdjust)
                 if !s.unsmoothable.isEmpty {
-                    Label("なめらかにできない調整：" + s.unsmoothable.joined(separator: "・") + "（ちらつく場合は外してください）",
+                    Label(L("なめらかにできない調整：") + s.unsmoothable.joined(separator: L("・")) + L("（ちらつく場合は外してください）"),
                           systemImage: "exclamationmark.triangle")
                         .font(.caption).foregroundStyle(.orange)
                 }
                 if !tl.project.deflicker.smoothAdjust {
-                    Label("オフ：これらの調整は写真ごとに測り直すため、動画がちらつく原因になります", systemImage: "exclamationmark.triangle")
+                    Label(L("オフ：これらの調整は写真ごとに測り直すため、動画がちらつく原因になります"), systemImage: "exclamationmark.triangle")
                         .font(.caption).foregroundStyle(.orange)
                 }
             }
-            Text("カブリ補正（自動）・霞の除去・オートストレッチなどは、写真ごとに画像全体を測り直します（背景の曲面・霞の色・統計）。"
-                 + "星・天の川・雲が動き、ノイズもあるので測定値が写真ごとに少しずつ違い、写真そのものはちらついていなくても動画がちらつきます。"
-                 + "その測定値を前後の写真で平均して使います（写真のプレビュー・動画プレビュー・書き出し）。"
-                 + "明るさの測定のときに一緒に測り、足りない写真は動画プレビュー・書き出しの前に小さく現像して測ります。"
-                 + "調整・切り抜きを変えた写真、露出の補正が 0.15 EV 以上変わった写真は測り直します")
+            Text(L("カブリ補正（自動）・霞の除去・オートストレッチなどは、写真ごとに画像全体を測り直します（背景の曲面・霞の色・統計）。")
+                 + L("星・天の川・雲が動き、ノイズもあるので測定値が写真ごとに少しずつ違い、写真そのものはちらついていなくても動画がちらつきます。")
+                 + L("その測定値を前後の写真で平均して使います（写真のプレビュー・動画プレビュー・書き出し）。")
+                 + L("明るさの測定のときに一緒に測り、足りない写真は動画プレビュー・書き出しの前に小さく現像して測ります。")
+                 + L("調整・切り抜きを変えた写真、露出の補正が 0.15 EV 以上変わった写真は測り直します"))
                 .font(.caption).foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)
         } header: {
-            HStack { swatch(TLColors.deflicker.opacity(0.35)); Text("調整のちらつき防止") }
+            HStack { swatch(TLColors.deflicker.opacity(0.35)); Text(L("調整のちらつき防止")) }
         }
     }
 }
@@ -1242,32 +1242,32 @@ private struct TLTrailsPanel: View {
 
     var body: some View {
         Form {
-            Section("光の軌跡") {
-                Picker("軌跡", selection: $tl.project.trails.mode) {
-                    Text("なし（普通のタイムラプス）").tag("none")
-                    Text("最初から伸び続ける").tag("accumulate")
-                    Text("最近のフレームだけ（一定の長さ）").tag("window")
-                    Text("尾を引いて消えていく").tag("decay")
+            Section(L("光の軌跡")) {
+                Picker(L("軌跡"), selection: $tl.project.trails.mode) {
+                    Text(L("なし（普通のタイムラプス）")).tag("none")
+                    Text(L("最初から伸び続ける")).tag("accumulate")
+                    Text(L("最近のフレームだけ（一定の長さ）")).tag("window")
+                    Text(L("尾を引いて消えていく")).tag("decay")
                 }
                 if tl.project.trails.mode == "window" {
                     Stepper(value: $tl.project.trails.length, in: 2...500) {
-                        Text("軌跡の長さ  \(tl.project.trails.length) フレーム")
+                        Text(L("軌跡の長さ  %@ フレーム", tl.project.trails.length))
                     }
-                    Text("長さ × 動画の画素数 × 6 バイトのメモリを使います（4K・30 フレームで約 1.5 GB）")
+                    Text(L("長さ × 動画の画素数 × 6 バイトのメモリを使います（4K・30 フレームで約 1.5 GB）"))
                         .font(.caption).foregroundStyle(.secondary)
                 }
                 if tl.project.trails.mode == "decay" {
-                    LabeledSlider(label: "1 フレームごとに残す明るさ", value: $tl.project.trails.decay, range: 50...99.5, format: "%.1f %%")
+                    LabeledSlider(label: L("1 フレームごとに残す明るさ"), value: $tl.project.trails.decay, range: 50...99.5, format: "%.1f %%")
                 }
-                Text("星や車の光が線になって伸びていく動画を作ります（比較明合成）。軌跡は書き出しの時に計算され、プレビューは 1 枚分です")
+                Text(L("星や車の光が線になって伸びていく動画を作ります（比較明合成）。軌跡は書き出しの時に計算され、プレビューは 1 枚分です"))
                     .font(.caption).foregroundStyle(.secondary)
             }
             if tl.project.trails.mode != "none" {
-                Section("軌跡を付ける範囲") {
-                    Toggle("マスクで範囲を指定する（地上の景色には付けない）", isOn: $tl.project.trails.useMask)
+                Section(L("軌跡を付ける範囲")) {
+                    Toggle(L("マスクで範囲を指定する（地上の景色には付けない）"), isOn: $tl.project.trails.useMask)
                     if tl.project.trails.useMask {
-                        Button("マスクを描く…") { drawing = true }
-                        Text("動画の画面（切り抜いた範囲）に対するマスクです").font(.caption).foregroundStyle(.secondary)
+                        Button(L("マスクを描く…")) { drawing = true }
+                        Text(L("動画の画面（切り抜いた範囲）に対するマスクです")).font(.caption).foregroundStyle(.secondary)
                     }
                 }
             }
@@ -1275,11 +1275,11 @@ private struct TLTrailsPanel: View {
         .formStyle(.grouped)
         .sheet(isPresented: $drawing) {
             VStack(alignment: .leading, spacing: 10) {
-                Text("光跡を付ける範囲").font(.title3.bold())
-                MaskDrawPanel(model: tl.trailsMask, legend: "赤い部分 = 光跡を付ける範囲")
+                Text(L("光跡を付ける範囲")).font(.title3.bold())
+                MaskDrawPanel(model: tl.trailsMask, legend: L("赤い部分 = 光跡を付ける範囲"))
                 HStack {
                     Spacer()
-                    Button("閉じる") { drawing = false }.keyboardShortcut(.defaultAction)
+                    Button(L("閉じる")) { drawing = false }.keyboardShortcut(.defaultAction)
                 }
             }
             .padding(16)
@@ -1300,10 +1300,10 @@ private struct TLOutputPanel: View {
     private var warning: String? {
         let v = tl.videoSize
         if o.format == "h264" && (v.width > 4096 || v.height > 4096) {
-            return "H.264 は 4096 ピクセルまでです。HEVC か ProRes を選んでください"
+            return L("H.264 は 4096 ピクセルまでです。HEVC か ProRes を選んでください")
         }
         if o.format.hasPrefix("hevc") && (v.width > 8192 || v.height > 4320) {
-            return "HEVC は 8192 × 4320 までです"
+            return L("HEVC は 8192 × 4320 までです")
         }
         return nil
     }
@@ -1322,110 +1322,110 @@ private struct TLOutputPanel: View {
         let v = tl.videoSize
         let t = timing
         Form {
-            Section("形式") {
-                Picker("ファイル", selection: $tl.project.output.format) {
+            Section(L("形式")) {
+                Picker(L("ファイル"), selection: $tl.project.output.format) {
                     ForEach(TLVideo.formats, id: \.id) { Text($0.label).tag($0.id) }
                 }
                 if o.format.hasPrefix("hevc10") || o.format.hasPrefix("prores") {
                     Text(o.format.hasPrefix("hevc10")
-                         ? "10 bit：薄明・夕焼けのなだらかな空に段（バンディング）が出にくくなります。HEVC 10 bit は対応する Mac（Apple シリコンなど）で作れます"
-                         : "10 bit 以上：薄明・夕焼けのなだらかな空に段（バンディング）が出にくく、編集ソフトでの色調整にも向きます")
+                         ? L("10 bit：薄明・夕焼けのなだらかな空に段（バンディング）が出にくくなります。HEVC 10 bit は対応する Mac（Apple シリコンなど）で作れます")
+                         : L("10 bit 以上：薄明・夕焼けのなだらかな空に段（バンディング）が出にくく、編集ソフトでの色調整にも向きます"))
                         .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
                 }
                 if o.format == "h264" || o.format.hasPrefix("hevc") || o.format == "jpeg" {
-                    LabeledSlider(label: "画質", value: $tl.project.output.quality, range: 10...100, format: "%.0f %%")
+                    LabeledSlider(label: L("画質"), value: $tl.project.output.quality, range: 10...100, format: "%.0f %%")
                 }
                 if o.format == "h264" || o.format.hasPrefix("hevc") {
-                    TextField("ビットレート（Mbps、0 = 画質から）", text: doubleBinding(\.bitrate))
+                    TextField(L("ビットレート（Mbps、0 = 画質から）"), text: doubleBinding(\.bitrate))
                     let bits = VideoFrameWriter.bitrate(o, Int(v.width), Int(v.height), TLVideo.rate(o).fps,
                                                         efficiency: o.format == "h264" ? 1 : 0.6)
-                    Text(String(format: "約 %.0f Mbps", Double(bits) / 1_000_000)).font(.caption).foregroundStyle(.secondary)
+                    Text(String(format: L("約 %.0f Mbps"), Double(bits) / 1_000_000)).font(.caption).foregroundStyle(.secondary)
                 }
             }
-            Section("画面") {
-                Picker("解像度", selection: $tl.project.output.resolution) {
+            Section(L("画面")) {
+                Picker(L("解像度"), selection: $tl.project.output.resolution) {
                     ForEach(TLVideo.resolutions, id: \.id) { Text($0.label).tag($0.id) }
                 }
                 if o.resolution == "custom" {
-                    TextField("幅", text: intBinding(\.customWidth))
-                    TextField("高さ", text: intBinding(\.customHeight))
+                    TextField(L("幅"), text: intBinding(\.customWidth))
+                    TextField(L("高さ"), text: intBinding(\.customHeight))
                 } else {
-                    Picker("縦横比", selection: $tl.project.output.aspect) {
+                    Picker(L("縦横比"), selection: $tl.project.output.aspect) {
                         ForEach(TLVideo.aspects, id: \.id) { Text($0.label).tag($0.id) }
                     }
                 }
-                LabeledContent("動画の画素数", value: "\(Int(v.width)) × \(Int(v.height))")
+                LabeledContent(L("動画の画素数"), value: "\(Int(v.width)) × \(Int(v.height))")
                 if let w = warning {
                     Label(w, systemImage: "exclamationmark.triangle").font(.caption).foregroundStyle(.orange)
                 }
-                Button("動画にする範囲（切り抜き）を編集") { tl.framing = true }
-                Text("写真の上の枠で、動画にする範囲と傾きを指定します。枠は縦横比に合わせて動きます")
+                Button(L("動画にする範囲（切り抜き）を編集")) { tl.framing = true }
+                Text(L("写真の上の枠で、動画にする範囲と傾きを指定します。枠は縦横比に合わせて動きます"))
                     .font(.caption).foregroundStyle(.secondary)
             }
-            Section("再生") {
-                Picker("フレームレート", selection: $tl.project.output.fps) {
+            Section(L("再生")) {
+                Picker(L("フレームレート"), selection: $tl.project.output.fps) {
                     ForEach(TLVideo.frameRates, id: \.id) { Text($0.label + " fps").tag($0.id) }
                 }
-                Picker("長さの決め方", selection: $tl.project.output.timing) {
-                    Text("1 枚を何フレーム表示するか").tag("hold")
-                    Text("動画の長さ（秒）").tag("duration")
-                    Text("実際の時間の何倍速か").tag("speed")
+                Picker(L("長さの決め方"), selection: $tl.project.output.timing) {
+                    Text(L("1 枚を何フレーム表示するか")).tag("hold")
+                    Text(L("動画の長さ（秒）")).tag("duration")
+                    Text(L("実際の時間の何倍速か")).tag("speed")
                 }
                 switch o.timing {
                 case "duration":
-                    TextField("動画の長さ（秒）", text: doubleBinding(\.duration))
+                    TextField(L("動画の長さ（秒）"), text: doubleBinding(\.duration))
                 case "speed":
-                    TextField("倍速", text: doubleBinding(\.speed))
-                    TextField("撮影間隔（秒、0 = 撮影時刻から）", text: doubleBinding(\.interval))
-                    Text(String(format: "撮影間隔 %.1f 秒", TLTiming.interval(o, frames: tl.frames, photos: t.photos)))
+                    TextField(L("倍速"), text: doubleBinding(\.speed))
+                    TextField(L("撮影間隔（秒、0 = 撮影時刻から）"), text: doubleBinding(\.interval))
+                    Text(String(format: L("撮影間隔 %.1f 秒"), TLTiming.interval(o, frames: tl.frames, photos: t.photos)))
                         .font(.caption).foregroundStyle(.secondary)
                 default:
-                    Stepper(value: $tl.project.output.hold, in: 1...60) { Text("1 枚 = \(o.hold) フレーム") }
+                    Stepper(value: $tl.project.output.hold, in: 1...60) { Text(L("1 枚 = %@ フレーム", o.hold)) }
                 }
-                Picker("写真の間", selection: $tl.project.output.sampling) {
-                    Text("なめらかにつなぐ（クロスフェード）").tag("blend")
-                    Text("そのまま（コマ送り）").tag("nearest")
+                Picker(L("写真の間"), selection: $tl.project.output.sampling) {
+                    Text(L("なめらかにつなぐ（クロスフェード）")).tag("blend")
+                    Text(L("そのまま（コマ送り）")).tag("nearest")
                 }
                 Stepper(value: $tl.project.output.startFrame, in: 1...max(1, tl.frames.count)) {
-                    Text("最初の写真  \(o.startFrame)")
+                    Text(L("最初の写真  %@", o.startFrame))
                 }
                 Stepper(value: $tl.project.output.endFrame, in: 0...max(0, tl.frames.count)) {
-                    Text("最後の写真  " + (o.endFrame == 0 ? "最後まで" : "\(o.endFrame)"))
+                    Text(L("最後の写真  ") + (o.endFrame == 0 ? L("最後まで") : "\(o.endFrame)"))
                 }
             }
-            Section("処理の速さ") {
-                Toggle("GPU（Metal）で処理する", isOn: $tl.useGPU)
+            Section(L("処理の速さ")) {
+                Toggle(L("GPU（Metal）で処理する"), isOn: $tl.useGPU)
                     .disabled(tl.busy)
-                    .help("写真ごとの処理（黒・白レベル、WB、色の補間、縮小、切り抜き、レシピの調整、表示用の階調）を、"
-                          + "写真を GPU に置いたまま続けて処理し、最後の動画の 1 枚だけを受け取ります。"
-                          + "最初に GPU と CPU で同じ結果になるかを検査し、違う時は自動で CPU にします。"
-                          + "GPU にない調整があると、そこから先は CPU で処理します（書き出しの記録の内訳に GPU / CPU が出ます）")
+                    .help(L("写真ごとの処理（黒・白レベル、WB、色の補間、縮小、切り抜き、レシピの調整、表示用の階調）を、")
+                          + L("写真を GPU に置いたまま続けて処理し、最後の動画の 1 枚だけを受け取ります。")
+                          + L("最初に GPU と CPU で同じ結果になるかを検査し、違う時は自動で CPU にします。")
+                          + L("GPU にない調整があると、そこから先は CPU で処理します（書き出しの記録の内訳に GPU / CPU が出ます）"))
                 if !tl.gpuStatus.isEmpty {
                     Label(tl.gpuStatus, systemImage: tl.gpuActive ? "bolt.fill" : "cpu")
                         .font(.caption).foregroundStyle(tl.gpuActive ? Color.green : Color.secondary)
                         .fixedSize(horizontal: false, vertical: true)
                 }
-                Text("動画に必要な画素数が写真の半分以下（例：24 M の写真からフル HD）の時は、自動で高速現像（2×2 画素をまとめる）にします。"
-                     + "仕上がりの細かさは同じで、数倍速くなります。動画の圧縮は Mac のハードウェア（メディアエンジン）で行います")
+                Text(L("動画に必要な画素数が写真の半分以下（例：24 M の写真からフル HD）の時は、自動で高速現像（2×2 画素をまとめる）にします。")
+                     + L("仕上がりの細かさは同じで、数倍速くなります。動画の圧縮は Mac のハードウェア（メディアエンジン）で行います"))
                     .font(.caption).foregroundStyle(.secondary)
                 if !tl.lastExportReport.isEmpty {
                     Text(tl.lastExportReport).font(.caption.monospacedDigit()).textSelection(.enabled)
                         .fixedSize(horizontal: false, vertical: true)
-                    Text("内訳は 1 枚の処理の中の時間です。何枚も同時に処理するので、GPU の時は他の写真の処理を待つ時間も含みます")
+                    Text(L("内訳は 1 枚の処理の中の時間です。何枚も同時に処理するので、GPU の時は他の写真の処理を待つ時間も含みます"))
                         .font(.caption2).foregroundStyle(.secondary)
                 }
             }
-            Section("結果") {
+            Section(L("結果")) {
                 let photos = t.photos.count
                 let real = Double(photos) * TLTiming.interval(o, frames: tl.frames, photos: t.photos)
-                LabeledContent("写真", value: "\(photos) 枚")
-                LabeledContent("動画", value: String(format: "%d フレーム・%.2f 秒", t.videoFrames, t.seconds))
-                LabeledContent("写真 1 枚の表示", value: photos > 0 ? String(format: "%.3f 秒", t.seconds / Double(photos)) : "—")
-                LabeledContent("実際の時間", value: String(format: "%.0f 分（%.0f 倍速）", real / 60, t.seconds > 0 ? real / t.seconds : 0))
-                Button("書き出し…") { tl.chooseOutputAndRender() }
+                LabeledContent(L("写真"), value: L("%@ 枚", photos))
+                LabeledContent(L("動画"), value: String(format: L("%d フレーム・%.2f 秒"), t.videoFrames, t.seconds))
+                LabeledContent(L("写真 1 枚の表示"), value: photos > 0 ? String(format: L("%.3f 秒"), t.seconds / Double(photos)) : "—")
+                LabeledContent(L("実際の時間"), value: String(format: L("%.0f 分（%.0f 倍速）"), real / 60, t.seconds > 0 ? real / t.seconds : 0))
+                Button(L("書き出し…")) { tl.chooseOutputAndRender() }
                     .disabled(tl.busy || warning != nil)
                 if !isVideo {
-                    Text("連番画像は動画編集ソフトで読み込めます（TIFF は 16 bit・sRGB）").font(.caption).foregroundStyle(.secondary)
+                    Text(L("連番画像は動画編集ソフトで読み込めます（TIFF は 16 bit・sRGB）")).font(.caption).foregroundStyle(.secondary)
                 }
             }
         }
@@ -1443,25 +1443,25 @@ private struct TLKeyframeWizard: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
-            Label("キーフレームウィザード", systemImage: "wand.and.stars").font(.title2.bold())
-            Text("キーフレームで調整した値は、間のフレームでなめらかに変わります。夕暮れ・夜明けなどでは、明るさが大きく変わる所にキーフレームを置くと調整しやすくなります。")
+            Label(L("キーフレームウィザード"), systemImage: "wand.and.stars").font(.title2.bold())
+            Text(L("キーフレームで調整した値は、間のフレームでなめらかに変わります。夕暮れ・夜明けなどでは、明るさが大きく変わる所にキーフレームを置くと調整しやすくなります。"))
                 .font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
-            Stepper(value: $count, in: 2...max(2, min(50, tl.frames.count))) { Text("キーフレームの数  \(count)") }
-            Picker("置く場所", selection: $byBrightness) {
-                Text("明るさの変化が同じになるように").tag(true)
-                Text("等間隔").tag(false)
+            Stepper(value: $count, in: 2...max(2, min(50, tl.frames.count))) { Text(L("キーフレームの数  %@", count)) }
+            Picker(L("置く場所"), selection: $byBrightness) {
+                Text(L("明るさの変化が同じになるように")).tag(true)
+                Text(L("等間隔")).tag(false)
             }
             .pickerStyle(.radioGroup)
             if byBrightness && tl.brightness.measured.compactMap({ $0 }).count < 2 {
-                Label("明るさが測定されていないので等間隔に置きます", systemImage: "info.circle").font(.caption).foregroundStyle(.secondary)
+                Label(L("明るさが測定されていないので等間隔に置きます"), systemImage: "info.circle").font(.caption).foregroundStyle(.secondary)
             }
-            Text("今のキーフレームは置き換えます（同じフレームのキーフレームの値は残ります）").font(.caption).foregroundStyle(.secondary)
+            Text(L("今のキーフレームは置き換えます（同じフレームのキーフレームの値は残ります）")).font(.caption).foregroundStyle(.secondary)
             HStack {
-                Button("すべてのキーフレームを削除") { tl.removeAllKeyframes(); dismiss() }
+                Button(L("すべてのキーフレームを削除")) { tl.removeAllKeyframes(); dismiss() }
                     .disabled(tl.project.keyframes.isEmpty)
                 Spacer()
-                Button("キャンセル") { dismiss() }.keyboardShortcut(.cancelAction)
-                Button("キーフレームを置く") {
+                Button(L("キャンセル")) { dismiss() }.keyboardShortcut(.cancelAction)
+                Button(L("キーフレームを置く")) {
                     tl.makeKeyframes(count: count, byBrightness: byBrightness)
                     dismiss()
                 }
@@ -1501,7 +1501,7 @@ private struct TLCopyKeyframesSheet: View {
 
     private func display(_ value: String, _ spec: ParamSpecInfo) -> String {
         switch spec.type {
-        case .bool: return value == "true" ? "オン" : "オフ"
+        case .bool: return value == "true" ? L("オン") : L("オフ")
         case .enumeration: return spec.options.first { $0.value == value }?.label ?? value
         case .float, .int: return Double(value).map { String(format: "%.4g", $0) } ?? value
         default: return value.count > 24 ? String(value.prefix(24)) + "…" : value
@@ -1512,10 +1512,10 @@ private struct TLCopyKeyframesSheet: View {
         let src = tl.sourceParams(source)
         let keys = tl.copyTargets(from: source)
         VStack(alignment: .leading, spacing: 12) {
-            Label("調整を他のキーフレームへコピー", systemImage: "doc.on.doc").font(.title2.bold())
-            Picker("コピー元", selection: $source) {
+            Label(L("調整を他のキーフレームへコピー"), systemImage: "doc.on.doc").font(.title2.bold())
+            Picker(L("コピー元"), selection: $source) {
                 ForEach(sources, id: \.self) { f in
-                    Text((tl.project.keyframeIndex(at: f) != nil ? "◆ キーフレーム  " : "フレーム（補間された値）  ")
+                    Text((tl.project.keyframeIndex(at: f) != nil ? L("◆ キーフレーム  ") : L("フレーム（補間された値）  "))
                          + "\(f + 1)  \(frameName(f))").tag(f)
                 }
             }
@@ -1523,32 +1523,32 @@ private struct TLCopyKeyframesSheet: View {
             HStack(alignment: .top, spacing: 14) {
                 VStack(alignment: .leading, spacing: 6) {
                     HStack {
-                        Text("コピーする調整（\(items.count) 項目）").font(.headline)
+                        Text(L("コピーする調整（%@ 項目）", items.count)).font(.headline)
                         Spacer()
-                        Button("すべて") { items = allItems() }
-                        Button("なし") { items = [] }
+                        Button(L("すべて")) { items = allItems() }
+                        Button(L("なし")) { items = [] }
                     }
                     .controlSize(.small)
                     List {
                         ForEach(tl.project.steps) { step in stepRow(step, src) }
                     }
-                    Text("▸ を開くと、項目ごとに選べます（右の数値はコピー元の値）").font(.caption).foregroundStyle(.secondary)
+                    Text(L("▸ を開くと、項目ごとに選べます（右の数値はコピー元の値）")).font(.caption).foregroundStyle(.secondary)
                 }
                 .frame(minWidth: 400)
                 VStack(alignment: .leading, spacing: 6) {
                     HStack {
-                        Text("コピー先のキーフレーム（\(targets.count) / \(keys.count)）").font(.headline)
+                        Text(L("コピー先のキーフレーム（%@ / %@）", targets.count, keys.count)).font(.headline)
                         Spacer()
-                        Button("すべて") { targets = Set(keys.map(\.frame)) }
-                        Button("前") { targets = Set(keys.map(\.frame).filter { $0 < source }) }
-                            .help("コピー元より前のキーフレーム")
-                        Button("後") { targets = Set(keys.map(\.frame).filter { $0 > source }) }
-                            .help("コピー元より後のキーフレーム")
-                        Button("なし") { targets = [] }
+                        Button(L("すべて")) { targets = Set(keys.map(\.frame)) }
+                        Button(L("前")) { targets = Set(keys.map(\.frame).filter { $0 < source }) }
+                            .help(L("コピー元より前のキーフレーム"))
+                        Button(L("後")) { targets = Set(keys.map(\.frame).filter { $0 > source }) }
+                            .help(L("コピー元より後のキーフレーム"))
+                        Button(L("なし")) { targets = [] }
                     }
                     .controlSize(.small)
                     if keys.isEmpty {
-                        Text("ほかにキーフレームがありません").foregroundStyle(.secondary)
+                        Text(L("ほかにキーフレームがありません")).foregroundStyle(.secondary)
                             .frame(maxWidth: .infinity, maxHeight: .infinity)
                     } else {
                         List {
@@ -1557,7 +1557,7 @@ private struct TLCopyKeyframesSheet: View {
                                                      set: { v in if v { targets.insert(k.frame) } else { targets.remove(k.frame) } })) {
                                     HStack {
                                         Image(systemName: "diamond.fill").foregroundStyle(.orange)
-                                        Text("フレーム \(k.frame + 1)").monospacedDigit()
+                                        Text(L("フレーム %@", k.frame + 1)).monospacedDigit()
                                         Text(frameName(k.frame)).foregroundStyle(.secondary).lineLimit(1)
                                     }
                                 }
@@ -1568,12 +1568,12 @@ private struct TLCopyKeyframesSheet: View {
                 }
                 .frame(minWidth: 300)
             }
-            Text("すべてのキーフレームに同じ値をコピーすると、その調整は動画全体で一定になります。コピーした後は ⌘Z（編集 → 取り消す）で元に戻せます")
+            Text(L("すべてのキーフレームに同じ値をコピーすると、その調整は動画全体で一定になります。コピーした後は ⌘Z（編集 → 取り消す）で元に戻せます"))
                 .font(.caption).foregroundStyle(.secondary)
             HStack {
                 Spacer()
-                Button("キャンセル") { dismiss() }.keyboardShortcut(.cancelAction)
-                Button("コピー") {
+                Button(L("キャンセル")) { dismiss() }.keyboardShortcut(.cancelAction)
+                Button(L("コピー")) {
                     tl.copyAdjustments(from: source, items: items, to: targets, undo: undo)
                     dismiss()
                 }
@@ -1616,10 +1616,10 @@ private struct TLCopyKeyframesSheet: View {
                     }
                     .toggleStyle(.checkbox)
                     if on > 0 && on < all.count {
-                        Text("\(on) / \(all.count) 項目").font(.caption).foregroundStyle(.secondary)
+                        Text(L("%@ / %@ 項目", on, all.count)).font(.caption).foregroundStyle(.secondary)
                     }
                     if !step.enabled {
-                        Text("（オフ）").font(.caption).foregroundStyle(.secondary)
+                        Text(L("（オフ）")).font(.caption).foregroundStyle(.secondary)
                     }
                 }
                 if expanded.contains(step.key) {
@@ -1650,20 +1650,20 @@ struct TimelapseMenuItems: View {
     @Environment(\.openWindow) private var openWindow
 
     var body: some View {
-        Button("タイムラプス画面を開く") { openWindow(id: "timelapse") }
+        Button(L("タイムラプス画面を開く")) { openWindow(id: "timelapse") }
             .keyboardShortcut("t", modifiers: [.command, .option])
-        Button("フォルダを開く…") {
+        Button(L("フォルダを開く…")) {
             openWindow(id: "timelapse")
             timelapse.chooseFolder()
         }
-        Button("プロジェクトを開く…") {
+        Button(L("プロジェクトを開く…")) {
             openWindow(id: "timelapse")
             timelapse.openProject()
         }
-        Button("プロジェクトを保存") { timelapse.saveProject() }
+        Button(L("プロジェクトを保存")) { timelapse.saveProject() }
             .disabled(!timelapse.hasFrames)
         Divider()
-        Button("調整を他のキーフレームへコピー…") {
+        Button(L("調整を他のキーフレームへコピー…")) {
             openWindow(id: "timelapse")
             timelapse.copyOnlyStep = nil
             timelapse.showCopySheet = true
@@ -1671,7 +1671,7 @@ struct TimelapseMenuItems: View {
         .keyboardShortcut("c", modifiers: [.command, .option])
         .disabled(timelapse.copyTargets(from: timelapse.selection ?? 0).isEmpty)
         Divider()
-        Button("書き出し…") { timelapse.chooseOutputAndRender() }
+        Button(L("書き出し…")) { timelapse.chooseOutputAndRender() }
             .disabled(!timelapse.hasFrames || timelapse.busy)
     }
 }

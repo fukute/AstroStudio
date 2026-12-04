@@ -79,6 +79,10 @@
 			isa = PBXBuildFile;
 			fileRef = 63098B91F7C4EAE62867310D /* Astro.cpp */;
 		};
+		151E1995521C69EC825FB6B9 /* Localization_en.swift in Sources */ = {
+			isa = PBXBuildFile;
+			fileRef = F5F096A27CC15C202237A2D0 /* Localization_en.swift */;
+		};
 		163FF88516D71ABDABF931A3 /* Package.cpp in Sources */ = {
 			isa = PBXBuildFile;
 			fileRef = 579DBBD8FA375EBE1AC6313C /* Package.cpp */;
@@ -178,6 +182,10 @@
 		31FD6B6136658F1F4683E924 /* GpuOps.cpp in Sources */ = {
 			isa = PBXBuildFile;
 			fileRef = 4D4DE5129ED32F75706A1843 /* GpuOps.cpp */;
+		};
+		3264BA11985CAF42A3DD6D17 /* Localization.swift in Sources */ = {
+			isa = PBXBuildFile;
+			fileRef = C7FC786AB644944E212DA5EA /* Localization.swift */;
 		};
 		32E5B16E4BFD1524382E065E /* Registration.cpp in Sources */ = {
 			isa = PBXBuildFile;
@@ -1949,6 +1957,13 @@
 			path = Sources/AstroCore/components/ShapeMask.hpp;
 			sourceTree = SOURCE_ROOT;
 		};
+		C7FC786AB644944E212DA5EA /* Localization.swift */ = {
+			isa = PBXFileReference;
+			lastKnownFileType = sourcecode.swift;
+			name = Localization.swift;
+			path = Sources/AstroStudioApp/Core/Localization.swift;
+			sourceTree = SOURCE_ROOT;
+		};
 		C8B4954238F9270885AD7DAC /* Demosaic.cpp */ = {
 			isa = PBXFileReference;
 			lastKnownFileType = sourcecode.cpp.cpp;
@@ -2185,6 +2200,13 @@
 			lastKnownFileType = sourcecode.cpp.h;
 			name = ImageIO.hpp;
 			path = Sources/AstroCore/io/ImageIO.hpp;
+			sourceTree = SOURCE_ROOT;
+		};
+		F5F096A27CC15C202237A2D0 /* Localization_en.swift */ = {
+			isa = PBXFileReference;
+			lastKnownFileType = sourcecode.swift;
+			name = Localization_en.swift;
+			path = Sources/AstroStudioApp/Core/Localization_en.swift;
 			sourceTree = SOURCE_ROOT;
 		};
 		F6978F93B57F9E48DE7866DF /* HistogramPanel.swift */ = {
@@ -2587,6 +2609,8 @@
 			isa = PBXGroup;
 			children = (
 				CC976E1DEFA1B89B264DFDA6 /* AstroCoreBridge.swift */,
+				C7FC786AB644944E212DA5EA /* Localization.swift */,
+				F5F096A27CC15C202237A2D0 /* Localization_en.swift */,
 				027AB9A094DC783F423EBA5A /* OpLog.swift */,
 			);
 			name = Core;
@@ -2766,6 +2790,8 @@
 			files = (
 				FCC29047C87CB2CE71BFFD7B /* AstroStudioApp.swift in Sources */,
 				FB7E8BC68709D7D44D71AC7B /* AstroCoreBridge.swift in Sources */,
+				3264BA11985CAF42A3DD6D17 /* Localization.swift in Sources */,
+				151E1995521C69EC825FB6B9 /* Localization_en.swift in Sources */,
 				EF9FFCB73DCC18509F0CEEC7 /* OpLog.swift in Sources */,
 				DD12FBB747AE03F4DEDED530 /* LiveStackModel.swift in Sources */,
 				8A8F906B933D5B5084525F52 /* ObservingSites.swift in Sources */,

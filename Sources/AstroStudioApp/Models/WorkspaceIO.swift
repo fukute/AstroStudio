@@ -42,11 +42,11 @@ enum ExportFormat: String, CaseIterable, Identifiable {
         case .png: return [DepthOption(value: 8, label: "8 bit"), DepthOption(value: 16, label: "16 bit")]
         case .tiff:
             return [DepthOption(value: 8, label: "8 bit"), DepthOption(value: 16, label: "16 bit"),
-                    DepthOption(value: 32, label: "32 bit 浮動小数点")]
+                    DepthOption(value: 32, label: L("32 bit 浮動小数点"))]
         case .fits:
-            return [DepthOption(value: 8, label: "8 bit 整数"), DepthOption(value: 16, label: "16 bit 整数"),
-                    DepthOption(value: 32, label: "32 bit 整数"), DepthOption(value: -32, label: "32 bit 浮動小数点"),
-                    DepthOption(value: -64, label: "64 bit 浮動小数点")]
+            return [DepthOption(value: 8, label: L("8 bit 整数")), DepthOption(value: 16, label: L("16 bit 整数")),
+                    DepthOption(value: 32, label: L("32 bit 整数")), DepthOption(value: -32, label: L("32 bit 浮動小数点")),
+                    DepthOption(value: -64, label: L("64 bit 浮動小数点"))]
         }
     }
 
@@ -92,16 +92,16 @@ extension WorkspaceModel {
         panel.nameFieldStringValue = stem + "_adjusted." + o.format.fileExtension
         panel.allowedContentTypes = [o.format.contentType]
         panel.canCreateDirectories = true
-        panel.message = o.format.label + " で書き出します"
+        panel.message = o.format.label + L(" で書き出します")
         guard panel.runModal() == .OK, let url = panel.url else { return }
         export(o, to: url)
     }
 
     func export(_ o: ExportOptions, to url: URL) {
-        OpLog.write("画像の調整", "書き出し: \(url.path)")
+        OpLog.write(L("画像の調整"), L("書き出し: %@", url.path))
         guard let image = current?.image, !busy else { return }
         busy = true
-        status = "書き出し中…"
+        status = L("書き出し中…")
         queue.async {
             var failure = ""
             do {
@@ -118,7 +118,7 @@ extension WorkspaceModel {
             }
             DispatchQueue.main.async {
                 self.busy = false
-                self.status = failure.isEmpty ? "書き出しました: " + url.lastPathComponent : ""
+                self.status = failure.isEmpty ? L("書き出しました: ") + url.lastPathComponent : ""
                 self.message = failure
                 self.runIdleActions()
             }
@@ -140,23 +140,23 @@ extension WorkspaceModel {
             try img.saveTIFF(path: tmp.path, bits: o.format == .png && o.depth == 16 ? 16 : 8, stretch: 1)
             guard let src = CGImageSourceCreateWithURL(tmp as CFURL, nil),
                   let cg = CGImageSourceCreateImageAtIndex(src, 0, nil) else {
-                throw CoreError(message: "画像を変換できません")
+                throw CoreError(message: L("画像を変換できません"))
             }
             if o.format == .bmp {
                 guard let data = NSBitmapImageRep(cgImage: cg).representation(using: .bmp, properties: [:]) else {
-                    throw CoreError(message: "BMP に変換できません")
+                    throw CoreError(message: L("BMP に変換できません"))
                 }
                 try data.write(to: url, options: .atomic)
                 return
             }
             let type = (o.format == .jpeg ? UTType.jpeg : UTType.png).identifier as CFString
             guard let dest = CGImageDestinationCreateWithURL(url as CFURL, type, 1, nil) else {
-                throw CoreError(message: "書き込めません: " + url.path)
+                throw CoreError(message: L("書き込めません: ") + url.path)
             }
             var props: [CFString: Any] = [:]
             if o.format == .jpeg { props[kCGImageDestinationLossyCompressionQuality] = o.quality }
             CGImageDestinationAddImage(dest, cg, props as CFDictionary)
-            guard CGImageDestinationFinalize(dest) else { throw CoreError(message: "書き込めません: " + url.path) }
+            guard CGImageDestinationFinalize(dest) else { throw CoreError(message: L("書き込めません: ") + url.path) }
         }
     }
 
@@ -164,7 +164,7 @@ extension WorkspaceModel {
 
     /// Saves the original image with all adjustments (re-adjustable when opened again)
     func saveDocument(saveAs: Bool = false) {
-        OpLog.write("画像の調整", saveAs ? "別名で保存" : "保存")
+        OpLog.write(L("画像の調整"), saveAs ? L("別名で保存") : L("保存"))
         guard let orig = original?.image, !busy else { return }
         let url: URL
         if !saveAs, let p = documentPath {
@@ -175,7 +175,7 @@ extension WorkspaceModel {
             panel.nameFieldStringValue = stem + ".astrostudio"
             panel.allowedContentTypes = [WorkspaceModel.documentType]
             panel.canCreateDirectories = true
-            panel.message = "AstroStudio 形式：元の画像と調整（処理・マスク・レイヤー・切り抜き）をまとめて保存します。開くと再調整できます"
+            panel.message = L("AstroStudio 形式：元の画像と調整（処理・マスク・レイヤー・切り抜き）をまとめて保存します。開くと再調整できます")
             guard panel.runModal() == .OK, let u = panel.url else { return }
             url = u
         }
@@ -185,7 +185,7 @@ extension WorkspaceModel {
         let enc = JSONEncoder()
         enc.outputFormatting = [.prettyPrinted, .sortedKeys]
         guard let data = try? enc.encode(doc), let json = String(data: data, encoding: .utf8) else {
-            message = "保存する内容を作れません"
+            message = L("保存する内容を作れません")
             return
         }
         let result = current?.image
@@ -193,7 +193,7 @@ extension WorkspaceModel {
         let fileLayers = items.filter(\.isFileLayer)
         let store = layerImages
         busy = true
-        status = "保存中…"
+        status = L("保存中…")
         queue.async {
             var failure = ""
             var missing: [String] = []
@@ -215,9 +215,9 @@ extension WorkspaceModel {
                 self.busy = false
                 if failure.isEmpty {
                     self.setDocumentPath(url.path)
-                    self.status = "保存しました: " + url.lastPathComponent
-                        + (missing.isEmpty ? "" : "（画像が見つからないレイヤー「" + missing.joined(separator: "」「")
-                            + "」はファイルの場所だけを保存）")
+                    self.status = L("保存しました: ") + url.lastPathComponent
+                        + (missing.isEmpty ? "" : L("（画像が見つからないレイヤー「") + missing.joined(separator: L("」「"))
+                            + L("」はファイルの場所だけを保存）"))
                     NSDocumentController.shared.noteNewRecentDocumentURL(url)
                 } else {
                     self.status = ""
@@ -229,9 +229,9 @@ extension WorkspaceModel {
     }
 
     func openDocument(path: String) {
-        OpLog.write("画像の調整", "AstroStudio ファイルを開く: \(path)")
+        OpLog.write(L("画像の調整"), L("AstroStudio ファイルを開く: %@", path))
         busy = true
-        status = "読み込み中…"
+        status = L("読み込み中…")
         queue.async {
             do {
                 let (img, json) = try AstroImage.loadDocument(path: path)
@@ -254,7 +254,7 @@ extension WorkspaceModel {
                 DispatchQueue.main.async {
                     self.busy = false
                     self.status = ""
-                    self.message = "開けません: " + error.localizedDescription
+                    self.message = L("開けません: ") + error.localizedDescription
                 }
             }
         }
@@ -281,7 +281,7 @@ extension WorkspaceModel {
         let panel = NSSavePanel()
         panel.nameFieldStringValue = "pixelmap.txt"
         panel.allowedContentTypes = [.plainText]
-        panel.message = "欠陥画素のマップを保存します（ピクセルマッピングの「マップファイル」で読み込めます）"
+        panel.message = L("欠陥画素のマップを保存します（ピクセルマッピングの「マップファイル」で読み込めます）")
         guard panel.runModal() == .OK, let url = panel.url else { return }
         let p = params
         queue.async {
@@ -289,7 +289,7 @@ extension WorkspaceModel {
             var failure = ""
             do {
                 let n = try ComponentCatalog.savePixelMap(params: p, path: url.path)
-                text = "マップを保存しました（\(n) 件）: " + url.lastPathComponent
+                text = L("マップを保存しました（%@ 件）: ", n) + url.lastPathComponent
             } catch {
                 failure = error.localizedDescription
             }
@@ -306,11 +306,11 @@ extension WorkspaceModel {
         let panel = NSSavePanel()
         panel.nameFieldStringValue = set.name + ".astroset"
         panel.allowedContentTypes = [UTType(filenameExtension: "astroset", conformingTo: .json) ?? .json]
-        panel.message = "処理セットをファイルに書き出します（ほかの Mac の AstroStudio で読み込めます）"
+        panel.message = L("処理セットをファイルに書き出します（ほかの Mac の AstroStudio で読み込めます）")
         guard panel.runModal() == .OK, let url = panel.url else { return }
         do {
             try library.export(set, to: url)
-            status = "書き出しました: " + url.lastPathComponent
+            status = L("書き出しました: ") + url.lastPathComponent
         } catch {
             message = error.localizedDescription
         }
@@ -320,12 +320,12 @@ extension WorkspaceModel {
         let panel = NSOpenPanel()
         panel.allowsMultipleSelection = true
         panel.canChooseDirectories = false
-        panel.message = "処理セットのファイル（.astroset）を選んでください"
+        panel.message = L("処理セットのファイル（.astroset）を選んでください")
         guard panel.runModal() == .OK else { return }
         var names: [String] = []
         for url in panel.urls {
             do { names.append(try library.importSet(from: url).name) } catch { message = error.localizedDescription }
         }
-        if !names.isEmpty { status = "ライブラリに追加しました: " + names.joined(separator: "、") }
+        if !names.isEmpty { status = L("ライブラリに追加しました: ") + names.joined(separator: L("、")) }
     }
 }

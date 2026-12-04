@@ -27,14 +27,14 @@ struct StepInspectorView: View {
                             Button {
                                 openWindow(id: "step-editor", value: step.id)
                             } label: {
-                                Label("調整ウィンドウ", systemImage: "slider.horizontal.3")
+                                Label(L("調整ウィンドウ"), systemImage: "slider.horizontal.3")
                             }
-                            .help("この処理を別ウィンドウでプレビューしながら調整します（ボックスのダブルクリックでも開きます）")
+                            .help(L("この処理を別ウィンドウでプレビューしながら調整します（ボックスのダブルクリックでも開きます）"))
                         }
                         Text(desc.description).font(.callout).foregroundStyle(.secondary)
                             .fixedSize(horizontal: false, vertical: true)
                         if !step.enabled {
-                            Label("この処理は無効です（実行時にスキップされます）", systemImage: "pause.circle")
+                            Label(L("この処理は無効です（実行時にスキップされます）"), systemImage: "pause.circle")
                                 .font(.caption).foregroundStyle(.orange)
                         }
                     }
@@ -42,7 +42,7 @@ struct StepInspectorView: View {
                     if desc.id == "input.files" {
                         FileInputView(stepID: step.id)
                     } else if desc.params.isEmpty {
-                        Text("設定項目はありません").foregroundStyle(.secondary)
+                        Text(L("設定項目はありません")).foregroundStyle(.secondary)
                     } else {
                         Form {
                             ForEach(desc.params) { spec in
@@ -64,7 +64,7 @@ struct StepInspectorView: View {
         } else {
             VStack(spacing: 8) {
                 Image(systemName: "list.bullet.rectangle").font(.largeTitle).foregroundStyle(.secondary)
-                Text("左の処理フローから処理を選択してください").foregroundStyle(.secondary)
+                Text(L("左の処理フローから処理を選択してください")).foregroundStyle(.secondary)
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
         }
@@ -76,28 +76,28 @@ struct GlobalSettingsView: View {
     @EnvironmentObject var model: StudioModel
 
     var body: some View {
-        GroupBox("共通設定") {
+        GroupBox(L("共通設定")) {
             VStack(alignment: .leading, spacing: 8) {
                 HStack {
-                    Text("出力フォルダ").frame(width: 110, alignment: .leading)
-                    Text(model.outputDirectory.isEmpty ? "未設定" : model.outputDirectory)
+                    Text(L("出力フォルダ")).frame(width: 110, alignment: .leading)
+                    Text(model.outputDirectory.isEmpty ? L("未設定") : model.outputDirectory)
                         .lineLimit(1).truncationMode(.middle)
                         .foregroundStyle(model.outputDirectory.isEmpty ? Color.red : Color.primary)
                     Spacer()
-                    Button("選択…") { model.chooseOutputDirectory() }
+                    Button(L("選択…")) { model.chooseOutputDirectory() }
                 }
                 HStack {
-                    Text("メモリ上限").frame(width: 110, alignment: .leading)
+                    Text(L("メモリ上限")).frame(width: 110, alignment: .leading)
                     Picker("", selection: Binding(get: { model.memoryBudgetMB == 0 ? 0 : 1 },
                                                   set: { model.memoryBudgetMB = $0 == 0 ? 0 : ComponentCatalog.autoMemoryBudgetMB })) {
-                        Text("自動").tag(0)
-                        Text("指定").tag(1)
+                        Text(L("自動")).tag(0)
+                        Text(L("指定")).tag(1)
                     }
                     .labelsHidden()
                     .pickerStyle(.segmented)
                     .frame(width: 110)
                     if model.memoryBudgetMB == 0 {
-                        Text("\(ComponentCatalog.autoMemoryBudgetMB / 1024) GB（搭載 \(ComponentCatalog.physicalMemoryMB / 1024) GB）")
+                        Text(L("%@ GB（搭載 %@ GB）", ComponentCatalog.autoMemoryBudgetMB / 1024, ComponentCatalog.physicalMemoryMB / 1024))
                     } else {
                         Stepper(value: Binding(get: { model.memoryBudgetMB }, set: { model.memoryBudgetMB = max(1024, $0) }),
                                 in: 1024...max(2048, ComponentCatalog.physicalMemoryMB), step: 1024) {
@@ -105,10 +105,10 @@ struct GlobalSettingsView: View {
                         }
                     }
                 }
-                Text("メモリに入る枚数はメモリ上で処理し、入りきらない分だけ作業フォルダ（_astrostudio_work）の一時ファイルを使います。")
+                Text(L("メモリに入る枚数はメモリ上で処理し、入りきらない分だけ作業フォルダ（_astrostudio_work）の一時ファイルを使います。"))
                     .font(.caption).foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
-                Text("RAW対応: \(ComponentCatalog.hasRawSupport ? "有効 (LibRaw)" : "無効（FITSのみ）— brew install libraw 後に再ビルド")")
+                Text(L("RAW対応: %@", ComponentCatalog.hasRawSupport ? L("有効 (LibRaw)") : L("無効（FITSのみ）— brew install libraw 後に再ビルド")))
                     .font(.caption).foregroundStyle(ComponentCatalog.hasRawSupport ? Color.secondary : Color.orange)
             }
             .padding(4)

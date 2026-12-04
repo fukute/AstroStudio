@@ -24,7 +24,7 @@ struct FileInputView: View {
             Text(hint(role)).font(.caption).foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)
 
-            Toggle("整合性チェック（サイズ・露出・温度・ISO）",
+            Toggle(L("整合性チェック（サイズ・露出・温度・ISO）"),
                    isOn: Binding(get: { model.value(stepID, "check") == "true" },
                                  set: { model.setValue(stepID, "check", $0 ? "true" : "false") }))
         }
@@ -32,11 +32,11 @@ struct FileInputView: View {
 
     private func hint(_ r: FrameRole) -> String {
         switch r {
-        case .light: return "対象を撮影したフレーム。カメラRAW（各社。富士フイルムのX-Transは未対応）・DNG・FITSを指定できます。フォルダのドロップにも対応。"
-        case .dark: return "ライトと同じ露出時間・温度・ISO（ゲイン）で、レンズキャップをして撮影したフレーム。"
-        case .flat: return "均一な光源（フラットパネル・薄明の空など）を、ライトと同じ光学系・ピント・回転角で撮影したフレーム。"
-        case .bias: return "最短露出で遮光して撮影したフレーム。ダークフラットがない場合のフラットのオフセットに使います。"
-        case .darkFlat: return "フラットと同じ露出時間で遮光して撮影したフレーム（フラットのオフセット）。"
+        case .light: return L("対象を撮影したフレーム。カメラRAW（各社。富士フイルムのX-Transは未対応）・DNG・FITSを指定できます。フォルダのドロップにも対応。")
+        case .dark: return L("ライトと同じ露出時間・温度・ISO（ゲイン）で、レンズキャップをして撮影したフレーム。")
+        case .flat: return L("均一な光源（フラットパネル・薄明の空など）を、ライトと同じ光学系・ピント・回転角で撮影したフレーム。")
+        case .bias: return L("最短露出で遮光して撮影したフレーム。ダークフラットがない場合のフラットのオフセットに使います。")
+        case .darkFlat: return L("フラットと同じ露出時間で遮光して撮影したフレーム（フラットのオフセット）。")
         }
     }
 }
@@ -64,7 +64,7 @@ struct FileListEditor: View {
                 if files.isEmpty {
                     VStack(spacing: 6) {
                         Image(systemName: "tray.and.arrow.down").font(.title)
-                        Text("\(title)ファイルをここにドロップ\nまたは「追加…」").multilineTextAlignment(.center)
+                        Text(L("%@ファイルをここにドロップ\nまたは「追加…」", title)).multilineTextAlignment(.center)
                     }
                     .foregroundStyle(.secondary)
                 }
@@ -77,19 +77,19 @@ struct FileListEditor: View {
             .onAppear { model.loadHeaders(files) }
 
             HStack {
-                Button("追加…", action: addFiles)
-                Button("削除") {
+                Button(L("追加…"), action: addFiles)
+                Button(L("削除")) {
                     model.removeFiles(selection, from: stepID, key: key)
                     selection.removeAll()
                 }
                 .disabled(selection.isEmpty)
-                Button("すべて削除") {
+                Button(L("すべて削除")) {
                     model.clearFiles(stepID, key: key)
                     selection.removeAll()
                 }
                 .disabled(files.isEmpty)
                 Spacer()
-                Text("\(files.count) 枚").foregroundStyle(.secondary)
+                Text(L("%@ 枚", files.count)).foregroundStyle(.secondary)
             }
         }
     }
@@ -99,7 +99,7 @@ struct FileListEditor: View {
         panel.allowsMultipleSelection = true
         panel.canChooseDirectories = true
         panel.canChooseFiles = true
-        panel.message = "\(title)ファイル（またはフォルダ）を選択"
+        panel.message = L("%@ファイル（またはフォルダ）を選択", title)
         if panel.runModal() == .OK { model.addFiles(panel.urls, to: stepID, key: key) }
     }
 
@@ -134,7 +134,7 @@ private struct FileRow: View {
             } else if let e = model.headerErrors[path] {
                 Text(e).font(.caption).foregroundStyle(.red).lineLimit(1)
             } else {
-                Text("読み込み中…").font(.caption).foregroundStyle(.tertiary)
+                Text(L("読み込み中…")).font(.caption).foregroundStyle(.tertiary)
             }
         }
         .help(path)

@@ -12,17 +12,17 @@ final class PlanetaryModel: ObservableObject, @unchecked Sendable {
     enum Target: String, CaseIterable, Identifiable {
         case planet, surface
         var id: String { rawValue }
-        var label: String { self == .planet ? "惑星" : "月・太陽" }
+        var label: String { self == .planet ? L("惑星") : L("月・太陽") }
         var help: String {
-            self == .planet ? "暗い空の円盤（環のある惑星も）: 円盤に合わせ、そのまわりだけを重ねます"
-                : "月・太陽（全体や表面の拡大）: 画像全体を合わせます"
+            self == .planet ? L("暗い空の円盤（環のある惑星も）: 円盤に合わせ、そのまわりだけを重ねます")
+                : L("月・太陽（全体や表面の拡大）: 画像全体を合わせます")
         }
     }
 
     enum ViewMode: String, CaseIterable, Identifiable {
         case frames, result
         var id: String { rawValue }
-        var label: String { self == .frames ? "フレーム" : "結果" }
+        var label: String { self == .frames ? L("フレーム") : L("結果") }
     }
 
     static let videoExtensions = ["ser", "avi"]
@@ -36,7 +36,7 @@ final class PlanetaryModel: ObservableObject, @unchecked Sendable {
     @Published var bayer = 0 {
         didSet {
             guard bayer != oldValue, let s = session, s.bayer != bayer else { return }
-            OpLog.write("月・惑星", "モザイク: \(bayer)")
+            OpLog.write(L("月・惑星"), L("モザイク: %@", bayer))
             s.bayer = bayer
             resetAnalysis()
             showFrame()
@@ -82,7 +82,7 @@ final class PlanetaryModel: ObservableObject, @unchecked Sendable {
     @Published var display: PlanetaryDisplay = PlanetaryDisplay(rawValue: UserDefaults.standard.string(forKey: "AstroStudio.planetary.display") ?? "") ?? .asIs {
         didSet {
             UserDefaults.standard.set(display.rawValue, forKey: "AstroStudio.planetary.display")
-            OpLog.change("月・惑星", key: "display", "表示: " + display.label)
+            OpLog.change(L("月・惑星"), key: "display", L("表示: ") + display.label)
             refreshContent()
         }
     }
@@ -92,7 +92,7 @@ final class PlanetaryModel: ObservableObject, @unchecked Sendable {
     // jobs
     @Published private(set) var busy = false
     @Published var progress: Double = 0
-    @Published var status = "" { didSet { OpLog.status("月・惑星", status) } }
+    @Published var status = "" { didSet { OpLog.status(L("月・惑星"), status) } }
     private var token: CancelToken?
     private var frameImage: AstroImage?
     /// an MP4 / MOV: the viewer's own reader (scrubbing does not disturb the one grading / stacking)
@@ -121,8 +121,8 @@ final class PlanetaryModel: ObservableObject, @unchecked Sendable {
 
     func chooseSource() {
         let panel = NSOpenPanel()
-        panel.title = "月・惑星の動画・画像を開く"
-        panel.message = "動画（SER・AVI・MP4・MOV）1 つ、または連写した画像（複数）を選んでください"
+        panel.title = L("月・惑星の動画・画像を開く")
+        panel.message = L("動画（SER・AVI・MP4・MOV）1 つ、または連写した画像（複数）を選んでください")
         panel.allowsMultipleSelection = true
         panel.canChooseDirectories = false
         var types: [UTType] = [.movie, .mpeg4Movie, .quickTimeMovie, .image, .tiff, .png, .jpeg]
@@ -137,14 +137,14 @@ final class PlanetaryModel: ObservableObject, @unchecked Sendable {
     func open(urls: [URL]) {
         guard !busy, let first = urls.first else { return }
         let ext = first.pathExtension.lowercased()
-        OpLog.write("月・惑星", "開く: " + urls.map(\.path).joined(separator: ", "))
+        OpLog.write(L("月・惑星"), L("開く: ") + urls.map(\.path).joined(separator: ", "))
         let movie = urls.count == 1 && !Self.videoExtensions.contains(ext)
             && (Self.movieExtensions.contains(ext) || UTType(filenameExtension: ext)?.conforms(to: .movie) == true)
         if movie {
             // MP4 / MOV: AVFoundation loads the track's details asynchronously
             busy = true
             progress = 0
-            status = "動画を開いています…"
+            status = L("動画を開いています…")
             Task {
                 do {
                     let r = try await VideoFrameReader.open(url: first)
@@ -153,21 +153,21 @@ final class PlanetaryModel: ObservableObject, @unchecked Sendable {
                         self.busy = false
                         let feed = LuckyFrameFeed(width: r.width, height: r.height) { [r] i in r.frame(i) }
                         guard let s = LuckySession.open(count: r.count, fps: r.fps, kind: r.kind, feed: feed) else {
-                            self.status = "開けません: 動画を開けません"
+                            self.status = L("開けません: 動画を開けません")
                             return
                         }
                         self.viewerReader = viewer
                         self.opened(s, urls: urls)
                         if !r.sizeNote.isEmpty {
                             self.sourceInfo += "  " + r.sizeNote
-                            OpLog.write("月・惑星", "画素が正方形でない動画: " + r.sizeNote)
+                            OpLog.write(L("月・惑星"), L("画素が正方形でない動画: ") + r.sizeNote)
                         }
                     }
                 } catch {
                     let message = error.localizedDescription
                     DispatchQueue.main.async {
                         self.busy = false
-                        self.status = "開けません: \(message)"
+                        self.status = L("開けません: %@", message)
                     }
                 }
             }
@@ -183,7 +183,7 @@ final class PlanetaryModel: ObservableObject, @unchecked Sendable {
             viewerReader = nil
             opened(s, urls: urls)
         } catch {
-            status = "開けません: \(error.localizedDescription)"
+            status = L("開けません: %@", error.localizedDescription)
         }
     }
 
@@ -191,9 +191,9 @@ final class PlanetaryModel: ObservableObject, @unchecked Sendable {
     private func opened(_ s: LuckySession, urls: [URL]) {
         guard let first = urls.first else { return }
         session = s
-        sourceTitle = urls.count == 1 ? first.lastPathComponent : "\(first.lastPathComponent) ほか \(urls.count - 1) 枚"
+        sourceTitle = urls.count == 1 ? first.lastPathComponent : L("%@ ほか %@ 枚", first.lastPathComponent, urls.count - 1)
         sourceInfo = s.description
-        isMonoSource = sourceInfo.contains("モノクロ") || sourceInfo.contains("ベイヤー")
+        isMonoSource = sourceInfo.contains(coreText("モノクロ")) || sourceInfo.contains(coreText("カラー（ベイヤー）")) // i18n: key
         bayer = s.bayer
         resetAnalysis()
         frameIndex = 0
@@ -223,9 +223,9 @@ final class PlanetaryModel: ObservableObject, @unchecked Sendable {
         token = t
         busy = true
         progress = 0
-        status = "フレームを評価中…"
+        status = L("フレームを評価中…")
         let target = self.target
-        OpLog.write("月・惑星", "評価: " + target.label)
+        OpLog.write(L("月・惑星"), L("評価: ") + target.label)
         let started = Date()
         queue.async {
             do {
@@ -238,13 +238,13 @@ final class PlanetaryModel: ObservableObject, @unchecked Sendable {
                     self.quality = q
                     self.ranking = r
                     self.damaged = broken
-                    if broken > 0 { OpLog.write("月・惑星", "壊れたフレーム \(broken) 枚を除外（転送エラーなど）") }
+                    if broken > 0 { OpLog.write(L("月・惑星"), L("壊れたフレーム %@ 枚を除外（転送エラーなど）", broken)) }
                     self.analyzed = true
                     self.busy = false
                     self.progress = 0
                     let el = Date().timeIntervalSince(started)
-                    self.status = String(format: "評価しました: 使えるフレーム %d / %d 枚（%.1f 秒）。最も良いのは %d 番", r.count, q.count, el,
-                                         (r.first ?? 0) + 1) + (broken > 0 ? "。壊れたフレーム \(broken) 枚（行のずれ・色の混ざり：転送エラー）は使いません" : "")
+                    self.status = String(format: L("評価しました: 使えるフレーム %d / %d 枚（%.1f 秒）。最も良いのは %d 番"), r.count, q.count, el,
+                                         (r.first ?? 0) + 1) + (broken > 0 ? L("。壊れたフレーム %@ 枚（行のずれ・色の混ざり：転送エラー）は使いません", broken) : "")
                     if let best = r.first { self.frameIndex = best }
                     self.showFrame()
                 }
@@ -269,10 +269,10 @@ final class PlanetaryModel: ObservableObject, @unchecked Sendable {
         token = t
         busy = true
         progress = 0
-        status = "重ね合わせ中…"
+        status = L("重ね合わせ中…")
         let opts = stackOptions
         let settings = settingsText
-        OpLog.write("月・惑星", "重ねる: " + settings)
+        OpLog.write(L("月・惑星"), L("重ねる: ") + settings)
         let started = Date()
         queue.async {
             do {
@@ -290,7 +290,7 @@ final class PlanetaryModel: ObservableObject, @unchecked Sendable {
                     self.stackSettings = settings
                     self.busy = false
                     self.progress = 0
-                    self.status = msg + String(format: "（%.1f 秒）", Date().timeIntervalSince(started))
+                    self.status = msg + String(format: L("（%.1f 秒）"), Date().timeIntervalSince(started))
                     self.viewMode = .result
                     self.finish()
                 }
@@ -305,14 +305,14 @@ final class PlanetaryModel: ObservableObject, @unchecked Sendable {
     }
 
     var settingsText: String {
-        var s = "上位 \(Int(keepPercent.rounded()))%（\(keepCount) 枚）"
-        s += apSize > 0 ? "・合わせる点 \(apSize) px" + (localSelection ? "（点ごとに選ぶ）" : "") : "・全体だけで合わせる"
-        if scale > 1 { s += String(format: "・%.1f 倍", scale) }
+        var s = L("上位 %@%（%@ 枚）", Int(keepPercent.rounded()), keepCount)
+        s += apSize > 0 ? L("・合わせる点 %@ px", apSize) + (localSelection ? L("（点ごとに選ぶ）") : "") : L("・全体だけで合わせる")
+        if scale > 1 { s += String(format: L("・%.1f 倍"), scale) }
         return s
     }
 
     func cancel() {
-        OpLog.write("月・惑星", "中止")
+        OpLog.write(L("月・惑星"), L("中止"))
         token?.cancel()
     }
 
@@ -351,7 +351,7 @@ final class PlanetaryModel: ObservableObject, @unchecked Sendable {
     }
 
     func resetWavelet() {
-        OpLog.write("月・惑星", "ウェーブレットを初期値に")
+        OpLog.write(L("月・惑星"), L("ウェーブレットを初期値に"))
         wavelet = Self.waveletDefaults
     }
 
@@ -386,10 +386,10 @@ final class PlanetaryModel: ObservableObject, @unchecked Sendable {
         var t = "\(i + 1) / \(s.count)"
         if analyzed, i < quality.count {
             if let r = ranking.firstIndex(of: i) {
-                t += String(format: "　良さ %d 位（%.1f）", r + 1, quality[i]) + (r < keepCount ? "　重ねる" : "")
+                t += String(format: L("　良さ %d 位（%.1f）"), r + 1, quality[i]) + (r < keepCount ? L("　重ねる") : "")
             } else {
                 let n = s.note(i)
-                t += "　使いません" + (n.isEmpty ? "" : "（\(n)）")
+                t += L("　使いません") + (n.isEmpty ? "" : L("（%@）", n))
             }
         }
         return t
@@ -448,33 +448,33 @@ final class PlanetaryModel: ObservableObject, @unchecked Sendable {
     func save() {
         guard let img = result else { return }
         let panel = NSSavePanel()
-        panel.title = "結果を保存"
+        panel.title = L("結果を保存")
         let base = (sourceTitle as NSString).deletingPathExtension
         panel.nameFieldStringValue = base + "_stack.tif"
         panel.allowedContentTypes = [.tiff, UTType(filenameExtension: "fits") ?? .data]
         panel.allowsOtherFileTypes = false
         guard panel.runModal() == .OK, let url = panel.url else { return }
-        OpLog.write("月・惑星", "保存: \(url.path)")
+        OpLog.write(L("月・惑星"), L("保存: %@", url.path))
         do {
             if ["fits", "fit", "fts"].contains(url.pathExtension.lowercased()) {
                 try img.exportFITS(path: url.path, bitpix: -32, stretch: 0)
             } else {
                 try img.saveTIFF(path: url.path, bits: 16, stretch: 0)
             }
-            status = "保存しました: \(url.lastPathComponent)"
+            status = L("保存しました: %@", url.lastPathComponent)
         } catch {
-            status = "保存できません: \(error.localizedDescription)"
+            status = L("保存できません: %@", error.localizedDescription)
         }
     }
 
     /// the result into 画像の調整 (more processes, layers, masks)
     func openInWorkspace(_ ws: WorkspaceModel) {
         guard let img = result else { return }
-        OpLog.write("月・惑星", "画像の調整で開く")
+        OpLog.write(L("月・惑星"), L("画像の調整で開く"))
         // a planetary stack is looked at as it is (not stretched like a deep sky image)
         img.setDisplayReferred(true)
         let base = (sourceTitle as NSString).deletingPathExtension
-        ws.open(image: img, title: base + "（\(place?.frames ?? 0) 枚を重ねた結果）")
+        ws.open(image: img, title: base + L("（%@ 枚を重ねた結果）", place?.frames ?? 0))
     }
 
     // MARK: - frames for the graph and the scrubber
@@ -499,16 +499,16 @@ enum PlanetaryDisplay: String, CaseIterable, Identifiable {
     var id: String { rawValue }
     var label: String {
         switch self {
-        case .asIs: return "そのまま"
-        case .brighten: return "明るく"
-        case .stretch: return "引き伸ばす"
+        case .asIs: return L("そのまま")
+        case .brighten: return L("明るく")
+        case .stretch: return L("引き伸ばす")
         }
     }
     var help: String {
         switch self {
-        case .asIs: return "撮った明るさのまま（動画のプレーヤーと同じ見え方）"
-        case .brighten: return "いちばん明るい所が白になるように、そのまま明るくします（暗く撮った動画に）"
-        case .stretch: return "淡い天体のように暗い所を持ち上げます（天王星・海王星の衛星など。惑星は白く飛びます）"
+        case .asIs: return L("撮った明るさのまま（動画のプレーヤーと同じ見え方）")
+        case .brighten: return L("いちばん明るい所が白になるように、そのまま明るくします（暗く撮った動画に）")
+        case .stretch: return L("淡い天体のように暗い所を持ち上げます（天王星・海王星の衛星など。惑星は白く飛びます）")
         }
     }
 

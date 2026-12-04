@@ -51,19 +51,19 @@ final class LiveStackModel: ObservableObject, @unchecked Sendable {
     enum Source: String, CaseIterable, Identifiable {
         case camera, folder
         var id: String { rawValue }
-        var label: String { self == .camera ? "カメラで撮る" : "フォルダを見る" }
+        var label: String { self == .camera ? L("カメラで撮る") : L("フォルダを見る") }
     }
 
     enum MasterKind: String, CaseIterable, Identifiable {
         case dark, flat, bias
         var id: String { rawValue }
-        var label: String { self == .dark ? "ダーク" : self == .flat ? "フラット" : "バイアス" }
+        var label: String { self == .dark ? L("ダーク") : self == .flat ? L("フラット") : L("バイアス") }
         var fitsType: String { self == .dark ? "DARK" : self == .flat ? "FLAT" : "BIAS" }
     }
     enum ViewMode: String, CaseIterable, Identifiable {
         case stack, frame
         var id: String { rawValue }
-        var label: String { self == .stack ? "重ねた像" : "最後のフレーム" }
+        var label: String { self == .stack ? L("重ねた像") : L("最後のフレーム") }
     }
 
     struct Entry: Identifiable, Hashable {
@@ -181,7 +181,7 @@ final class LiveStackModel: ObservableObject, @unchecked Sendable {
     @Published private(set) var working = false
     @Published private(set) var startedAt: Date?
     @Published var status = "" {
-        didSet { if !status.isEmpty && status != oldValue { OpLog.write("ライブスタック", status) } }
+        didSet { if !status.isEmpty && status != oldValue { OpLog.write(L("ライブスタック"), status) } }
     }
     @Published var selection: Entry.ID?
 
@@ -219,7 +219,7 @@ final class LiveStackModel: ObservableObject, @unchecked Sendable {
         let s = Int(exposure.rounded())
         if s <= 0 { return "—" }
         let h = s / 3600, m = (s % 3600) / 60, sec = s % 60
-        return h > 0 ? String(format: "%d 時間 %02d 分 %02d 秒", h, m, sec) : m > 0 ? String(format: "%d 分 %02d 秒", m, sec) : "\(sec) 秒"
+        return h > 0 ? String(format: L("%d 時間 %02d 分 %02d 秒"), h, m, sec) : m > 0 ? String(format: L("%d 分 %02d 秒"), m, sec) : L("%@ 秒", sec)
     }
 
     private func optionsChanged() {
@@ -242,8 +242,8 @@ final class LiveStackModel: ObservableObject, @unchecked Sendable {
 
     func chooseFolder() {
         let p = NSOpenPanel()
-        p.title = "撮影したフレームが保存されるフォルダ"
-        p.prompt = "選択"
+        p.title = L("撮影したフレームが保存されるフォルダ")
+        p.prompt = L("選択")
         p.canChooseDirectories = true
         p.canChooseFiles = false
         p.allowsMultipleSelection = false
@@ -251,12 +251,12 @@ final class LiveStackModel: ObservableObject, @unchecked Sendable {
         guard p.runModal() == .OK, let url = p.url else { return }
         if watching { stop() }
         folder = url
-        status = "フォルダ: \(url.path)"
+        status = L("フォルダ: %@", url.path)
     }
 
     func chooseMaster(_ kind: MasterKind) {
         let p = NSOpenPanel()
-        p.title = kind.label + "（マスター）"
+        p.title = kind.label + L("（マスター）")
         p.canChooseFiles = true
         p.canChooseDirectories = false
         p.allowsMultipleSelection = false
@@ -290,8 +290,8 @@ final class LiveStackModel: ObservableObject, @unchecked Sendable {
         if startedAt == nil { startedAt = Date() }
         timer?.invalidate()
         timer = Timer.scheduledTimer(withTimeInterval: 1.0, repeats: true) { [weak self] _ in self?.poll() }
-        status = includeExisting && !waiting.isEmpty ? "フォルダを見ています（今ある \(waiting.count) 枚から重ねます）"
-            : "フォルダを見ています。新しいフレームを待っています…"
+        status = includeExisting && !waiting.isEmpty ? L("フォルダを見ています（今ある %@ 枚から重ねます）", waiting.count)
+            : L("フォルダを見ています。新しいフレームを待っています…")
         pump()
     }
 
@@ -299,7 +299,7 @@ final class LiveStackModel: ObservableObject, @unchecked Sendable {
         timer?.invalidate()
         timer = nil
         watching = false
-        status = "止めました（\(stacked) 枚を重ねた像はそのままです）"
+        status = L("止めました（%@ 枚を重ねた像はそのままです）", stacked)
         if autoSave, stacked > 0 { autoSaveStack() }
     }
 
@@ -322,7 +322,7 @@ final class LiveStackModel: ObservableObject, @unchecked Sendable {
         rejected = 0
         exposure = 0
         startedAt = wasWatching ? Date() : nil
-        status = wasWatching ? "リセットしました。次のフレームが新しい基準になります" : "リセットしました"
+        status = wasWatching ? L("リセットしました。次のフレームが新しい基準になります") : L("リセットしました")
     }
 
     private func makeStacker() -> Bool {
@@ -336,7 +336,7 @@ final class LiveStackModel: ObservableObject, @unchecked Sendable {
             exposure = 0
             return true
         } catch {
-            status = "始められません: \(error.localizedDescription)"
+            status = L("始められません: %@", error.localizedDescription)
             return false
         }
     }
@@ -346,7 +346,7 @@ final class LiveStackModel: ObservableObject, @unchecked Sendable {
         if stacker == nil { guard makeStacker() else { return } }
         let files = urls.filter { Self.extensions.contains($0.pathExtension.lowercased()) }
         for u in files where !seen.contains(u.path) { enqueue(u) }
-        if files.isEmpty { status = "重ねられるファイルがありません（FITS・TIFF・RAW など）" }
+        if files.isEmpty { status = L("重ねられるファイルがありません（FITS・TIFF・RAW など）") }
         pump()
     }
 
@@ -450,9 +450,9 @@ final class LiveStackModel: ObservableObject, @unchecked Sendable {
                 }
                 (self.stacked, self.rejected, self.exposure) = counts
                 if r.accepted {
-                    self.status = "\(r.name): 重ねました（\(counts.0) 枚目、\(String(format: "%.1f", r.seconds)) 秒）"
+                    self.status = L("%@: 重ねました（%@ 枚目、%@ 秒）", r.name, counts.0, String(format: "%.1f", r.seconds))
                 } else {
-                    self.status = "\(r.name): 外しました — \(r.reason)"
+                    self.status = L("%@: 外しました — %@", r.name, r.reason)
                 }
                 if let snap { self.stackImage = snap }
                 if let frame { self.frameImage = frame }
@@ -613,13 +613,13 @@ final class LiveStackModel: ObservableObject, @unchecked Sendable {
     private var baseName: String {
         let f = DateFormatter()
         f.dateFormat = "yyyyMMdd_HHmmss"
-        return "LiveStack_\(f.string(from: startedAt ?? Date()))_\(stacked)枚"
+        return L("LiveStack_%@_%@枚", f.string(from: startedAt ?? Date()), stacked)
     }
 
     func save() {
         guard let img = stackImage else { return }
         let panel = NSSavePanel()
-        panel.title = "重ねた像を保存"
+        panel.title = L("重ねた像を保存")
         panel.nameFieldStringValue = baseName + ".fits"
         panel.allowedContentTypes = [UTType(filenameExtension: "fits") ?? .data, .tiff, .png, .jpeg]
         panel.allowsOtherFileTypes = false
@@ -627,9 +627,9 @@ final class LiveStackModel: ObservableObject, @unchecked Sendable {
         guard panel.runModal() == .OK, let url = panel.url else { return }
         do {
             try write(img, to: url)
-            status = "保存しました: \(url.lastPathComponent)"
+            status = L("保存しました: %@", url.lastPathComponent)
         } catch {
-            status = "保存できません: \(error.localizedDescription)"
+            status = L("保存できません: %@", error.localizedDescription)
         }
     }
 
@@ -646,9 +646,9 @@ final class LiveStackModel: ObservableObject, @unchecked Sendable {
                                             color: true, stretch: stretch(for: img)).map({ Self.applyCurves($0, display.curves).0 }),
                   let type = UTType(filenameExtension: url.pathExtension),
                   let dest = CGImageDestinationCreateWithURL(url as CFURL, type.identifier as CFString, 1, nil)
-            else { throw CoreError(message: "画像を作れません") }
+            else { throw CoreError(message: L("画像を作れません")) }
             CGImageDestinationAddImage(dest, cg, [kCGImageDestinationLossyCompressionQuality: 0.92] as CFDictionary)
-            guard CGImageDestinationFinalize(dest) else { throw CoreError(message: "書き込めません") }
+            guard CGImageDestinationFinalize(dest) else { throw CoreError(message: L("書き込めません")) }
         }
     }
 
@@ -660,9 +660,9 @@ final class LiveStackModel: ObservableObject, @unchecked Sendable {
         do {
             try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
             try write(img, to: url)
-            status = "止めました。\(stacked) 枚を重ねた像を保存しました: \(Self.outputFolderName)/\(url.lastPathComponent)"
+            status = L("止めました。%@ 枚を重ねた像を保存しました: %@/%@", stacked, Self.outputFolderName, url.lastPathComponent)
         } catch {
-            status = "止めました（自動保存できません: \(error.localizedDescription)）"
+            status = L("止めました（自動保存できません: %@）", error.localizedDescription)
         }
     }
 
@@ -682,14 +682,14 @@ final class LiveStackModel: ObservableObject, @unchecked Sendable {
         guard !listing else { return }
         listing = true
         configureCameras()
-        OpLog.write("ライブスタック", "カメラを探す")
+        OpLog.write(L("ライブスタック"), L("カメラを探す"))
         DispatchQueue.global(qos: .userInitiated).async {
             let l = CameraDevice.list()
             DispatchQueue.main.async {
                 self.listing = false
                 self.cameraList = l
                 if !l.cameras.contains(where: { $0.id == self.cameraID }) { self.cameraID = l.cameras.first?.id ?? "" }
-                self.status = "カメラ \(l.cameras.count) 台" + (l.notes.isEmpty ? "" : "（" + l.notes.joined(separator: " / ") + "）")
+                self.status = L("カメラ %@ 台", l.cameras.count) + (l.notes.isEmpty ? "" : L("（") + l.notes.joined(separator: " / ") + L("）"))
             }
         }
     }
@@ -702,7 +702,7 @@ final class LiveStackModel: ObservableObject, @unchecked Sendable {
         guard let item = selectedCamera, !connecting else { return }
         disconnect()
         connecting = true
-        status = "\(item.name) につないでいます…"
+        status = L("%@ につないでいます…", item.name)
         configureCameras()
         cameraQueue.async {
             do {
@@ -713,14 +713,14 @@ final class LiveStackModel: ObservableObject, @unchecked Sendable {
                     self.camera = d
                     self.controls = c
                     if let e = c.first(where: { $0.id == "exposure" }), self.exposureSeconds < e.min { self.exposureSeconds = e.min }
-                    self.status = "\(d.item.name) につなぎました（\(d.item.width)×\(d.item.height)・" + (d.item.color ? "カラー" : "モノクロ") + "）"
+                    self.status = L("%@ につなぎました（%@×%@・", d.item.name, d.item.width, d.item.height) + (d.item.color ? L("カラー") : L("モノクロ")) + L("）")
                     self.controlTimer?.invalidate()
                     self.controlTimer = Timer.scheduledTimer(withTimeInterval: 5, repeats: true) { [weak self] _ in self?.refreshControls() }
                 }
             } catch {
                 DispatchQueue.main.async {
                     self.connecting = false
-                    self.status = "つなげません: \(error.localizedDescription)"
+                    self.status = L("つなげません: %@", error.localizedDescription)
                 }
             }
         }
@@ -734,7 +734,7 @@ final class LiveStackModel: ObservableObject, @unchecked Sendable {
         camera = nil
         controls = []
         cameraQueue.async { withExtendedLifetime(c) {} }  // closed after a frame in progress
-        status = "\(c.item.name) を切り離しました"
+        status = L("%@ を切り離しました", c.item.name)
     }
 
     /// the current values (sensor temperature, cooler power …)
@@ -749,10 +749,10 @@ final class LiveStackModel: ObservableObject, @unchecked Sendable {
     func setControl(_ id: String, _ value: Double) {
         guard let c = camera else { return }
         if let i = controls.firstIndex(where: { $0.id == id }) { controls[i].value = value }  // shown at once
-        OpLog.change("ライブスタック", key: "camera." + id, "カメラ: \(id) = \(value)")
+        OpLog.change(L("ライブスタック"), key: "camera." + id, L("カメラ: %@ = %@", id, value))
         DispatchQueue.global(qos: .userInitiated).async {
             var message: String?
-            do { try c.set(id, value) } catch { message = "設定できません: \(error.localizedDescription)" }
+            do { try c.set(id, value) } catch { message = L("設定できません: %@", error.localizedDescription) }
             let v = c.controls()
             DispatchQueue.main.async {
                 if let message { self.status = message }
@@ -763,8 +763,8 @@ final class LiveStackModel: ObservableObject, @unchecked Sendable {
 
     func chooseCaptureFolder() -> URL? {
         let p = NSOpenPanel()
-        p.title = "撮影したフレームを保存するフォルダ"
-        p.prompt = "選択"
+        p.title = L("撮影したフレームを保存するフォルダ")
+        p.prompt = L("選択")
         p.canChooseDirectories = true
         p.canChooseFiles = false
         p.canCreateDirectories = true
@@ -812,7 +812,7 @@ final class LiveStackModel: ObservableObject, @unchecked Sendable {
             do {
                 try FileManager.default.createDirectory(at: f, withIntermediateDirectories: true)
             } catch {
-                status = "保存先を作れません: \(error.localizedDescription)"
+                status = L("保存先を作れません: %@", error.localizedDescription)
                 return
             }
             folder = f
@@ -827,8 +827,8 @@ final class LiveStackModel: ObservableObject, @unchecked Sendable {
         let site = ObservingSites.shared.current
         let ctl = controls
         let first = frameNumber
-        OpLog.write("ライブスタック", "撮影開始: \(cam.item.name)  \(Self.secondsText(seconds)) 秒" + (folder.map { "  保存: " + $0.path } ?? ""))
-        status = "撮影を始めました（\(Self.secondsText(seconds)) 秒ずつ）"
+        OpLog.write(L("ライブスタック"), L("撮影開始: %@  %@ 秒", cam.item.name, Self.secondsText(seconds)) + (folder.map { L("  保存: ") + $0.path } ?? ""))
+        status = L("撮影を始めました（%@ 秒ずつ）", Self.secondsText(seconds))
         let flags = self.flags
         cameraQueue.async {
             var n = 0
@@ -842,7 +842,7 @@ final class LiveStackModel: ObservableObject, @unchecked Sendable {
                     let img = try cam.capture(seconds: seconds, dark: false, cancelled: { flags.cancelled }) { p in
                         DispatchQueue.main.async {
                             self.exposureProgress = p
-                            self.captureNote = String(format: "露出中 %@ / %@ 秒", Self.secondsText(p * seconds), Self.secondsText(seconds))
+                            self.captureNote = String(format: L("露出中 %@ / %@ 秒"), Self.secondsText(p * seconds), Self.secondsText(seconds))
                         }
                     }
                     n += 1
@@ -863,7 +863,7 @@ final class LiveStackModel: ObservableObject, @unchecked Sendable {
                 } catch is CancellationError {
                     break
                 } catch {
-                    message = "撮影を止めました: " + error.localizedDescription
+                    message = L("撮影を止めました: ") + error.localizedDescription
                     break
                 }
             }
@@ -871,7 +871,7 @@ final class LiveStackModel: ObservableObject, @unchecked Sendable {
                 self.capturing = false
                 self.exposureProgress = 0
                 self.captureNote = ""
-                self.status = message ?? "撮影を止めました（\(n) 枚）"
+                self.status = message ?? L("撮影を止めました（%@ 枚）", n)
                 if self.autoSave, self.stacked > 0, self.sessionFolder != nil { self.autoSaveStack() }
             }
         }
@@ -905,8 +905,8 @@ final class LiveStackModel: ObservableObject, @unchecked Sendable {
         let flatStart = flatExposure, flatAuto = self.flatAuto
         let gain = control("gain")?.value
         let flags = self.flags
-        OpLog.write("ライブスタック", "\(kind.label)を撮る: \(count) 枚")
-        status = "\(kind.label)を撮影中…"
+        OpLog.write(L("ライブスタック"), L("%@を撮る: %@ 枚", kind.label, count))
+        status = L("%@を撮影中…", kind.label)
         cameraQueue.async {
             var message = ""
             var saved: URL?
@@ -933,19 +933,19 @@ final class LiveStackModel: ObservableObject, @unchecked Sendable {
                         DispatchQueue.main.async { self.exposureProgress = p }
                     }
                     _ = st.add(img, name: "\(kind.rawValue)\(k)")
-                    DispatchQueue.main.async { self.status = "\(kind.label)を撮影中… \(k) / \(count)" }
+                    DispatchQueue.main.async { self.status = L("%@を撮影中… %@ / %@", kind.label, k, count) }
                 }
-                guard let m = st.snapshot() else { throw CoreError(message: "マスターを作れません") }
+                guard let m = st.snapshot() else { throw CoreError(message: L("マスターを作れません")) }
                 CameraDevice.setFitsCard(m, "IMAGETYP", "MASTER " + kind.fitsType)
                 let name = "Master_\(kind.fitsType)_\(Self.secondsText(seconds))s" + (gain.map { "_g\(Int($0))" } ?? "") + "_\(Self.timeStamp()).fits"
                 let url = folder.appendingPathComponent(name)
                 try m.exportFITS(path: url.path, bitpix: -32, stretch: 0)
                 saved = url
-                message = "\(kind.label)のマスターを作りました（\(count) 枚・\(Self.secondsText(seconds)) 秒）: \(name)"
+                message = L("%@のマスターを作りました（%@ 枚・%@ 秒）: %@", kind.label, count, Self.secondsText(seconds), name)
             } catch is CancellationError {
-                message = "\(kind.label)の撮影を中止しました"
+                message = L("%@の撮影を中止しました", kind.label)
             } catch {
-                message = "\(kind.label)を作れません: \(error.localizedDescription)"
+                message = L("%@を作れません: %@", kind.label, error.localizedDescription)
             }
             DispatchQueue.main.async {
                 self.makingMaster = nil
@@ -982,7 +982,7 @@ final class LiveStackModel: ObservableObject, @unchecked Sendable {
                     break
                 }
             }
-            note(String(format: "フラットの露出を合わせています：%@ 秒で %.0f%%", secondsText(t), median * 100))
+            note(String(format: L("フラットの露出を合わせています：%@ 秒で %.0f%%"), secondsText(t), median * 100))
             if median > 0.35 && median < 0.6 { return t }
             t = median > 0.95 ? t / 4 : t * 0.45 / max(0.005, median)
             t = min(60, max(minimum, t))
@@ -992,7 +992,7 @@ final class LiveStackModel: ObservableObject, @unchecked Sendable {
 
     func openInWorkspace(_ ws: WorkspaceModel) {
         guard let img = stackImage else { return }
-        OpLog.write("ライブスタック", "画像の調整で開く")
-        ws.open(image: img, title: "ライブスタック（\(stacked) 枚、\(exposureText)）")
+        OpLog.write(L("ライブスタック"), L("画像の調整で開く"))
+        ws.open(image: img, title: L("ライブスタック（%@ 枚、%@）", stacked, exposureText))
     }
 }

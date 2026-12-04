@@ -287,7 +287,7 @@ final class ProcessLibrary: ObservableObject {
             try add(s)
             return s
         }
-        throw CoreError(message: "処理セットのファイルではありません: " + url.lastPathComponent)
+        throw CoreError(message: L("処理セットのファイルではありません: ") + url.lastPathComponent)
     }
 }
 
@@ -295,60 +295,60 @@ final class ProcessLibrary: ObservableObject {
 
 enum EffectPresets {
     static let all: [ProcessSet] = [
-        set("ビビッド", "sun.max", "鮮やかでくっきり", [
+        set(L("ビビッド"), "sun.max", L("鮮やかでくっきり"), [
             .process("adjust.vibrance", ["vibrance": "40", "saturation": "10"]),
             .process("adjust.exposure", ["contrast": "15"]),
             .process("adjust.clarity", ["amount": "15"]),
         ]),
-        set("暖かい", "flame", "夕方の光のような暖色", [
+        set(L("暖かい"), "flame", L("夕方の光のような暖色"), [
             .process("adjust.white_balance", ["temperature": "7800", "tint": "6"]),
             .process("adjust.vibrance", ["vibrance": "10"]),
         ]),
-        set("クール", "snowflake", "青みのある涼しい色", [
+        set(L("クール"), "snowflake", L("青みのある涼しい色"), [
             .process("adjust.white_balance", ["temperature": "5300", "tint": "-4"]),
             .process("adjust.vibrance", ["vibrance": "5"]),
         ]),
-        set("高コントラスト", "circle.lefthalf.filled", "メリハリを強く", [
+        set(L("高コントラスト"), "circle.lefthalf.filled", L("メリハリを強く"), [
             .process("adjust.exposure", ["contrast": "40"]),
             .process("adjust.tone", ["whites": "15", "blacks": "-15"]),
             .process("adjust.clarity", ["amount": "20"]),
         ]),
-        set("ソフト", "cloud", "やわらかく明るい", [
+        set(L("ソフト"), "cloud", L("やわらかく明るい"), [
             .process("adjust.clarity", ["amount": "-30"]),
             .process("adjust.exposure", ["contrast": "-15"]),
             .process("adjust.tone", ["highlights": "-20", "shadows": "15"]),
         ]),
-        set("モノクロ", "circle.righthalf.filled", "白黒（コントラスト強め）", [
+        set(L("モノクロ"), "circle.righthalf.filled", L("白黒（コントラスト強め）"), [
             .process("adjust.vibrance", ["saturation": "-100"]),
             .process("adjust.exposure", ["contrast": "20"]),
         ]),
-        set("セピア", "photo", "古い写真のような色", [
+        set(L("セピア"), "photo", L("古い写真のような色"), [
             .process("adjust.vibrance", ["saturation": "-100"]),
             .process("adjust.white_balance", ["temperature": "11000", "tint": "8"]),
             .process("adjust.exposure", ["contrast": "10"]),
         ]),
-        set("フェード（フィルム調）", "film", "黒を浮かせた落ち着いた色", [
+        set(L("フェード（フィルム調）"), "film", L("黒を浮かせた落ち着いた色"), [
             .process("tone.curves", ["curve": "0,0.08;0.5,0.5;1,0.94"]),
             .process("adjust.vibrance", ["saturation": "-20"]),
         ]),
-        set("霞をとる（風景）", "mountain.2", "霞・光害の白っぽさを除いてくっきり", [
+        set(L("霞をとる（風景）"), "mountain.2", L("霞・光害の白っぽさを除いてくっきり"), [
             .process("adjust.dehaze", ["amount": "40"]),
             .process("adjust.clarity", ["amount": "15"]),
             .process("adjust.vibrance", ["vibrance": "15"]),
         ]),
-        set("星空くっきり", "sparkles", "天の川・星景向け", [
+        set(L("星空くっきり"), "sparkles", L("天の川・星景向け"), [
             .process("adjust.dehaze", ["amount": "20"]),
             .process("adjust.clarity", ["amount": "25"]),
             .process("adjust.exposure", ["contrast": "10"]),
             .process("adjust.tone", ["blacks": "-10"]),
             .process("adjust.vibrance", ["vibrance": "20"]),
         ]),
-        set("夕景・朝焼け", "sunset", "空の色を豊かに", [
+        set(L("夕景・朝焼け"), "sunset", L("空の色を豊かに"), [
             .process("adjust.white_balance", ["temperature": "8500", "tint": "10"]),
             .process("adjust.vibrance", ["vibrance": "30"]),
             .process("adjust.tone", ["highlights": "-20"]),
         ]),
-        set("周辺減光（ビネット）", "circle.dashed", "四隅を暗くして中央に視線を集める", [
+        set(L("周辺減光（ビネット）"), "circle.dashed", L("四隅を暗くして中央に視線を集める"), [
             .process("adjust.lens", ["vignetting": "-40", "midpoint": "40"]),
         ]),
     ]
@@ -369,21 +369,21 @@ struct MaskKind: Identifiable {
     let help: String
 
     static let all: [MaskKind] = [
-        MaskKind(id: "ellipse", name: "円形・楕円", icon: "circle.dashed", componentId: "mask.shape",
-                 params: ["shape": "ellipse", "feather": "30"], help: "円・楕円の内側（境界をぼかせます）"),
-        MaskKind(id: "radial", name: "円形グラデーション", icon: "circle.circle", componentId: "mask.shape",
+        MaskKind(id: "ellipse", name: L("円形・楕円"), icon: "circle.dashed", componentId: "mask.shape",
+                 params: ["shape": "ellipse", "feather": "30"], help: L("円・楕円の内側（境界をぼかせます）")),
+        MaskKind(id: "radial", name: L("円形グラデーション"), icon: "circle.circle", componentId: "mask.shape",
                  params: ["shape": "ellipse", "feather": "100", "rx": "0.3", "ry": "0.3"],
-                 help: "中心から外側へなめらかに弱くなる"),
-        MaskKind(id: "rect", name: "矩形", icon: "rectangle.dashed", componentId: "mask.shape",
-                 params: ["shape": "rect", "feather": "10"], help: "四角形の内側"),
-        MaskKind(id: "linear", name: "線形グラデーション", icon: "square.tophalf.filled", componentId: "mask.shape",
-                 params: ["shape": "linear"], help: "始点から終点へなめらかに弱くなる（空・地上など）"),
-        MaskKind(id: "brush", name: "ブラシ（塗る）", icon: "paintbrush.pointed", componentId: "mask.shape",
-                 params: ["shape": "brush"], help: "マウスで塗った部分（⌥ で消す）"),
-        MaskKind(id: "stars", name: "星マスク", icon: "sparkles", componentId: "mask.create",
-                 params: ["type": "stars"], help: "検出した星（反転で星以外）"),
-        MaskKind(id: "range", name: "明るさの範囲", icon: "circle.lefthalf.filled", componentId: "mask.create",
-                 params: ["type": "range"], help: "指定した明るさの部分"),
+                 help: L("中心から外側へなめらかに弱くなる")),
+        MaskKind(id: "rect", name: L("矩形"), icon: "rectangle.dashed", componentId: "mask.shape",
+                 params: ["shape": "rect", "feather": "10"], help: L("四角形の内側")),
+        MaskKind(id: "linear", name: L("線形グラデーション"), icon: "square.tophalf.filled", componentId: "mask.shape",
+                 params: ["shape": "linear"], help: L("始点から終点へなめらかに弱くなる（空・地上など）")),
+        MaskKind(id: "brush", name: L("ブラシ（塗る）"), icon: "paintbrush.pointed", componentId: "mask.shape",
+                 params: ["shape": "brush"], help: L("マウスで塗った部分（⌥ で消す）")),
+        MaskKind(id: "stars", name: L("星マスク"), icon: "sparkles", componentId: "mask.create",
+                 params: ["type": "stars"], help: L("検出した星（反転で星以外）")),
+        MaskKind(id: "range", name: L("明るさの範囲"), icon: "circle.lefthalf.filled", componentId: "mask.create",
+                 params: ["type": "range"], help: L("指定した明るさの部分")),
     ]
 
     /// icon of a mask entry
@@ -399,12 +399,12 @@ struct MaskKind: Identifiable {
 
     /// display name of a mask entry ("楕円 2")
     static func name(for componentId: String, params: [String: String]) -> String {
-        if componentId == "mask.create" { return params["type"] == "range" ? "明るさの範囲" : "星マスク" }
+        if componentId == "mask.create" { return params["type"] == "range" ? L("明るさの範囲") : L("星マスク") }
         switch params["shape"] ?? "ellipse" {
-        case "rect": return "矩形"
-        case "linear": return "線形グラデーション"
-        case "brush": return "ブラシ"
-        default: return (Double(params["feather"] ?? "0") ?? 0) >= 90 ? "円形グラデーション" : "楕円"
+        case "rect": return L("矩形")
+        case "linear": return L("線形グラデーション")
+        case "brush": return L("ブラシ")
+        default: return (Double(params["feather"] ?? "0") ?? 0) >= 90 ? L("円形グラデーション") : L("楕円")
         }
     }
 }

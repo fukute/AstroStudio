@@ -539,7 +539,7 @@ struct TLBrightness {
 
         let known = b.measured.compactMap { $0 }.count
         guard known >= 2, let lc = filled((0..<n).map { i in b.measured[i].map { $0 + hg[i] } }) else {
-            if known < 2 { b.notes.append("明るさを測定すると、デフリッカーと Auto Transition が使えます") }
+            if known < 2 { b.notes.append(L("明るさを測定すると、デフリッカーと Auto Transition が使えます")) }
             return b
         }
         // S: the smooth curve
@@ -551,7 +551,7 @@ struct TLBrightness {
         let keys = inp.keyframes.filter { $0 >= 0 && $0 < n }.sorted()
         if s.autoTransition {
             if keys.isEmpty {
-                b.notes.append("Auto Transition にはキーフレームが必要です")
+                b.notes.append(L("Auto Transition にはキーフレームが必要です"))
             } else {
                 let xs = keys.map(Double.init), ys = keys.map { sm[$0] }
                 b.keyLevels = keys.map { (frame: $0, value: sm[$0]) }
@@ -586,7 +586,7 @@ struct TLBrightness {
                 let kv = min(1, max(0, s.visualStrength / 100))
                 for i in 0..<n where vis[i] != nil { b.visual[i] = kv * (vs[i] - vf[i]) }
             } else {
-                b.notes.append("見た目のデフリッカーは、動画プレビューを作ると測定されます")
+                b.notes.append(L("見た目のデフリッカーは、動画プレビューを作ると測定されます"))
             }
         }
         for i in 0..<n {
@@ -621,7 +621,7 @@ struct TLBrightness {
                 b.areaDivision = d
                 b.areas = areas
             } else {
-                b.notes.append("画面の分割には明るさの測定し直しが必要です（分割ごとの明るさがありません）")
+                b.notes.append(L("画面の分割には明るさの測定し直しが必要です（分割ごとの明るさがありません）"))
             }
         }
         return b
@@ -687,17 +687,17 @@ extension TLBrightness {
 
 enum TLVideo {
     static let resolutions: [(id: String, label: String, long: Int)] = [
-        ("hd", "HD 720p（1280）", 1280), ("fhd", "フルHD 1080p（1920）", 1920), ("2k", "2K DCI（2048）", 2048),
-        ("uhd", "4K UHD（3840）", 3840), ("dci4k", "4K DCI（4096）", 4096), ("5k", "5K（5120）", 5120),
-        ("6k", "6K（6144）", 6144), ("8kuhd", "8K UHD（7680）", 7680), ("8kdci", "8K DCI（8192）", 8192),
-        ("original", "元の画素数（切り抜いた範囲）", 0), ("custom", "サイズを指定", 0),
+        ("hd", L("HD 720p（1280）"), 1280), ("fhd", L("フルHD 1080p（1920）"), 1920), ("2k", L("2K DCI（2048）"), 2048),
+        ("uhd", L("4K UHD（3840）"), 3840), ("dci4k", L("4K DCI（4096）"), 4096), ("5k", L("5K（5120）"), 5120),
+        ("6k", L("6K（6144）"), 6144), ("8kuhd", L("8K UHD（7680）"), 7680), ("8kdci", L("8K DCI（8192）"), 8192),
+        ("original", L("元の画素数（切り抜いた範囲）"), 0), ("custom", L("サイズを指定"), 0),
     ]
 
     static let aspects: [(id: String, label: String)] = [
-        ("16:9", "16:9（テレビ・YouTube）"), ("256:135", "17:9（DCI 1.90:1）"), ("1.85:1", "1.85:1（ビスタ）"),
-        ("2:1", "2:1"), ("64:27", "21:9（2.37:1）"), ("2.39:1", "2.39:1（シネマスコープ）"), ("3:2", "3:2（写真）"),
-        ("4:3", "4:3"), ("5:4", "5:4"), ("1:1", "1:1（正方形）"), ("4:5", "4:5（縦）"), ("9:16", "9:16（縦・スマートフォン）"),
-        ("original", "写真と同じ"),
+        ("16:9", L("16:9（テレビ・YouTube）")), ("256:135", L("17:9（DCI 1.90:1）")), ("1.85:1", L("1.85:1（ビスタ）")),
+        ("2:1", "2:1"), ("64:27", L("21:9（2.37:1）")), ("2.39:1", L("2.39:1（シネマスコープ）")), ("3:2", L("3:2（写真）")),
+        ("4:3", "4:3"), ("5:4", "5:4"), ("1:1", L("1:1（正方形）")), ("4:5", L("4:5（縦）")), ("9:16", L("9:16（縦・スマートフォン）")),
+        ("original", L("写真と同じ")),
     ]
 
     static let frameRates: [(id: String, label: String, scale: Int32, duration: Int64)] = [
@@ -708,13 +708,13 @@ enum TLVideo {
     ]
 
     static let formats: [(id: String, label: String, ext: String, video: Bool)] = [
-        ("h264", "MP4（H.264）", "mp4", true), ("hevc", "MP4（HEVC / H.265）", "mp4", true),
-        ("hevcmov", "MOV（HEVC / H.265）", "mov", true),
-        ("hevc10", "MP4（HEVC 10 bit）", "mp4", true), ("hevc10mov", "MOV（HEVC 10 bit）", "mov", true),
-        ("prores422", "MOV（ProRes 422・10 bit）", "mov", true),
-        ("prores422hq", "MOV（ProRes 422 HQ・10 bit）", "mov", true), ("prores4444", "MOV（ProRes 4444・12 bit）", "mov", true),
-        ("tiff16", "連番 TIFF（16 bit）", "tif", false), ("png", "連番 PNG（8 bit）", "png", false),
-        ("jpeg", "連番 JPEG", "jpg", false),
+        ("h264", L("MP4（H.264）"), "mp4", true), ("hevc", L("MP4（HEVC / H.265）"), "mp4", true),
+        ("hevcmov", L("MOV（HEVC / H.265）"), "mov", true),
+        ("hevc10", L("MP4（HEVC 10 bit）"), "mp4", true), ("hevc10mov", L("MOV（HEVC 10 bit）"), "mov", true),
+        ("prores422", L("MOV（ProRes 422・10 bit）"), "mov", true),
+        ("prores422hq", L("MOV（ProRes 422 HQ・10 bit）"), "mov", true), ("prores4444", L("MOV（ProRes 4444・12 bit）"), "mov", true),
+        ("tiff16", L("連番 TIFF（16 bit）"), "tif", false), ("png", L("連番 PNG（8 bit）"), "png", false),
+        ("jpeg", L("連番 JPEG"), "jpg", false),
     ]
 
     static func ratio(_ aspect: String) -> Double? {

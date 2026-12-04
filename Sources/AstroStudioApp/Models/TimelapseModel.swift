@@ -26,7 +26,7 @@ enum TLSource {
     static func decode(_ path: String) throws -> AstroImage {
         guard let src = CGImageSourceCreateWithURL(URL(fileURLWithPath: path) as CFURL, nil),
               let cg = CGImageSourceCreateImageAtIndex(src, 0, nil) else {
-            throw CoreError(message: "画像を読めません: " + (path as NSString).lastPathComponent)
+            throw CoreError(message: L("画像を読めません: ") + (path as NSString).lastPathComponent)
         }
         let w = cg.width, h = cg.height
         var px = [UInt16](repeating: 0, count: w * h * 4)
@@ -39,7 +39,7 @@ enum TLSource {
             return true
         }
         guard ok, let img = AstroImage.fromRGB16(width: w, height: h, channels: 4, pixels: px, displayReferred: true) else {
-            throw CoreError(message: "画像を読めません: " + (path as NSString).lastPathComponent)
+            throw CoreError(message: L("画像を読めません: ") + (path as NSString).lastPathComponent)
         }
         return img
     }
@@ -170,7 +170,7 @@ final class TimelapseModel: ObservableObject, CropHost {
             if !stallNote.isEmpty { stallNote = "" }
         }
     }
-    @Published var status = "" { didSet { OpLog.status("タイムラプス", status) } }
+    @Published var status = "" { didSet { OpLog.status(L("タイムラプス"), status) } }
     /// a long job that does not move on: where its frames are (file, stage)
     @Published private(set) var stallNote = "" { didSet { logStall() } }
     private var lastStallLog: (head: String, at: Date)?
@@ -185,7 +185,7 @@ final class TimelapseModel: ObservableObject, CropHost {
     @Published var useGPU = UserDefaults.standard.object(forKey: "AstroStudio.gpu") as? Bool ?? true {
         didSet {
             UserDefaults.standard.set(useGPU, forKey: "AstroStudio.gpu")
-            OpLog.write("タイムラプス", "GPU（Metal）で処理する: " + (useGPU ? "オン" : "オフ"))
+            OpLog.write(L("タイムラプス"), L("GPU（Metal）で処理する: ") + (useGPU ? L("オン") : L("オフ")))
             ComponentCatalog.setGPUEnabled(useGPU)
             refreshGPUStatus()
             base = nil   // the preview is developed again
@@ -203,7 +203,7 @@ final class TimelapseModel: ObservableObject, CropHost {
             DispatchQueue.main.async {
                 self.gpuActive = active
                 self.gpuStatus = text
-                OpLog.write("タイムラプス", "GPU: " + (active ? "使う" : "使わない") + "  " + text)
+                OpLog.write(L("タイムラプス"), "GPU: " + (active ? L("使う") : L("使わない")) + "  " + text)
             }
         }
     }
@@ -259,22 +259,22 @@ final class TimelapseModel: ObservableObject, CropHost {
         let panel = NSOpenPanel()
         panel.canChooseDirectories = true
         panel.canChooseFiles = false
-        panel.message = "タイムラプスの写真が入ったフォルダを選んでください（RAW・JPEG・TIFF・FITS など）"
+        panel.message = L("タイムラプスの写真が入ったフォルダを選んでください（RAW・JPEG・TIFF・FITS など）")
         if panel.runModal() == .OK, let url = panel.url { openFolder(url.path) }
     }
 
     func openFolder(_ folder: String, keepProject: Bool = false) {
-        OpLog.write("タイムラプス", "フォルダを開く: \(folder)" + (keepProject ? "（設定はそのまま）" : ""))
+        OpLog.write(L("タイムラプス"), L("フォルダを開く: %@", folder) + (keepProject ? L("（設定はそのまま）") : ""))
         let fm = FileManager.default
         guard let names = try? fm.contentsOfDirectory(atPath: folder) else {
-            status = "フォルダを読めません: " + folder
+            status = L("フォルダを読めません: ") + folder
             return
         }
         let files = names.filter { !$0.hasPrefix(".") && TLSource.isSupported($0) }
             .sorted { $0.localizedStandardCompare($1) == .orderedAscending }
             .map { (folder as NSString).appendingPathComponent($0) }
         guard !files.isEmpty else {
-            status = "このフォルダには読み込める画像がありません"
+            status = L("このフォルダには読み込める画像がありません")
             return
         }
         // the most common format only (RAW + JPEG pairs: the RAW files)
@@ -294,7 +294,7 @@ final class TimelapseModel: ObservableObject, CropHost {
             cropBaseSize = nil
         }
         project.folder = folder
-        status = "撮影データを読み込み中…"
+        status = L("撮影データを読み込み中…")
         base = nil
         DispatchQueue.global(qos: .userInitiated).async {
             var read = [TLFrame](repeating: TLFrame(id: 0, path: ""), count: list.count)
@@ -305,7 +305,7 @@ final class TimelapseModel: ObservableObject, CropHost {
             let out = read
             DispatchQueue.main.async {
                 self.frames = out
-                self.status = "\(out.count) 枚（\(pick.uppercased())）"
+                self.status = L("%@ 枚（%@）", out.count, pick.uppercased())
                 // the frame of the video follows its ratio
                 if !keepProject || self.project.output.crop["aspect"] != self.outputAspectKey {
                     self.cropBaseSize = nil
@@ -321,7 +321,7 @@ final class TimelapseModel: ObservableObject, CropHost {
     // MARK: project file (.astrotl)
 
     func saveProject(saveAs: Bool = false) {
-        OpLog.write("タイムラプス", saveAs ? "プロジェクトを別名で保存" : "プロジェクトを保存")
+        OpLog.write(L("タイムラプス"), saveAs ? L("プロジェクトを別名で保存") : L("プロジェクトを保存"))
         var path = projectPath
         if path == nil || saveAs {
             let panel = NSSavePanel()
@@ -339,14 +339,14 @@ final class TimelapseModel: ObservableObject, CropHost {
             p.trails.mask = trailsMask.json
             try enc.encode(p).write(to: URL(fileURLWithPath: path))
             projectPath = path
-            status = "保存しました: " + (path as NSString).lastPathComponent
+            status = L("保存しました: ") + (path as NSString).lastPathComponent
         } catch {
-            status = "保存できません: " + error.localizedDescription
+            status = L("保存できません: ") + error.localizedDescription
         }
     }
 
     func openProject() {
-        OpLog.write("タイムラプス", "プロジェクトを開く…")
+        OpLog.write(L("タイムラプス"), L("プロジェクトを開く…"))
         let panel = NSOpenPanel()
         panel.allowedContentTypes = [UTType(filenameExtension: "astrotl") ?? .json, .json]
         guard panel.runModal() == .OK, let url = panel.url else { return }
@@ -358,7 +358,7 @@ final class TimelapseModel: ObservableObject, CropHost {
             cropBaseSize = nil
             openFolder(p.folder, keepProject: true)
         } catch {
-            status = "開けません: " + error.localizedDescription
+            status = L("開けません: ") + error.localizedDescription
         }
     }
 
@@ -366,7 +366,7 @@ final class TimelapseModel: ObservableObject, CropHost {
 
     private func projectChanged(from old: TLProject) {
         if old.output != project.output {
-            OpLog.change("タイムラプス", key: "output", "出力の設定: " + OpLog.differences(old.output, project.output))
+            OpLog.change(L("タイムラプス"), key: "output", L("出力の設定: ") + OpLog.differences(old.output, project.output))
         }
         if old.develop != project.develop {
             base = nil
@@ -425,7 +425,7 @@ final class TimelapseModel: ObservableObject, CropHost {
 
     /// Auto Transition (and 明るさの変化を抑える) of the current calculation is applied to the photos
     func applyTransition() {
-        OpLog.write("タイムラプス", "Auto Transition を適用")
+        OpLog.write(L("タイムラプス"), L("Auto Transition を適用"))
         var a = project.applied
         a.transition = [:]
         for (i, f) in frames.enumerated() where i < pending.transition.count && abs(pending.transition[i]) > 1e-5 {
@@ -433,22 +433,22 @@ final class TimelapseModel: ObservableObject, CropHost {
         }
         a.transitionDate = Date()
         project.applied = a
-        status = a.transition.isEmpty ? "Auto Transition の補正はありません（キーフレーム・設定を確認してください）"
-            : "Auto Transition を適用しました（\(a.transition.count) 枚）— 写真のプレビューに反映。書き出しに使われます。動画プレビューは作り直すと反映"
+        status = a.transition.isEmpty ? L("Auto Transition の補正はありません（キーフレーム・設定を確認してください）")
+            : L("Auto Transition を適用しました（%@ 枚）— 写真のプレビューに反映。書き出しに使われます。動画プレビューは作り直すと反映", a.transition.count)
     }
 
     func clearTransition() {
-        OpLog.write("タイムラプス", "Auto Transition を解除")
+        OpLog.write(L("タイムラプス"), L("Auto Transition を解除"))
         var a = project.applied
         a.transition = [:]
         a.transitionDate = nil
         project.applied = a
-        status = "Auto Transition の適用を解除しました"
+        status = L("Auto Transition の適用を解除しました")
     }
 
     /// deflicker (whole photo, areas, visual) of the current calculation is applied to the photos
     func applyDeflicker() {
-        OpLog.write("タイムラプス", "デフリッカーを適用")
+        OpLog.write(L("タイムラプス"), L("デフリッカーを適用"))
         var a = project.applied
         a.deflicker = [:]
         a.visual = [:]
@@ -463,14 +463,14 @@ final class TimelapseModel: ObservableObject, CropHost {
         }
         a.deflickerDate = Date()
         project.applied = a
-        let parts = [a.deflicker.isEmpty ? nil : "画面全体", a.areas.isEmpty ? nil : "\(a.areaDivision)×\(a.areaDivision) 区画",
-                     a.visual.isEmpty ? nil : "見た目"].compactMap { $0 }
-        status = parts.isEmpty ? "デフリッカーの補正はありません（明るさの測定・設定を確認してください）"
-            : "デフリッカーを適用しました（" + parts.joined(separator: "・") + "）— 写真のプレビューに反映。書き出しに使われます。動画プレビューは作り直すと反映"
+        let parts = [a.deflicker.isEmpty ? nil : L("画面全体"), a.areas.isEmpty ? nil : L("%@×%@ 区画", a.areaDivision, a.areaDivision),
+                     a.visual.isEmpty ? nil : L("見た目")].compactMap { $0 }
+        status = parts.isEmpty ? L("デフリッカーの補正はありません（明るさの測定・設定を確認してください）")
+            : L("デフリッカーを適用しました（") + parts.joined(separator: L("・")) + L("）— 写真のプレビューに反映。書き出しに使われます。動画プレビューは作り直すと反映")
     }
 
     func clearDeflicker() {
-        OpLog.write("タイムラプス", "デフリッカーを解除")
+        OpLog.write(L("タイムラプス"), L("デフリッカーを解除"))
         var a = project.applied
         a.deflicker = [:]
         a.visual = [:]
@@ -478,7 +478,7 @@ final class TimelapseModel: ObservableObject, CropHost {
         a.areaDivision = 1
         a.deflickerDate = nil
         project.applied = a
-        status = "デフリッカーの適用を解除しました"
+        status = L("デフリッカーの適用を解除しました")
     }
 
     /// the settings that change the video (for "the preview is old")
@@ -511,7 +511,7 @@ final class TimelapseModel: ObservableObject, CropHost {
     }
 
     func setValues(_ values: [String: String]) {
-        OpLog.change("タイムラプス", key: "values." + values.keys.sorted().joined(separator: ","), "値: " + values.sorted { $0.key < $1.key }.map { "\($0.key)=\($0.value)" }.joined(separator: " "))
+        OpLog.change(L("タイムラプス"), key: "values." + values.keys.sorted().joined(separator: ","), L("値: ") + values.sorted { $0.key < $1.key }.map { "\($0.key)=\($0.value)" }.joined(separator: " "))
         var c = project.output.crop
         for (k, v) in values { c[k] = v }
         project.output.crop = c
@@ -557,7 +557,7 @@ final class TimelapseModel: ObservableObject, CropHost {
     }
 
     func resetCrop() {
-        OpLog.write("タイムラプス", "切り抜きを戻す")
+        OpLog.write(L("タイムラプス"), L("切り抜きを戻す"))
         project.output.crop = [:]
         cropBaseSize = nil
         setCropAspect(outputAspectKey)
@@ -713,7 +713,7 @@ final class TimelapseModel: ObservableObject, CropHost {
     /// editing at the selected frame: without keyframes the whole sequence, otherwise the keyframe
     /// of this frame (made when it is not one yet)
     func setParam(_ step: TLStep, _ key: String, _ value: String) {
-        OpLog.change("タイムラプス", key: "param.\(step.key).\(key)", "調整: \(stepName(step))  \(key) = \(OpLog.short(value))")
+        OpLog.change(L("タイムラプス"), key: "param.\(step.key).\(key)", L("調整: %@  %@ = %@", stepName(step), key, OpLog.short(value)))
         let f = selection ?? 0
         if project.keyframes.isEmpty {
             project.base[step.key, default: [:]][key] = value
@@ -733,24 +733,24 @@ final class TimelapseModel: ObservableObject, CropHost {
     }
 
     func addStep(_ id: String) {
-        OpLog.write("タイムラプス", "調整を追加: " + (ComponentCatalog.find(id)?.name ?? id))
+        OpLog.write(L("タイムラプス"), L("調整を追加: ") + (ComponentCatalog.find(id)?.name ?? id))
         project.steps.append(TLStep(componentId: id))
     }
 
     func removeStep(_ step: TLStep) {
-        OpLog.write("タイムラプス", "調整を削除: " + stepName(step))
+        OpLog.write(L("タイムラプス"), L("調整を削除: ") + stepName(step))
         project.steps.removeAll { $0.id == step.id }
         project.base[step.key] = nil
         for k in project.keyframes.indices { project.keyframes[k].params[step.key] = nil }
     }
 
     func moveSteps(from: IndexSet, to: Int) {
-        OpLog.write("タイムラプス", "調整の順番を変更")
+        OpLog.write(L("タイムラプス"), L("調整の順番を変更"))
         project.steps.move(fromOffsets: from, toOffset: to)
     }
 
     func resetStep(_ step: TLStep) {
-        OpLog.write("タイムラプス", "調整を初期値に: " + stepName(step))
+        OpLog.write(L("タイムラプス"), L("調整を初期値に: ") + stepName(step))
         let f = selection ?? 0
         if project.keyframes.isEmpty {
             project.base[step.key] = nil
@@ -766,7 +766,7 @@ final class TimelapseModel: ObservableObject, CropHost {
     /// a keyframe at a frame with the parameters it has now
     @discardableResult
     func addKeyframe(at frame: Int) -> Int {
-        OpLog.write("タイムラプス", "キーフレームを追加: 写真 \(frame + 1)")
+        OpLog.write(L("タイムラプス"), L("キーフレームを追加: 写真 %@", frame + 1))
         if let k = project.keyframeIndex(at: frame) { return k }
         let p = project.params(at: frame)
         project.keyframes.append(TLKeyframe(frame: frame, params: p))
@@ -775,7 +775,7 @@ final class TimelapseModel: ObservableObject, CropHost {
     }
 
     func toggleKeyframe(_ frame: Int) {
-        OpLog.write("タイムラプス", "キーフレームの切り替え: 写真 \(frame + 1)")
+        OpLog.write(L("タイムラプス"), L("キーフレームの切り替え: 写真 %@", frame + 1))
         if let k = project.keyframeIndex(at: frame) {
             removeKeyframe(k)
         } else {
@@ -784,7 +784,7 @@ final class TimelapseModel: ObservableObject, CropHost {
     }
 
     func removeKeyframe(_ k: Int) {
-        OpLog.write("タイムラプス", "キーフレームを削除")
+        OpLog.write(L("タイムラプス"), L("キーフレームを削除"))
         guard project.keyframes.indices.contains(k) else { return }
         if project.keyframes.count == 1 {
             // the last one: its values stay for the whole sequence
@@ -816,7 +816,7 @@ final class TimelapseModel: ObservableObject, CropHost {
 
     /// Copies the chosen values of a frame to the chosen keyframes (one step of undo)
     func copyAdjustments(from frame: Int, items: Set<String>, to targets: Set<Int>, undo: UndoManager?) {
-        OpLog.write("タイムラプス", "調整をコピー: 写真 \(frame + 1) → \(targets.count) 個のキーフレーム（\(items.count) 項目）")
+        OpLog.write(L("タイムラプス"), L("調整をコピー: 写真 %@ → %@ 個のキーフレーム（%@ 項目）", frame + 1, targets.count, items.count))
         let src = sourceParams(frame)
         let old = project.keyframes
         var keys = project.keyframes
@@ -831,13 +831,13 @@ final class TimelapseModel: ObservableObject, CropHost {
         }
         guard changed > 0 else { return }
         project.keyframes = keys
-        registerKeyframeUndo(old, undo: undo, name: "キーフレームへのコピー")
-        status = "フレーム \(frame + 1) の調整（\(items.count) 項目）を \(changed) 個のキーフレームにコピーしました"
+        registerKeyframeUndo(old, undo: undo, name: L("キーフレームへのコピー"))
+        status = L("フレーム %@ の調整（%@ 項目）を %@ 個のキーフレームにコピーしました", frame + 1, items.count, changed)
     }
 
     /// one process (all its values) of the selected frame to every other keyframe
     func copyStepToAllKeyframes(_ step: TLStep, undo: UndoManager?) {
-        OpLog.write("タイムラプス", "すべてのキーフレームにコピー: " + stepName(step))
+        OpLog.write(L("タイムラプス"), L("すべてのキーフレームにコピー: ") + stepName(step))
         guard let f = selection, let d = descriptor(step) else { return }
         let items = Set(d.params.map { TimelapseModel.copyItem(step, $0.key) })
         copyAdjustments(from: f, items: items, to: Set(copyTargets(from: f).map(\.frame)), undo: undo)
@@ -854,14 +854,14 @@ final class TimelapseModel: ObservableObject, CropHost {
     }
 
     func removeAllKeyframes() {
-        OpLog.write("タイムラプス", "キーフレームをすべて削除")
+        OpLog.write(L("タイムラプス"), L("キーフレームをすべて削除"))
         if let f = project.sortedKeyframes.first { project.base = f.params }
         project.keyframes = []
     }
 
     /// keyframe wizard: evenly spaced, or at equal changes of brightness
     func makeKeyframes(count: Int, byBrightness: Bool) {
-        OpLog.write("タイムラプス", "キーフレームを作る: \(count) 個" + (byBrightness ? "（明るさで）" : ""))
+        OpLog.write(L("タイムラプス"), L("キーフレームを作る: %@ 個", count) + (byBrightness ? L("（明るさで）") : ""))
         let n = frames.count
         guard n > 0 else { return }
         let c = max(2, min(count, n))
@@ -899,7 +899,7 @@ final class TimelapseModel: ObservableObject, CropHost {
     // MARK: brightness analysis (deflicker)
 
     func analyze(all: Bool) {
-        OpLog.write("タイムラプス", all ? "明るさの測定: すべて測り直す" : "明るさの測定: 未測定のフレーム")
+        OpLog.write(L("タイムラプス"), all ? L("明るさの測定: すべて測り直す") : L("明るさの測定: 未測定のフレーム"))
         guard !frames.isEmpty, !busy else { return }
         let jobs = frames.filter { all || project.measured[$0.name] == nil }
         guard !jobs.isEmpty else { updateBrightness(); return }
@@ -909,7 +909,7 @@ final class TimelapseModel: ObservableObject, CropHost {
         analysis = (t, state)
         analyzing = true
         progress = 0
-        status = "明るさを測定中…"
+        status = L("明るさを測定中…")
         watchProgress()
         let options = developOptions(["maxDim": 480, "linear": true])
         let trim = project.deflicker.trim / 100
@@ -980,9 +980,9 @@ final class TimelapseModel: ObservableObject, CropHost {
         analyzing = false
         progress = 0
         stallNote = ""
-        status = cancelled ? "測定を中止しました（測り終えた \(results.count) 枚の結果は残しています）"
-            : (failed > 0 ? "明るさを測定しました（\(failed) 枚は読めませんでした）" : "明るさを測定しました")
-                + " — Auto Transition・デフリッカーは「適用」ボタンで写真に反映されます"
+        status = cancelled ? L("測定を中止しました（測り終えた %@ 枚の結果は残しています）", results.count)
+            : (failed > 0 ? L("明るさを測定しました（%@ 枚は読めませんでした）", failed) : L("明るさを測定しました"))
+                + L(" — Auto Transition・デフリッカーは「適用」ボタンで写真に反映されます")
         updateBrightness()
     }
 
@@ -1020,20 +1020,20 @@ final class TimelapseModel: ObservableObject, CropHost {
 
     /// measures the whole-photo measurements of the adjustments: every photo, or those without usable ones
     func measureAdaptive(all: Bool) {
-        OpLog.write("タイムラプス", all ? "調整のちらつき防止: すべて測り直す" : "調整のちらつき防止: 未測定の写真を測る")
+        OpLog.write(L("タイムラプス"), all ? L("調整のちらつき防止: すべて測り直す") : L("調整のちらつき防止: 未測定の写真を測る"))
         guard hasFrames, !busy else { return }
         let plan = renderPlan()
         let photos = Array(frames.indices)
         let need = all ? photos : TLAdaptiveMeasures.missing(plan, photos: photos)
         guard !need.isEmpty else {
-            status = "調整のちらつき防止：すべての写真を測定済みです"
+            status = L("調整のちらつき防止：すべての写真を測定済みです")
             return
         }
         let t = CancelToken()
         token = t
         measuringAdaptive = true
         progress = 0
-        status = "調整のちらつき防止の測定中…"
+        status = L("調整のちらつき防止の測定中…")
         watchProgress()
         let started = Date()
         DispatchQueue.global(qos: .userInitiated).async {
@@ -1043,13 +1043,13 @@ final class TimelapseModel: ObservableObject, CropHost {
                 let r = try TLAdaptiveMeasures.measure(plan, photos: need, token: t) { d, n in
                     DispatchQueue.main.async {
                         self.progress = Double(d) / Double(n)
-                        self.status = "調整のちらつき防止の測定中… \(d) / \(n)"
+                        self.status = L("調整のちらつき防止の測定中… %@ / %@", d, n)
                     }
                 }
                 result = r.values
-                if r.cancelled { message = "測定を中止しました（測り終えた \(result.count) 枚は残しています）" }
+                if r.cancelled { message = L("測定を中止しました（測り終えた %@ 枚は残しています）", result.count) }
             } catch {
-                message = "測定できません: " + error.localizedDescription
+                message = L("測定できません: ") + error.localizedDescription
             }
             DispatchQueue.main.async {
                 self.measuringAdaptive = false
@@ -1060,14 +1060,14 @@ final class TimelapseModel: ObservableObject, CropHost {
                     for (k, v) in result { p.adaptive[k] = v }
                     self.project = p
                 }
-                self.status = message ?? String(format: "調整のちらつき防止：%d 枚を測りました（%.0f 秒）", result.count,
+                self.status = message ?? String(format: L("調整のちらつき防止：%d 枚を測りました（%.0f 秒）"), result.count,
                                                  Date().timeIntervalSince(started))
             }
         }
     }
 
     func cancel() {
-        OpLog.write("タイムラプス", "中止" + (analyzing ? "（明るさの測定）" : "") + (measuringAdaptive ? "（調整のちらつき防止の測定）" : "") + (buildingPreview ? "（動画プレビュー）" : "") + (rendering ? "（書き出し）" : ""))
+        OpLog.write(L("タイムラプス"), L("中止") + (analyzing ? L("（明るさの測定）") : "") + (measuringAdaptive ? L("（調整のちらつき防止の測定）") : "") + (buildingPreview ? L("（動画プレビュー）") : "") + (rendering ? L("（書き出し）") : ""))
         token?.cancel()
         previewToken?.cancel()
         // frames still waiting for the disk or the GPU give up (the core); frames being read are left
@@ -1083,8 +1083,8 @@ final class TimelapseModel: ObservableObject, CropHost {
         let head = list.max(by: { $0.stageSeconds < $1.stageSeconds }).map { $0.file + $0.stage } ?? ""
         if let l = lastStallLog, l.head == head, Date().timeIntervalSince(l.at) < 30 { return }
         lastStallLog = (head, Date())
-        OpLog.write("タイムラプス", "⚠︎ " + stallNote,
-                    detail: list.map { "\($0.file)  \(TLActivity.stageName($0.stage))  \(Int($0.stageSeconds)) 秒" })
+        OpLog.write(L("タイムラプス"), "⚠︎ " + stallNote,
+                    detail: list.map { L("%@  %@  %@ 秒", $0.file, TLActivity.stageName($0.stage), Int($0.stageSeconds)) })
     }
 
     private func stepName(_ step: TLStep) -> String { descriptor(step)?.name ?? step.componentId }
@@ -1111,13 +1111,13 @@ final class TimelapseModel: ObservableObject, CropHost {
     // MARK: render
 
     func render(to url: URL) {
-        OpLog.write("タイムラプス", "書き出し: \(url.path)")
+        OpLog.write(L("タイムラプス"), L("書き出し: %@", url.path))
         guard !frames.isEmpty, !busy else { return }
         let t = CancelToken()
         token = t
         rendering = true
         progress = 0
-        status = "書き出し中…"
+        status = L("書き出し中…")
         watchProgress()
         let job = TimelapseRenderJob(plan: renderPlan(), url: url)
         DispatchQueue.global(qos: .userInitiated).async {
@@ -1134,23 +1134,23 @@ final class TimelapseModel: ObservableObject, CropHost {
                     var p = self.project
                     for (k, v) in job.newAdaptive { p.adaptive[k] = v }
                     self.project = p
-                    OpLog.write("タイムラプス", String(format: "調整のちらつき防止: %d 枚を測りました（%.0f 秒）", job.newAdaptive.count, job.adaptiveSeconds))
+                    OpLog.write(L("タイムラプス"), String(format: L("調整のちらつき防止: %d 枚を測りました（%.0f 秒）"), job.newAdaptive.count, job.adaptiveSeconds))
                 }
                 switch result {
                 case .ok:
                     let fps = Double(job.times.frames) / max(0.001, job.seconds)
-                    self.lastExportReport = String(format: "%@：%d 枚を %.0f 秒（%.2f 枚/秒、%d 枚同時、%@）\n", url.lastPathComponent,
+                    self.lastExportReport = String(format: L("%@：%d 枚を %.0f 秒（%.2f 枚/秒、%d 枚同時、%@）\n"), url.lastPathComponent,
                                                    job.times.frames, job.seconds, fps, job.threadsUsed,
-                                                   job.times.gpuFrames > 0 ? "GPU 使用" : "CPU のみ") + job.times.summary
+                                                   job.times.gpuFrames > 0 ? L("GPU 使用") : L("CPU のみ")) + job.times.summary
                         + (job.smoothedPhotos > 0
-                            ? String(format: "\n調整のちらつき防止：%d 枚の写真で、フレームごとに測る調整の測定値を前後 %d 枚でなめらかに%@", job.smoothedPhotos,
+                            ? String(format: L("\n調整のちらつき防止：%d 枚の写真で、フレームごとに測る調整の測定値を前後 %d 枚でなめらかに%@"), job.smoothedPhotos,
                                      self.project.deflicker.smoothWindow,
-                                     job.newAdaptive.isEmpty ? "" : String(format: "（書き出しの前に %d 枚を測定、%.0f 秒）", job.newAdaptive.count, job.adaptiveSeconds))
+                                     job.newAdaptive.isEmpty ? "" : String(format: L("（書き出しの前に %d 枚を測定、%.0f 秒）"), job.newAdaptive.count, job.adaptiveSeconds))
                             : "")
-                    self.status = "書き出しました: " + url.lastPathComponent + String(format: "（%.0f 秒）", job.seconds)
+                    self.status = L("書き出しました: ") + url.lastPathComponent + String(format: L("（%.0f 秒）"), job.seconds)
                     NSWorkspace.shared.activateFileViewerSelecting([url])
-                case .cancelled: self.status = "書き出しを中止しました"
-                case .failed(let m): self.status = "書き出せません: " + m
+                case .cancelled: self.status = L("書き出しを中止しました")
+                case .failed(let m): self.status = L("書き出せません: ") + m
                 }
             }
         }
@@ -1163,10 +1163,10 @@ final class TimelapseModel: ObservableObject, CropHost {
         if fmt.video {
             panel.allowedContentTypes = [UTType(filenameExtension: fmt.ext) ?? .movie]
             panel.nameFieldStringValue = base + "." + fmt.ext
-            panel.message = "動画の保存先"
+            panel.message = L("動画の保存先")
         } else {
             panel.nameFieldStringValue = base
-            panel.message = "連番画像の名前（同じフォルダに 名前_00001.\(fmt.ext) … と書き出します）"
+            panel.message = L("連番画像の名前（同じフォルダに 名前_00001.%@ … と書き出します）", fmt.ext)
         }
         guard panel.runModal() == .OK, let url = panel.url else { return }
         render(to: url)

@@ -24,6 +24,7 @@
 #include <iterator>
 #include <sstream>
 #include <random>
+#include <array>
 #include <string>
 #include <vector>
 
@@ -5457,8 +5458,8 @@ void testPolar() {
         return polar::solve(img, o);
     };
     const polar::SolveResult a = solveAt(p, t, 3, nullptr, 0);
-    std::printf("  solved: %s  %d of %d stars, rms %.2f px, %.2f°, %.1f″/px, rot %.1f°, %.2f s%s\n", a.ok ? "yes" : a.message.c_str(),
-                a.matched, a.detected, a.rms, a.fov, a.wcs.scale(), a.wcs.rotation(), a.seconds, a.wcs.mirrored() ? " (mirrored)" : "");
+    std::printf("  solved: %s  %d of %d stars, rms %.2f px, %.2f°, %.1f″/px, rot %.1f°, chance 1e%.0f, %.2f s%s\n", a.ok ? "yes" : a.message.c_str(),
+                a.matched, a.detected, a.rms, a.fov, a.wcs.scale(), a.wcs.rotation(), a.chance, a.seconds, a.wcs.mirrored() ? " (mirrored)" : "");
     CHECK(a.ok && a.matched >= 20 && a.rms < 1.0, "pole field solved blind (%s)", a.message.c_str());
     CHECK(std::fabs(a.fov - 11) < 0.3 && !a.wcs.mirrored(), "fov %.2f mirrored %d", a.fov, int(a.wcs.mirrored()));
     bool polaris = false;
@@ -5499,20 +5500,70 @@ void testPolar() {
                     c[3] > 0 ? " (fov given)" : "", r.ok ? "solved" : r.message.c_str(), r.matched, r.detected, r.fov, r.seconds);
         CHECK(r.ok && std::fabs(r.fov / c[0] - 1) < 0.03, "narrow / off-axis field solved");
     }
-    // no false solutions: a field far from the pole (made-up stars), a dark frame
+    // no false solutions: fields far from the pole (made-up stars, up to 250 of them) of several sizes, a dark frame.
+    // (Random fields used to be "solved" one time in three or four: matches of 8 or more random stars within the
+    // tolerance; a solution must now be far beyond chance.)
     {
-        cam::SimParams q;
-        q.view = 1;
-        q.fov = 4;
-        q.pointDec = 10;
-        q.exposure = 2;
-        const polar::SolveResult r = solveAt(q, t, 22, nullptr, 0);
+        int wrong = 0;
+        double slowest = 0;
+        const std::array<std::array<double, 3>, 5> fields{{{4, 10, 2}, {7, 25, 5}, {11, 40, 1}, {16, 15, 2}, {11, 55, 5}}};
+        for (size_t i = 0; i < fields.size(); ++i) {
+            cam::SimParams q;
+            q.view = 1;
+            q.fov = fields[i][0];
+            q.pointDec = fields[i][1];
+            q.pointHA = 30.0 * double(i);
+            q.exposure = fields[i][2];
+            const polar::SolveResult r = solveAt(q, t + 100.0 * double(i), uint32_t(22 + i), nullptr, 0);
+            if (r.ok) {
+                ++wrong;
+                std::printf("  FALSE solution: %.0f° field at dec %.0f: %d of %d stars, chance 1e%.1f\n", q.fov, q.pointDec,
+                            r.matched, r.expected, r.chance);
+            }
+            slowest = std::max(slowest, r.seconds);
+        }
         cam::SimParams d = p;
         d.dark = true;
         const polar::SolveResult r2 = solveAt(d, t, 23, nullptr, 0);
-        std::printf("  away from the pole: %s (%.2f s); dark: %s\n", r.ok ? "SOLVED?" : r.message.c_str(), r.seconds,
-                    r2.ok ? "SOLVED?" : r2.message.c_str());
-        CHECK(!r.ok && !r2.ok, "no false solutions");
+        std::printf("  away from the pole: %d of %zu fields solved (should be 0), longest %.2f s; dark: %s\n", wrong, fields.size(),
+                    slowest, r2.ok ? "SOLVED?" : r2.message.c_str());
+        CHECK(wrong == 0 && !r2.ok, "no false solutions");
+    }
+    // a narrow field with many fainter stars that are not in the catalogue (a real sky): the pattern from the
+    // brightest stars, about as many as the catalogue has there
+    {
+        cam::SimParams q = p;
+        q.fov = 2;
+        q.axisX = 0.6;
+        q.axisY = -0.2;
+        q.exposure = 3;
+        Image img;
+        cam::renderSim(q, t, img, 31);
+        StarDetectParams dp;
+        dp.maxStars = 250;
+        dp.sigma = 5.0;
+        dp.maxFwhm = 30.0;
+        StarField f = detectStars(img, dp);
+        const size_t real = f.stars.size();
+        std::mt19937 rng(5);
+        std::uniform_real_distribution<double> ux(0, img.width), uy(0, img.height);
+        double flux = f.stars.empty() ? 1.0 : f.stars.back().flux;
+        while (!f.stars.empty() && f.stars.size() < 200) {
+            Star st = f.stars.back();
+            st.x = ux(rng);
+            st.y = uy(rng);
+            flux *= 0.99;
+            st.flux = flux;
+            f.stars.push_back(st);
+        }
+        polar::SolveOptions o;
+        o.unixTime = t;
+        o.latitude = q.latitude;
+        o.longitude = q.longitude;
+        const polar::SolveResult r = polar::solve(f, img.width, img.height, o);
+        std::printf("  2° field, %zu stars + %zu fainter ones: %s %d of %d, chance 1e%.1f, %.2f°, %.2f s\n", real, f.stars.size() - real,
+                    r.ok ? "solved" : r.message.c_str(), r.matched, r.expected, r.chance, r.fov, r.seconds);
+        CHECK(r.ok && std::fabs(r.fov / 2 - 1) < 0.03 && r.chance < -12, "narrow field among faint stars");
     }
     // the RA axis: turned by 75° between two frames
     cam::SimParams b = p;

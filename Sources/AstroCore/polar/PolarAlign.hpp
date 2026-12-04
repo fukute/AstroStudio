@@ -52,6 +52,8 @@ struct SolveResult {
     std::string message;
     Wcs wcs;
     int detected = 0, matched = 0;
+    int expected = 0;        // catalogue stars that fall in the picture
+    double chance = 0;       // log10 of the probability that as many matches happen by chance (random stars)
     double rms = 0;          // pixels
     double fov = 0;          // degrees across the width
     double centerRa = 0, centerDec = 0;

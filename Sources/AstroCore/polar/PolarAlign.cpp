@@ -4,6 +4,8 @@
 #include <array>
 #include <chrono>
 #include <cmath>
+#include <cstdio>
+#include <cstdlib>
 #include <memory>
 #include <mutex>
 #include <unordered_map>
@@ -20,6 +22,8 @@ using sky::kDeg;
 namespace {
 
 constexpr double kArcsec = 206264.80624709636;  // arcseconds per radian
+constexpr double kPi = 3.14159265358979323846;
+constexpr double kMaxChance = -12;  // log10: the most a solution may be due to chance (see chanceLog10)
 
 // the tangent plane's axes at (ra0, dec0): east, north
 void basis(double ra0, double dec0, Vec3& c, Vec3& e, Vec3& n) {
@@ -233,6 +237,46 @@ Wcs fromMatch(const Transform2D& t, double ra0, double dec0, double f, bool flip
 
 double now() { return std::chrono::duration<double>(std::chrono::steady_clock::now().time_since_epoch()).count(); }
 
+// log10 of the probability that `matched` or more of `n` catalogue stars find a detected star within `radius`
+// pixels by chance, when `detected` stars are scattered at random over the picture (binomial tail)
+double binomialTail(int n, int matched, int detected, double radius, double width, double height) {
+    if (matched <= 0) return 0;
+    n = std::max(n, matched);
+    const double density = detected / std::max(1.0, width * height);
+    const double p = std::min(1 - 1e-12, std::max(1e-12, 1 - std::exp(-density * kPi * radius * radius)));
+    const double lp = std::log(p), lq = std::log1p(-p), ln = std::lgamma(n + 1.0);
+    double top = -1e300, sum = 0;
+    std::vector<double> terms;
+    for (int k = matched; k <= n; ++k) {
+        terms.push_back(ln - std::lgamma(k + 1.0) - std::lgamma(n - k + 1.0) + k * lp + (n - k) * lq);
+        top = std::max(top, terms.back());
+    }
+    for (double t : terms) sum += std::exp(t - top);
+    return (top + std::log(sum)) / std::log(10.0);
+}
+
+// How likely a solution is to be chance (log10): random stars (a field away from the pole, a wrong scale) also
+// find catalogue stars within the tolerance, the more the denser they are. Counted within the tolerance, half
+// and a quarter of it (a true solution has its matches close; the most telling count is used, paying for the
+// three tries); the residuals are widened for the 6 parameters the fit took from the matches themselves.
+double chanceLog10(const Wcs& w, const std::vector<SolvedStar>& stars, int inFrame, int detected, double tolerance) {
+    const int m = int(stars.size());
+    if (m < 4) return 0;
+    const double widen = std::sqrt(double(m) / (m - 3));
+    std::vector<double> d;
+    for (const SolvedStar& s : stars) {
+        double x, y;
+        d.push_back(w.toPixel(s.ra, s.dec, x, y) ? std::hypot(x - s.x, y - s.y) * widen : 1e30);
+    }
+    double best = 0;
+    for (double f : {1.0, 0.5, 0.25}) {
+        const double r = std::max(1.0, tolerance * f);
+        const int k = int(std::count_if(d.begin(), d.end(), [&](double v) { return v <= r; }));
+        best = std::min(best, binomialTail(inFrame, k, detected, r, w.width, w.height));
+    }
+    return best + std::log10(3.0);
+}
+
 }  // namespace
 
 // ---- the solution -----------------------------------------------------------------------------------------
@@ -300,13 +344,20 @@ SolveResult solve(const StarField& field, int width, int height, const SolveOpti
         double rms = 0;
         std::vector<SolvedStar> stars;
         if (!refine(field, *cat, w, tolerance, matched, rms, inFrame, &stars)) return false;
-        // enough stars, or (a narrow field: few catalogue stars) most of those that should be there, closely
+        const double chance = chanceLog10(w, stars, inFrame, int(field.stars.size()), tolerance);
+        if (std::getenv("ASTRO_POLAR_DEBUG"))
+            std::fprintf(stderr, "candidate: matched %d of %d expected, detected %zu, rms %.2f (tol %.2f), chance 1e%.1f, fov %.2f\n",
+                         matched, inFrame, field.stars.size(), rms, tolerance, chance, width * w.scale() / 3600.0);
+        // enough stars, or (a narrow field: few catalogue stars) most of those that should be there, closely;
+        // and far beyond chance (random fields reach 1e-7 at the most, true solutions 1e-20 or less)
         const bool enough = matched >= 8 && rms <= tolerance;
         const bool few = matched >= 5 && matched >= 0.6 * inFrame && rms <= 0.5 * tolerance;
-        if (!enough && !few) return false;
+        if ((!enough && !few) || chance > kMaxChance) return false;
         res.ok = true;
         res.wcs = w;
         res.matched = matched;
+        res.expected = inFrame;
+        res.chance = chance;
         res.rms = rms;
         res.fromHint = hint;
         res.stars = std::move(stars);
@@ -375,8 +426,19 @@ SolveResult solve(const StarField& field, int width, int height, const SolveOpti
                 if (ref[0].stars.size() >= 80) break;  // (the catalogue is sorted by brightness)
             }
             if (ref[0].stars.size() < 6) continue;
+            // the brightest detected stars, about as many as the catalogue has here (a narrow field: a few
+            // catalogue stars among many fainter ones that are not in it)
+            const double cover = (double(width) * height / (f * f)) / (kPi * std::pow(window * 1.02 + step * 0.72, 2));
+            const size_t want = std::max<size_t>(12, size_t(std::ceil(2.5 * ref[0].stars.size() * std::min(1.0, cover))));
+            StarField few;
+            if (want < img.stars.size()) {
+                few.width = width;
+                few.height = height;
+                few.stars.assign(img.stars.begin(), img.stars.begin() + long(want));
+            }
+            const StarField& pattern = want < img.stars.size() ? few : img;
             for (int flip = 0; flip < 2; ++flip) {
-                const MatchResult mr = matchStars(ref[flip], img, TransformModel::Similarity, tolerance * 1.5, 60);
+                const MatchResult mr = matchStars(ref[flip], pattern, TransformModel::Similarity, tolerance * 1.5, 60);
                 if (!mr.ok || mr.inliers < 6) continue;
                 const double sc = mr.transform.scale();
                 if (sc < 0.55 || sc > 1.8) continue;

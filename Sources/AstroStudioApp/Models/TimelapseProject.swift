@@ -641,13 +641,26 @@ extension TLBrightness {
         b.areas = a.areaDivision > 1 ? frames.map { f in
             a.areas[f.name].flatMap { TLGrid.decode($0, count: cells) } ?? [Double](repeating: 0, count: cells)
         } : []
-        b.offset = (0..<n).map { i in
-            (i < b.holyGrail.count ? b.holyGrail[i] : 0) + b.transition[i] + b.deflicker[i] + b.visual[i]
+        // (written out step by step: as one expression, older Swift compilers give up type-checking it)
+        let holyGrail: [Double] = b.holyGrail, transition: [Double] = b.transition
+        let deflicker: [Double] = b.deflicker, visual: [Double] = b.visual
+        var offset = [Double](repeating: 0, count: n)
+        for i in 0..<n {
+            let hg: Double = i < holyGrail.count ? holyGrail[i] : 0
+            var o: Double = hg + transition[i]
+            o += deflicker[i]
+            o += visual[i]
+            offset[i] = o
         }
-        b.result = (0..<n).map { i in
-            guard i < b.measured.count, let m = b.measured[i] else { return nil }
-            return m + b.offset[i] + (i < b.exposure.count ? b.exposure[i] : 0)
+        b.offset = offset
+        let measured: [Double?] = b.measured, exposure: [Double] = b.exposure
+        var result = [Double?](repeating: nil, count: n)
+        for i in 0..<min(n, measured.count) {
+            guard let m = measured[i] else { continue }
+            let ex: Double = i < exposure.count ? exposure[i] : 0
+            result[i] = m + offset[i] + ex
         }
+        b.result = result
         return b
     }
 

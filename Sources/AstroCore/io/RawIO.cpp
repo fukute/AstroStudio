@@ -15,6 +15,7 @@
 
 #include "core/FileUtil.hpp"
 #include "core/Parallel.hpp"
+#include "i18n/I18n.hpp"
 
 #if !defined(_WIN32)
 #include <fcntl.h>
@@ -24,7 +25,6 @@
 
 #ifdef ASTRO_HAVE_LIBRAW
 #include <libraw/libraw.h>
-#include "i18n/I18n.hpp"
 #endif
 
 namespace astro {

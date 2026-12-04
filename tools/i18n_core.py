@@ -177,9 +177,14 @@ def wrap():
         for start, end, a, b in reversed(edits):
             text = text[:start] + a + text[start:end] + b + text[end:]
         if '#include "i18n/I18n.hpp"' not in text:
-            # after the last #include
-            incs = list(re.finditer(r'^#include .*$', text, re.M))
-            pos = incs[-1].end() if incs else 0
+            # after the last #include of the first block (before any code)
+            pos = 0
+            for line in re.finditer(r'^.*$', text, re.M):
+                t = line.group(0).strip()
+                if t.startswith("#include"):
+                    pos = line.end()
+                elif t and not t.startswith(("#", "//", "/*", "*")):
+                    break
             text = text[:pos] + '\n#include "i18n/I18n.hpp"' + text[pos:]
         open(path, "w", encoding="utf-8").write(text)
         changed += len(edits)

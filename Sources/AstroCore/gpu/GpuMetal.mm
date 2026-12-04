@@ -17,6 +17,7 @@
 #include <vector>
 
 #include "gpu/GpuPlatform.hpp"
+#include "i18n/I18n.hpp"
 
 // Objective-C objects kept in C++ (works with and without ARC)
 #if __has_feature(objc_arc)
@@ -43,7 +44,6 @@ const char* kParams =
     ;
 const char* kShared =
 #include "gpu/GpuKernels.inc"
-#include "i18n/I18n.hpp"
     ;
 #undef ASTRO_GPU_SOURCE
 

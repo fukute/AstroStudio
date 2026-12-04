@@ -22,6 +22,7 @@
 
 #include "camera/Camera.hpp"
 #include "io/ImageIO.hpp"
+#include "i18n/I18n.hpp"
 
 #ifdef _WIN32
 #include <winsock2.h>
@@ -35,7 +36,6 @@ static const SocketHandle kNoSocket = INVALID_SOCKET;
 #include <poll.h>
 #include <sys/socket.h>
 #include <unistd.h>
-#include "i18n/I18n.hpp"
 typedef int SocketHandle;
 static const SocketHandle kNoSocket = -1;
 #endif

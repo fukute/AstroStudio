@@ -12,12 +12,12 @@
 #include <vector>
 
 #include "camera/Camera.hpp"
+#include "i18n/I18n.hpp"
 
 #ifdef _WIN32
 #include <windows.h>
 #else
 #include <dlfcn.h>
-#include "i18n/I18n.hpp"
 #endif
 
 namespace astro {

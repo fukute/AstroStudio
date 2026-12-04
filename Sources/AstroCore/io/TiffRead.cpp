@@ -16,10 +16,10 @@
 #include "core/Parallel.hpp"
 #include "core/Stats.hpp"
 #include "io/TiffIO.hpp"
+#include "i18n/I18n.hpp"
 
 #if defined(ASTRO_HAVE_ZLIB)
 #include <zlib.h>
-#include "i18n/I18n.hpp"
 #endif
 
 namespace astro {

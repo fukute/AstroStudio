@@ -1,0 +1,25 @@
+// AstroStudio build settings shared by all targets of AstroStudio.xcodeproj
+//
+// LibRaw (camera RAW / DNG): どちらか
+//   tools/build_libraw.sh … ソースから両対応（Apple silicon＋Intel）の静的ライブラリを ThirdParty/LibRaw に作る（配布用）
+//   brew install libraw   … Homebrew（この Mac の CPU 用だけ・Homebrew のない Mac では動かない）
+// ThirdParty/LibRaw にあればそちらを使います。
+// LibRaw を入れていない場合は、下の4行の先頭に // を付けてください（FITSのみでビルドされます）。
+
+ASTRO_LIBRAW_DEFINES = ASTRO_HAVE_LIBRAW=1
+ASTRO_LIBRAW_HEADER_PATHS = $(SRCROOT)/ThirdParty/LibRaw/include /opt/homebrew/include /usr/local/include
+ASTRO_LIBRAW_LIBRARY_PATHS = $(SRCROOT)/ThirdParty/LibRaw/lib /opt/homebrew/lib /usr/local/lib
+ASTRO_LIBRAW_LDFLAGS = -lraw_r
+
+// ビルドする CPU：この Mac の CPU だけ（既定）。
+// tools/build_libraw.sh で LibRaw を作ったあと「arm64 x86_64」にすると、Release が Apple silicon と Intel の両対応になります。
+ASTRO_ARCHS = $(NATIVE_ARCH_ACTUAL)
+// ASTRO_ARCHS = arm64 x86_64
+
+// zlib (ZIP-compressed TIFF): part of macOS
+ASTRO_ZLIB_DEFINES = ASTRO_HAVE_ZLIB=1
+ASTRO_ZLIB_LDFLAGS = -lz
+
+// GPU (Metal): RCD colour development, blurs and resampling on the GPU (on / off in the app)
+ASTRO_METAL_DEFINES = ASTRO_HAVE_METAL=1
+ASTRO_METAL_LDFLAGS = -framework Metal -framework Foundation

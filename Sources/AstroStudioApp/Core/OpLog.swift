@@ -1,0 +1,200 @@
+import AppKit
+import Foundation
+
+/// 操作ログ: what was done and what happened — files and folders opened, processes added / changed /
+/// removed, long jobs (start, end, 中止), messages and errors, and where the frames are when a job
+/// stops. Kept in ~/Library/Logs/AstroStudio/operations.log (the one before it: operations.1.log, about
+/// 2 MB each) so a problem can be looked at afterwards: ヘルプ → 操作ログを表示.
+///
+/// One line per event: "2026-11-29 10:21:05.123 [タイムラプス] 動画プレビューを作成（640）".
+/// A value changed many times in a row (a slider, a progress text) is written once, with its last value,
+/// when it settles or something else happens.
+enum OpLog {
+    static let folder: URL = FileManager.default.urls(for: .libraryDirectory, in: .userDomainMask)[0]
+        .appendingPathComponent("Logs/AstroStudio", isDirectory: true)
+    static let url = folder.appendingPathComponent("operations.log")
+    static let previousURL = folder.appendingPathComponent("operations.1.log")
+
+    private static let queue = DispatchQueue(label: "AstroStudio.OpLog", qos: .utility)
+    private static var handle: FileHandle?
+    private static var size: UInt64 = 0
+    private static let maxSize: UInt64 = 2 << 20
+    private static var pending: (key: String, line: String)?
+    private static var pendingWork: DispatchWorkItem?
+    private static let stamp: DateFormatter = {
+        let f = DateFormatter()
+        f.locale = Locale(identifier: "en_US_POSIX")
+        f.dateFormat = "yyyy-MM-dd HH:mm:ss.SSS"
+        return f
+    }()
+
+    /// the start of a session: the app, the Mac
+    static func startSession() {
+        let info = ProcessInfo.processInfo
+        let v = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "-"
+        let os = info.operatingSystemVersion
+        write("アプリ", "==== 起動  AstroStudio \(v)（コア \(ComponentCatalog.version)）  macOS \(os.majorVersion).\(os.minorVersion).\(os.patchVersion)  "
+              + "CPU \(info.activeProcessorCount) コア  メモリ \(info.physicalMemory >> 30) GB")
+    }
+
+    /// one event (detail: more lines, indented)
+    static func write(_ area: String, _ text: String, detail: [String] = []) {
+        let date = Date()
+        queue.async {
+            flushPending()
+            append(format(date, area, text))
+            for d in detail where !d.isEmpty { append("        " + oneLine(d)) }
+        }
+    }
+
+    /// a value that changes many times in a row: only its last value is written (when it settles for
+    /// 1.5 s, or something else is written)
+    static func change(_ area: String, key: String, _ text: String) {
+        let date = Date()
+        queue.async {
+            if let p = pending, p.key != key { append(p.line) }
+            pending = (key, format(date, area, text))
+            pendingWork?.cancel()
+            let w = DispatchWorkItem { flushPending() }
+            pendingWork = w
+            queue.asyncAfter(deadline: .now() + 1.5, execute: w)
+        }
+    }
+
+    /// a status text: progress ("書き出し中… 12 / 300") is one changing value, a new kind of status a new line
+    static func status(_ area: String, _ text: String) {
+        guard !text.isEmpty else { return }
+        let head = text.prefix { !$0.isNumber && $0 != "…" }
+        change(area, key: "status." + area + "." + head, text)
+    }
+
+    /// everything written to the file (before it is shown or opened)
+    static func flush() {
+        queue.sync {
+            flushPending()
+            try? handle?.synchronize()
+        }
+    }
+
+    static func reveal() {
+        flush()
+        if FileManager.default.fileExists(atPath: url.path) {
+            NSWorkspace.shared.activateFileViewerSelecting([url])
+        } else {
+            NSWorkspace.shared.open(folder)
+        }
+    }
+
+    static func open() {
+        flush()
+        NSWorkspace.shared.open(url)
+    }
+
+    /// a value shortened for the log (long ones: brush strokes, lists of files)
+    static func short(_ v: String, _ n: Int = 60) -> String {
+        v.count > n ? String(v.prefix(n)) + "…（\(v.count) 文字）" : v
+    }
+
+    /// the fields that differ between two values of a struct ("fps 30 → 24、hold 1 → 2")
+    static func differences<T>(_ a: T, _ b: T) -> String {
+        let parts = zip(Mirror(reflecting: a).children, Mirror(reflecting: b).children).compactMap { p, q -> String? in
+            let s = "\(p.value)", t = "\(q.value)"
+            return s == t ? nil : "\(p.label ?? "?") \(short(s, 40)) → \(short(t, 40))"
+        }
+        return parts.isEmpty ? "（変更）" : parts.joined(separator: "、")
+    }
+
+    /// the history of the image adjustment: what was added, changed, switched on / off, removed
+    static func history(from old: [HistoryItem], to new: [HistoryItem]) {
+        func flat(_ list: [HistoryItem], _ d: inout [UUID: HistoryItem], _ order: inout [UUID]) {
+            for i in list {
+                d[i.id] = i
+                order.append(i.id)
+                flat(i.children, &d, &order)
+            }
+        }
+        var a: [UUID: HistoryItem] = [:], b: [UUID: HistoryItem] = [:]
+        var oa: [UUID] = [], ob: [UUID] = []
+        flat(old, &a, &oa)
+        flat(new, &b, &ob)
+        func text(_ p: [String: String]) -> String {
+            short(p.sorted { $0.key < $1.key }.map { "\($0.key)=\(short($0.value, 30))" }.joined(separator: " "), 240)
+        }
+        var lines: [String] = []
+        for id in ob {
+            guard let n = b[id] else { continue }
+            guard let o = a[id] else {
+                lines.append("追加: \(n.title)  " + text(n.params))
+                continue
+            }
+            if o.enabled != n.enabled { lines.append((n.enabled ? "有効に: " : "無効に: ") + n.title) }
+            if o.params != n.params {
+                let keys = Set(o.params.keys).union(n.params.keys).filter { o.params[$0] != n.params[$0] }.sorted()
+                lines.append("変更: \(n.title)  " + short(keys.map {
+                    "\($0) \(short(o.params[$0] ?? "-", 30)) → \(short(n.params[$0] ?? "-", 30))"
+                }.joined(separator: "、"), 240))
+            } else if o.title != n.title {
+                lines.append("名前: \(o.title) → \(n.title)")
+            }
+            if n.failed && !o.failed { lines.append("適用できずにオフ: \(n.title)") }
+        }
+        for id in oa where b[id] == nil {
+            if let o = a[id] { lines.append("削除: \(o.title)") }
+        }
+        if lines.isEmpty && oa != ob { lines.append("順番を変更") }
+        guard !lines.isEmpty else { return }
+        if lines.count > 8 {
+            write("画像の調整", "履歴: \(lines.count) 件の変更", detail: Array(lines.prefix(8)) + ["…"])
+        } else {
+            for l in lines { write("画像の調整", "履歴: " + l) }
+        }
+    }
+
+    // MARK: - on the queue
+
+    private static func format(_ date: Date, _ area: String, _ text: String) -> String {
+        stamp.string(from: date) + " [" + area + "] " + oneLine(text)
+    }
+
+    private static func oneLine(_ s: String) -> String {
+        s.replacingOccurrences(of: "\r", with: " ").replacingOccurrences(of: "\n", with: " / ")
+    }
+
+    private static func flushPending() {
+        pendingWork?.cancel()
+        pendingWork = nil
+        if let p = pending {
+            pending = nil
+            append(p.line)
+        }
+    }
+
+    private static func append(_ line: String) {
+        if handle == nil { openFile() }
+        guard let h = handle, let data = (line + "\n").data(using: .utf8) else { return }
+        try? h.write(contentsOf: data)
+        size += UInt64(data.count)
+        if size > maxSize { rotate() }
+    }
+
+    private static func openFile() {
+        let fm = FileManager.default
+        try? fm.createDirectory(at: folder, withIntermediateDirectories: true)
+        if let s = (try? fm.attributesOfItem(atPath: url.path))?[.size] as? NSNumber, s.uint64Value > maxSize {
+            try? fm.removeItem(at: previousURL)
+            try? fm.moveItem(at: url, to: previousURL)
+        }
+        if !fm.fileExists(atPath: url.path) { fm.createFile(atPath: url.path, contents: nil) }
+        handle = try? FileHandle(forWritingTo: url)
+        size = (try? handle?.seekToEnd()) ?? 0
+    }
+
+    private static func rotate() {
+        try? handle?.close()
+        handle = nil
+        let fm = FileManager.default
+        try? fm.removeItem(at: previousURL)
+        try? fm.moveItem(at: url, to: previousURL)
+        openFile()
+    }
+}

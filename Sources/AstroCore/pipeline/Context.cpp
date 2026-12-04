@@ -1,0 +1,239 @@
+#include "pipeline/Context.hpp"
+
+#include <algorithm>
+#include <atomic>
+#include <cmath>
+#include <cstdio>
+#include <mutex>
+#include <thread>
+
+#include "core/FileUtil.hpp"
+#include "core/Parallel.hpp"
+#include "algo/FrameStack.hpp"
+#include "io/ImageIO.hpp"
+#include "pipeline/Component.hpp"
+
+namespace astro {
+
+const char* roleLabel(FrameRole r) {
+    switch (r) {
+        case FrameRole::Light: return "ライト";
+        case FrameRole::Dark: return "ダーク";
+        case FrameRole::Flat: return "フラット";
+        case FrameRole::Bias: return "バイアス";
+        case FrameRole::DarkFlat: return "ダークフラット";
+    }
+    return "";
+}
+
+const char* roleKey(FrameRole r) {
+    switch (r) {
+        case FrameRole::Light: return "lights";
+        case FrameRole::Dark: return "darks";
+        case FrameRole::Flat: return "flats";
+        case FrameRole::Bias: return "bias";
+        case FrameRole::DarkFlat: return "darkflats";
+    }
+    return "";
+}
+
+std::string FrameRef::displayName() const { return fileName(sourcePath); }
+
+bool ProcessContext::reserveMemory(size_t bytes) {
+    std::lock_guard<std::mutex> lock(memMutex_);
+    if (memoryUsed_ + mastersBytes() + bytes > memoryBudget) return false;
+    memoryUsed_ += bytes;
+    return true;
+}
+
+void ProcessContext::freeMemory(size_t bytes) {
+    std::lock_guard<std::mutex> lock(memMutex_);
+    memoryUsed_ = memoryUsed_ > bytes ? memoryUsed_ - bytes : 0;
+}
+
+void ProcessContext::releaseFrameCache(FrameRef& f) {
+    if (f.decoded) {
+        freeMemory(f.decoded->size() * sizeof(uint16_t));
+        f.decoded.reset();
+    }
+}
+
+ImagePtr ProcessContext::loadFrame(FrameRef& f) {
+    ImagePtr img;
+    size_t applied = 0;
+    if (f.cached) {
+        if (f.appliedDeferred >= deferred.size()) return f.cached;
+        img = std::make_shared<Image>(*f.cached);  // keep the cached state untouched
+        applied = f.appliedDeferred;
+    } else if (!f.workPath.empty()) {
+        std::string err;
+        img = loadImage(f.workPath, err);
+        if (!img) throw ProcessError(err);
+        img->meta.sourcePath = f.sourcePath;
+        applied = f.appliedDeferred;
+    } else if (auto packed = f.decoded) {
+        const ImageHeader& h = f.header;
+        img = std::make_shared<Image>(h.width, h.height, h.channels, h.cfa);
+        const float* lut = u16ToFloatTable();
+        for (size_t i = 0; i < img->data.size(); ++i) img->data[i] = lut[(*packed)[i]];
+        img->meta = h.meta;
+    } else {
+        std::string err;
+        img = loadImage(f.sourcePath, err);
+        if (!img) throw ProcessError(err);
+        // cache the decoded lights (lossless 16 bit) while memory allows
+        if (f.role == FrameRole::Light && isLosslessU16(*img)) {
+            const size_t bytes = img->data.size() * sizeof(uint16_t);
+            if (reserveMemory(bytes)) {
+                auto p = std::make_shared<std::vector<uint16_t>>(img->data.size());
+                for (size_t i = 0; i < p->size(); ++i) (*p)[i] = static_cast<uint16_t>(std::lround(img->data[i] * 65535.0));
+                f.header.meta = img->meta;
+                f.decoded = p;
+            }
+        }
+    }
+    for (size_t k = applied; k < deferred.size(); ++k) deferred[k]->apply(*img, *this);
+    return img;
+}
+
+void ProcessContext::storeFrame(FrameRef& f, const ImagePtr& img, size_t index, bool async) {
+    const size_t bytes = img->byteSize();
+    releaseFrameCache(f);  // the stored state replaces the decoded source
+    f.appliedDeferred = deferred.size();
+    if (f.cached) {
+        freeMemory(f.cached->byteSize());
+        f.cached.reset();
+    }
+    if (reserveMemory(bytes)) {
+        f.cached = img;
+        return;
+    }
+    std::string err;
+    const std::string dir = joinPath(workDir, "frames");
+    if (!makeDirectories(dir, err)) throw ProcessError(err);
+    char prefix[16];
+    std::snprintf(prefix, sizeof(prefix), "%04zu_", index);
+    std::string path = joinPath(dir, std::string(prefix) + fileStem(f.sourcePath) + ".fits");
+    f.workPath = path;
+    auto write = [img, path]() {
+        std::string e;
+        if (!writeFits(path, *img, -32, e)) throw ProcessError(e);
+    };
+    if (!async) { write(); return; }
+    while (pendingWrites_.size() >= 2) {  // bound the memory held by queued writes
+        pendingWrites_.front().get();
+        pendingWrites_.pop_front();
+    }
+    pendingWrites_.push_back(std::async(std::launch::async, write));
+}
+
+void ProcessContext::flushWrites() {
+    std::string error;
+    while (!pendingWrites_.empty()) {
+        try {
+            pendingWrites_.front().get();
+        } catch (const std::exception& e) {
+            if (error.empty()) error = e.what();
+        }
+        pendingWrites_.pop_front();
+    }
+    if (!error.empty()) throw ProcessError(error);
+}
+
+int ProcessContext::decodeThreads() const {
+    unsigned n = workerCount();
+    return static_cast<int>(std::min(4u, std::max(2u, n / 2)));
+}
+
+size_t ProcessContext::mastersBytes() const {
+    size_t b = 0;
+    for (const auto& m : masters)
+        if (m) b += m->byteSize();
+    return b;
+}
+
+size_t ProcessContext::stackBudget(size_t frameBytes) const {
+    // keep room for: decode buffers (~1.5 frames per thread), the result, read buffers
+    const size_t reserve = frameBytes * (static_cast<size_t>(decodeThreads()) * 3 / 2 + 2) + (size_t(512) << 20);
+    const size_t used = memoryUsed_ + mastersBytes() + reserve;
+    return memoryBudget > used ? memoryBudget - used : 0;
+}
+
+int ProcessContext::loadFramesParallel(std::vector<FrameRef>& list,
+                                       const std::function<void(int, FrameRef&, ImagePtr)>& sink,
+                                       const std::string& label) {
+    std::vector<size_t> idx;
+    for (size_t i = 0; i < list.size(); ++i)
+        if (list[i].enabled) idx.push_back(i);
+    const int n = static_cast<int>(idx.size());
+    if (n == 0) return 0;
+
+    std::atomic<int> next{0}, done{0};
+    std::mutex errMutex;
+    std::string error;
+    std::atomic<bool> failed{false};
+    auto worker = [&]() {
+        for (;;) {
+            if (failed.load() || (progress && progress->isCancelled())) return;
+            const int k = next.fetch_add(1);
+            if (k >= n) return;
+            try {
+                FrameRef& f = list[idx[k]];
+                ImagePtr img = loadFrame(f);
+                sink(k, f, std::move(img));
+                const int d = ++done;
+                if (progress)
+                    progress->report(double(d) / n, label + " 読み込み " + std::to_string(d) + "/" + std::to_string(n));
+            } catch (const std::exception& e) {
+                std::lock_guard<std::mutex> lock(errMutex);
+                if (error.empty()) error = e.what();
+                failed.store(true);
+            }
+        }
+    };
+    const int threads = std::min(n, decodeThreads());
+    std::vector<std::thread> pool;
+    for (int t = 1; t < threads; ++t) pool.emplace_back(worker);
+    worker();
+    for (auto& th : pool) th.join();
+    if (!error.empty()) throw ProcessError(error);
+    if (progress) progress->throwIfCancelled();
+    return n;
+}
+
+std::string ProcessContext::outputPath(const std::string& name, bool folder) const {
+    if (outputDir.empty()) throw ProcessError("出力フォルダが設定されていません");
+    std::string n = name;
+    if (numberOutputs && runNumber > 0 && !n.empty()) {
+        char num[16];
+        std::snprintf(num, sizeof(num), "_%04d", runNumber);
+        if (folder) {
+            n += num;
+        } else {
+            const auto p = u8path(n);
+            n = pathToUtf8(p.stem()) + num + pathToUtf8(p.extension());
+        }
+    }
+    const std::string full = n.empty() ? outputDir : joinPath(outputDir, n);
+    std::string err;
+    if (!makeDirectories(folder ? full : outputDir, err)) throw ProcessError(err);
+    return full;
+}
+
+void ProcessContext::reset() {
+    try { flushWrites(); } catch (...) {}
+    for (auto& l : frames) l.clear();
+    deferred.clear();
+    referenceFrame = -1;
+    for (auto& m : masters) m.reset();
+    darkIncludesBias = true;
+    hotPixels.clear();
+    hotPixelMapValid = false;
+    result.reset();
+    mask.reset();
+    imageStage = false;
+    warnings.clear();
+    memoryUsed_ = 0;
+}
+
+}  // namespace astro

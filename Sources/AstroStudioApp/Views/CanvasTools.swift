@@ -1,0 +1,654 @@
+import AppKit
+import SwiftUI
+
+// Tools drawn over the image in the workspace:
+//  - MaskShapeTool: ellipse / rectangle (move, size, rotate), linear gradient (start / end), brush
+//  - CropTool: crop frame (move, resize, rotate outside the frame, aspect ratio, keep inside the image)
+// Shapes are stored in the parameters as fractions of the image width / height, so the same mask
+// fits the preview, the full image and the zoomed detail tiles.
+
+private func strokePath(_ ctx: CGContext, _ path: CGPath, scale: CGFloat, dashed: Bool = false, width: CGFloat = 1.5) {
+    ctx.saveGState()
+    ctx.addPath(path)
+    ctx.setLineWidth((width + 1.6) / scale)
+    ctx.setStrokeColor(NSColor.black.withAlphaComponent(0.55).cgColor)
+    ctx.strokePath()
+    ctx.addPath(path)
+    ctx.setLineWidth(width / scale)
+    ctx.setStrokeColor(NSColor.white.withAlphaComponent(0.95).cgColor)
+    if dashed { ctx.setLineDash(phase: 0, lengths: [5 / scale, 4 / scale]) }
+    ctx.strokePath()
+    ctx.restoreGState()
+}
+
+private func handle(_ ctx: CGContext, _ p: CGPoint, scale: CGFloat, filled: Bool = true, size: CGFloat = 5) {
+    let r = size / scale
+    let rect = CGRect(x: p.x - r, y: p.y - r, width: 2 * r, height: 2 * r)
+    ctx.saveGState()
+    ctx.setFillColor((filled ? NSColor.white : NSColor.black.withAlphaComponent(0.4)).cgColor)
+    ctx.fillEllipse(in: rect)
+    ctx.setStrokeColor(filled ? NSColor.black.withAlphaComponent(0.7).cgColor : NSColor.white.cgColor)
+    ctx.setLineWidth(1.5 / scale)
+    ctx.strokeEllipse(in: rect)
+    ctx.restoreGState()
+}
+
+private func dist(_ a: CGPoint, _ b: CGPoint) -> CGFloat { hypot(a.x - b.x, a.y - b.y) }
+
+// MARK: - masks
+
+/// What the mask tool edits: the parameters of a mask.shape (workspace, composite area, time-lapse trails)
+protocol MaskHost: AnyObject {
+    func value(_ key: String) -> String
+    func setValues(_ values: [String: String])
+    var maskOperation: MaskOperation { get }
+    /// draw the painted strokes over the image (スマート補修: the places being repaired)
+    var showStrokes: Bool { get }
+}
+
+extension MaskHost {
+    var showStrokes: Bool { true }
+}
+
+extension WorkspaceModel: MaskHost {
+    var showStrokes: Bool { showRepairStrokes }
+}
+
+final class MaskShapeTool: CanvasTool {
+    private weak var model: (any MaskHost)?
+    private enum Drag {
+        case center(dx: CGFloat, dy: CGFloat)
+        case edgeX, edgeY, rotate
+        case p1, p2
+        case gradient(start: CGPoint, a: CGPoint, b: CGPoint)
+        case brush
+    }
+    private var drag: Drag?
+    private var hoverPoint: CGPoint?
+    private var stroke: [CGPoint] = []
+    private var strokeBase = ""
+    private var strokeErase = false
+    /// only painting (スマート補修): the painted strokes are drawn over the image
+    private let brushOnly: Bool
+
+    init(model: any MaskHost, brushOnly: Bool = false) {
+        self.model = model
+        self.brushOnly = brushOnly
+    }
+
+    private var W: CGFloat { max(1, imageSize.width) }
+    private var H: CGFloat { max(1, imageSize.height) }
+    private func num(_ k: String, _ d: Double) -> CGFloat { CGFloat(Double(model?.value(k) ?? "") ?? d) }
+    private var shape: String { model?.value("shape") ?? "ellipse" }
+    private var center: CGPoint { CGPoint(x: num("cx", 0.5) * W, y: num("cy", 0.5) * H) }
+    private var radii: CGSize { CGSize(width: max(1, num("rx", 0.25) * W), height: max(1, num("ry", 0.25) * H)) }
+    private var theta: CGFloat { num("angle", 0) * .pi / 180 }
+    private var p1: CGPoint { CGPoint(x: num("x1", 0.5) * W, y: num("y1", 0.3) * H) }
+    private var p2: CGPoint { CGPoint(x: num("x2", 0.5) * W, y: num("y2", 0.7) * H) }
+    private var brushRadius: CGFloat { max(0.5, num("brushSize", 4) / 100 * min(W, H)) }
+
+    private func world(_ lx: CGFloat, _ ly: CGFloat) -> CGPoint {
+        let c = center, t = theta
+        return CGPoint(x: c.x + lx * cos(t) - ly * sin(t), y: c.y + lx * sin(t) + ly * cos(t))
+    }
+
+    private func local(_ p: CGPoint) -> CGPoint {
+        let c = center, t = theta
+        let dx = p.x - c.x, dy = p.y - c.y
+        return CGPoint(x: dx * cos(t) + dy * sin(t), y: -dx * sin(t) + dy * cos(t))
+    }
+
+    private func painting(_ modifiers: NSEvent.ModifierFlags) -> (on: Bool, erase: Bool) {
+        let op = model?.maskOperation ?? .shape
+        let alt = modifiers.contains(.option)
+        if brushOnly || shape == "brush" { return (true, (op == .erase) != alt) }
+        switch op {
+        case .shape: return (false, false)
+        case .paint: return (true, alt)
+        case .erase: return (true, !alt)
+        }
+    }
+
+    private static func fmt(_ v: CGFloat) -> String { String(format: "%.5f", Double(v)) }
+
+    // MARK: drawing
+
+    override func draw(_ ctx: CGContext, scale: CGFloat) {
+        guard model != nil else { return }
+        let paintMode = painting([]).on
+        if brushOnly && (model?.showStrokes ?? true) { drawStrokes(ctx) }
+        switch brushOnly ? "brush" : shape {
+        case "linear":
+            drawLinear(ctx, scale: scale)
+        case "brush":
+            break
+        default:
+            drawShape(ctx, scale: scale, rect: shape == "rect", handles: !paintMode)
+        }
+        // the stroke being painted (the mask itself follows in the overlay)
+        if stroke.count > 0 {
+            let path = CGMutablePath()
+            path.move(to: stroke[0])
+            for p in stroke.dropFirst() { path.addLine(to: p) }
+            if stroke.count == 1 { path.addLine(to: CGPoint(x: stroke[0].x + 0.01, y: stroke[0].y)) }
+            ctx.saveGState()
+            ctx.addPath(path)
+            ctx.setLineCap(.round)
+            ctx.setLineJoin(.round)
+            ctx.setLineWidth(2 * brushRadius)
+            ctx.setStrokeColor((strokeErase ? NSColor.black : NSColor.systemRed).withAlphaComponent(0.25).cgColor)
+            ctx.strokePath()
+            ctx.restoreGState()
+        }
+        // brush outline under the mouse
+        if paintMode || shape == "brush" || brushOnly, let h = hoverPoint {
+            let r = brushRadius
+            strokePath(ctx, CGPath(ellipseIn: CGRect(x: h.x - r, y: h.y - r, width: 2 * r, height: 2 * r), transform: nil),
+                       scale: scale)
+            let inner = r * (1 - min(1, max(0, num("brushFeather", 50) / 100)))
+            if inner > 1 / scale {
+                strokePath(ctx, CGPath(ellipseIn: CGRect(x: h.x - inner, y: h.y - inner, width: 2 * inner, height: 2 * inner),
+                                       transform: nil), scale: scale, dashed: true, width: 1)
+            }
+        }
+    }
+
+    private func drawShape(_ ctx: CGContext, scale: CGFloat, rect: Bool, handles: Bool) {
+        let a = radii.width, b = radii.height, c = center
+        var t = CGAffineTransform(translationX: c.x, y: c.y).rotated(by: theta)
+        let outline = rect ? CGPath(rect: CGRect(x: -a, y: -b, width: 2 * a, height: 2 * b), transform: &t)
+            : CGPath(ellipseIn: CGRect(x: -a, y: -b, width: 2 * a, height: 2 * b), transform: &t)
+        strokePath(ctx, outline, scale: scale)
+        // feather: where the full effect ends
+        let f = min(1, max(0, num("feather", 30) / 100))
+        if f > 0.01 {
+            let inner: CGPath
+            if rect {
+                let d = f * min(a, b)
+                inner = CGPath(rect: CGRect(x: -a + d, y: -b + d, width: max(0, 2 * (a - d)), height: max(0, 2 * (b - d))),
+                               transform: &t)
+            } else {
+                let k = max(0, 1 - f)
+                inner = CGPath(ellipseIn: CGRect(x: -a * k, y: -b * k, width: 2 * a * k, height: 2 * b * k), transform: &t)
+            }
+            strokePath(ctx, inner, scale: scale, dashed: true, width: 1)
+        }
+        guard handles else { return }
+        let rot = world(0, -b - 26 / scale)
+        let line = CGMutablePath()
+        line.move(to: world(0, -b))
+        line.addLine(to: rot)
+        strokePath(ctx, line, scale: scale, width: 1)
+        for p in [world(a, 0), world(-a, 0), world(0, b), world(0, -b)] { handle(ctx, p, scale: scale) }
+        handle(ctx, rot, scale: scale, filled: false)
+        handle(ctx, c, scale: scale, size: 4)
+    }
+
+    private func drawLinear(_ ctx: CGContext, scale: CGFloat) {
+        let a = p1, b = p2
+        let dx = b.x - a.x, dy = b.y - a.y
+        let len = max(1e-6, hypot(dx, dy))
+        let nx = -dy / len, ny = dx / len
+        let span = hypot(W, H)
+        for (p, dashed) in [(a, false), (b, true)] {
+            let l = CGMutablePath()
+            l.move(to: CGPoint(x: p.x - nx * span, y: p.y - ny * span))
+            l.addLine(to: CGPoint(x: p.x + nx * span, y: p.y + ny * span))
+            strokePath(ctx, l, scale: scale, dashed: dashed)
+        }
+        let mid = CGMutablePath()
+        mid.move(to: a)
+        mid.addLine(to: b)
+        strokePath(ctx, mid, scale: scale, dashed: true, width: 1)
+        guard !painting([]).on else { return }
+        handle(ctx, a, scale: scale, size: 6)
+        handle(ctx, b, scale: scale, filled: false, size: 6)
+        handle(ctx, CGPoint(x: (a.x + b.x) / 2, y: (a.y + b.y) / 2), scale: scale, size: 4)
+    }
+
+    // MARK: mouse
+
+    override func mouseDown(at p: CGPoint, scale: CGFloat, modifiers: NSEvent.ModifierFlags) -> Bool {
+        guard let model else { return false }
+        let paint = painting(modifiers)
+        if paint.on {
+            stroke = [p]
+            strokeErase = paint.erase
+            strokeBase = model.value("strokes")
+            drag = .brush
+            commitStroke()
+            return true
+        }
+        let hit = 8 / scale
+        if shape == "linear" {
+            let a = p1, b = p2, m = CGPoint(x: (a.x + b.x) / 2, y: (a.y + b.y) / 2)
+            if dist(p, a) <= hit { drag = .p1 } else if dist(p, b) <= hit { drag = .p2 } else if dist(p, m) <= hit * 1.5 {
+                drag = .gradient(start: p, a: a, b: b)
+            } else {
+                return false
+            }
+            return true
+        }
+        let a = radii.width, b = radii.height
+        if dist(p, world(0, -b - 26 / scale)) <= hit { drag = .rotate; return true }
+        if dist(p, world(a, 0)) <= hit || dist(p, world(-a, 0)) <= hit { drag = .edgeX; return true }
+        if dist(p, world(0, b)) <= hit || dist(p, world(0, -b)) <= hit { drag = .edgeY; return true }
+        let l = local(p)
+        let inside = shape == "rect" ? (abs(l.x) <= a && abs(l.y) <= b) : (pow(l.x / a, 2) + pow(l.y / b, 2) <= 1)
+        if inside || dist(p, center) <= hit {
+            drag = .center(dx: p.x - center.x, dy: p.y - center.y)
+            return true
+        }
+        return false
+    }
+
+    override func mouseDragged(to p: CGPoint, scale: CGFloat, modifiers: NSEvent.ModifierFlags) {
+        guard let model, let drag else { return }
+        let f = MaskShapeTool.fmt
+        switch drag {
+        case .brush:
+            if let last = stroke.last, dist(p, last) < max(0.75, brushRadius * 0.15) { return }
+            stroke.append(p)
+            commitStroke()
+        case .center(let dx, let dy):
+            model.setValues(["cx": f((p.x - dx) / W), "cy": f((p.y - dy) / H)])
+        case .edgeX:
+            let a = max(2, abs(local(p).x))
+            var v = ["rx": f(a / W)]
+            if modifiers.contains(.shift) { v["ry"] = f(a / H) }  // ⇧: circle / square
+            model.setValues(v)
+        case .edgeY:
+            let b = max(2, abs(local(p).y))
+            var v = ["ry": f(b / H)]
+            if modifiers.contains(.shift) { v["rx"] = f(b / W) }
+            model.setValues(v)
+        case .rotate:
+            let c = center
+            var deg = Double(atan2(p.y - c.y, p.x - c.x) * 180 / .pi) + 90
+            if deg > 180 { deg -= 360 }
+            if modifiers.contains(.shift) { deg = (deg / 15).rounded() * 15 }
+            model.setValues(["angle": String(format: "%.2f", deg)])
+        case .p1:
+            model.setValues(["x1": f(p.x / W), "y1": f(p.y / H)])
+        case .p2:
+            model.setValues(["x2": f(p.x / W), "y2": f(p.y / H)])
+        case .gradient(let start, let a, let b):
+            let dx = p.x - start.x, dy = p.y - start.y
+            model.setValues(["x1": f((a.x + dx) / W), "y1": f((a.y + dy) / H),
+                             "x2": f((b.x + dx) / W), "y2": f((b.y + dy) / H)])
+        }
+    }
+
+    override func mouseUp(at p: CGPoint, scale: CGFloat) {
+        if case .brush = drag {
+            commitStroke()
+            stroke = []
+            redraw?()
+        }
+        drag = nil
+    }
+
+    override func hover(at p: CGPoint?, scale: CGFloat, modifiers: NSEvent.ModifierFlags) -> NSCursor? {
+        let paint = painting(modifiers)
+        if paint.on || shape == "brush" || brushOnly {
+            hoverPoint = p
+            redraw?()
+            return p == nil ? nil : NSCursor.crosshair
+        }
+        if hoverPoint != nil { hoverPoint = nil; redraw?() }
+        guard let p else { return nil }
+        let hit = 8 / scale
+        if shape == "linear" {
+            return dist(p, p1) <= hit || dist(p, p2) <= hit ? NSCursor.pointingHand
+                : (dist(p, CGPoint(x: (p1.x + p2.x) / 2, y: (p1.y + p2.y) / 2)) <= hit * 1.5 ? NSCursor.openHand : nil)
+        }
+        let a = radii.width, b = radii.height
+        if dist(p, world(0, -b - 26 / scale)) <= hit { return NSCursor.pointingHand }
+        if dist(p, world(a, 0)) <= hit || dist(p, world(-a, 0)) <= hit || dist(p, world(0, b)) <= hit
+            || dist(p, world(0, -b)) <= hit {
+            return NSCursor.crosshair
+        }
+        let l = local(p)
+        let inside = shape == "rect" ? (abs(l.x) <= a && abs(l.y) <= b) : (pow(l.x / a, 2) + pow(l.y / b, 2) <= 1)
+        return inside ? NSCursor.openHand : nil
+    }
+
+    /// the painted area (スマート補修): earlier strokes, light red (erased parts dark)
+    private func drawStrokes(_ ctx: CGContext) {
+        guard let text = model?.value("strokes"), !text.isEmpty else { return }
+        let short = min(W, H)
+        for item in text.split(separator: "|") {
+            guard let colon = item.firstIndex(of: ":") else { continue }
+            let head = item[item.index(after: item.startIndex)..<colon].split(separator: ",")
+            guard let r = head.first.flatMap({ Double($0) }) else { continue }
+            let pts = item[item.index(after: colon)...].split(separator: ";").compactMap { pair -> CGPoint? in
+                let xy = pair.split(separator: " ").compactMap { Double($0) }
+                return xy.count == 2 ? CGPoint(x: CGFloat(xy[0]) * W, y: CGFloat(xy[1]) * H) : nil
+            }
+            guard let first = pts.first else { continue }
+            let path = CGMutablePath()
+            path.move(to: first)
+            for p in pts.dropFirst() { path.addLine(to: p) }
+            if pts.count == 1 { path.addLine(to: CGPoint(x: first.x + 0.01, y: first.y)) }
+            ctx.saveGState()
+            ctx.addPath(path)
+            ctx.setLineCap(.round)
+            ctx.setLineJoin(.round)
+            ctx.setLineWidth(2 * CGFloat(r) * short)
+            let erase = item.first == "-"
+            ctx.setStrokeColor((erase ? NSColor.black : NSColor.systemRed).withAlphaComponent(erase ? 0.25 : 0.22).cgColor)
+            ctx.strokePath()
+            ctx.restoreGState()
+        }
+    }
+
+    /// strokes parameter = earlier strokes + the stroke being painted
+    private func commitStroke() {
+        guard let model, !stroke.isEmpty else { return }
+        let r = num("brushSize", 4) / 100
+        let feather = min(1, max(0, num("brushFeather", 50) / 100))
+        let flow = min(1, max(0.01, num("brushFlow", 100) / 100))
+        var text = (strokeErase ? "-" : "+") + String(format: "%.5f,%.3f,%.3f:", Double(r), Double(feather), Double(flow))
+        text += stroke.map { MaskShapeTool.fmt($0.x / W) + " " + MaskShapeTool.fmt($0.y / H) }.joined(separator: ";")
+        model.setValues(["strokes": strokeBase.isEmpty ? text : strokeBase + "|" + text])
+        redraw?()
+    }
+}
+
+extension WorkspaceModel {
+    /// removes the last brush stroke of the mask being edited
+    func undoLastStroke() {
+        let s = value("strokes")
+        guard !s.isEmpty else { return }
+        if let r = s.range(of: "|", options: .backwards) { setValue("strokes", String(s[..<r.lowerBound])) } else { setValue("strokes", "") }
+    }
+}
+
+// MARK: - crop
+
+/// crop rectangle in pixels of the image it is applied to
+struct CropRect {
+    var center: CGPoint
+    var size: CGSize
+    var angle: Double   // degrees, clockwise
+
+    /// half extents of the rotated rectangle's bounding box
+    var extent: CGSize {
+        let t = angle * .pi / 180
+        let c = abs(cos(t)), s = abs(sin(t))
+        return CGSize(width: (size.width * c + size.height * s) / 2, height: (size.width * s + size.height * c) / 2)
+    }
+
+    /// keeps the rectangle inside the image: shrinks it (keeping the aspect ratio) and moves it
+    func fitted(in image: CGSize) -> CropRect {
+        var r = self
+        var e = r.extent
+        if 2 * e.width > image.width || 2 * e.height > image.height {
+            let k = min(image.width / max(1e-6, 2 * e.width), image.height / max(1e-6, 2 * e.height))
+            r.size = CGSize(width: r.size.width * k, height: r.size.height * k)
+            e = r.extent
+        }
+        r.center.x = min(max(r.center.x, e.width), image.width - e.width)
+        r.center.y = min(max(r.center.y, e.height), image.height - e.height)
+        return r
+    }
+
+    func corner(_ sx: CGFloat, _ sy: CGFloat) -> CGPoint {
+        let t = angle * .pi / 180
+        let lx = sx * size.width / 2, ly = sy * size.height / 2
+        return CGPoint(x: center.x + lx * cos(t) - ly * sin(t), y: center.y + lx * sin(t) + ly * cos(t))
+    }
+
+    func local(_ p: CGPoint) -> CGPoint {
+        let t = angle * .pi / 180
+        let dx = p.x - center.x, dy = p.y - center.y
+        return CGPoint(x: dx * cos(t) + dy * sin(t), y: -dx * sin(t) + dy * cos(t))
+    }
+
+    func world(_ l: CGPoint) -> CGPoint {
+        let t = angle * .pi / 180
+        return CGPoint(x: center.x + l.x * cos(t) - l.y * sin(t), y: center.y + l.x * sin(t) + l.y * cos(t))
+    }
+}
+
+/// Something whose parameters hold a crop (the workspace, or a step editor of the sequence)
+protocol CropHost: AnyObject {
+    func value(_ key: String) -> String
+    func setValues(_ values: [String: String])
+    /// pixels of the image being cropped
+    var cropFrameSize: CGSize { get }
+    /// crop size before rotating (rotation shrinks / regrows from it)
+    var cropBaseSize: CGSize? { get set }
+}
+
+extension WorkspaceModel: CropHost {
+    var cropFrameSize: CGSize { baseSize }
+
+    func resetCrop() {
+        let keepAspect = value("aspect")
+        resetParams()
+        if keepAspect != "free" { setCropAspect(keepAspect) }
+    }
+}
+
+extension CropHost {
+    var cropRect: CropRect {
+        let z = cropFrameSize
+        func n(_ k: String, _ d: Double) -> CGFloat { CGFloat(Double(value(k)) ?? d) }
+        return CropRect(center: CGPoint(x: n("cx", 0.5) * z.width, y: n("cy", 0.5) * z.height),
+                        size: CGSize(width: n("w", 1) * z.width, height: n("h", 1) * z.height),
+                        angle: Double(value("angle")) ?? 0)
+    }
+
+    var cropInside: Bool { value("inside") != "0" && value("inside") != "false" }
+
+    /// target ratio width / height of the crop (nil: free)
+    var cropAspect: CGFloat? {
+        let z = cropFrameSize
+        switch value("aspect") {
+        case "original": return z.height > 0 ? z.width / z.height : nil
+        case "free", "": return nil
+        default:
+            let parts = value("aspect").split(separator: ":").compactMap { Double($0) }
+            return parts.count == 2 && parts[1] > 0 ? CGFloat(parts[0] / parts[1]) : nil
+        }
+    }
+
+    func setCropRect(_ r: CropRect, fit: Bool = true) {
+        let z = cropFrameSize
+        guard z.width > 0, z.height > 0 else { return }
+        let f = fit && cropInside ? r.fitted(in: z) : r
+        var a = f.angle
+        while a > 180 { a -= 360 }
+        while a <= -180 { a += 360 }
+        setValues(["cx": String(format: "%.6f", Double(f.center.x / z.width)),
+                   "cy": String(format: "%.6f", Double(f.center.y / z.height)),
+                   "w": String(format: "%.6f", Double(max(1, f.size.width) / z.width)),
+                   "h": String(format: "%.6f", Double(max(1, f.size.height) / z.height)),
+                   "angle": String(format: "%.2f", a)])
+    }
+
+    /// straighten: the rectangle keeps the size it had before rotating and shrinks only as needed
+    func setCropAngle(_ deg: Double) {
+        var r = cropRect
+        if cropBaseSize == nil { cropBaseSize = r.size }
+        r.size = cropBaseSize ?? r.size
+        r.angle = deg
+        setCropRect(r)
+    }
+
+    func cropRotate90(clockwise: Bool) {
+        var r = cropRect
+        // the content turns clockwise when the frame turns counter-clockwise
+        r.angle += clockwise ? -90 : 90
+        r.size = CGSize(width: r.size.height, height: r.size.width)
+        cropBaseSize = nil
+        setCropRect(r)
+    }
+
+    func setCropAspect(_ aspect: String) {
+        setValues(["aspect": aspect])
+        guard let ratio = cropAspect else { return }
+        var r = cropRect
+        let area = r.size.width * r.size.height
+        r.size = CGSize(width: (area * ratio).squareRoot(), height: (area / ratio).squareRoot())
+        cropBaseSize = nil
+        setCropRect(r)
+    }
+
+    /// pixel size of the result
+    var cropOutputSize: CGSize {
+        let r = cropRect
+        return CGSize(width: max(1, r.size.width.rounded()), height: max(1, r.size.height.rounded()))
+    }
+}
+
+final class CropTool: CanvasTool {
+    private weak var model: CropHost?
+    private enum Drag {
+        case move(dx: CGFloat, dy: CGFloat)
+        case corner(sx: CGFloat, sy: CGFloat)
+        case edge(axis: Int, sign: CGFloat)   // axis 0: x (left / right), 1: y (top / bottom)
+        case rotate(start: Double, angle0: Double)
+    }
+    private var drag: Drag?
+
+    init(model: CropHost) {
+        self.model = model
+    }
+
+    override func draw(_ ctx: CGContext, scale: CGFloat) {
+        guard let model else { return }
+        let r = model.cropRect
+        let img = CGRect(origin: .zero, size: imageSize)
+        let corners = [r.corner(-1, -1), r.corner(1, -1), r.corner(1, 1), r.corner(-1, 1)]
+        let frame = CGMutablePath()
+        frame.addLines(between: corners)
+        frame.closeSubpath()
+        // darken outside the frame
+        let shade = CGMutablePath()
+        shade.addRect(img.insetBy(dx: -imageSize.width, dy: -imageSize.height))
+        shade.addPath(frame)
+        ctx.saveGState()
+        ctx.addPath(shade)
+        ctx.setFillColor(NSColor.black.withAlphaComponent(0.55).cgColor)
+        ctx.fillPath(using: .evenOdd)
+        ctx.restoreGState()
+        // rule of thirds
+        let grid = CGMutablePath()
+        for k: CGFloat in [-1.0 / 3.0, 1.0 / 3.0] {
+            grid.move(to: r.world(CGPoint(x: k * r.size.width, y: -r.size.height / 2)))
+            grid.addLine(to: r.world(CGPoint(x: k * r.size.width, y: r.size.height / 2)))
+            grid.move(to: r.world(CGPoint(x: -r.size.width / 2, y: k * r.size.height)))
+            grid.addLine(to: r.world(CGPoint(x: r.size.width / 2, y: k * r.size.height)))
+        }
+        ctx.saveGState()
+        ctx.addPath(grid)
+        ctx.setLineWidth(0.8 / scale)
+        ctx.setStrokeColor(NSColor.white.withAlphaComponent(0.55).cgColor)
+        ctx.strokePath()
+        ctx.restoreGState()
+        strokePath(ctx, frame, scale: scale, width: 1.5)
+        // handles: corners and edges
+        for (sx, sy) in [(-1.0, -1.0), (1.0, -1.0), (1.0, 1.0), (-1.0, 1.0)] {
+            handle(ctx, r.corner(CGFloat(sx), CGFloat(sy)), scale: scale, size: 5.5)
+        }
+        for (sx, sy) in [(0.0, -1.0), (1.0, 0.0), (0.0, 1.0), (-1.0, 0.0)] {
+            handle(ctx, r.corner(CGFloat(sx), CGFloat(sy)), scale: scale, size: 4)
+        }
+    }
+
+    override func mouseDown(at p: CGPoint, scale: CGFloat, modifiers: NSEvent.ModifierFlags) -> Bool {
+        guard let model else { return false }
+        let r = model.cropRect
+        let hit = 9 / scale
+        for (sx, sy) in [(-1.0, -1.0), (1.0, -1.0), (1.0, 1.0), (-1.0, 1.0)] where dist(p, r.corner(CGFloat(sx), CGFloat(sy))) <= hit {
+            drag = .corner(sx: CGFloat(sx), sy: CGFloat(sy))
+            model.cropBaseSize = nil
+            return true
+        }
+        for (axis, sign) in [(1, -1.0), (0, 1.0), (1, 1.0), (0, -1.0)] {
+            let q = axis == 0 ? r.corner(CGFloat(sign), 0) : r.corner(0, CGFloat(sign))
+            if dist(p, q) <= hit {
+                drag = .edge(axis: axis, sign: CGFloat(sign))
+                model.cropBaseSize = nil
+                return true
+            }
+        }
+        let l = r.local(p)
+        if abs(l.x) <= r.size.width / 2 && abs(l.y) <= r.size.height / 2 {
+            drag = .move(dx: p.x - r.center.x, dy: p.y - r.center.y)
+            return true
+        }
+        // outside the frame (on the image): rotate
+        if p.x >= 0, p.y >= 0, p.x <= imageSize.width, p.y <= imageSize.height {
+            drag = .rotate(start: Double(atan2(p.y - r.center.y, p.x - r.center.x)), angle0: r.angle)
+            if model.cropBaseSize == nil { model.cropBaseSize = r.size }
+            return true
+        }
+        return false
+    }
+
+    override func mouseDragged(to p: CGPoint, scale: CGFloat, modifiers: NSEvent.ModifierFlags) {
+        guard let model, let drag else { return }
+        var r = model.cropRect
+        let minSize: CGFloat = 16
+        let ratio = model.cropAspect
+        switch drag {
+        case .move(let dx, let dy):
+            r.center = CGPoint(x: p.x - dx, y: p.y - dy)
+        case .corner(let sx, let sy):
+            // the opposite corner stays in place
+            let fixed = CGPoint(x: -sx * r.size.width / 2, y: -sy * r.size.height / 2)
+            let l = r.local(p)
+            var w = max(minSize, (l.x - fixed.x) * sx), h = max(minSize, (l.y - fixed.y) * sy)
+            if let ratio {
+                if w / h > ratio { h = w / ratio } else { w = h * ratio }
+            }
+            let newCenterLocal = CGPoint(x: fixed.x + sx * w / 2, y: fixed.y + sy * h / 2)
+            r.center = r.world(newCenterLocal)
+            r.size = CGSize(width: w, height: h)
+        case .edge(let axis, let sign):
+            let l = r.local(p)
+            if axis == 0 {
+                let fixed = -sign * r.size.width / 2
+                let w = max(minSize, (l.x - fixed) * sign)
+                r.center = r.world(CGPoint(x: fixed + sign * w / 2, y: 0))
+                r.size.width = w
+                if let ratio { r.size.height = w / ratio }
+            } else {
+                let fixed = -sign * r.size.height / 2
+                let h = max(minSize, (l.y - fixed) * sign)
+                r.center = r.world(CGPoint(x: 0, y: fixed + sign * h / 2))
+                r.size.height = h
+                if let ratio { r.size.width = h * ratio }
+            }
+        case .rotate(let start, let angle0):
+            let now = Double(atan2(p.y - r.center.y, p.x - r.center.x))
+            var deg = angle0 + (now - start) * 180 / .pi
+            if modifiers.contains(.shift) { deg = (deg / 5).rounded() * 5 }
+            r.angle = deg
+            if let base = model.cropBaseSize { r.size = base }
+        }
+        model.setCropRect(r)
+    }
+
+    override func mouseUp(at p: CGPoint, scale: CGFloat) {
+        drag = nil
+    }
+
+    override func hover(at p: CGPoint?, scale: CGFloat, modifiers: NSEvent.ModifierFlags) -> NSCursor? {
+        guard let model, let p else { return nil }
+        let r = model.cropRect
+        let hit = 9 / scale
+        for (sx, sy) in [(-1.0, -1.0), (1.0, -1.0), (1.0, 1.0), (-1.0, 1.0)] where dist(p, r.corner(CGFloat(sx), CGFloat(sy))) <= hit {
+            return NSCursor.crosshair
+        }
+        for (sx, sy) in [(0.0, -1.0), (1.0, 0.0), (0.0, 1.0), (-1.0, 0.0)] where dist(p, r.corner(CGFloat(sx), CGFloat(sy))) <= hit {
+            return sx == 0 ? NSCursor.resizeUpDown : NSCursor.resizeLeftRight
+        }
+        let l = r.local(p)
+        if abs(l.x) <= r.size.width / 2 && abs(l.y) <= r.size.height / 2 { return NSCursor.openHand }
+        return NSCursor.pointingHand  // rotate
+    }
+}

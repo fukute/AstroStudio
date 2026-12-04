@@ -1,0 +1,38 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  core-linux:
+    name: Core tests (Linux)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Dependencies
+        run: sudo apt-get update && sudo apt-get install -y libraw-dev zlib1g-dev pkg-config
+      - name: Build
+        run: |
+          cmake -S . -B build/cmake -DCMAKE_BUILD_TYPE=Release
+          cmake --build build/cmake -j4
+      - name: Test
+        run: ctest --test-dir build/cmake --output-on-failure
+
+  mac:
+    name: Core tests and app (macOS)
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v4
+      - name: LibRaw
+        run: brew install libraw
+      - name: Core
+        run: |
+          cmake -S . -B build/cmake -DCMAKE_BUILD_TYPE=Release
+          cmake --build build/cmake -j4
+          ctest --test-dir build/cmake --output-on-failure
+      - name: App
+        run: |
+          xcodebuild -quiet -project AstroStudio.xcodeproj -scheme AstroStudio -configuration Release \
+            -derivedDataPath build/DerivedData CODE_SIGNING_ALLOWED=NO build
+          test -x build/DerivedData/Build/Products/Release/AstroStudio.app/Contents/MacOS/AstroStudio

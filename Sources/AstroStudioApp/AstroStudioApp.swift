@@ -1,0 +1,129 @@
+import AppKit
+import SwiftUI
+
+final class AppDelegate: NSObject, NSApplicationDelegate {
+    func applicationDidFinishLaunching(_ notification: Notification) {
+        OpLog.startSession()
+        // needed when launched as a SwiftPM executable (no app bundle)
+        NSApp.setActivationPolicy(.regular)
+        NSApp.activate(ignoringOtherApps: true)
+        // RAW shown with the camera white balance (setting of the image adjustment window)
+        ComponentCatalog.setDisplayCameraWhiteBalance(UserDefaults.standard.object(forKey: "AstroStudio.cameraWBDisplay") as? Bool ?? true)
+        // GPU (Metal) on / off (the time-lapse 出力 tab)
+        ComponentCatalog.setGPUEnabled(UserDefaults.standard.object(forKey: "AstroStudio.gpu") as? Bool ?? true)
+    }
+
+    func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool { true }
+
+    func applicationWillTerminate(_ notification: Notification) {
+        OpLog.write("アプリ", "終了")
+        OpLog.flush()
+    }
+}
+
+@main
+struct AstroStudioApp: App {
+    @NSApplicationDelegateAdaptor(AppDelegate.self) private var appDelegate
+    @StateObject private var model = StudioModel()
+    @StateObject private var workspace = WorkspaceModel()
+    @StateObject private var timelapse = TimelapseModel()
+    @StateObject private var planetary = PlanetaryModel()
+    @StateObject private var liveStack = LiveStackModel()
+    @StateObject private var polar = PolarAlignModel()
+
+    var body: some Scene {
+        WindowGroup("AstroStudio") {
+            ContentView()
+                .environmentObject(model)
+                .environmentObject(workspace)
+                .frame(minWidth: 1180, minHeight: 720)
+        }
+        // image workspace: adjust one image with any process (single window)
+        Window("画像の調整", id: "workspace") {
+            WorkspaceView()
+                .environmentObject(model)
+                .environmentObject(workspace)
+                .frame(minWidth: 1000, minHeight: 640)
+        }
+        .defaultSize(width: 1440, height: 880)
+        // time-lapse: a folder of photos -> video (deflicker, keyframes, light trails)
+        Window("タイムラプス", id: "timelapse") {
+            TimelapseView()
+                .environmentObject(timelapse)
+                .frame(minWidth: 1200, minHeight: 680)
+        }
+        .defaultSize(width: 1560, height: 920)
+        // 月・惑星: lucky imaging of a video or a burst (grading, stacking, wavelets)
+        Window("月・惑星", id: "planetary") {
+            PlanetaryView()
+                .environmentObject(planetary)
+                .environmentObject(workspace)
+                .frame(minWidth: 1100, minHeight: 680)
+        }
+        .defaultSize(width: 1440, height: 900)
+        // 極軸合わせ: a polar camera's frames plate solved near the pole; the reticle; the drift method
+        Window("極軸合わせ", id: "polar") {
+            PolarAlignView()
+                .environmentObject(polar)
+                .frame(minWidth: 1180, minHeight: 680)
+        }
+        .defaultSize(width: 1460, height: 900)
+        // ライブスタック: frames from a camera or saved into a folder, stacked as they arrive
+        Window("ライブスタック", id: "livestack") {
+            LiveStackView()
+                .environmentObject(liveStack)
+                .environmentObject(workspace)
+                .frame(minWidth: 1180, minHeight: 680)
+        }
+        .defaultSize(width: 1500, height: 900)
+        // one adjustment window per step (several can be open at the same time)
+        WindowGroup("処理の調整", id: "step-editor", for: UUID.self) { $stepID in
+            if let id = stepID {
+                StepEditorView(stepID: id)
+                    .environmentObject(model)
+                    .environmentObject(workspace)
+                    .frame(minWidth: 860, minHeight: 500)
+            }
+        }
+        .defaultSize(width: 1180, height: 740)
+        .commands {
+            CommandGroup(replacing: .newItem) {
+                Button("処理フローを開く…") { model.openPipeline() }
+                    .keyboardShortcut("o")
+                Button("処理フローを保存…") { model.savePipeline() }
+                    .keyboardShortcut("s")
+                Divider()
+                Menu("プリセットに置き換える") {
+                    ForEach(StudioModel.presets) { p in
+                        Button(p.title) { model.loadPreset(p.id) }
+                    }
+                }
+            }
+            CommandMenu("画像処理") {
+                ProcessMenuItems(workspace: workspace, model: model)
+            }
+            CommandMenu("タイムラプス") {
+                TimelapseMenuItems(timelapse: timelapse)
+            }
+            CommandMenu("月・惑星") {
+                PlanetaryMenuItems(planetary: planetary)
+            }
+            CommandMenu("撮影") {
+                CaptureMenuItems()
+            }
+            CommandGroup(after: .help) {
+                Divider()
+                Button("操作ログを表示") { OpLog.reveal() }
+                Button("操作ログを開く") { OpLog.open() }
+            }
+            CommandMenu("処理") {
+                Button("実行") { model.run() }
+                    .keyboardShortcut("r")
+                    .disabled(model.isRunning)
+                Button("中止") { model.cancel() }
+                    .keyboardShortcut(".")
+                    .disabled(!model.isRunning)
+            }
+        }
+    }
+}

@@ -1,0 +1,17 @@
+.build/
+build/
+.swiftpm/
+DerivedData/
+*.xcuserstate
+xcuserdata/
+.DS_Store
+_astrostudio_work/
+# LibRaw built by tools/build_libraw.sh (the folders stay so the search paths exist)
+ThirdParty/LibRaw/*
+!ThirdParty/LibRaw/README.md
+!ThirdParty/LibRaw/lib/
+!ThirdParty/LibRaw/include/
+ThirdParty/LibRaw/lib/*
+ThirdParty/LibRaw/include/*
+!ThirdParty/LibRaw/lib/.gitkeep
+!ThirdParty/LibRaw/include/.gitkeep

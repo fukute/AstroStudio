@@ -1,0 +1,43 @@
+// Operations made of GPU kernels, on any Device (the GPU, or the reference device in the tests):
+// blur, resample, colour development, and the whole time-lapse chain of one frame.
+#pragma once
+
+#include <vector>
+
+#include "core/Image.hpp"
+#include "gpu/GpuDevice.hpp"
+#include "timelapse/Timelapse.hpp"
+
+namespace astro {
+struct ResampleTaps;
+
+namespace gpu {
+
+// Gaussian blur of one plane (the same steps as astro::gaussianBlurPlane); dst != src
+void blurPlane(Device& d, int src, int dst, int w, int h, double sigma);
+
+// planes (channels x h x w) -> (channels x outH x outW), the taps of algo/Resample
+void resample(Device& d, int src, int w, int h, int channels, int dst, int outW, int outH, const ResampleTaps& tx,
+              const ResampleTaps& ty);
+
+// RCD colour development of a Bayer image (the same as algo/Demosaic rcd())
+Image demosaicRCD(Device& d, const Image& cfa);
+
+// Gaussian blur of a plane on the device, copied back
+void blurPlaneCopy(Device& d, const float* src, float* dst, int w, int h, double sigma);
+
+// resampling on the device, copied back
+void resampleCopy(Device& d, const float* src, int w, int h, int channels, float* dst, int outW, int outH,
+                  const ResampleTaps& tx, const ResampleTaps& ty);
+
+// tl::render on the device: the frame stays on the device from the RAW to the video frame. Steps
+// the device does not have are done on the CPU (from that step on). false: the source is not for
+// the device (the CPU renders it). Throws Failure when the device fails.
+bool renderTimelapse(Device& d, const Image& source, const std::vector<tl::Step>& steps, const tl::RenderOptions& o,
+                     ImagePtr& out, tl::Timings& t);
+
+// the steps of a recipe the device does itself
+bool stepOnDevice(const std::string& id);
+
+}  // namespace gpu
+}  // namespace astro

@@ -1,0 +1,408 @@
+import SwiftUI
+import UniformTypeIdentifiers
+
+/// 月・惑星: lucky imaging of a video or a burst (grading, stacking, wavelets)
+struct PlanetaryView: View {
+    @EnvironmentObject var pm: PlanetaryModel
+    @EnvironmentObject var ws: WorkspaceModel
+    @Environment(\.openWindow) private var openWindow
+    @StateObject private var viewer = ViewerController()
+
+    var body: some View {
+        VStack(spacing: 0) {
+            HSplitView {
+                PlanetarySidebar(openInWorkspace: {
+                    pm.openInWorkspace(ws)
+                    openWindow(id: "workspace")
+                })
+                .frame(minWidth: 300, idealWidth: 330, maxWidth: 440)
+                VStack(spacing: 0) {
+                    viewBar
+                    Divider()
+                    viewerArea
+                    if pm.viewMode == .frames && pm.hasSource {
+                        Divider()
+                        scrubber
+                    }
+                    Divider()
+                    PlanetaryQualityGraph()
+                        .frame(height: 118)
+                }
+                .frame(minWidth: 520)
+            }
+            Divider()
+            statusBar
+        }
+        .onDrop(of: [.fileURL], isTargeted: nil) { providers in
+            var urls: [URL] = []
+            let group = DispatchGroup()
+            for p in providers {
+                group.enter()
+                _ = p.loadObject(ofClass: URL.self) { url, _ in
+                    if let url { DispatchQueue.main.async { urls.append(url) } }
+                    group.leave()
+                }
+            }
+            group.notify(queue: .main) { if !urls.isEmpty { pm.open(urls: urls.sorted { $0.path < $1.path }) } }
+            return true
+        }
+    }
+
+    private var viewBar: some View {
+        HStack(spacing: 8) {
+            Picker("", selection: $pm.viewMode) {
+                ForEach(PlanetaryModel.ViewMode.allCases) { Text($0.label).tag($0) }
+            }
+            .pickerStyle(.segmented)
+            .labelsHidden()
+            .frame(width: 150)
+            .disabled(!pm.hasSource)
+            Picker("", selection: $pm.display) {
+                ForEach(PlanetaryDisplay.allCases) { Text($0.label).tag($0) }
+            }
+            .labelsHidden()
+            .fixedSize()
+            .help("見え方（データは変えません）：" + PlanetaryDisplay.allCases.map { $0.label + "＝" + $0.help }.joined(separator: "　"))
+            .disabled(!pm.hasSource)
+            if pm.viewMode == .result && pm.stacked != nil {
+                Picker("", selection: $pm.compare) {
+                    ForEach(CompareMode.allCases) { Text($0 == .before ? "仕上げ前" : $0 == .after ? "仕上げ後" : $0.label).tag($0) }
+                }
+                .pickerStyle(.segmented)
+                .labelsHidden()
+                .frame(width: 190)
+                .help("仕上げ（RGB のずれ補正・ウェーブレット）の前と後。比較：白い線をドラッグ（全体表示ではどこからでも、拡大中は線の上か ⌥ を押しながら）")
+                Toggle("合わせる点", isOn: $pm.showPoints)
+                    .lineLimit(1)
+                    .fixedSize()
+                    .help("位置を合わせた点（枠の色：緑ほど多くのフレームを重ねた）")
+            }
+            Spacer(minLength: 8)
+            ViewThatFits(in: .horizontal) {
+                ViewerZoomBar(controller: viewer).fixedSize()
+                ViewerZoomBar(controller: viewer, compact: true).fixedSize()
+            }
+            .layoutPriority(1)
+        }
+        .padding(.horizontal, 10)
+        .frame(height: 34)
+    }
+
+    @ViewBuilder
+    private var viewerArea: some View {
+        if let c = pm.content {
+            ZoomableImageView(content: c, mode: pm.viewMode == .result ? pm.compare : .after,
+                              showOverlay: pm.viewMode == .result && pm.showPoints, controller: viewer)
+                .background(Color.black)
+        } else {
+            VStack(spacing: 12) {
+                Image(systemName: "moon.stars").font(.system(size: 44)).foregroundStyle(.secondary)
+                Text("月・惑星の動画（SER・AVI・MP4・MOV）か、連写した画像を開いてください")
+                    .foregroundStyle(.secondary)
+                Text("すべてのフレームを評価し、良いフレームだけを位置を合わせて重ね、ウェーブレットで細部を引き出します")
+                    .font(.caption).foregroundStyle(.secondary)
+                Button("開く…") { pm.chooseSource() }
+                    .controlSize(.large)
+                    .disabled(pm.busy)
+            }
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .background(Color.black.opacity(0.85))
+        }
+    }
+
+    private var scrubber: some View {
+        HStack(spacing: 8) {
+            Button { pm.step(-1) } label: { Image(systemName: "chevron.left") }
+                .help("前のフレーム")
+            Button { pm.step(1) } label: { Image(systemName: "chevron.right") }
+                .help("次のフレーム")
+            Divider().frame(height: 16)
+            Button { pm.stepRank(-1) } label: { Image(systemName: "arrow.up.circle") }
+                .help("ひとつ良いフレーム")
+                .disabled(pm.ranking.isEmpty)
+            Button { pm.stepRank(1) } label: { Image(systemName: "arrow.down.circle") }
+                .help("ひとつ悪いフレーム")
+                .disabled(pm.ranking.isEmpty)
+            Button("最良") { if let b = pm.ranking.first { pm.frameIndex = b } }
+                .disabled(pm.ranking.isEmpty)
+            Slider(value: Binding(get: { Double(pm.frameIndex) }, set: { pm.frameIndex = Int($0.rounded()) }),
+                   in: 0...Double(max(1, pm.frameCount - 1)))
+            Text(pm.frameNote)
+                .font(.caption.monospacedDigit())
+                .lineLimit(1)
+                .frame(minWidth: 210, alignment: .leading)
+        }
+        .buttonStyle(.borderless)
+        .padding(.horizontal, 10)
+        .padding(.vertical, 5)
+    }
+
+    private var statusBar: some View {
+        HStack(spacing: 10) {
+            if pm.busy {
+                ProgressView(value: pm.progress).frame(width: 180)
+                Button("中止") { pm.cancel() }.controlSize(.small)
+            }
+            Text(pm.status).font(.caption).foregroundStyle(.secondary).lineLimit(2).help(pm.status)
+            Spacer()
+            if let st = pm.stacked {
+                let s = st.pixelSize
+                Text("結果 \(Int(s.width))×\(Int(s.height))").font(.caption.monospacedDigit()).foregroundStyle(.secondary)
+            }
+        }
+        .padding(.horizontal, 12)
+        .frame(height: StatusBar.twoLines)  // (a fixed height: the picture above must not move)
+    }
+}
+
+// MARK: - settings
+
+private struct PlanetarySidebar: View {
+    @EnvironmentObject var pm: PlanetaryModel
+    let openInWorkspace: () -> Void
+
+    var body: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 14) {
+                source
+                Divider()
+                grading
+                Divider()
+                stacking
+                Divider()
+                finishing
+                Divider()
+                output
+            }
+            .padding(14)
+        }
+    }
+
+    private func header(_ title: String, _ icon: String) -> some View {
+        Label(title, systemImage: icon).font(.headline)
+    }
+
+    private var source: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            HStack {
+                header("動画・画像", "film")
+                Spacer()
+                Button("開く…") { pm.chooseSource() }.disabled(pm.busy)
+            }
+            if pm.hasSource {
+                Text(pm.sourceTitle).font(.callout).lineLimit(2)
+                Text(pm.sourceInfo).font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                if pm.isMonoSource {
+                    Picker("カメラのモザイク", selection: $pm.bayer) {
+                        Text("なし（モノクロ）").tag(0)
+                        Text("RGGB").tag(1)
+                        Text("BGGR").tag(2)
+                        Text("GRBG").tag(3)
+                        Text("GBRG").tag(4)
+                    }
+                    .disabled(pm.busy)
+                    .help("カラーカメラで「モノクロ（RAW）」として撮った動画は、ここでモザイクを指定するとカラーになります")
+                }
+            } else {
+                Text("SER・無圧縮の AVI・MP4・MOV、または連写した画像（FITS・TIFF・RAW など、複数選択）")
+                    .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+            }
+        }
+    }
+
+    private var grading: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            header("評価", "chart.bar")
+            Picker("写っているもの", selection: $pm.target) {
+                ForEach(PlanetaryModel.Target.allCases) { Text($0.label).tag($0) }
+            }
+            .pickerStyle(.segmented)
+            .disabled(pm.busy)
+            Text(pm.target.help).font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+            HStack {
+                Button("評価し直す") { pm.analyze() }.disabled(!pm.hasSource || pm.busy)
+                if pm.analyzed {
+                    Text("使えるフレーム \(pm.ranking.count) / \(pm.frameCount) 枚" + (pm.damaged > 0 ? "（壊れた \(pm.damaged) 枚を除外）" : ""))
+                        .font(.caption).foregroundStyle(.secondary)
+                        .help(pm.damaged > 0 ? "撮影のときの転送エラーで、行が横にずれたり色の並びが混ざったりしたフレームです。シャープに見えてしまうので、自動で外しました（フレームの表示で理由がわかります）" : "")
+                }
+            }
+        }
+    }
+
+    private var stacking: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            header("重ね合わせ", "square.stack.3d.up")
+            VStack(alignment: .leading, spacing: 2) {
+                Text("良いフレームの上位 \(Int(pm.keepPercent.rounded()))%" + (pm.analyzed ? "（\(pm.keepCount) 枚）" : ""))
+                    .font(.callout)
+                Slider(value: $pm.keepPercent, in: 1...100, step: 1)
+            }
+            Picker("合わせる点の大きさ", selection: $pm.apSize) {
+                Text("使わない（全体だけ）").tag(0)
+                ForEach([24, 32, 48, 64, 96, 128, 192], id: \.self) { Text("\($0) px").tag($0) }
+            }
+            .help("大気のゆらぎで場所ごとにずれる像を、この大きさの枠ごとに合わせます。小さいほど細かく合わせますが、模様の少ない所は合いにくくなります")
+            Picker("動く範囲", selection: $pm.searchRadius) {
+                Text("自動（枠の 1/4）").tag(0)
+                ForEach([4, 8, 16, 32], id: \.self) { Text("\($0) px").tag($0) }
+            }
+            .disabled(pm.apSize == 0)
+            Toggle("点ごとに良いフレームを選ぶ", isOn: $pm.localSelection)
+                .disabled(pm.apSize == 0)
+                .help("場所ごとに、そこがシャープなフレームを選んで重ねます（候補は上位の 2 倍の枚数）")
+            Picker("大きさ", selection: $pm.scale) {
+                Text("そのまま").tag(1.0)
+                Text("1.5 倍").tag(1.5)
+                Text("2 倍").tag(2.0)
+            }
+            .help("細かくずれた多くのフレームから、元より細かい格子に重ねます（ドリズルと同じ考え方。枚数が多いときに）")
+            Toggle("明るさをそろえる（薄雲・かすみ）", isOn: $pm.normalize)
+            Button {
+                pm.stack()
+            } label: {
+                Label("重ねる", systemImage: "square.stack.3d.up.fill").frame(maxWidth: .infinity)
+            }
+            .buttonStyle(.borderedProminent)
+            .controlSize(.large)
+            .disabled(!pm.analyzed || pm.busy)
+            if !pm.stackMessage.isEmpty {
+                Text(pm.stackMessage).font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                if pm.stackSettings != pm.settingsText {
+                    Text("設定を変えました。「重ねる」で反映します").font(.caption).foregroundStyle(.orange)
+                }
+            }
+        }
+    }
+
+    private var finishing: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            HStack {
+                header("仕上げ", "wand.and.stars")
+                Spacer()
+                Button("初期値") { pm.resetWavelet() }.font(.caption)
+            }
+            Toggle("RGB のずれ補正（大気の分散）", isOn: $pm.rgbAlign)
+                .help("低い空で赤と青がずれて写った（縁が赤・青になる）のを直します")
+            Toggle("ウェーブレット", isOn: $pm.waveletOn)
+            ForEach(Array(["1", "2", "4", "8", "16", "32"].enumerated()), id: \.offset) { j, size in
+                VStack(alignment: .leading, spacing: 1) {
+                    HStack {
+                        Text("\(size) px").font(.caption.monospacedDigit()).frame(width: 40, alignment: .leading)
+                        Slider(value: number("gain\(j + 1)", 1), in: 0...10)
+                        Text(String(format: "%.1f", Double(pm.wavelet["gain\(j + 1)"] ?? "1") ?? 1))
+                            .font(.caption.monospacedDigit()).frame(width: 30, alignment: .trailing)
+                    }
+                    HStack {
+                        Text("ノイズ").font(.caption2).foregroundStyle(.secondary).frame(width: 40, alignment: .leading)
+                        Slider(value: number("denoise\(j + 1)", 0), in: 0...1)
+                            .controlSize(.mini)
+                        Text(String(format: "%.2f", Double(pm.wavelet["denoise\(j + 1)"] ?? "0") ?? 0))
+                            .font(.caption2.monospacedDigit()).frame(width: 30, alignment: .trailing)
+                    }
+                }
+                .disabled(!pm.waveletOn)
+            }
+            Text("倍率 1 で元のまま。細かい層（1・2 px）を上げるとノイズも増えるので、ノイズで小さな粒を先に取り除きます")
+                .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+        }
+        .disabled(pm.stacked == nil)
+    }
+
+    private var output: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            header("結果", "square.and.arrow.down")
+            HStack {
+                Button("保存…") { pm.save() }
+                Button("画像の調整で開く") { openInWorkspace() }
+                    .help("さらに処理（トーン・ノイズ低減・デコンボリューション・レイヤー…）を続けます")
+            }
+            .disabled(pm.result == nil || pm.busy)
+        }
+    }
+
+    private func number(_ key: String, _ def: Double) -> Binding<Double> {
+        Binding(get: { Double(pm.wavelet[key] ?? "") ?? def },
+                set: { pm.wavelet[key] = String(format: "%.3f", $0) })
+    }
+}
+
+// MARK: - the grades
+
+/// how good every frame is (higher = sharper): orange = stacked, the line = the frame shown
+private struct PlanetaryQualityGraph: View {
+    @EnvironmentObject var pm: PlanetaryModel
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 3) {
+            HStack(spacing: 10) {
+                Text("フレームの良さ").font(.caption.weight(.semibold))
+                Text("■ 重ねるフレーム（上位 \(pm.keepCount) 枚）").font(.caption2).foregroundStyle(.orange)
+                Text("■ ほか").font(.caption2).foregroundStyle(.secondary)
+                Text("クリックでそのフレームを表示").font(.caption2).foregroundStyle(.secondary)
+                Spacer()
+            }
+            GeometryReader { g in
+                Canvas { ctx, size in draw(ctx, size) }
+                    .contentShape(Rectangle())
+                    .gesture(DragGesture(minimumDistance: 0).onChanged { v in
+                        guard pm.frameCount > 0 else { return }
+                        let f = min(1, max(0, v.location.x / max(1, g.size.width)))
+                        pm.frameIndex = Int((f * Double(pm.frameCount - 1)).rounded())
+                        if pm.viewMode != .frames { pm.viewMode = .frames }
+                    })
+            }
+            .background(RoundedRectangle(cornerRadius: 5).fill(Color.black.opacity(0.8)))
+        }
+        .padding(.horizontal, 10)
+        .padding(.vertical, 6)
+    }
+
+    private func draw(_ ctx: GraphicsContext, _ size: CGSize) {
+        let q = pm.quality
+        guard !q.isEmpty else {
+            ctx.draw(Text(pm.hasSource ? "評価すると、ここにフレームごとの良さが出ます" : " ").font(.caption).foregroundColor(.secondary),
+                     at: CGPoint(x: size.width / 2, y: size.height / 2))
+            return
+        }
+        let usable = q.filter { $0 > 0 }
+        let lo = (usable.min() ?? 0) * 0.98, hi = max(lo + 1e-9, usable.max() ?? 1)
+        let kept = Set(pm.ranking.prefix(pm.keepCount))
+        let n = q.count
+        let bw = max(1, size.width / CGFloat(n))
+        for i in 0..<n where q[i] > 0 {
+            let x = size.width * CGFloat(i) / CGFloat(max(1, n - 1))
+            let h = (size.height - 6) * CGFloat((q[i] - lo) / (hi - lo))
+            let r = CGRect(x: x - bw / 2, y: size.height - 3 - h, width: bw, height: max(1, h))
+            ctx.fill(Path(r), with: .color(kept.contains(i) ? Color.orange.opacity(0.9) : Color.gray.opacity(0.55)))
+        }
+        // the cut
+        if pm.keepCount > 0, pm.keepCount <= pm.ranking.count {
+            let qc = q[pm.ranking[pm.keepCount - 1]]
+            let y = size.height - 3 - (size.height - 6) * CGFloat((qc - lo) / (hi - lo))
+            var p = Path()
+            p.move(to: CGPoint(x: 0, y: y))
+            p.addLine(to: CGPoint(x: size.width, y: y))
+            ctx.stroke(p, with: .color(.orange.opacity(0.6)), style: StrokeStyle(lineWidth: 1, dash: [4, 3]))
+        }
+        let x = size.width * CGFloat(pm.frameIndex) / CGFloat(max(1, n - 1))
+        var m = Path()
+        m.move(to: CGPoint(x: x, y: 0))
+        m.addLine(to: CGPoint(x: x, y: size.height))
+        ctx.stroke(m, with: .color(.white.opacity(0.85)), lineWidth: 1)
+    }
+}
+
+struct PlanetaryMenuItems: View {
+    @ObservedObject var planetary: PlanetaryModel
+    @Environment(\.openWindow) private var openWindow
+
+    var body: some View {
+        Button("月・惑星の画面を開く") { openWindow(id: "planetary") }
+            .keyboardShortcut("p", modifiers: [.command, .option])
+        Button("動画・画像を開く…") {
+            openWindow(id: "planetary")
+            planetary.chooseSource()
+        }
+    }
+}

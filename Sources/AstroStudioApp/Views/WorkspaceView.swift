@@ -1,0 +1,694 @@
+import AppKit
+import SwiftUI
+import UniformTypeIdentifiers
+
+/// "画像の調整": adjust one image (the result of the sequence, a file or an AstroStudio document).
+///  - left: icon rail (効果・ライブラリ・切り抜き・マスク・処理のカテゴリ). Clicking an icon slides the
+///    function panel open to its right: the list of that category, then the settings of the process
+///  - centre: zoomable before / after preview (full resolution when zoomed in) with the tools for
+///    masks and cropping drawn over the image
+///  - right: histogram and the editable history (masks hold their own processes; drag to reorder,
+///    double-click to re-adjust, check box to switch off, delete)
+struct WorkspaceView: View {
+    @EnvironmentObject var model: StudioModel
+    @EnvironmentObject var ws: WorkspaceModel
+    @State private var viewer = ViewerController()  // not observed here
+    @AppStorage("AstroStudio.workspaceRightWidth") private var rightWidth: Double = 330
+    @AppStorage("AstroStudio.cropResultInViewer") private var cropResultInViewer = true
+    @State private var showChannels = false
+
+    private var functionOpen: Bool { ws.panel != nil || ws.active != nil }
+
+    var body: some View {
+        HStack(spacing: 0) {
+            ToolRail()
+            Divider()
+            if functionOpen {
+                FunctionPanel()
+                    .frame(width: 340)
+                    .transition(.move(edge: .leading).combined(with: .opacity))
+                Divider()
+            }
+            VStack(spacing: 0) {
+                topBar
+                viewBar
+                Divider()
+                imageArea
+                Divider()
+                statusBar
+            }
+            .frame(minWidth: 420, maxWidth: .infinity)
+            .clipped()
+            PanelDivider(width: $rightWidth, range: 260...560)
+            RightPanel()
+                .frame(width: CGFloat(rightWidth))
+        }
+        .animation(.easeInOut(duration: 0.22), value: functionOpen)
+        .sheet(isPresented: $ws.showComposite) { CompositeSheet().environmentObject(ws) }
+        .sheet(isPresented: $ws.showExport) { ExportSheet().environmentObject(ws) }
+        .sheet(isPresented: $ws.showSaveSet) { SaveSetSheet().environmentObject(ws) }
+        .sheet(isPresented: $showChannels) { ChannelSheet().environmentObject(ws) }
+        .onReceive(NotificationCenter.default.publisher(for: .astroOpenChannelSheet)) { _ in showChannels = true }
+        .navigationTitle(ws.documentTitle.isEmpty ? "画像の調整" : "画像の調整 — " + ws.documentTitle)
+    }
+
+    // MARK: bars
+
+    private var topBar: some View {
+        HStack(spacing: 8) {
+            Menu {
+                Button("ファイルを開く…（画像・AstroStudio）") { ws.openFile() }
+                Button("プレビュー中の画像（結果画像など）を開く") { openFromSequence() }
+            } label: {
+                Label("開く", systemImage: "folder")
+            }
+            .fixedSize()
+            .disabled(ws.busy)
+            Menu {
+                Button("保存（AstroStudio 形式）") { ws.saveDocument() }
+                Button("別名で保存（AstroStudio 形式）…") { ws.saveDocument(saveAs: true) }
+            } label: {
+                Label("保存", systemImage: "square.and.arrow.down")
+            } primaryAction: {
+                ws.saveDocument()
+            }
+            .fixedSize()
+            .disabled(!ws.hasImage || ws.busy)
+            .help("元の画像と調整（処理・マスク・切り抜き）をまとめて保存します。開くと再調整できます")
+            Button { ws.showExport = true } label: { Label("書き出し", systemImage: "square.and.arrow.up") }
+                .disabled(!ws.hasImage || ws.busy)
+                .help("JPEG・PNG・TIFF・BMP・FITS で書き出します")
+            Divider().frame(height: 18)
+            Button { ws.showComposite = true } label: { Label("複数ファイルの合成", systemImage: "square.stack.3d.up") }
+                .disabled(ws.busy)
+            Button { showChannels = true } label: { Label("チャンネル合成", systemImage: "paintpalette") }
+                .disabled(ws.busy)
+                .help("RGB・LRGB・ナローバンド（SAO・HOO など）のモノクロ画像からカラー画像を作ります")
+            Spacer(minLength: 0)
+        }
+        .labelStyle(.titleAndIcon)
+        .buttonStyle(.borderless)
+        .padding(.horizontal, 10)
+        .padding(.top, 8)
+    }
+
+    private var viewBar: some View {
+        HStack(spacing: 8) {
+            if ws.active != nil && !ws.isGeometryProcess && (!ws.isMaskProcess || ws.isLayerMaskEditing) {
+                Picker("", selection: $ws.compare) {
+                    ForEach(CompareMode.allCases) { Text($0.label).tag($0) }
+                }
+                .pickerStyle(.segmented)
+                .labelsHidden()
+                .frame(width: 160)
+            }
+            Picker("表示", selection: $ws.display) {
+                ForEach(EditorDisplay.allCases) { Text($0.label).tag($0) }
+            }
+            .fixedSize()
+            Toggle("撮影時の色", isOn: $ws.cameraWBDisplay)
+                .lineLimit(1)
+                .fixedSize()
+                .help("現像前の RAW を、カメラの色（撮影時のホワイトバランスとカメラのカラーマトリクス）で表示します。表示だけで、データには「ホワイトバランス」「カラーマトリクス」の処理で適用します。オフ：センサーの色のまま")
+            if ws.hasOverlay && !ws.isGeometryProcess {
+                Toggle("マスク表示", isOn: $ws.showMask)
+                    .lineLimit(1)
+                    .fixedSize()
+                    .help(ws.hasLayerMaskOverlay && !ws.hasMask
+                          ? "レイヤーマスク（レイヤーを重ねる範囲）を赤く表示します。表示だけで、結果には影響しません"
+                          : "マスクの部分を赤く表示します。表示だけで、結果には影響しません")
+            }
+            if ws.isGeometryProcess {
+                Toggle("仕上がりを右下に表示", isOn: $cropResultInViewer)
+                    .lineLimit(1)
+                    .fixedSize()
+            }
+            // always there (only shown while working): nothing moves when it appears
+            ProgressView().controlSize(.small).opacity(ws.busy || ws.previewBusy ? 1 : 0)
+            Spacer(minLength: 8)
+            // a narrow window: the zoom bar without its slider (the labels stay on one line)
+            ViewThatFits(in: .horizontal) {
+                ViewerZoomBar(controller: viewer).fixedSize()
+                ViewerZoomBar(controller: viewer, compact: true).fixedSize()
+            }
+            .layoutPriority(1)
+        }
+        .padding(.horizontal, 10)
+        .frame(height: 34)
+    }
+
+    private var viewerMode: CompareMode {
+        if ws.isGeometryProcess || (ws.isMaskProcess && !ws.isLayerMaskEditing) { return .before }
+        return ws.active == nil ? .after : ws.compare
+    }
+
+    @ViewBuilder
+    private var imageArea: some View {
+        ZStack(alignment: .top) {
+            Color(nsColor: .underPageBackgroundColor)
+            if let content = ws.content {
+                ZoomableImageView(content: content, mode: viewerMode,
+                                  showOverlay: ws.showMask && ws.hasOverlay && !ws.isGeometryProcess, controller: viewer,
+                                  detail: ws.renderDetail, onPick: pickHandler, tool: ws.tool)
+                if ws.active != nil { badges.allowsHitTesting(false) }
+                if ws.isGeometryProcess && cropResultInViewer {
+                    VStack {
+                        Spacer()
+                        HStack {
+                            Spacer()
+                            ResultThumbnail(image: ws.resultThumbnail, title: "仕上がり（回転・切り抜き後）", height: 230)
+                                .frame(width: 330)
+                                .padding(8)
+                                .background(RoundedRectangle(cornerRadius: 8).fill(.ultraThinMaterial))
+                                .padding(12)
+                                .allowsHitTesting(false)
+                        }
+                    }
+                }
+            } else {
+                VStack(spacing: 12) {
+                    Image(systemName: "wand.and.stars").font(.system(size: 40))
+                    Text("「開く」から画像（FITS・TIFF・RAW）や AstroStudio ファイルを選ぶか、メインウインドウのプレビュー中の画像を開いてください")
+                        .multilineTextAlignment(.center)
+                    HStack {
+                        Button("ファイルを開く…") { ws.openFile() }
+                        Button("プレビュー中の画像を開く") { openFromSequence() }
+                        Button("複数ファイルの合成…") { ws.showComposite = true }
+                    }
+                }
+                .foregroundStyle(.secondary)
+                .padding(30)
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+            }
+        }
+    }
+
+    @ViewBuilder
+    private var badges: some View {
+        if ws.isGeometryProcess {
+            HStack { badge("切り抜き・回転：枠をドラッグして範囲を指定"); Spacer() }.padding(.trailing, 16)
+        } else if ws.isMaskProcess && !ws.isLayerMaskEditing {
+            HStack { badge("マスク：赤い部分に効果がかかります"); Spacer() }.padding(.trailing, 16)
+        } else {
+            let layer = ws.isLayerProcess || ws.isLayerMaskEditing
+            let before = layer ? "重ねる前" : (ws.isEditing ? "この処理の直前" : "調整前")
+            let after = ws.isLayerMaskEditing ? "マスクの中だけ重ねた結果（赤：マスク）"
+                : layer ? "重ねた結果" : (ws.isEditing ? "この処理の調整後（後の処理は適用時に再計算）" : "調整後")
+            HStack {
+                switch ws.compare {
+                case .split:
+                    badge(before); Spacer(); badge(after)
+                case .after:
+                    badge(after); Spacer()
+                case .before:
+                    badge(before); Spacer()
+                }
+            }
+            .padding(.trailing, 16)
+        }
+    }
+
+    private func badge(_ text: String) -> some View {
+        Text(text)
+            .font(.caption2.bold())
+            .padding(.horizontal, 6).padding(.vertical, 2)
+            .background(Capsule().fill(Color.black.opacity(0.55)))
+            .foregroundStyle(.white)
+            .padding(6)
+    }
+
+    private var statusBar: some View {
+        VStack(alignment: .leading, spacing: 2) {
+            HStack {
+                Text(ws.documentInfo).font(.caption).foregroundStyle(.secondary).lineLimit(1)
+                Spacer()
+                if let p = ws.documentPath {
+                    Text((p as NSString).lastPathComponent).font(.caption).foregroundStyle(.secondary).lineLimit(1)
+                }
+                Text(ws.displayNote).font(.caption).foregroundStyle(.secondary)
+            }
+            // always two lines high: messages that come and go must not change the size of the
+            // image area (the picture would jump up and down while adjusting)
+            VStack(alignment: .leading, spacing: 2) {
+                if !ws.status.isEmpty {
+                    Text(ws.status).font(.caption).lineLimit(1)
+                }
+                if !ws.message.isEmpty {
+                    Text(ws.message).font(.caption).foregroundStyle(.orange).lineLimit(ws.status.isEmpty ? 2 : 1)
+                        .help(ws.message)
+                }
+            }
+            .frame(maxWidth: .infinity, minHeight: statusLines, maxHeight: statusLines, alignment: .topLeading)
+        }
+        .padding(.horizontal, 10)
+        .padding(.vertical, 6)
+    }
+
+    /// two lines of caption text
+    private var statusLines: CGFloat { 2 * NSFont.preferredFont(forTextStyle: .caption1).boundingRectForFont.height + 2 }
+
+    private var pickHandler: ((CGPoint) -> Void)? {
+        if let d = ws.active, d.id == "repair.pixelmap" {
+            // clicked pixel = defective pixel (image pixel coordinates)
+            return { p in
+                let entry = "\(Int(p.x)),\(Int(p.y))"
+                let old = ws.value("points")
+                ws.setValue("points", old.isEmpty ? entry : old + ";" + entry)
+            }
+        }
+        guard let d = ws.active, ws.tool == nil, d.params.contains(where: { $0.key == "point" }) else { return nil }
+        return { p in
+            guard let v = ws.luminance(at: p) else { return }
+            ws.setValue("point", formatParam(Double(max(0, min(1, v)))))
+        }
+    }
+
+    private func openFromSequence() {
+        model.fetchImageForWorkspace { img, title in
+            if let img { ws.open(image: img, title: title) } else { ws.message = "プレビュー中の画像がありません（シーケンスを実行してください）" }
+        }
+    }
+}
+
+// MARK: - icon rail
+
+private struct ToolRail: View {
+    @EnvironmentObject var ws: WorkspaceModel
+
+    var body: some View {
+        ScrollView(.vertical, showsIndicators: false) {
+            VStack(spacing: 4) {
+                railButton(.effects, icon: "sparkles", title: "効果（ビビッド・暖かい …）", tint: .orange)
+                railButton(.library, icon: "books.vertical", title: "ライブラリ（保存した処理セット）", tint: .brown)
+                Divider().frame(width: 30).padding(.vertical, 2)
+                cropButton
+                railButton(.masks, icon: "theatermasks", title: "マスク（範囲・グラデーション・ブラシ）",
+                           tint: stepColor("mask.shape"))
+                railButton(.layers, icon: componentIcon(HistoryItem.layerID),
+                           title: "レイヤー（複製・ほかの画像を比較（明）・比較（暗）などで重ねる）",
+                           tint: stepColor(HistoryItem.layerID))
+                Divider().frame(width: 30).padding(.vertical, 2)
+                ForEach(WorkspaceCatalog.processGroups) { g in
+                    railButton(.category(g.category), icon: categoryIcon(g.category), title: g.category,
+                               tint: stepColor(g.items.first?.id ?? ""))
+                }
+                Divider().frame(width: 30).padding(.vertical, 2)
+                Button {
+                    NotificationCenter.default.post(name: .astroOpenChannelSheet, object: nil)
+                } label: {
+                    Image(systemName: "paintpalette")
+                        .font(.system(size: 16))
+                        .frame(width: 36, height: 32)
+                }
+                .buttonStyle(.plain)
+                .foregroundStyle(stepColor("input.channels"))
+                .help("チャンネル合成（RGB・LRGB・ナローバンド）")
+                .disabled(ws.busy)
+                Button { ws.showComposite = true } label: {
+                    Image(systemName: "square.stack.3d.up")
+                        .font(.system(size: 16))
+                        .frame(width: 36, height: 32)
+                }
+                .buttonStyle(.plain)
+                .foregroundStyle(stepColor("compose.blend"))
+                .help("複数ファイルの合成（比較明・平均・被写界深度・超解像 …）")
+                .disabled(ws.busy)
+            }
+            .padding(.vertical, 8)
+            .padding(.horizontal, 5)
+        }
+        .frame(width: 48)
+        .background(Color(nsColor: .controlBackgroundColor).opacity(0.6))
+    }
+
+    private func isOn(_ p: RailPanel) -> Bool {
+        if let d = ws.active {
+            switch p {
+            case .masks: return ComponentCatalog.isMaskOperation(d.id)
+            case .layers: return d.id == HistoryItem.layerID
+            case .category(let c): return d.category == c || (c == "基本補正" && d.id == "tone.curves" && ws.panel == p)
+            default: return ws.panel == p
+            }
+        }
+        return ws.panel == p
+    }
+
+    private func railButton(_ p: RailPanel, icon: String, title: String, tint: Color) -> some View {
+        let on = isOn(p)
+        return Button {
+            if on && ws.active == nil {
+                ws.panel = nil
+            } else {
+                if ws.active != nil { ws.leaveActive() }
+                ws.panel = p
+            }
+        } label: {
+            Image(systemName: icon)
+                .font(.system(size: 16))
+                .frame(width: 36, height: 32)
+                .background(RoundedRectangle(cornerRadius: 7).fill(on ? tint.opacity(0.25) : Color.clear))
+                .overlay(RoundedRectangle(cornerRadius: 7).stroke(on ? tint : Color.clear, lineWidth: 1.5))
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .foregroundStyle(tint)
+        .help(title)
+        .disabled(ws.busy && !on)
+    }
+
+    private var cropButton: some View {
+        let on = ws.isGeometryProcess
+        let tint = stepColor("geometry.crop")
+        return Button {
+            if on { ws.cancel(); return }
+            if ws.active != nil { ws.leaveActive() }
+            ws.panel = nil
+            ws.whenIdle { ws.selectCrop() }
+        } label: {
+            Image(systemName: "crop.rotate")
+                .font(.system(size: 16))
+                .frame(width: 36, height: 32)
+                .background(RoundedRectangle(cornerRadius: 7).fill(on ? tint.opacity(0.25) : Color.clear))
+                .overlay(RoundedRectangle(cornerRadius: 7).stroke(on ? tint : Color.clear, lineWidth: 1.5))
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .foregroundStyle(tint)
+        .help("切り抜き・回転（傾き補正・90° 回転・反転）")
+        .disabled(!ws.hasImage || ws.busy)
+    }
+}
+
+// MARK: - right column
+
+private struct RightPanel: View {
+    @EnvironmentObject var ws: WorkspaceModel
+
+    var body: some View {
+        VStack(spacing: 0) {
+            HistogramView(histogram: ws.histogramData,
+                          title: ws.active.map { "（\($0.name) の結果）" } ?? "", height: 110)
+            // the part inside the mask (a mask, a layer mask, or the one being drawn)
+            if let inside = ws.maskHistogram {
+                HistogramView(histogram: inside, title: ws.maskHistogramTitle, height: 54, compact: true)
+            }
+            Divider()
+            HistoryPanel()
+        }
+    }
+}
+
+// MARK: - multi-file composites
+
+struct CompositeSheet: View {
+    @EnvironmentObject var ws: WorkspaceModel
+    @Environment(\.dismiss) private var dismiss
+    @State private var files: [String] = []
+    @State private var componentId = "compose.blend"
+    @State private var params: [String: String] = [:]
+    @State private var selection = Set<String>()
+    /// 景色（地上）を重ねない: only the area of the mask is composed
+    @State private var useArea = false
+    @StateObject private var area = MaskDrawModel()
+
+    private var descriptor: ComponentDescriptor? { ComponentCatalog.find(componentId) }
+    /// the composite has the area settings (比較明・比較暗・平均 …)
+    private var hasArea: Bool { descriptor?.params.contains { $0.key == "areaMask" } ?? false }
+    private static let areaKeys: Set<String> = ["areaMask", "areaMaskFile", "outside"]
+    private var showArea: Bool { hasArea && useArea }
+
+    private func binding(_ spec: ParamSpecInfo) -> Binding<String> {
+        Binding(get: { params[spec.key] ?? spec.defaultValue }, set: { params[spec.key] = $0 })
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            Label("複数ファイルの合成", systemImage: "square.stack.3d.up").font(.title2.bold())
+            HStack(alignment: .top, spacing: 14) {
+                VStack(alignment: .leading, spacing: 6) {
+                    Text("ファイル（\(files.count) 枚）").font(.headline)
+                    List(selection: $selection) {
+                        ForEach(files, id: \.self) { f in
+                            Text((f as NSString).lastPathComponent).help(f)
+                        }
+                    }
+                    .frame(minHeight: 260)
+                    .onDrop(of: [.fileURL], isTargeted: nil) { providers in
+                        for p in providers {
+                            _ = p.loadObject(ofClass: URL.self) { url, _ in
+                                if let url { DispatchQueue.main.async { add([url.path]) } }
+                            }
+                        }
+                        return true
+                    }
+                    HStack {
+                        Button("追加…") { choose() }
+                        Button("削除") { files.removeAll { selection.contains($0) }; selection.removeAll() }
+                            .disabled(selection.isEmpty)
+                        Spacer()
+                    }
+                    Text("ドラッグ＆ドロップでも追加できます").font(.caption).foregroundStyle(.secondary)
+                }
+                .frame(width: showArea ? 240 : 320)
+                VStack(alignment: .leading, spacing: 8) {
+                    Picker("合成の種類", selection: $componentId) {
+                        ForEach(WorkspaceCatalog.composites) { d in
+                            Label(d.name, systemImage: componentIcon(d.id)).tag(d.id)
+                        }
+                    }
+                    if let d = descriptor {
+                        Text(d.description).font(.caption).foregroundStyle(.secondary)
+                            .fixedSize(horizontal: false, vertical: true)
+                        Form {
+                            ForEach(d.params.filter { !Self.areaKeys.contains($0.key) }) { spec in
+                                ParamEditor(spec: spec, value: binding(spec), componentId: d.id)
+                            }
+                            if hasArea {
+                                Section("景色（地上）を重ねない") {
+                                    Toggle("合成する範囲をマスクで指定する", isOn: $useArea)
+                                    Text("星空だけを合成し、地上の景色はぶれたり光跡が重なったりしないようにします。"
+                                         + "マスクは右の画像の上で描くか、白黒の画像ファイルで指定します")
+                                        .font(.caption).foregroundStyle(.secondary)
+                                        .fixedSize(horizontal: false, vertical: true)
+                                    if useArea {
+                                        ForEach(d.params.filter { $0.key == "outside" || $0.key == "areaMaskFile" }) { spec in
+                                            ParamEditor(spec: spec, value: binding(spec), componentId: d.id)
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                        .formStyle(.grouped)
+                    }
+                }
+                .frame(minWidth: 340, maxWidth: showArea ? 360 : .infinity)
+                if showArea {
+                    MaskDrawPanel(model: area, legend: "赤い部分 = 合成する範囲（それ以外は「範囲の外」の設定）")
+                        .frame(minWidth: 560)
+                }
+            }
+            HStack {
+                Text("結果は「画像の調整」で開きます。ファイルの読み込みには「ファイル読み込み」と同じ仕組み（RAW・FITS・TIFF）を使います")
+                    .font(.caption).foregroundStyle(.secondary)
+                Spacer()
+                Button("キャンセル") { dismiss() }
+                    .keyboardShortcut(.cancelAction)
+                Button("合成") {
+                    if let d = descriptor {
+                        var p = params
+                        for s in d.params where p[s.key] == nil { p[s.key] = s.defaultValue }
+                        if hasArea {
+                            p["areaMask"] = useArea ? area.json : ""
+                            if !useArea { p["areaMaskFile"] = "" }
+                        }
+                        ws.composite(files: files, component: d, params: p)
+                    }
+                    dismiss()
+                }
+                .keyboardShortcut(.defaultAction)
+                .disabled(files.isEmpty)
+            }
+        }
+        .padding(18)
+        .frame(width: showArea ? 1240 : 780, height: showArea ? 720 : 560)
+        .onChange(of: componentId) { _ in params = [:] }
+        .onChange(of: files) { f in if let first = f.first { area.showFile(first) } }
+        .onChange(of: useArea) { on in if on, let first = files.first { area.showFile(first) } }
+    }
+
+    private func add(_ paths: [String]) {
+        for p in paths where !files.contains(p) { files.append(p) }
+    }
+
+    private func choose() {
+        let panel = NSOpenPanel()
+        panel.allowsMultipleSelection = true
+        panel.canChooseDirectories = false
+        panel.message = "合成するファイルを選んでください"
+        if panel.runModal() == .OK { add(panel.urls.map(\.path)) }
+    }
+}
+
+// MARK: - channel combination (RGB / LRGB / narrow band)
+
+extension Notification.Name {
+    static let astroOpenChannelSheet = Notification.Name("AstroStudio.openChannelSheet")
+}
+
+struct ChannelSheet: View {
+    @EnvironmentObject var ws: WorkspaceModel
+    @Environment(\.dismiss) private var dismiss
+    @State private var params: [String: String] = [:]
+
+    private var descriptor: ComponentDescriptor? { ComponentCatalog.find("input.channels") }
+    private func value(_ key: String) -> String {
+        params[key] ?? descriptor?.params.first(where: { $0.key == key })?.defaultValue ?? ""
+    }
+
+    private func binding(_ key: String) -> Binding<String> {
+        Binding(get: { value(key) }, set: { params[key] = $0 })
+    }
+
+    /// settings that matter for the chosen kind
+    private func visible(_ key: String) -> Bool {
+        let mode = value("mode")
+        switch key {
+        case "fileL", "lWeight": return mode == "lrgb"
+        case "fileR", "fileG", "fileB": return mode != "narrow"
+        case "fileHa", "fileOIII", "fileSII", "palette": return mode == "narrow"
+        default:
+            if key.hasPrefix("mix_") { return mode == "narrow" && value("palette") == "custom" }
+            return true
+        }
+    }
+
+    private var ready: Bool {
+        let keys = value("mode") == "narrow" ? ["fileHa", "fileOIII", "fileSII"] : ["fileL", "fileR", "fileG", "fileB"]
+        return keys.contains { !value($0).isEmpty }
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            Label("チャンネル合成（RGB・LRGB・ナローバンド）", systemImage: "paintpalette").font(.title2.bold())
+            if let d = descriptor {
+                Text(d.description).font(.caption).foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+                Form {
+                    ForEach(d.params.filter { visible($0.key) }) { spec in
+                        ParamEditor(spec: spec, value: binding(spec.key), componentId: d.id)
+                    }
+                }
+                .formStyle(.grouped)
+            } else {
+                Text("チャンネル合成の処理が見つかりません").foregroundStyle(.orange)
+            }
+            HStack {
+                Text("結果は「画像の調整」で開きます。シーケンスでは「入力」の「チャンネル合成」として使えます")
+                    .font(.caption).foregroundStyle(.secondary)
+                Spacer()
+                Button("キャンセル") { dismiss() }
+                    .keyboardShortcut(.cancelAction)
+                Button("合成") {
+                    if let d = descriptor {
+                        var p = params
+                        for s in d.params where p[s.key] == nil { p[s.key] = s.defaultValue }
+                        ws.composite(files: [], component: d, params: p)
+                    }
+                    dismiss()
+                }
+                .keyboardShortcut(.defaultAction)
+                .disabled(!ready || ws.busy)
+            }
+        }
+        .padding(18)
+        .frame(width: 620, height: 640)
+    }
+}
+
+// MARK: - menu bar
+
+/// "画像処理" menu: every process opens the workspace with that process selected
+struct ProcessMenuItems: View {
+    @ObservedObject var workspace: WorkspaceModel
+    let model: StudioModel
+    @Environment(\.openWindow) private var openWindow
+
+    var body: some View {
+        Button("画像の調整画面を開く") { openWindow(id: "workspace") }
+            .keyboardShortcut("e")
+        Button("プレビュー中の画像を調整画面で開く") {
+            openWindow(id: "workspace")
+            model.fetchImageForWorkspace { img, title in
+                if let img { workspace.open(image: img, title: title) }
+            }
+        }
+        Button("ファイルを開いて調整…（画像・AstroStudio）") {
+            openWindow(id: "workspace")
+            workspace.openFile()
+        }
+        Button("AstroStudio 形式で保存") { workspace.saveDocument() }
+            .keyboardShortcut("s", modifiers: [.command, .option])
+            .disabled(!workspace.hasImage)
+        Button("書き出し（JPEG・PNG・TIFF・BMP・FITS）…") {
+            openWindow(id: "workspace")
+            workspace.showExport = true
+        }
+        .keyboardShortcut("e", modifiers: [.command, .shift])
+        .disabled(!workspace.hasImage)
+        Divider()
+        Menu("効果") {
+            ForEach(EffectPresets.all) { set in
+                Button {
+                    openWindow(id: "workspace")
+                    workspace.applySet(set)
+                } label: {
+                    Label(set.name, systemImage: set.icon)
+                }
+                .disabled(!workspace.hasImage)
+            }
+        }
+        Button("切り抜き・回転") {
+            openWindow(id: "workspace")
+            workspace.panel = nil
+            workspace.selectCrop()
+        }
+        .disabled(!workspace.hasImage)
+        Menu("マスク") {
+            ForEach(MaskKind.all) { k in
+                Button {
+                    openWindow(id: "workspace")
+                    workspace.selectMask(k)
+                } label: {
+                    Label(k.name, systemImage: k.icon)
+                }
+                .disabled(!workspace.hasImage)
+            }
+        }
+        ForEach(WorkspaceCatalog.processGroups) { g in
+            Menu(g.category) {
+                ForEach(g.items) { d in
+                    Button {
+                        openWindow(id: "workspace")
+                        workspace.panel = .category(g.category)
+                        workspace.select(d)
+                    } label: {
+                        Label(d.name, systemImage: componentIcon(d.id))
+                    }
+                    .disabled(!workspace.hasImage)
+                }
+            }
+        }
+        Divider()
+        Button("複数ファイルの合成…") {
+            openWindow(id: "workspace")
+            workspace.showComposite = true
+        }
+        Button("チャンネル合成（RGB・LRGB・ナローバンド）…") {
+            openWindow(id: "workspace")
+            // the window may still be opening: give it a moment to listen
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.4) {
+                NotificationCenter.default.post(name: .astroOpenChannelSheet, object: nil)
+            }
+        }
+    }
+}

@@ -429,11 +429,11 @@ s) と異なります	s)
 。現像済みの写真の場合は「階調」を「階調処理済み」にしてください	. If it is a developed photo, set "Tone" to "Tone-processed"
 ファイル読み込み	Load files
 ライト・ダーク・フラット・バイアス・ダークフラットの各フレームを指定します。カメラRAW（各社）・DNG・FITS・TIFFに対応。	Gives the light, dark, flat, bias and dark flat frames. Camera RAW (all makers), DNG, FITS and TIFF.
-ライト	Lights
-ダーク	Darks
-フラット	Flats
+ライト	Light
+ダーク	Dark
+フラット	Flat
 バイアス	Bias
-ダークフラット	Dark flats
+ダークフラット	Dark flat
 整合性チェック	Consistency check
 サイズ・露出時間・温度・ISOの不一致を確認します	Checks for differences in size, exposure, temperature and ISO
 単一画像読み込み	Load one image

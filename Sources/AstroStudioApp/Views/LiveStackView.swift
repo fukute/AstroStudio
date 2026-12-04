@@ -570,10 +570,10 @@ private struct LiveCameraPanel: View {
                     .disabled(!lm.indiEnabled)
                     Text("ZWO ASI SDK（libASICamera2.dylib）").font(.caption)
                     HStack {
-                        TextField("自動（/usr/local/lib など）", text: $lm.zwoLibrary).textFieldStyle(.roundedBorder)
+                        TextField("自動（Application Support・/usr/local/lib など）", text: $lm.zwoLibrary).textFieldStyle(.roundedBorder)
                         Button("選ぶ…") { chooseLibrary() }
                     }
-                    Text("ZWO の開発者向けページから「ASI Camera SDK」の Mac 版を入れてください。設定を変えたら ↻ で探し直します")
+                    Text("ターミナルで tools/install_zwo_sdk.sh を実行すると入ります（Apple silicon・Intel の両対応、libusb も）。設定を変えたら ↻ で探し直します")
                         .font(.caption2).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
                 }
                 .padding(.top, 4)

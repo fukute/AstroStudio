@@ -196,7 +196,8 @@ app_settings = {
     "INFOPLIST_KEY_NSHumanReadableCopyright": "Copyright © 2026 Junkski. MIT License.",
     "COMBINE_HIDPI_IMAGES": "YES",
     "ENABLE_APP_SANDBOX": "NO",
-    "LD_RUNPATH_SEARCH_PATHS": ["$(inherited)", "@executable_path/../Frameworks"],
+    # libusb for ZWO's SDK (loaded at run time; it asks for @rpath/libusb-1.0.0.dylib): Homebrew's
+    "LD_RUNPATH_SEARCH_PATHS": ["$(inherited)", "@executable_path/../Frameworks", "/opt/homebrew/lib", "/usr/local/lib"],
     "SWIFT_OBJC_BRIDGING_HEADER": "Config/AstroStudio-Bridging-Header.h",
     "SWIFT_EMIT_LOC_STRINGS": "NO",
 }

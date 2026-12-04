@@ -2,6 +2,8 @@
 // build, and the cameras appear when the library is installed (ZWO's "ASI Camera SDK" / the app's Frameworks).
 // The declarations follow ZWO's public header ASICamera2.h.
 #include <chrono>
+#include <cstdio>
+#include <cstdlib>
 #include <cstring>
 #include <map>
 #include <mutex>
@@ -91,12 +93,28 @@ std::mutex& sdkLock() {
     return m;
 }
 
-void* loadLibrary(const std::string& path) {
+// why: the reason the system gives when the file is there but cannot be loaded
+void* loadLibrary(const std::string& path, std::string* why = nullptr) {
 #ifdef _WIN32
+    (void)why;
     return reinterpret_cast<void*>(LoadLibraryA(path.c_str()));
 #else
-    return dlopen(path.c_str(), RTLD_NOW | RTLD_LOCAL);
+    void* lib = dlopen(path.c_str(), RTLD_NOW | RTLD_LOCAL);
+    if (!lib && why) {
+        const char* e = dlerror();
+        *why = e ? e : "";
+    }
+    return lib;
 #endif
+}
+
+bool fileExists(const std::string& path) {
+    if (path.empty() || path.find('/') == std::string::npos) return false;
+    if (FILE* f = std::fopen(path.c_str(), "rb")) {
+        std::fclose(f);
+        return true;
+    }
+    return false;
 }
 
 void* symbol(void* lib, const char* name) {
@@ -118,6 +136,9 @@ Sdk& sdk() {
 #ifdef _WIN32
     paths.push_back("ASICamera2.dll");
 #elif defined(__APPLE__)
+    // tools/install_zwo_sdk.sh puts it in Application Support
+    if (const char* home = std::getenv("HOME"))
+        paths.push_back(std::string(home) + "/Library/Application Support/AstroStudio/lib/libASICamera2.dylib");
     for (const char* p : {"libASICamera2.dylib", "/usr/local/lib/libASICamera2.dylib", "/opt/homebrew/lib/libASICamera2.dylib",
                           "/Library/Frameworks/libASICamera2.dylib"})
         paths.push_back(p);
@@ -125,14 +146,29 @@ Sdk& sdk() {
     for (const char* p : {"libASICamera2.so", "/usr/local/lib/libASICamera2.so", "/usr/lib/libASICamera2.so"}) paths.push_back(p);
 #endif
     void* lib = nullptr;
+    std::string failedPath, why;  // the first file that is there but would not load, and the reason
     for (const std::string& p : paths) {
-        if ((lib = loadLibrary(p))) {
+        std::string w;
+        if ((lib = loadLibrary(p, &w))) {
             s.path = p;
             break;
         }
+        if (failedPath.empty() && fileExists(p)) {
+            failedPath = p;
+            why = w;
+        }
     }
     if (!lib) {
-        s.error = "ZWO の SDK（libASICamera2）が見つかりません。ZWO のサイトの「ASI Camera SDK」を入れるか、設定でライブラリの場所を指定してください";
+        if (failedPath.empty()) {
+            s.error = "ZWO の SDK（libASICamera2）が見つかりません。tools/install_zwo_sdk.sh で入れるか、設定でライブラリの場所を指定してください";
+        } else if (why.find("incompatible architecture") != std::string::npos || why.find("wrong architecture") != std::string::npos) {
+            s.error = "ZWO の SDK（" + failedPath + "）は、この Mac の CPU 用ではありません（Intel 用のライブラリを Apple silicon で使うなど）。"
+                      "tools/install_zwo_sdk.sh で両対応のものを入れてください";
+        } else if (why.find("libusb") != std::string::npos) {
+            s.error = "ZWO の SDK に必要な libusb が見つかりません。ターミナルで brew install libusb を実行してください";
+        } else {
+            s.error = "ZWO の SDK（" + failedPath + "）を読み込めません: " + why;
+        }
         return s;
     }
     auto get = [&](auto& fn, const char* name) {

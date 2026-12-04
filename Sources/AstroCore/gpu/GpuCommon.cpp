@@ -18,6 +18,7 @@
 #include "gpu/GpuOps.hpp"
 #include "gpu/GpuPlatform.hpp"
 #include "timelapse/Timelapse.hpp"
+#include "i18n/I18n.hpp"
 
 namespace astro {
 namespace gpu {
@@ -45,7 +46,7 @@ public:
         std::unique_lock<std::mutex> l(m_);
         // a time-lapse frame waiting for its turn gives up on 中止
         while (used_ >= max_) {
-            if (activity::cancelled()) throw std::runtime_error("中止しました");
+            if (activity::cancelled()) throw std::runtime_error(tr("中止しました"));
             cv_.wait_for(l, std::chrono::milliseconds(250));
         }
         ++used_;
@@ -95,14 +96,14 @@ bool enabled() {
 std::string status() {
     if (!platform::available()) {
         const std::string e = platform::error();
-        return e.empty() ? "GPU（Metal）は使えません" : e;
+        return e.empty() ? tr("GPU（Metal）は使えません") : e;
     }
-    if (!gSetting.load()) return deviceName() + "（オフ）";
+    if (!gSetting.load()) return deviceName() + tr("（オフ）");
     enabled();
-    if (!gTestOK) return deviceName() + "（使いません: " + gTestReport + "）";
-    std::string s = deviceName() + "（GPU の検査に合格・使用中）";
+    if (!gTestOK) return deviceName() + tr("（使いません: ") + gTestReport + tr("）");
+    std::string s = deviceName() + tr("（GPU の検査に合格・使用中）");
     std::lock_guard<std::mutex> l(gErrorLock);
-    if (!gLastError.empty()) s += " 最後の問題: " + gLastError;
+    if (!gLastError.empty()) s += tr(" 最後の問題: ") + gLastError;
     return s;
 }
 
@@ -266,7 +267,7 @@ bool selfTest(std::string& report) {
             double s = 0;
             const double e = maxDiff(g.data.data(), ref.data.data(), ref.data.size(), s);
             if (e > 2e-4 * s) {
-                os << "カラー現像の結果が違います (" << e << ")";
+                os << tr("カラー現像の結果が違います (") << e << ")";
                 ok = false;
             }
         }
@@ -282,7 +283,7 @@ bool selfTest(std::string& report) {
             double s = 0;
             const double e = maxDiff(b.data(), a.data(), a.size(), s);
             if (e > 2e-4 * s) {
-                os << "ぼかしの結果が違います (σ " << sigma << ", " << e << ")";
+                os << tr("ぼかしの結果が違います (σ ") << sigma << ", " << e << ")";
                 ok = false;
             }
         }
@@ -294,7 +295,7 @@ bool selfTest(std::string& report) {
             double s = 0;
             const double e = maxDiff(rb.data(), ra.data(), ra.size(), s);
             if (e > 2e-5 * s) {
-                os << "縮小の結果が違います (" << e << ")";
+                os << tr("縮小の結果が違います (") << e << ")";
                 ok = false;
             }
         }
@@ -308,13 +309,13 @@ bool selfTest(std::string& report) {
             tl::Timings t;
             if (!renderTimelapse(*d, raw, steps, o, g, t) || !g || g->width != ref->width || g->height != ref->height ||
                 g->channels != ref->channels) {
-                os << "タイムラプスの 1 枚を作れません";
+                os << tr("タイムラプスの 1 枚を作れません");
                 ok = false;
             } else {
                 double s = 0;
                 const double e = maxDiff(g->data.data(), ref->data.data(), ref->data.size(), s);
                 if (e > 1e-3) {
-                    os << "タイムラプスの 1 枚の結果が違います (" << e << ")";
+                    os << tr("タイムラプスの 1 枚の結果が違います (") << e << ")";
                     ok = false;
                 }
             }
@@ -324,7 +325,7 @@ bool selfTest(std::string& report) {
         ok = false;
     }
     tl::lastTimings() = saved;
-    report = ok ? "合格" : os.str();
+    report = ok ? tr("合格") : os.str();
     return ok;
 }
 

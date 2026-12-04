@@ -14,6 +14,7 @@
 #include "core/Parallel.hpp"
 #include "core/Stats.hpp"
 #include "pipeline/Component.hpp"
+#include "i18n/I18n.hpp"
 
 namespace astro {
 namespace {
@@ -27,8 +28,8 @@ std::string f3(double v) {
 
 void requireRGB(const Image& img, const char* what) {
     if (img.channels == 3) return;
-    if (img.isCFA()) throw ProcessError(std::string(what) + "はRGB画像に適用します（「カラー現像」の後に配置してください）");
-    throw ProcessError(std::string(what) + "はカラー（RGB）画像の処理です。モノクロ画像には使えません");
+    if (img.isCFA()) throw ProcessError(std::string(what) + tr("はRGB画像に適用します（「カラー現像」の後に配置してください）"));
+    throw ProcessError(std::string(what) + tr("はカラー（RGB）画像の処理です。モノクロ画像には使えません"));
 }
 
 template <class F>
@@ -50,7 +51,7 @@ class HueCorrection : public Component {
 public:
     using Component::Component;
     void apply(Image& img, ProcessContext&) override {
-        requireRGB(img, "色相補正");
+        requireRGB(img, tr("色相補正"));
         const float center = static_cast<float>(params.getFloat("hue"));
         const float half = static_cast<float>(params.getFloat("range")) / 2;
         const float shift = static_cast<float>(params.getFloat("shift"));
@@ -78,7 +79,7 @@ class LabAdjust : public Component {
 public:
     using Component::Component;
     void apply(Image& img, ProcessContext&) override {
-        requireRGB(img, "Lab色彩調整");
+        requireRGB(img, tr("Lab色彩調整"));
         static const float centers[6] = {30, 90, 150, 210, 270, 330};  // Lab hue angles of the sectors
         static const char* keys[6] = {"red", "yellow", "green", "cyan", "blue", "magenta"};
         float gain[6];
@@ -117,7 +118,7 @@ class MatrixColor : public Component {
 public:
     using Component::Component;
     void apply(Image& img, ProcessContext&) override {
-        requireRGB(img, "マトリクス色彩補正");
+        requireRGB(img, tr("マトリクス色彩補正"));
         double M[3][3];
         if (params.get("mode") == "custom") {
             static const char* k[3][3] = {{"m11", "m12", "m13"}, {"m21", "m22", "m23"}, {"m31", "m32", "m33"}};
@@ -168,7 +169,7 @@ class BackgroundNeutralization : public Component {
 public:
     using Component::Component;
     void apply(Image& img, ProcessContext& ctx) override {
-        requireRGB(img, "背景ニュートラル化");
+        requireRGB(img, tr("背景ニュートラル化"));
         const double pct = params.getFloat("percentile") / 100.0;
         const auto bg = *frameMeasure<std::array<double, 3>>(img, "bgneutral " + params.get("percentile"),
                                                              [pct](const Image& ref) { return backgroundLevels(ref, pct); });
@@ -181,7 +182,7 @@ public:
             for (size_t i = 0; i < img.planeSize(); ++i) p[i] += off;
         }
         if (img.meta.previewScale >= 1.0 && img.meta.fullWidth == 0)
-            ctx.info("背景ニュートラル化: 背景 R " + f3(bg[0]) + " G " + f3(bg[1]) + " B " + f3(bg[2]) + " → " + f3(target));
+            ctx.info(tr("背景ニュートラル化: 背景 R ") + f3(bg[0]) + " G " + f3(bg[1]) + " B " + f3(bg[2]) + " → " + f3(target));
         img.meta.history.push_back("background neutralization");
     }
 };
@@ -294,7 +295,7 @@ class StarColorCalibration : public Component {
 public:
     using Component::Component;
     void apply(Image& img, ProcessContext& ctx) override {
-        requireRGB(img, "カラーキャリブレーション");
+        requireRGB(img, tr("カラーキャリブレーション"));
         // colours of stars are measured in the light (linear): a stretched picture is converted back
         // (pixel by pixel where measured; medians convert exactly). Measured on the whole frame (a preview
         // or detail crop: on the full image, whose stars are not under-sampled)
@@ -305,10 +306,10 @@ public:
             img, "starcal " + params.get("sigma") + " " + params.get("saturation") + (disp ? " d" : " l"),
             [&](const Image& ref) { return measureStars(ref, sigma, sat, disp); });
         if (cal->used < 5) {
-            std::string why = "カラーキャリブレーション: 使える星が少ないため補正しません（" + std::to_string(cal->used) + " 個";
+            std::string why = tr("カラーキャリブレーション: 使える星が少ないため補正しません（") + std::to_string(cal->used) + tr(" 個");
             if (cal->saturated > 0)
-                why += "。" + std::to_string(cal->saturated) + " 個は飽和: 「飽和とみなす明るさ」を上げるか、引き伸ばす前に使ってください";
-            ctx.warn(why + "）");
+                why += tr("。") + std::to_string(cal->saturated) + tr(" 個は飽和: 「飽和とみなす明るさ」を上げるか、引き伸ばす前に使ってください");
+            ctx.warn(why + tr("）"));
             return;
         }
         const double kR = cal->kR, kB = cal->kB;
@@ -328,8 +329,8 @@ public:
             }, 16);
         }
         if (img.meta.previewScale >= 1.0 && img.meta.fullWidth == 0)
-            ctx.info("カラーキャリブレーション: 星 " + std::to_string(cal->used) + " 個  R×" + f3(kR) + "  B×" + f3(kB) +
-                     (disp ? "（引き伸ばした後の画像: 光の量に戻して計算。正確にはリニアの段階で）" : ""));
+            ctx.info(tr("カラーキャリブレーション: 星 ") + std::to_string(cal->used) + tr(" 個  R×") + f3(kR) + "  B×" + f3(kB) +
+                     (disp ? tr("（引き伸ばした後の画像: 光の量に戻して計算。正確にはリニアの段階で）") : ""));
         img.meta.history.push_back("star color calibration");
     }
 };
@@ -484,33 +485,33 @@ void registerColorAdjustComponents(Registry& r) {
     {
         ComponentInfo i;
         i.id = "filter.noise";
-        i.name = "輝度・カラーノイズ低減";
-        i.category = "ノイズ・フィルタ";
-        i.description = "輝度とカラー（色差）に分け、それぞれウェーブレットで細かい構造のノイズを抑えます。"
-                        "エッジ（星・星雲の構造）は残ります。";
+        i.name = tr("輝度・カラーノイズ低減");
+        i.category = ASTRO_TR_KEY("ノイズ・フィルタ");
+        i.description = tr("輝度とカラー（色差）に分け、それぞれウェーブレットで細かい構造のノイズを抑えます。"
+                        "エッジ（星・星雲の構造）は残ります。");
         i.kind = ComponentKind::Transform;
         i.params = {
-            paramFloat("luma", "輝度ノイズ低減の強さ", 0.6, 0.0, 1.0),
-            paramFloat("lumaThreshold", "輝度：しきい値（ノイズの σ 倍）", 3.0, 0.5, 10.0),
-            paramInt("lumaLayers", "輝度：対象とする細かさ（層数）", 3, 1, 6),
-            paramFloat("chroma", "カラーノイズ低減の強さ", 0.9, 0.0, 1.0),
-            paramFloat("chromaThreshold", "カラー：しきい値（ノイズの σ 倍）", 4.0, 0.5, 15.0),
-            paramInt("chromaLayers", "カラー：対象とする細かさ（層数）", 5, 1, 7),
-            paramBool("keepColours", "星・細部の色を保つ", true),
+            paramFloat("luma", tr("輝度ノイズ低減の強さ"), 0.6, 0.0, 1.0),
+            paramFloat("lumaThreshold", tr("輝度：しきい値（ノイズの σ 倍）"), 3.0, 0.5, 10.0),
+            paramInt("lumaLayers", tr("輝度：対象とする細かさ（層数）"), 3, 1, 6),
+            paramFloat("chroma", tr("カラーノイズ低減の強さ"), 0.9, 0.0, 1.0),
+            paramFloat("chromaThreshold", tr("カラー：しきい値（ノイズの σ 倍）"), 4.0, 0.5, 15.0),
+            paramInt("chromaLayers", tr("カラー：対象とする細かさ（層数）"), 5, 1, 7),
+            paramBool("keepColours", tr("星・細部の色を保つ"), true),
         };
         registerComponent<NoiseReduction>(r, i);
     }
     {
         ComponentInfo i;
         i.id = "color.bg_neutral";
-        i.name = "背景ニュートラル化";
-        i.category = "カラー";
-        i.description = "背景（暗い部分）の R・G・B が同じ明るさになるように、色ごとに一定値を足し引きします"
-                        "（光害などの背景の色かぶりの除去）。";
+        i.name = tr("背景ニュートラル化");
+        i.category = ASTRO_TR_KEY("カラー");
+        i.description = tr("背景（暗い部分）の R・G・B が同じ明るさになるように、色ごとに一定値を足し引きします"
+                        "（光害などの背景の色かぶりの除去）。");
         i.kind = ComponentKind::Transform;
         i.params = {
-            paramFloat("percentile", "背景とみなす暗い画素 (%)", 40, 5, 90),
-            paramEnum("target", "そろえる明るさ", {{"mean", "3色の平均"}, {"green", "G に合わせる"}, {"min", "最も暗い色に合わせる"}},
+            paramFloat("percentile", tr("背景とみなす暗い画素 (%)"), 40, 5, 90),
+            paramEnum("target", tr("そろえる明るさ"), {{"mean", tr("3色の平均")}, {"green", tr("G に合わせる")}, {"min", tr("最も暗い色に合わせる")}},
                       "mean"),
         };
         registerComponent<BackgroundNeutralization>(r, i);
@@ -518,80 +519,80 @@ void registerColorAdjustComponents(Registry& r) {
     {
         ComponentInfo i;
         i.id = "color.star_calibration";
-        i.name = "カラーキャリブレーション（星）";
-        i.category = "カラー";
-        i.description = "画像中の多数の星の色を測り、平均的な星が白になるように R・B の倍率を決めます。"
-                        "背景も同時にニュートラルにできます（リニア画像に使用）。";
+        i.name = tr("カラーキャリブレーション（星）");
+        i.category = ASTRO_TR_KEY("カラー");
+        i.description = tr("画像中の多数の星の色を測り、平均的な星が白になるように R・B の倍率を決めます。"
+                        "背景も同時にニュートラルにできます（リニア画像に使用）。");
         i.kind = ComponentKind::Transform;
         i.params = {
-            paramFloat("sigma", "星の検出しきい値 (σ)", 8.0, 3.0, 100.0),
-            paramFloat("saturation", "飽和とみなす明るさ", 0.9, 0.1, 1.0),
-            paramBool("neutralizeBackground", "背景もニュートラルにする", true),
+            paramFloat("sigma", tr("星の検出しきい値 (σ)"), 8.0, 3.0, 100.0),
+            paramFloat("saturation", tr("飽和とみなす明るさ"), 0.9, 0.1, 1.0),
+            paramBool("neutralizeBackground", tr("背景もニュートラルにする"), true),
         };
         registerComponent<StarColorCalibration>(r, i);
     }
     {
         ComponentInfo i;
         i.id = "color.scnr";
-        i.name = "SCNR（グリーン除去）";
-        i.category = "カラー";
-        i.description = "天体写真に出やすい不自然な緑色（グリーンかぶり・ノイズ）を取り除きます。";
+        i.name = tr("SCNR（グリーン除去）");
+        i.category = ASTRO_TR_KEY("カラー");
+        i.description = tr("天体写真に出やすい不自然な緑色（グリーンかぶり・ノイズ）を取り除きます。");
         i.kind = ComponentKind::Transform;
         i.params = {
-            paramEnum("method", "方式", {{"average", "平均（R・Bの平均まで下げる）"}, {"max", "最大（R・Bの大きい方まで）"}}, "average"),
-            paramFloat("amount", "強さ", 1.0, 0.0, 1.0),
-            paramBool("preserveLightness", "明るさを保つ", true),
+            paramEnum("method", tr("方式"), {{"average", tr("平均（R・Bの平均まで下げる）")}, {"max", tr("最大（R・Bの大きい方まで）")}}, "average"),
+            paramFloat("amount", tr("強さ"), 1.0, 0.0, 1.0),
+            paramBool("preserveLightness", tr("明るさを保つ"), true),
         };
         registerComponent<SCNR>(r, i);
     }
     {
         ComponentInfo i;
         i.id = "color.hue";
-        i.name = "色相補正";
-        i.category = "カラー";
-        i.description = "指定した色相（例：赤 0°、黄 60°、緑 120°、シアン 180°、青 240°、マゼンタ 300°）の範囲だけ、"
-                        "色相をずらしたり、彩度・明るさを変えたりします。";
+        i.name = tr("色相補正");
+        i.category = ASTRO_TR_KEY("カラー");
+        i.description = tr("指定した色相（例：赤 0°、黄 60°、緑 120°、シアン 180°、青 240°、マゼンタ 300°）の範囲だけ、"
+                        "色相をずらしたり、彩度・明るさを変えたりします。");
         i.kind = ComponentKind::Transform;
         i.params = {
-            paramFloat("hue", "対象の色相 (°)", 0, 0, 360),
-            paramFloat("range", "範囲の幅 (°)", 60, 5, 360),
-            paramFloat("shift", "色相のずらし (°)", 0, -180, 180),
-            paramFloat("saturation", "彩度（倍）", 1.3, 0.0, 4.0),
-            paramFloat("lightness", "明るさ（倍）", 1.0, 0.0, 3.0),
+            paramFloat("hue", tr("対象の色相 (°)"), 0, 0, 360),
+            paramFloat("range", tr("範囲の幅 (°)"), 60, 5, 360),
+            paramFloat("shift", tr("色相のずらし (°)"), 0, -180, 180),
+            paramFloat("saturation", tr("彩度（倍）"), 1.3, 0.0, 4.0),
+            paramFloat("lightness", tr("明るさ（倍）"), 1.0, 0.0, 3.0),
         };
         registerComponent<HueCorrection>(r, i);
     }
     {
         ComponentInfo i;
         i.id = "color.lab";
-        i.name = "Lab 色彩調整";
-        i.category = "カラー";
-        i.description = "CIE Lab 色空間で彩度を調整します。全体の彩度に加えて、赤・黄・緑・シアン・青・マゼンタの"
-                        "色相ごとに強弱を付けられます（ストレッチ後の画像に使用）。";
+        i.name = tr("Lab 色彩調整");
+        i.category = ASTRO_TR_KEY("カラー");
+        i.description = tr("CIE Lab 色空間で彩度を調整します。全体の彩度に加えて、赤・黄・緑・シアン・青・マゼンタの"
+                        "色相ごとに強弱を付けられます（ストレッチ後の画像に使用）。");
         i.kind = ComponentKind::Transform;
         i.params = {
-            paramFloat("chroma", "全体の彩度（倍）", 1.2, 0.0, 4.0),
-            paramFloat("lightness", "明るさのコントラスト（倍）", 1.0, 0.2, 3.0),
-            paramFloat("red", "赤", 1.0, 0.0, 4.0),
-            paramFloat("yellow", "黄", 1.0, 0.0, 4.0),
-            paramFloat("green", "緑", 1.0, 0.0, 4.0),
-            paramFloat("cyan", "シアン", 1.0, 0.0, 4.0),
-            paramFloat("blue", "青", 1.0, 0.0, 4.0),
-            paramFloat("magenta", "マゼンタ", 1.0, 0.0, 4.0),
+            paramFloat("chroma", tr("全体の彩度（倍）"), 1.2, 0.0, 4.0),
+            paramFloat("lightness", tr("明るさのコントラスト（倍）"), 1.0, 0.2, 3.0),
+            paramFloat("red", tr("赤"), 1.0, 0.0, 4.0),
+            paramFloat("yellow", tr("黄"), 1.0, 0.0, 4.0),
+            paramFloat("green", tr("緑"), 1.0, 0.0, 4.0),
+            paramFloat("cyan", tr("シアン"), 1.0, 0.0, 4.0),
+            paramFloat("blue", tr("青"), 1.0, 0.0, 4.0),
+            paramFloat("magenta", tr("マゼンタ"), 1.0, 0.0, 4.0),
         };
         registerComponent<LabAdjust>(r, i);
     }
     {
         ComponentInfo i;
         i.id = "color.matrix";
-        i.name = "マトリクス色彩補正";
-        i.category = "カラー";
-        i.description = "3×3 の行列で色を変換します。「彩度」は明るさを保ったまま鮮やかさを調整し、"
-                        "「カスタム」は行列を直接指定します。";
+        i.name = tr("マトリクス色彩補正");
+        i.category = ASTRO_TR_KEY("カラー");
+        i.description = tr("3×3 の行列で色を変換します。「彩度」は明るさを保ったまま鮮やかさを調整し、"
+                        "「カスタム」は行列を直接指定します。");
         i.kind = ComponentKind::Transform;
         i.params = {
-            paramEnum("mode", "方式", {{"saturation", "彩度（明るさを保つ）"}, {"custom", "カスタム行列"}}, "saturation"),
-            paramFloat("saturation", "彩度（倍）", 1.3, 0.0, 4.0),
+            paramEnum("mode", tr("方式"), {{"saturation", tr("彩度（明るさを保つ）")}, {"custom", tr("カスタム行列")}}, "saturation"),
+            paramFloat("saturation", tr("彩度（倍）"), 1.3, 0.0, 4.0),
             paramFloat("m11", "R ← R", 1, -4, 4), paramFloat("m12", "R ← G", 0, -4, 4), paramFloat("m13", "R ← B", 0, -4, 4),
             paramFloat("m21", "G ← R", 0, -4, 4), paramFloat("m22", "G ← G", 1, -4, 4), paramFloat("m23", "G ← B", 0, -4, 4),
             paramFloat("m31", "B ← R", 0, -4, 4), paramFloat("m32", "B ← G", 0, -4, 4), paramFloat("m33", "B ← B", 1, -4, 4),

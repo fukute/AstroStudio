@@ -279,6 +279,10 @@
 			isa = PBXBuildFile;
 			fileRef = EB0D33B871F3A4B91EC4A80F /* Lucky.cpp */;
 		};
+		505DB86CA797E9FC36FC2B86 /* I18n.cpp in Sources */ = {
+			isa = PBXBuildFile;
+			fileRef = 52574D3FCBDA8AE3EB38BC78 /* I18n.cpp */;
+		};
 		50BAD72EE28FFA3B8F5E9822 /* GpuReference.cpp in Sources */ = {
 			isa = PBXBuildFile;
 			fileRef = D7A48D6394FA05D238A5538E /* GpuReference.cpp */;
@@ -559,6 +563,10 @@
 			isa = PBXBuildFile;
 			fileRef = B953584A5DEAF981152384C9 /* Param.cpp */;
 		};
+		8CA17ACDA93CCA2EB25BFE9D /* I18n.cpp in Sources */ = {
+			isa = PBXBuildFile;
+			fileRef = 52574D3FCBDA8AE3EB38BC78 /* I18n.cpp */;
+		};
 		8D328D76DDABF364EA4B861A /* Astro.cpp in Sources */ = {
 			isa = PBXBuildFile;
 			fileRef = 63098B91F7C4EAE62867310D /* Astro.cpp */;
@@ -642,6 +650,10 @@
 		AA501929AA97862046FA686D /* StepEditorWindow.swift in Sources */ = {
 			isa = PBXBuildFile;
 			fileRef = 1DD888ADD3DDB2C5F1A143BF /* StepEditorWindow.swift */;
+		};
+		AAF30D4746FA59E3B1493527 /* I18n.cpp in Sources */ = {
+			isa = PBXBuildFile;
+			fileRef = 52574D3FCBDA8AE3EB38BC78 /* I18n.cpp */;
 		};
 		AB72F2DB33F3F310EE397C35 /* PoleCatalog.cpp in Sources */ = {
 			isa = PBXBuildFile;
@@ -1216,6 +1228,13 @@
 			path = Sources/AstroCore/algo/PixelMath.hpp;
 			sourceTree = SOURCE_ROOT;
 		};
+		32CCBDD8FF08CD1D4752B0E0 /* I18n.hpp */ = {
+			isa = PBXFileReference;
+			lastKnownFileType = sourcecode.cpp.h;
+			name = I18n.hpp;
+			path = Sources/AstroCore/i18n/I18n.hpp;
+			sourceTree = SOURCE_ROOT;
+		};
 		35573421B2C590776FB5F52B /* GeometryComponents.cpp */ = {
 			isa = PBXFileReference;
 			lastKnownFileType = sourcecode.cpp.cpp;
@@ -1389,6 +1408,13 @@
 			lastKnownFileType = text.script.python;
 			name = generate_xcodeproj.py;
 			path = tools/generate_xcodeproj.py;
+			sourceTree = SOURCE_ROOT;
+		};
+		52574D3FCBDA8AE3EB38BC78 /* I18n.cpp */ = {
+			isa = PBXFileReference;
+			lastKnownFileType = sourcecode.cpp.cpp;
+			name = I18n.cpp;
+			path = Sources/AstroCore/i18n/I18n.cpp;
 			sourceTree = SOURCE_ROOT;
 		};
 		52DB43081B2759C69A198D22 /* ProcessIcons.swift */ = {
@@ -1613,6 +1639,13 @@
 			lastKnownFileType = sourcecode.cpp.cpp;
 			name = Pipeline.cpp;
 			path = Sources/AstroCore/pipeline/Pipeline.cpp;
+			sourceTree = SOURCE_ROOT;
+		};
+		7FC10DBC1BAA88636EE274B6 /* I18nTable_en.inc */ = {
+			isa = PBXFileReference;
+			lastKnownFileType = sourcecode.cpp.h;
+			name = I18nTable_en.inc;
+			path = Sources/AstroCore/i18n/I18nTable_en.inc;
 			sourceTree = SOURCE_ROOT;
 		};
 		8669A14891D75A8D279A5C09 /* TimelapseAdaptive.swift */ = {
@@ -2342,6 +2375,16 @@
 			name = polar;
 			sourceTree = "<group>";
 		};
+		47E4F181326A0F1B60087B0B /* i18n */ = {
+			isa = PBXGroup;
+			children = (
+				52574D3FCBDA8AE3EB38BC78 /* I18n.cpp */,
+				32CCBDD8FF08CD1D4752B0E0 /* I18n.hpp */,
+				7FC10DBC1BAA88636EE274B6 /* I18nTable_en.inc */,
+			);
+			name = i18n;
+			sourceTree = "<group>";
+		};
 		4898BA602D87BE762B0F8BD0 /* Config */ = {
 			isa = PBXGroup;
 			children = (
@@ -2468,6 +2511,7 @@
 				FE0BA3033058C6F45167372F /* components */,
 				80FE093CF628D12D9C17A954 /* core */,
 				35984760B04060A50BC23B3A /* gpu */,
+				47E4F181326A0F1B60087B0B /* i18n */,
 				4C74D4D9E3797D4CB956D52A /* include */,
 				81E4286278C7429A0090EF9B /* io */,
 				D5E825D6DC29C2F2D73EAD1F /* livestack */,
@@ -2806,6 +2850,7 @@
 				48EB0A56CC0D6A08C05BA74D /* GpuOps.cpp in Sources */,
 				A6A50A9B24E026D4EA1BC932 /* GpuReference.cpp in Sources */,
 				9676F54566E1E0328E43FA3B /* GpuStub.cpp in Sources */,
+				505DB86CA797E9FC36FC2B86 /* I18n.cpp in Sources */,
 				378A87424FAFE18A3BA7BBB0 /* FitsIO.cpp in Sources */,
 				3D77A5895AAFC8FF2E10A464 /* ImageIO.cpp in Sources */,
 				F21BCA8635F34B5410446F5F /* Package.cpp in Sources */,
@@ -2881,6 +2926,7 @@
 				250287D6138887E408292D0F /* GpuOps.cpp in Sources */,
 				BEF5B5CB7D91C3AACC372370 /* GpuReference.cpp in Sources */,
 				0D9071B6262AEF129E9410C5 /* GpuStub.cpp in Sources */,
+				8CA17ACDA93CCA2EB25BFE9D /* I18n.cpp in Sources */,
 				267764C349B2ADB26C8F5EF8 /* FitsIO.cpp in Sources */,
 				F53A0CF7EE6961491C82D611 /* ImageIO.cpp in Sources */,
 				557D6ADBF4BA3CFE51AC81F4 /* Package.cpp in Sources */,
@@ -2956,6 +3002,7 @@
 				31FD6B6136658F1F4683E924 /* GpuOps.cpp in Sources */,
 				50BAD72EE28FFA3B8F5E9822 /* GpuReference.cpp in Sources */,
 				12FD37A34B2C8E2334425C7A /* GpuStub.cpp in Sources */,
+				AAF30D4746FA59E3B1493527 /* I18n.cpp in Sources */,
 				FF415BC5A086F428D09F0502 /* FitsIO.cpp in Sources */,
 				37A0D5A15D202EC73365F969 /* ImageIO.cpp in Sources */,
 				163FF88516D71ABDABF931A3 /* Package.cpp in Sources */,

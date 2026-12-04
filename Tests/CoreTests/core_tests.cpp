@@ -5815,6 +5815,33 @@ void testCameras(const fs::path& base) {
     }
 }
 
+// the texts of the core in English (as_set_language): names and labels of the processes, messages
+void testLanguage() {
+    std::printf("[language: the core's texts in English]\n");
+    CHECK(std::strcmp(as_language(), "ja") == 0, "Japanese by default");
+    const std::string jaName = as_component_name("tone.levels");
+    CHECK(as_set_language("en-US") == 1 && std::strcmp(as_language(), "en") == 0, "English set");
+    const std::string enName = as_component_name("tone.levels");
+    ASParamSpec spec{};
+    as_component_param("tone.ddp", 0, &spec);
+    const char* optLabel = nullptr;
+    as_component_param_option("tone.ddp", 0, 1, &optLabel);
+    const std::string category = as_component_category("tone.levels");
+    const std::string shown = as_translate(category.c_str());
+    // a message made while English is set
+    char err[512] = {0};
+    ASImage* none = as_image_load("/no/such/file.fits", err, sizeof err);
+    std::printf("  %s -> %s; %s / %s; category %s -> %s; \"%s\"\n", jaName.c_str(), enName.c_str(), spec.label,
+                optLabel ? optLabel : "", category.c_str(), shown.c_str(), err);
+    CHECK(!none && enName == "Levels" && std::string(spec.label) == "Black level" && optLabel &&
+              std::string(optLabel) == "Manual" && category == "階調" && shown == "Tone",
+          "names, labels, options and categories in English");
+    bool japaneseLeft = false;
+    for (const unsigned char* c = reinterpret_cast<const unsigned char*>(err); *c; ++c) japaneseLeft |= *c >= 0xE3;
+    CHECK(err[0] && !japaneseLeft, "a message in English: %s", err);
+    CHECK(as_set_language("ja") == 1 && std::string(as_component_name("tone.levels")) == jaName, "back to Japanese");
+}
+
 int main() {
     fs::path base = fs::temp_directory_path() / "astrostudio_tests";
     std::error_code ec;
@@ -5853,6 +5880,7 @@ int main() {
     testCameras(base);
     testPolar();
     testReviewFixes(base);
+    testLanguage();
 
     if (g_failures) {
         std::printf("\n%d check(s) FAILED\n", g_failures);

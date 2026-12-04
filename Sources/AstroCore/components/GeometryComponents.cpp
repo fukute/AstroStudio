@@ -9,6 +9,7 @@
 
 #include "core/Parallel.hpp"
 #include "pipeline/Component.hpp"
+#include "i18n/I18n.hpp"
 
 namespace astro {
 namespace {
@@ -50,7 +51,7 @@ public:
         double angle = std::fmod(params.getFloat("angle"), 360.0);
         if (angle < 0) angle += 360.0;
         const bool fh = params.getBool("flipH"), fv = params.getBool("flipV");
-        if (ow > 40000 || oh > 40000) throw ProcessError("切り抜きの大きさが不正です");
+        if (ow > 40000 || oh > 40000) throw ProcessError(tr("切り抜きの大きさが不正です"));
         Image out(ow, oh, img.channels);
         out.cfa = img.cfa;
         out.meta = img.meta;
@@ -59,9 +60,9 @@ public:
         const double x0 = cx - ow / 2.0, y0 = cy - oh / 2.0;
         const bool aligned = angle == 0.0 && std::fabs(x0 - std::round(x0)) < 1e-6 && std::fabs(y0 - std::round(y0)) < 1e-6;
         if (img.isCFA()) {
-            if (!aligned || fh || fv) throw ProcessError("ベイヤー画像は回転・反転できません（「カラー現像」の後に配置してください）");
+            if (!aligned || fh || fv) throw ProcessError(tr("ベイヤー画像は回転・反転できません（「カラー現像」の後に配置してください）"));
             Image c = cropImage(img, int(std::lround(x0)), int(std::lround(y0)), ow, oh);
-            if (c.width != ow || c.height != oh) throw ProcessError("切り抜きの範囲が画像の外にあります");
+            if (c.width != ow || c.height != oh) throw ProcessError(tr("切り抜きの範囲が画像の外にあります"));
             c.meta.history.push_back("crop");
             img = std::move(c);
             return;
@@ -97,24 +98,24 @@ public:
 void registerGeometryComponents(Registry& r) {
     ComponentInfo i;
     i.id = "geometry.crop";
-    i.name = "切り抜き・回転";
-    i.category = "変形";
-    i.description = "画像の一部を切り抜き、傾きを補正（回転）します。調整画面では画像の上で範囲をドラッグして指定できます。"
-                    "90° 単位の回転・左右／上下の反転もできます。";
+    i.name = tr("切り抜き・回転");
+    i.category = ASTRO_TR_KEY("変形");
+    i.description = tr("画像の一部を切り抜き、傾きを補正（回転）します。調整画面では画像の上で範囲をドラッグして指定できます。"
+                    "90° 単位の回転・左右／上下の反転もできます。");
     i.kind = ComponentKind::Transform;
     i.bayer = true;
     i.params = {
-        paramFloat("cx", "中心 X（幅に対する割合）", 0.5, -1.0, 2.0),
-        paramFloat("cy", "中心 Y（高さに対する割合）", 0.5, -1.0, 2.0),
-        paramFloat("w", "幅（元の幅に対する割合）", 1.0, 0.001, 3.0),
-        paramFloat("h", "高さ（元の高さに対する割合）", 1.0, 0.001, 3.0),
-        paramFloat("angle", "回転（度）", 0.0, -180.0, 180.0),
-        paramBool("flipH", "左右反転", false),
-        paramBool("flipV", "上下反転", false),
-        paramEnum("aspect", "縦横比", {{"free", "自由"}, {"original", "元の画像"}, {"1:1", "1:1"}, {"4:3", "4:3"},
+        paramFloat("cx", tr("中心 X（幅に対する割合）"), 0.5, -1.0, 2.0),
+        paramFloat("cy", tr("中心 Y（高さに対する割合）"), 0.5, -1.0, 2.0),
+        paramFloat("w", tr("幅（元の幅に対する割合）"), 1.0, 0.001, 3.0),
+        paramFloat("h", tr("高さ（元の高さに対する割合）"), 1.0, 0.001, 3.0),
+        paramFloat("angle", tr("回転（度）"), 0.0, -180.0, 180.0),
+        paramBool("flipH", tr("左右反転"), false),
+        paramBool("flipV", tr("上下反転"), false),
+        paramEnum("aspect", tr("縦横比"), {{"free", tr("自由")}, {"original", tr("元の画像")}, {"1:1", "1:1"}, {"4:3", "4:3"},
                                      {"3:2", "3:2"}, {"16:9", "16:9"}, {"5:4", "5:4"}, {"3:4", "3:4"},
                                      {"2:3", "2:3"}, {"9:16", "9:16"}}, "free"),
-        paramBool("inside", "回転したとき画像の内側に収める", true),
+        paramBool("inside", tr("回転したとき画像の内側に収める"), true),
     };
     registerComponent<CropRotate>(r, i);
 }

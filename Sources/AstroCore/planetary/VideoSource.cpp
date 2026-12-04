@@ -9,6 +9,7 @@
 
 #include "core/FileUtil.hpp"
 #include "io/ImageIO.hpp"
+#include "i18n/I18n.hpp"
 
 namespace astro {
 namespace lucky {
@@ -64,10 +65,10 @@ std::string fourcc(const uint8_t* p) { return std::string(reinterpret_cast<const
 class SerSource : public FrameSource {
 public:
     bool open(const std::string& path, std::string& error) {
-        if (!file_.open(path)) { error = "ファイルを開けません"; return false; }
+        if (!file_.open(path)) { error = tr("ファイルを開けません"); return false; }
         uint8_t h[178];
         if (file_.size() < 178 || !file_.read(0, h, 178) || std::memcmp(h, "LUCAM-RECORDER", 14) != 0) {
-            error = "SER ファイルではありません";
+            error = tr("SER ファイルではありません");
             return false;
         }
         const int colorId = int(le32(h + 18));
@@ -76,7 +77,7 @@ public:
         bits_ = int(le32(h + 34));
         frames_ = int(le32(h + 38));
         if (width_ <= 0 || height_ <= 0 || bits_ <= 0 || bits_ > 16 || frames_ <= 0) {
-            error = "SER の画像の大きさが正しくありません";
+            error = tr("SER の画像の大きさが正しくありません");
             return false;
         }
         bytes_ = bits_ > 8 ? 2 : 1;
@@ -89,14 +90,14 @@ public:
         case 100: planes_ = 3; color_ = true; break;
         case 101: planes_ = 3; color_ = true; bgr_ = true; break;
         default:
-            error = "この色の形式の SER には対応していません（ColorID " + std::to_string(colorId) + "）";
+            error = tr("この色の形式の SER には対応していません（ColorID ") + std::to_string(colorId) + tr("）");
             return false;
         }
         frameBytes_ = uint64_t(width_) * height_ * planes_ * bytes_;
         // a file cut short: the frames that are there
         const uint64_t room = file_.size() > 178 ? (file_.size() - 178) / frameBytes_ : 0;
         if (room < uint64_t(frames_)) frames_ = int(room);
-        if (frames_ <= 0) { error = "SER にフレームがありません"; return false; }
+        if (frames_ <= 0) { error = tr("SER にフレームがありません"); return false; }
         // time stamps (when present and increasing)
         const uint64_t tsAt = 178 + frameBytes_ * uint64_t(le32(h + 38));
         if (file_.size() >= tsAt + 8ull * uint64_t(frames_)) {
@@ -139,10 +140,10 @@ public:
     int count() const override { return frames_; }
 
     bool frame(int index, Image& out, std::string& error) override {
-        if (index < 0 || index >= frames_) { error = "フレームの番号が範囲外です"; return false; }
+        if (index < 0 || index >= frames_) { error = tr("フレームの番号が範囲外です"); return false; }
         std::vector<uint8_t> raw(static_cast<size_t>(frameBytes_));
         if (!file_.read(178 + frameBytes_ * uint64_t(index), raw.data(), raw.size())) {
-            error = "フレームを読めません";
+            error = tr("フレームを読めません");
             return false;
         }
         out.resize(width_, height_, planes_);
@@ -174,10 +175,10 @@ private:
 class AviSource : public FrameSource {
 public:
     bool open(const std::string& path, std::string& error) {
-        if (!file_.open(path)) { error = "ファイルを開けません"; return false; }
+        if (!file_.open(path)) { error = tr("ファイルを開けません"); return false; }
         uint8_t h[12];
         if (!file_.read(0, h, 12) || fourcc(h) != "RIFF" || fourcc(h + 8) != "AVI ") {
-            error = "AVI ファイルではありません";
+            error = tr("AVI ファイルではありません");
             return false;
         }
         uint64_t pos = 0;
@@ -198,12 +199,12 @@ public:
             const uint64_t after = last.first + last.second + (last.second & 1);
             if (after + 8 < file_.size()) scanLoose(after);
         }
-        if (width_ <= 0 || height_ <= 0) { error = "AVI の映像の形式が分かりません"; return false; }
+        if (width_ <= 0 || height_ <= 0) { error = tr("AVI の映像の形式が分かりません"); return false; }
         if (format_.empty()) {
-            error = "この AVI は圧縮されています（" + codec_ + "）。無圧縮の AVI か SER で保存するか、MP4 / MOV に変換して開いてください";
+            error = tr("この AVI は圧縮されています（") + codec_ + tr("）。無圧縮の AVI か SER で保存するか、MP4 / MOV に変換して開いてください");
             return false;
         }
-        if (chunks_.empty()) { error = "AVI にフレームがありません"; return false; }
+        if (chunks_.empty()) { error = tr("AVI にフレームがありません"); return false; }
         kind_ = "AVI";
         return true;
     }
@@ -211,14 +212,14 @@ public:
     int count() const override { return int(chunks_.size()); }
 
     bool frame(int index, Image& out, std::string& error) override {
-        if (index < 0 || index >= count()) { error = "フレームの番号が範囲外です"; return false; }
+        if (index < 0 || index >= count()) { error = tr("フレームの番号が範囲外です"); return false; }
         const auto& c = chunks_[size_t(index)];
         std::vector<uint8_t> raw(c.second);
-        if (!file_.read(c.first, raw.data(), raw.size())) { error = "フレームを読めません"; return false; }
+        if (!file_.read(c.first, raw.data(), raw.size())) { error = tr("フレームを読めません"); return false; }
         const int w = width_, h = height_;
         auto row = [&](int y) { return bottomUp_ ? h - 1 - y : y; };  // stored row of picture row y
         auto need = [&](size_t stride) {
-            if (raw.size() < stride * size_t(h)) { error = "フレームのデータが足りません"; return false; }
+            if (raw.size() < stride * size_t(h)) { error = tr("フレームのデータが足りません"); return false; }
             return true;
         };
         if (format_ == "gray8" || format_ == "pal8") {
@@ -494,23 +495,23 @@ class ImageListSource : public FrameSource {
 public:
     bool open(const std::vector<std::string>& paths, std::string& error) {
         paths_ = paths;
-        if (paths_.empty()) { error = "画像がありません"; return false; }
+        if (paths_.empty()) { error = tr("画像がありません"); return false; }
         Image first;
         if (!frame(0, first, error)) return false;
         width_ = first.width;
         height_ = first.height;
         color_ = first.channels >= 3;
         bayer_ = first.cfa;
-        kind_ = "画像";
+        kind_ = tr("画像");
         return true;
     }
     int count() const override { return int(paths_.size()); }
     bool frame(int index, Image& out, std::string& error) override {
-        if (index < 0 || index >= count()) { error = "フレームの番号が範囲外です"; return false; }
+        if (index < 0 || index >= count()) { error = tr("フレームの番号が範囲外です"); return false; }
         ImagePtr p = loadImage(paths_[size_t(index)], error);
         if (!p) return false;
         if (width_ > 0 && (p->width != width_ || p->height != height_)) {
-            error = fileName(paths_[size_t(index)]) + " の大きさがほかの画像と違います";
+            error = fileName(paths_[size_t(index)]) + tr(" の大きさがほかの画像と違います");
             return false;
         }
         out = std::move(*p);
@@ -535,12 +536,12 @@ public:
     }
     int count() const override { return n_; }
     bool frame(int index, Image& out, std::string& error) override {
-        if (index < 0 || index >= n_) { error = "フレームの番号が範囲外です"; return false; }
+        if (index < 0 || index >= n_) { error = tr("フレームの番号が範囲外です"); return false; }
         if (!f_(index, out, error)) {
-            if (error.empty()) error = "フレームを読めません";
+            if (error.empty()) error = tr("フレームを読めません");
             return false;
         }
-        if (out.width != width_ || out.height != height_) { error = "フレームの大きさが違います"; return false; }
+        if (out.width != width_ || out.height != height_) { error = tr("フレームの大きさが違います"); return false; }
         finish(out);
         return true;
     }
@@ -565,8 +566,8 @@ void set32(std::vector<uint8_t>& b, size_t at, uint32_t v) {
 
 std::string FrameSource::description() const {
     std::string s = kind_ + "  " + std::to_string(width_) + "×" + std::to_string(height_) + "  ";
-    s += color_ ? "カラー" : bayer_ != CFAPattern::None ? "カラー（ベイヤー）" : "モノクロ";
-    s += "  " + std::to_string(bits_) + " bit  " + std::to_string(count()) + " フレーム";
+    s += color_ ? tr("カラー") : bayer_ != CFAPattern::None ? tr("カラー（ベイヤー）") : tr("モノクロ");
+    s += "  " + std::to_string(bits_) + " bit  " + std::to_string(count()) + tr(" フレーム");
     if (fps_ > 0) {
         char b[32];
         std::snprintf(b, sizeof b, "  %.1f fps", fps_);
@@ -592,7 +593,7 @@ std::unique_ptr<FrameSource> openVideo(const std::string& path, std::string& err
         if (!s->open(path, error)) return nullptr;
         return s;
     }
-    error = "SER・AVI 以外の動画です";
+    error = tr("SER・AVI 以外の動画です");
     return nullptr;
 }
 
@@ -610,7 +611,7 @@ std::unique_ptr<FrameSource> callbackSource(int count, int width, int height, bo
 
 bool writeSer(const std::string& path, const std::vector<Image>& frames, int bits, std::string& error,
               const std::vector<double>& times) {
-    if (frames.empty()) { error = "フレームがありません"; return false; }
+    if (frames.empty()) { error = tr("フレームがありません"); return false; }
     const Image& f0 = frames[0];
     const int planes = f0.channels >= 3 ? 3 : 1;
     int colorId = planes == 3 ? 100 : 0;
@@ -633,7 +634,7 @@ bool writeSer(const std::string& path, const std::vector<Image>& frames, int bit
     put32(h, uint32_t(frames.size()));
     h.resize(178, 0);
     FILE* f = openFile(path, "wb");
-    if (!f) { error = "書き込めません"; return false; }
+    if (!f) { error = tr("書き込めません"); return false; }
     bool ok = std::fwrite(h.data(), 1, h.size(), f) == h.size();
     const int bytes = bits > 8 ? 2 : 1;
     const float maxV = float((1u << bits) - 1);
@@ -659,12 +660,12 @@ bool writeSer(const std::string& path, const std::vector<Image>& frames, int bit
         ok = ok && std::fwrite(t.data(), 1, t.size(), f) == t.size();
     }
     ok = std::fclose(f) == 0 && ok;
-    if (!ok) error = "書き込めません";
+    if (!ok) error = tr("書き込めません");
     return ok;
 }
 
 bool writeAvi(const std::string& path, const std::vector<Image>& frames, double fps, std::string& error) {
-    if (frames.empty()) { error = "フレームがありません"; return false; }
+    if (frames.empty()) { error = tr("フレームがありません"); return false; }
     const int w = frames[0].width, h = frames[0].height;
     const bool rgb = frames[0].channels >= 3;
     const size_t stride = rgb ? ((size_t(w) * 3 + 3) & ~size_t(3)) : size_t(w);
@@ -749,9 +750,9 @@ bool writeAvi(const std::string& path, const std::vector<Image>& frames, double 
     set32(b, movi, uint32_t(b.size() - movi - 4));
     set32(b, 4, uint32_t(b.size() - 8));
     FILE* f = openFile(path, "wb");
-    if (!f) { error = "書き込めません"; return false; }
+    if (!f) { error = tr("書き込めません"); return false; }
     const bool ok = std::fwrite(b.data(), 1, b.size(), f) == b.size();
-    if (std::fclose(f) != 0 || !ok) { error = "書き込めません"; return false; }
+    if (std::fclose(f) != 0 || !ok) { error = tr("書き込めません"); return false; }
     return true;
 }
 

@@ -12,6 +12,7 @@
 
 #include "algo/Registration.hpp"
 #include "polar/PoleCatalog.hpp"
+#include "i18n/I18n.hpp"
 
 namespace astro {
 namespace polar {
@@ -332,7 +333,7 @@ SolveResult solve(const StarField& field, int width, int height, const SolveOpti
     SolveResult res;
     res.detected = int(field.stars.size());
     if (field.stars.size() < 6) {
-        res.message = "星が少なすぎます（" + std::to_string(field.stars.size()) + " 個）。露出・ゲインを上げるか、ピントを確認してください";
+        res.message = tr("星が少なすぎます（") + std::to_string(field.stars.size()) + tr(" 個）。露出・ゲインを上げるか、ピントを確認してください");
         return res;
     }
     const double jd = sky::julianDate(o.unixTime);
@@ -451,8 +452,8 @@ SolveResult solve(const StarField& field, int width, int height, const SolveOpti
         }
     }
     res.seconds = now() - t0;
-    res.message = bestInliers > 0 ? "星の並びが星表と一致しません（候補 " + std::to_string(bestInliers) + " 個）。写る範囲（画角）を指定すると見つかりやすくなります"
-                                  : "天の極の近くの星と一致しません。極の方向を向いているか、写る範囲（画角）が合っているか確認してください";
+    res.message = bestInliers > 0 ? tr("星の並びが星表と一致しません（候補 ") + std::to_string(bestInliers) + tr(" 個）。写る範囲（画角）を指定すると見つかりやすくなります")
+                                  : tr("天の極の近くの星と一致しません。極の方向を向いているか、写る範囲（画角）が合っているか確認してください");
     return res;
 }
 

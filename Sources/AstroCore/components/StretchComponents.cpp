@@ -12,6 +12,7 @@
 #include "core/Stats.hpp"
 #include "pipeline/Component.hpp"
 #include "render/Preview.hpp"
+#include "i18n/I18n.hpp"
 
 namespace astro {
 namespace {
@@ -72,8 +73,8 @@ void applyLuminanceTone(Image& img, bool keepColor, F&& f) {
 }
 
 std::vector<ParamSpec> blackParams() {
-    return {paramEnum("blackMode", "黒点", {{"auto", "自動（背景から）"}, {"manual", "指定"}}, "auto"),
-            paramFloat("black", "黒点（指定）", 0.0, -0.1, 0.5)};
+    return {paramEnum("blackMode", tr("黒点"), {{"auto", tr("自動（背景から）")}, {"manual", tr("指定")}}, "auto"),
+            paramFloat("black", tr("黒点（指定）"), 0.0, -0.1, 0.5)};
 }
 
 // ---------------------------------------------------------------------------
@@ -95,7 +96,7 @@ public:
         if (img.meta.previewScale >= 1.0 && img.meta.fullWidth == 0) {
             std::ostringstream os;
             os.precision(4);
-            os << "Arcsinh ストレッチ: 強さ " << beta << "  黒点 " << black;
+            os << tr("Arcsinh ストレッチ: 強さ ") << beta << tr("  黒点 ") << black;
             ctx.info(os.str());
         }
         img.meta.displayReferred = true;
@@ -173,7 +174,7 @@ public:
         if (img.meta.previewScale >= 1.0 && img.meta.fullWidth == 0) {
             std::ostringstream os;
             os.precision(3);
-            os << "マスクストレッチ: " << ms.size() << " 回  背景の目標 " << params.getFloat("target");
+            os << tr("マスクストレッチ: ") << ms.size() << tr(" 回  背景の目標 ") << params.getFloat("target");
             ctx.info(os.str());
         }
         img.meta.displayReferred = true;
@@ -412,7 +413,7 @@ public:
         if (img.meta.previewScale >= 1.0 && img.meta.fullWidth == 0) {
             std::ostringstream os;
             os.precision(3);
-            os << "HDR 圧縮: 圧縮を始める明るさ " << T << "  強さ " << amount;
+            os << tr("HDR 圧縮: 圧縮を始める明るさ ") << T << tr("  強さ ") << amount;
             ctx.info(os.str());
         }
         img.meta.history.push_back("HDR compression");
@@ -425,64 +426,64 @@ void registerStretchComponents(Registry& r) {
     {
         ComponentInfo i;
         i.id = "tone.arcsinh";
-        i.name = "Arcsinh ストレッチ";
-        i.category = "階調";
-        i.description = "y = asinh(β·x) / asinh(β) で引き伸ばします。明るさ（輝度）に適用して R・G・B の比率を保つので、"
-                        "強く引き伸ばしても星や星雲の色が白く飛びにくくなります（リニア画像に使用）。";
+        i.name = tr("Arcsinh ストレッチ");
+        i.category = ASTRO_TR_KEY("階調");
+        i.description = tr("y = asinh(β·x) / asinh(β) で引き伸ばします。明るさ（輝度）に適用して R・G・B の比率を保つので、"
+                        "強く引き伸ばしても星や星雲の色が白く飛びにくくなります（リニア画像に使用）。");
         i.kind = ComponentKind::Transform;
         i.params = blackParams();
-        i.params.insert(i.params.begin(), paramFloat("stretch", "引き伸ばしの強さ (β)", 30, 1, 1000));
-        i.params.push_back(paramEnum("colorMode", "適用", {{"luminance", "明るさ（色を保つ）"}, {"rgb", "R・G・B それぞれ"}},
+        i.params.insert(i.params.begin(), paramFloat("stretch", tr("引き伸ばしの強さ (β)"), 30, 1, 1000));
+        i.params.push_back(paramEnum("colorMode", tr("適用"), {{"luminance", tr("明るさ（色を保つ）")}, {"rgb", tr("R・G・B それぞれ")}},
                                      "luminance"));
         registerComponent<ArcsinhStretch>(r, i);
     }
     {
         ComponentInfo i;
         i.id = "tone.masked_stretch";
-        i.name = "マスクストレッチ";
-        i.category = "階調";
-        i.description = "画像自身をマスクにして、少しずつ何度も引き伸ばします。明るい部分ほど引き伸ばされにくいので、"
-                        "背景や淡い星雲を持ち上げても星が肥大しにくくなります（リニア画像に使用）。";
+        i.name = tr("マスクストレッチ");
+        i.category = ASTRO_TR_KEY("階調");
+        i.description = tr("画像自身をマスクにして、少しずつ何度も引き伸ばします。明るい部分ほど引き伸ばされにくいので、"
+                        "背景や淡い星雲を持ち上げても星が肥大しにくくなります（リニア画像に使用）。");
         i.kind = ComponentKind::Transform;
         i.params = {
-            paramFloat("target", "背景の明るさ（仕上がり）", 0.125, 0.02, 0.5),
-            paramInt("iterations", "繰り返し回数", 30, 3, 200),
+            paramFloat("target", tr("背景の明るさ（仕上がり）"), 0.125, 0.02, 0.5),
+            paramInt("iterations", tr("繰り返し回数"), 30, 3, 200),
         };
         for (auto& p : blackParams()) i.params.push_back(p);
-        i.params.push_back(paramEnum("colorMode", "適用", {{"luminance", "明るさ（色を保つ）"}, {"rgb", "R・G・B それぞれ"}},
+        i.params.push_back(paramEnum("colorMode", tr("適用"), {{"luminance", tr("明るさ（色を保つ）")}, {"rgb", tr("R・G・B それぞれ")}},
                                      "luminance"));
         registerComponent<MaskedStretch>(r, i);
     }
     {
         ComponentInfo i;
         i.id = "tone.lhe";
-        i.name = "局所ヒストグラム平坦化（LHE）";
-        i.category = "階調";
-        i.description = "画像を区画に分けて区画ごとに明るさを割り振り直し、淡い構造のコントラストを強調します"
-                        "（ストレッチ後の画像に使用）。強調しすぎを防ぐためにコントラストの上限を設けます。";
+        i.name = tr("局所ヒストグラム平坦化（LHE）");
+        i.category = ASTRO_TR_KEY("階調");
+        i.description = tr("画像を区画に分けて区画ごとに明るさを割り振り直し、淡い構造のコントラストを強調します"
+                        "（ストレッチ後の画像に使用）。強調しすぎを防ぐためにコントラストの上限を設けます。");
         i.kind = ComponentKind::Transform;
         i.params = {
-            paramFloat("radius", "区画の大きさ（半径 px）", 128, 16, 2048),
-            paramFloat("limit", "コントラストの上限", 2.0, 1.0, 8.0),
-            paramFloat("amount", "強さ", 0.5, 0.0, 1.0),
-            paramEnum("colorMode", "適用", {{"luminance", "明るさ（色を保つ）"}, {"rgb", "R・G・B それぞれ"}}, "luminance"),
+            paramFloat("radius", tr("区画の大きさ（半径 px）"), 128, 16, 2048),
+            paramFloat("limit", tr("コントラストの上限"), 2.0, 1.0, 8.0),
+            paramFloat("amount", tr("強さ"), 0.5, 0.0, 1.0),
+            paramEnum("colorMode", tr("適用"), {{"luminance", tr("明るさ（色を保つ）")}, {"rgb", tr("R・G・B それぞれ")}}, "luminance"),
         };
         registerComponent<LocalHistogramEqualization>(r, i);
     }
     {
         ComponentInfo i;
         i.id = "tone.hdr";
-        i.name = "HDR 圧縮";
-        i.category = "階調";
-        i.description = "銀河の中心部や明るい星雲など、大きな構造の明るさの幅を縮めて、明るい部分の細部を見えるようにします。"
-                        "細かい構造は残ります（ストレッチ後の画像に使用。後でトーンカーブで明るさを整えます）。";
+        i.name = tr("HDR 圧縮");
+        i.category = ASTRO_TR_KEY("階調");
+        i.description = tr("銀河の中心部や明るい星雲など、大きな構造の明るさの幅を縮めて、明るい部分の細部を見えるようにします。"
+                        "細かい構造は残ります（ストレッチ後の画像に使用。後でトーンカーブで明るさを整えます）。");
         i.kind = ComponentKind::Transform;
         i.params = {
-            paramFloat("radius", "大きな構造とみなす大きさ (px)", 64, 4, 1024),
-            paramFloat("amount", "圧縮の強さ", 0.5, 0.0, 1.0),
-            paramEnum("thresholdMode", "圧縮を始める明るさ", {{"auto", "自動（背景より明るい部分）"}, {"manual", "指定"}}, "auto"),
-            paramFloat("threshold", "圧縮を始める明るさ（指定）", 0.3, 0.01, 1.0),
-            paramEnum("colorMode", "適用", {{"luminance", "明るさ（色を保つ）"}, {"rgb", "R・G・B それぞれ"}}, "luminance"),
+            paramFloat("radius", tr("大きな構造とみなす大きさ (px)"), 64, 4, 1024),
+            paramFloat("amount", tr("圧縮の強さ"), 0.5, 0.0, 1.0),
+            paramEnum("thresholdMode", tr("圧縮を始める明るさ"), {{"auto", tr("自動（背景より明るい部分）")}, {"manual", tr("指定")}}, "auto"),
+            paramFloat("threshold", tr("圧縮を始める明るさ（指定）"), 0.3, 0.01, 1.0),
+            paramEnum("colorMode", tr("適用"), {{"luminance", tr("明るさ（色を保つ）")}, {"rgb", tr("R・G・B それぞれ")}}, "luminance"),
         };
         registerComponent<HdrCompression>(r, i);
     }

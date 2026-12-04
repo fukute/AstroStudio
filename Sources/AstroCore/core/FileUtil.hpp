@@ -8,6 +8,7 @@
 #include <cstdio>
 #include <filesystem>
 #include <string>
+#include "i18n/I18n.hpp"
 
 namespace astro {
 
@@ -64,7 +65,7 @@ inline bool makeDirectories(const std::string& dir, std::string& error) {
     std::error_code ec;
     std::filesystem::create_directories(u8path(dir), ec);
     if (ec) {
-        error = "フォルダを作成できません: " + dir + " (" + ec.message() + ")";
+        error = tr("フォルダを作成できません: ") + dir + " (" + ec.message() + ")";
         return false;
     }
     return true;

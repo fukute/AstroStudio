@@ -19,6 +19,7 @@
 
 #if defined(ASTRO_HAVE_ZLIB)
 #include <zlib.h>
+#include "i18n/I18n.hpp"
 #endif
 
 namespace astro {
@@ -98,20 +99,20 @@ std::string readText(const Reader& r, const Entry& e) {
 
 bool parse(const Reader& r, Tiff& t, std::string& error) {
     uint8_t hdr[8];
-    if (!r.read(0, hdr, 8)) { error = "TIFFを読めません"; return false; }
+    if (!r.read(0, hdr, 8)) { error = tr("TIFFを読めません"); return false; }
     Reader& rw = const_cast<Reader&>(r);
     if (hdr[0] == 'I' && hdr[1] == 'I') rw.le = true;
     else if (hdr[0] == 'M' && hdr[1] == 'M') rw.le = false;
-    else { error = "TIFFではありません"; return false; }
+    else { error = tr("TIFFではありません"); return false; }
     const uint16_t magic = r.get16(hdr + 2);
-    if (magic == 43) { error = "BigTIFF は未対応です"; return false; }
-    if (magic != 42) { error = "TIFFではありません"; return false; }
+    if (magic == 43) { error = tr("BigTIFF は未対応です"); return false; }
+    if (magic != 42) { error = tr("TIFFではありません"); return false; }
     const uint32_t ifd = r.get32(hdr + 4);
     uint8_t cnt[2];
-    if (!r.read(ifd, cnt, 2)) { error = "TIFFの構造が壊れています"; return false; }
+    if (!r.read(ifd, cnt, 2)) { error = tr("TIFFの構造が壊れています"); return false; }
     const uint16_t n = r.get16(cnt);
     std::vector<uint8_t> ents(size_t(n) * 12);
-    if (!r.read(ifd + 2, ents.data(), ents.size())) { error = "TIFFの構造が壊れています"; return false; }
+    if (!r.read(ifd + 2, ents.data(), ents.size())) { error = tr("TIFFの構造が壊れています"); return false; }
     std::vector<uint64_t> v;
     std::vector<uint64_t> bps;
     for (uint16_t i = 0; i < n; ++i) {
@@ -143,31 +144,31 @@ bool parse(const Reader& r, Tiff& t, std::string& error) {
             default: break;
         }
     }
-    if (t.width == 0 || t.height == 0) { error = "TIFFの画像サイズがありません"; return false; }
+    if (t.width == 0 || t.height == 0) { error = tr("TIFFの画像サイズがありません"); return false; }
     for (uint64_t b : bps)
-        if (int(b) != t.bits) { error = "チャンネルごとにビット数が違うTIFFは未対応です"; return false; }
+        if (int(b) != t.bits) { error = tr("チャンネルごとにビット数が違うTIFFは未対応です"); return false; }
     if (t.rowsPerStrip == 0 || t.rowsPerStrip > t.height) t.rowsPerStrip = t.height;
-    if (t.photometric == 3) { error = "パレットカラーのTIFFは未対応です"; return false; }
+    if (t.photometric == 3) { error = tr("パレットカラーのTIFFは未対応です"); return false; }
     if (t.photometric != 0 && t.photometric != 1 && t.photometric != 2) {
-        error = "未対応のTIFFの色形式です（Photometric " + std::to_string(t.photometric) + "）";
+        error = tr("未対応のTIFFの色形式です（Photometric ") + std::to_string(t.photometric) + tr("）");
         return false;
     }
-    if (t.photometric == 2 && t.spp < 3) { error = "RGBのTIFFのチャンネル数が足りません"; return false; }
+    if (t.photometric == 2 && t.spp < 3) { error = tr("RGBのTIFFのチャンネル数が足りません"); return false; }
     const bool okBits = (t.sampleFormat == 3 && (t.bits == 16 || t.bits == 32 || t.bits == 64)) ||
                         (t.sampleFormat != 3 && (t.bits == 8 || t.bits == 16 || t.bits == 32));
-    if (!okBits) { error = "未対応のTIFFのビット数です（" + std::to_string(t.bits) + " bit）"; return false; }
+    if (!okBits) { error = tr("未対応のTIFFのビット数です（") + std::to_string(t.bits) + tr(" bit）"); return false; }
     if (t.compression != 1 && t.compression != 5 && t.compression != 8 && t.compression != 32946 &&
         t.compression != 32773) {
-        error = "未対応のTIFF圧縮形式です（" + std::to_string(t.compression) + "）。無圧縮・LZW・ZIP・PackBits に対応しています";
+        error = tr("未対応のTIFF圧縮形式です（") + std::to_string(t.compression) + tr("）。無圧縮・LZW・ZIP・PackBits に対応しています");
         return false;
     }
 #if !defined(ASTRO_HAVE_ZLIB)
     if (t.compression == 8 || t.compression == 32946) {
-        error = "ZIP（Deflate）圧縮のTIFFにはzlibが必要です";
+        error = tr("ZIP（Deflate）圧縮のTIFFにはzlibが必要です");
         return false;
     }
 #endif
-    if (t.offsets.empty() || t.offsets.size() != t.counts.size()) { error = "TIFFのデータ位置が壊れています"; return false; }
+    if (t.offsets.empty() || t.offsets.size() != t.counts.size()) { error = tr("TIFFのデータ位置が壊れています"); return false; }
     return true;
 }
 
@@ -343,12 +344,12 @@ static bool fillHeader(const Tiff& t, ImageHeader& out) {
 
 bool readTiffHeader(const std::string& path, ImageHeader& out, std::string& error) {
     FilePtr f(openFile(path, "rb"), &std::fclose);
-    if (!f) { error = "開けません: " + path; return false; }
+    if (!f) { error = tr("開けません: ") + path; return false; }
     Reader r;
     r.f = f.get();
     std::error_code ec;
     r.size = uint64_t(std::filesystem::file_size(u8path(path), ec));
-    if (ec) { error = "開けません: " + path; return false; }
+    if (ec) { error = tr("開けません: ") + path; return false; }
     Tiff t;
     if (!parse(r, t, error)) return false;
     return fillHeader(t, out);
@@ -356,13 +357,13 @@ bool readTiffHeader(const std::string& path, ImageHeader& out, std::string& erro
 
 bool readTiff(const std::string& path, Image& out, std::string& error) {
     FilePtr f(openFile(path, "rb"), &std::fclose);
-    if (!f) { error = "開けません: " + path; return false; }
+    if (!f) { error = tr("開けません: ") + path; return false; }
     Reader r;
     r.f = f.get();
     {
         std::error_code ec;
         r.size = uint64_t(std::filesystem::file_size(u8path(path), ec));
-        if (ec) { error = "開けません: " + path; return false; }
+        if (ec) { error = tr("開けません: ") + path; return false; }
     }
     Tiff t;
     if (!parse(r, t, error)) return false;
@@ -377,7 +378,7 @@ bool readTiff(const std::string& path, Image& out, std::string& error) {
     const uint32_t down = (t.height + ch - 1) / ch;
     const uint32_t perPlane = across * down;
     const int planes = t.planar == 2 ? t.spp : 1;
-    if (t.offsets.size() < size_t(perPlane) * planes) { error = "TIFFのデータが足りません"; return false; }
+    if (t.offsets.size() < size_t(perPlane) * planes) { error = tr("TIFFのデータが足りません"); return false; }
 
     const int outC = t.photometric == 2 ? 3 : 1;
     out.resize(int(t.width), int(t.height), outC, CFAPattern::None);
@@ -396,7 +397,7 @@ bool readTiff(const std::string& path, Image& out, std::string& error) {
             const uint64_t cnt = t.counts[idx];
             comp.resize(size_t(cnt));
             if (cnt > 0 && !r.read(t.offsets[idx], comp.data(), size_t(cnt))) {
-                error = "TIFFのデータを読めません";
+                error = tr("TIFFのデータを読めません");
                 return false;
             }
             bool ok = true;
@@ -406,7 +407,7 @@ bool readTiff(const std::string& path, Image& out, std::string& error) {
                 case 8: case 32946: ok = inflateDecode(comp.data(), comp.size(), dec, chunkBytes); break;
                 case 32773: ok = packBitsDecode(comp.data(), comp.size(), dec, chunkBytes); break;
             }
-            if (!ok) { error = "TIFFの圧縮データを展開できません"; return false; }
+            if (!ok) { error = tr("TIFFの圧縮データを展開できません"); return false; }
             if (dec.size() < chunkBytes) dec.resize(chunkBytes, 0);  // short last strip
             const uint32_t cx0 = tiled ? (k % across) * cw : 0;
             const uint32_t cy0 = (tiled ? k / across : k) * ch;

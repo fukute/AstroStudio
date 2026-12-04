@@ -16,6 +16,7 @@
 #include "core/Parallel.hpp"
 #include "io/ImageIO.hpp"
 #include "pipeline/Component.hpp"
+#include "i18n/I18n.hpp"
 
 namespace astro {
 
@@ -105,7 +106,7 @@ void addFromResidual(const Image& D, const std::vector<float>& r, double k, bool
 
 bool PixelMap::read(const std::string& path, std::string& err) {
     std::ifstream in(u8path(path));
-    if (!in) { err = "マップファイルを開けません: " + path; return false; }
+    if (!in) { err = tr("マップファイルを開けません: ") + path; return false; }
     std::string line;
     while (std::getline(in, line)) {
         if (line.empty() || line[0] == '#') continue;
@@ -133,7 +134,7 @@ bool PixelMap::read(const std::string& path, std::string& err) {
 
 bool PixelMap::write(const std::string& path, std::string& err) const {
     std::ofstream out(u8path(path));
-    if (!out) { err = "書き込めません: " + path; return false; }
+    if (!out) { err = tr("書き込めません: ") + path; return false; }
     out << "# AstroStudio pixel map (p x y: pixel, c x: column, r y: row; sensor pixel coordinates)\n";
     if (width > 0) out << "# size " << width << " " << height << "\n";
     for (int x : columns) out << "c " << x << "\n";
@@ -169,7 +170,7 @@ std::shared_ptr<const PixelMap> buildPixelMap(const ParamSet& params) {
     const bool columns = params.getBool("columns");
     if (!dark.empty()) {
         ImagePtr D = loadImage(dark, err);
-        if (!D) throw ProcessError("ダーク画像を読み込めません: " + err);
+        if (!D) throw ProcessError(tr("ダーク画像を読み込めません: ") + err);
         map->width = D->width;
         map->height = D->height;
         addFromResidual(*D, residual(*D, false), params.getFloat("hotSigma"), true, columns, params.getFloat("columnSigma"),
@@ -177,7 +178,7 @@ std::shared_ptr<const PixelMap> buildPixelMap(const ParamSet& params) {
     }
     if (!flat.empty()) {
         ImagePtr F = loadImage(flat, err);
-        if (!F) throw ProcessError("フラット画像を読み込めません: " + err);
+        if (!F) throw ProcessError(tr("フラット画像を読み込めません: ") + err);
         map->width = F->width;
         map->height = F->height;
         addFromResidual(*F, residual(*F, true), params.getFloat("coldSigma"), false, columns, params.getFloat("columnSigma"),
@@ -258,12 +259,12 @@ public:
         }
         if (full && img.meta.fullWidth == 0) {
             std::ostringstream os;
-            os << "ピクセルマッピング: 欠陥画素 " << map->points.size() << " 個・欠陥列 " << map->columns.size() << " 本"
-               << (map->rows.empty() ? "" : "・欠陥行 " + std::to_string(map->rows.size()) + " 本") << " を補正";
+            os << tr("ピクセルマッピング: 欠陥画素 ") << map->points.size() << tr(" 個・欠陥列 ") << map->columns.size() << tr(" 本")
+               << (map->rows.empty() ? "" : tr("・欠陥行 ") + std::to_string(map->rows.size()) + tr(" 本")) << tr(" を補正");
             ctx.info(os.str());
             if (map->width > 0 && (map->width != w || map->height != h))
-                ctx.warn("マップ（" + std::to_string(map->width) + "x" + std::to_string(map->height) +
-                         "）と画像の大きさが違います。センサーの画素位置で補正しています");
+                ctx.warn(tr("マップ（") + std::to_string(map->width) + "x" + std::to_string(map->height) +
+                         tr("）と画像の大きさが違います。センサーの画素位置で補正しています"));
         }
         img.meta.history.push_back("pixel mapping");
     }
@@ -278,7 +279,7 @@ public:
     int contextMargin() const override { return 96; }
 
     void apply(Image& img, ProcessContext& ctx) override {
-        if (img.isCFA()) throw ProcessError("ベイヤー画像には使えません（カラー現像の後に配置してください）");
+        if (img.isCFA()) throw ProcessError(tr("ベイヤー画像には使えません（カラー現像の後に配置してください）"));
         const std::string strokes = params.get("strokes");
         const bool noise = params.getBool("noise");
         if (!strokes.empty()) {
@@ -289,7 +290,7 @@ public:
             std::vector<float> w(ctx.mask->plane(0), ctx.mask->plane(0) + ctx.mask->planeSize());
             inpaint(img, w, noise, true);
         } else {
-            throw ProcessError("補修する部分をブラシで塗ってください（または、マスクの中にこの処理を追加してください）");
+            throw ProcessError(tr("補修する部分をブラシで塗ってください（または、マスクの中にこの処理を追加してください）"));
         }
         img.meta.history.push_back("smart repair");
     }
@@ -301,38 +302,38 @@ void registerRepairComponents(Registry& r) {
     {
         ComponentInfo i;
         i.id = "repair.heal";
-        i.name = "スマート補修";
-        i.category = "補修";
-        i.description = "人工衛星・飛行機の軌跡、ゴミの影、ホットピクセル、残った星などを塗りつぶすと、周りの明るさの変化に"
-                        "合わせて埋め、周りと同じ粒状感（ノイズ）を加えます。マスクの中に追加すると、マスクの部分を補修します。";
+        i.name = tr("スマート補修");
+        i.category = ASTRO_TR_KEY("補修");
+        i.description = tr("人工衛星・飛行機の軌跡、ゴミの影、ホットピクセル、残った星などを塗りつぶすと、周りの明るさの変化に"
+                        "合わせて埋め、周りと同じ粒状感（ノイズ）を加えます。マスクの中に追加すると、マスクの部分を補修します。");
         i.kind = ComponentKind::Transform;
         i.params = {
-            paramString("strokes", "補修する部分（ブラシ）", ""),
-            paramFloat("brushSize", "ブラシの大きさ（短辺に対する %）", 1.5, 0.1, 30.0),
-            paramFloat("brushFeather", "ブラシのぼかし (%)", 30.0, 0.0, 100.0),
-            paramBool("noise", "周りと同じノイズを加える", true),
+            paramString("strokes", tr("補修する部分（ブラシ）"), ""),
+            paramFloat("brushSize", tr("ブラシの大きさ（短辺に対する %）"), 1.5, 0.1, 30.0),
+            paramFloat("brushFeather", tr("ブラシのぼかし (%)"), 30.0, 0.0, 100.0),
+            paramBool("noise", tr("周りと同じノイズを加える"), true),
         };
         registerComponent<SmartRepair>(r, i);
     }
     {
         ComponentInfo i;
         i.id = "repair.pixelmap";
-        i.name = "ピクセルマッピング";
-        i.category = "補修";
-        i.description = "センサーの欠陥画素（ホット・クール）と欠陥列のマップを、ダーク・フラット画像・マップファイル・"
-                        "画像のクリックから作り、同じ色の周りの画素で補正します。カラー現像の前（ベイヤーのまま）でも使えます。";
+        i.name = tr("ピクセルマッピング");
+        i.category = ASTRO_TR_KEY("補修");
+        i.description = tr("センサーの欠陥画素（ホット・クール）と欠陥列のマップを、ダーク・フラット画像・マップファイル・"
+                        "画像のクリックから作り、同じ色の周りの画素で補正します。カラー現像の前（ベイヤーのまま）でも使えます。");
         i.kind = ComponentKind::Transform;
         i.bayer = true;
         i.params = {
-            paramFile("darkPath", "ダーク画像（明るい欠陥画素を探す）"),
-            paramFloat("hotSigma", "明るい欠陥のしきい値 (σ)", 8.0, 2.0, 100.0),
-            paramFile("flatPath", "フラット画像（暗い欠陥画素を探す）"),
-            paramFloat("coldSigma", "暗い欠陥のしきい値 (σ)", 8.0, 2.0, 100.0),
-            paramBool("columns", "欠陥列（縦の線）も探す", true),
-            paramFloat("columnSigma", "欠陥列のしきい値 (σ)", 6.0, 2.0, 100.0),
-            paramFile("mapPath", "マップファイル（読み込み）"),
-            paramString("points", "手で指定した欠陥画素（画像をクリックで追加 x,y;x,y）", ""),
-            paramBool("mark", "補正せずに欠陥画素を白く表示（確認用）", false),
+            paramFile("darkPath", tr("ダーク画像（明るい欠陥画素を探す）")),
+            paramFloat("hotSigma", tr("明るい欠陥のしきい値 (σ)"), 8.0, 2.0, 100.0),
+            paramFile("flatPath", tr("フラット画像（暗い欠陥画素を探す）")),
+            paramFloat("coldSigma", tr("暗い欠陥のしきい値 (σ)"), 8.0, 2.0, 100.0),
+            paramBool("columns", tr("欠陥列（縦の線）も探す"), true),
+            paramFloat("columnSigma", tr("欠陥列のしきい値 (σ)"), 6.0, 2.0, 100.0),
+            paramFile("mapPath", tr("マップファイル（読み込み）")),
+            paramString("points", tr("手で指定した欠陥画素（画像をクリックで追加 x,y;x,y）"), ""),
+            paramBool("mark", tr("補正せずに欠陥画素を白く表示（確認用）"), false),
         };
         registerComponent<PixelMapping>(r, i);
     }

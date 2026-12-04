@@ -43,6 +43,7 @@ const char* kParams =
     ;
 const char* kShared =
 #include "gpu/GpuKernels.inc"
+#include "i18n/I18n.hpp"
     ;
 #undef ASTRO_GPU_SOURCE
 
@@ -170,7 +171,7 @@ Context& context() {
         @autoreleasepool {
             ctx.device = pickDevice();
             if (ctx.device == nil) {
-                ctx.error = "Metal に対応した GPU がありません";
+                ctx.error = tr("Metal に対応した GPU がありません");
                 return;
             }
             NSString* devName = [ctx.device name];
@@ -188,7 +189,7 @@ Context& context() {
             [options release];
 #endif
             if (lib == nil) {
-                ctx.error = std::string("GPU のプログラムを作れません: ") +
+                ctx.error = std::string(tr("GPU のプログラムを作れません: ")) +
                             (err ? [[err localizedDescription] UTF8String] : "");
                 return;
             }
@@ -200,7 +201,7 @@ Context& context() {
                 [f release];
 #endif
                 if (ps == nil) {
-                    ctx.error = std::string("GPU の処理を準備できません: ") + fn;
+                    ctx.error = std::string(tr("GPU の処理を準備できません: ")) + fn;
                     return;
                 }
                 ctx.pipes.push_back(ps);
@@ -243,7 +244,7 @@ public:
                 id<MTLBuffer> b = [c_.device newBufferWithLength:len options:MTLResourceStorageModeShared];
                 if (b != nil) kept = AS_KEEP_NEW(b);
             }
-            if (!kept) throw Failure("GPU のメモリが足りません");
+            if (!kept) throw Failure(tr("GPU のメモリが足りません"));
         } else {
             have = NSUInteger([AS_OBJ(id<MTLBuffer>, kept) length]);
         }
@@ -296,7 +297,7 @@ public:
                 [enc dispatchThreads:MTLSizeMake(NSUInteger(gx), NSUInteger(gy), 1) threadsPerThreadgroup:group];
             }
         }
-        if (!cb_) throw Failure("GPU に処理を送れません");
+        if (!cb_) throw Failure(tr("GPU に処理を送れません"));
     }
 
     void finish() override {
@@ -314,7 +315,7 @@ public:
             if ([cb status] != MTLCommandBufferStatusCompleted) {
                 ok = false;
                 NSError* e = [cb error];
-                message = std::string("GPU の処理に失敗しました: ") + (e ? [[e localizedDescription] UTF8String] : "");
+                message = std::string(tr("GPU の処理に失敗しました: ")) + (e ? [[e localizedDescription] UTF8String] : "");
             }
             AS_DROP(enc_);
             AS_DROP(cb_);

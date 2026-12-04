@@ -10,19 +10,20 @@
 #include "core/Parallel.hpp"
 #include "core/Stats.hpp"
 #include "pipeline/Component.hpp"
+#include "i18n/I18n.hpp"
 
 namespace astro {
 namespace {
 
 std::vector<ParamSpec> combineParams(const std::string& defMethod) {
     return {
-        paramEnum("method", "合成方法",
-                  {{"average", "平均"}, {"median", "中央値"}, {"sigma", "シグマクリップ平均"},
-                   {"winsorized", "ウィンザライズド・シグマクリップ"}},
-                  defMethod, "複数枚のフレームを1枚のマスターにまとめる方法"),
-        paramFloat("sigmaLow", "シグマ下限", 3.0, 0.5, 10.0),
-        paramFloat("sigmaHigh", "シグマ上限", 3.0, 0.5, 10.0),
-        paramInt("iterations", "反復回数", 5, 1, 20),
+        paramEnum("method", tr("合成方法"),
+                  {{"average", tr("平均")}, {"median", tr("中央値")}, {"sigma", tr("シグマクリップ平均")},
+                   {"winsorized", tr("ウィンザライズド・シグマクリップ")}},
+                  defMethod, tr("複数枚のフレームを1枚のマスターにまとめる方法")),
+        paramFloat("sigmaLow", tr("シグマ下限"), 3.0, 0.5, 10.0),
+        paramFloat("sigmaHigh", tr("シグマ上限"), 3.0, 0.5, 10.0),
+        paramInt("iterations", tr("反復回数"), 5, 1, 20),
     };
 }
 
@@ -47,7 +48,7 @@ std::string statsLine(const Image& img, bool adu = true) {
     for (int g = 0; g < st.groups; ++g) {
         if (g) os << "  ";
         const double k = adu ? 65535.0 : 1.0;
-        os << (img.isCFA() ? names[g] : (st.groups == 1 ? "L" : names[g])) << " 中央値 " << st.g[g].median * k
+        os << (img.isCFA() ? names[g] : (st.groups == 1 ? "L" : names[g])) << tr(" 中央値 ") << st.g[g].median * k
            << " σ " << st.g[g].sigma() * k;
     }
     if (adu) os << " (ADU)";
@@ -84,9 +85,9 @@ ImagePtr buildMaster(ProcessContext& ctx, FrameRole role, const CombineParams& c
     const int mem = stack.countOf(FrameStack::Kind::MemU16) + stack.countOf(FrameStack::Kind::MemF32);
     const int disk = n - mem;
     std::ostringstream os;
-    os << "  " << n << " 枚: メモリ " << mem << " 枚 (" << fmtGB(stack.memoryUsed()) << ")";
-    if (disk > 0) os << "  一時ファイル " << disk << " 枚 (" << fmtGB(stack.diskBytes()) << ")";
-    if (stack.countOf(FrameStack::Kind::MemU16) + stack.countOf(FrameStack::Kind::DiskU16) > 0) os << "  16bit保持";
+    os << "  " << n << tr(" 枚: メモリ ") << mem << tr(" 枚 (") << fmtGB(stack.memoryUsed()) << ")";
+    if (disk > 0) os << tr("  一時ファイル ") << disk << tr(" 枚 (") << fmtGB(stack.diskBytes()) << ")";
+    if (stack.countOf(FrameStack::Kind::MemU16) + stack.countOf(FrameStack::Kind::DiskU16) > 0) os << tr("  16bit保持");
     ctx.info(os.str());
 
     CombineReport rep;
@@ -97,9 +98,9 @@ ImagePtr buildMaster(ProcessContext& ctx, FrameRole role, const CombineParams& c
     }
     out->meta.imageType = std::string("MASTER ") + roleKey(role);
     std::ostringstream r;
-    r << "マスター" << roleLabel(role) << " 作成: " << n << " 枚";
+    r << tr("マスター") << roleLabel(role) << tr(" 作成: ") << n << tr(" 枚");
     if (rep.samples > 0 && (rep.rejectedLow + rep.rejectedHigh) > 0)
-        r << "  除外 " << std::fixed << std::setprecision(3) << 100.0 * (rep.rejectedLow + rep.rejectedHigh) / rep.samples
+        r << tr("  除外 ") << std::fixed << std::setprecision(3) << 100.0 * (rep.rejectedLow + rep.rejectedHigh) / rep.samples
           << "%";
     ctx.info(r.str());
     return out;
@@ -115,7 +116,7 @@ public:
     void run(ProcessContext& ctx) override {
         ctx.master(role_).reset();
         if (ctx.list(role_).empty()) {
-            ctx.info(std::string(roleLabel(role_)) + " フレームがないためスキップしました");
+            ctx.info(std::string(roleLabel(role_)) + tr(" フレームがないためスキップしました"));
             return;
         }
         ImagePtr master = buildMaster(ctx, role_, readCombine(params), nullptr);
@@ -125,9 +126,9 @@ public:
             if (params.getBool("subtractBias")) {
                 ImagePtr bias = ctx.master(FrameRole::Bias);
                 if (!bias) {
-                    ctx.warn("マスターバイアスがないため、ダークからバイアスを引きませんでした");
+                    ctx.warn(tr("マスターバイアスがないため、ダークからバイアスを引きませんでした"));
                 } else if (!bias->sameGeometry(*master)) {
-                    throw ProcessError("マスターバイアスとダークのサイズが一致しません");
+                    throw ProcessError(tr("マスターバイアスとダークのサイズが一致しません"));
                 } else {
                     for (size_t k = 0; k < master->data.size(); ++k) master->data[k] -= bias->data[k];
                     ctx.darkIncludesBias = false;
@@ -159,27 +160,27 @@ public:
     void run(ProcessContext& ctx) override {
         ctx.master(FrameRole::Flat).reset();
         if (ctx.list(FrameRole::Flat).empty()) {
-            ctx.info("フラットフレームがないためスキップしました");
+            ctx.info(tr("フラットフレームがないためスキップしました"));
             return;
         }
 
         // ---- offset (dark-flat / bias / black level)
         const std::string mode = params.get("offset");
         ImagePtr offset;
-        std::string used = "なし";
+        std::string used = tr("なし");
         if (mode == "auto" || mode == "darkflat") {
             offset = ctx.master(FrameRole::DarkFlat);
-            if (offset) used = "マスターダークフラット";
+            if (offset) used = tr("マスターダークフラット");
         }
         if (!offset && (mode == "auto" || mode == "bias")) {
             offset = ctx.master(FrameRole::Bias);
-            if (offset) used = "マスターバイアス";
+            if (offset) used = tr("マスターバイアス");
         }
         const bool useBlack = !offset && (mode == "auto" || mode == "black");
-        if (useBlack) used = "黒レベル（メタデータ）";
+        if (useBlack) used = tr("黒レベル（メタデータ）");
         if (mode != "none" && !offset && !useBlack)
-            ctx.warn("フラットのオフセット（ダークフラット/バイアス）が見つかりません");
-        ctx.info("  フラットから引くオフセット: " + used);
+            ctx.warn(tr("フラットのオフセット（ダークフラット/バイアス）が見つかりません"));
+        ctx.info(tr("  フラットから引くオフセット: ") + used);
 
         if (useBlack) {
             // black level per CFA color as an offset image (subtracted while combining)
@@ -214,7 +215,7 @@ public:
             for (int g = 0; g < 3; ++g) norm[g] = m;
         }
         for (int g = 0; g < 3; ++g)
-            if (!(norm[g] > 0)) throw ProcessError("フラットの信号レベルが0以下です（オフセットが大きすぎる可能性）");
+            if (!(norm[g] > 0)) throw ProcessError(tr("フラットの信号レベルが0以下です（オフセットが大きすぎる可能性）"));
 
         const float minFlat = static_cast<float>(params.getFloat("minimum"));
         std::atomic<size_t> clipped{0};
@@ -232,8 +233,8 @@ public:
         }, 8);
         F.meta.history.push_back(equalize ? "flat normalized per CFA channel" : "flat normalized (common factor)");
         if (clipped > 0)
-            ctx.warn("フラットの値が " + std::to_string(minFlat) + " 未満の画素 " + std::to_string(clipped.load()) +
-                     " 個は補正しません");
+            ctx.warn(tr("フラットの値が ") + std::to_string(minFlat) + tr(" 未満の画素 ") + std::to_string(clipped.load()) +
+                     tr(" 個は補正しません"));
         ctx.info("  " + statsLine(F, false));
         ctx.master(FrameRole::Flat) = flat;
     }
@@ -245,50 +246,50 @@ void registerMasterComponents(Registry& r) {
     {
         ComponentInfo i;
         i.id = "master.bias";
-        i.name = "マスターバイアス作成";
-        i.category = "マスター作成";
-        i.description = "最短露出で撮影したバイアス（オフセット）フレームを合成します。";
+        i.name = tr("マスターバイアス作成");
+        i.category = ASTRO_TR_KEY("マスター作成");
+        i.description = tr("最短露出で撮影したバイアス（オフセット）フレームを合成します。");
         i.params = combineParams("winsorized");
         registerComponent<MasterOf<FrameRole::Bias>>(r, i);
     }
     {
         ComponentInfo i;
         i.id = "master.darkflat";
-        i.name = "マスターダークフラット作成";
-        i.category = "マスター作成";
-        i.description = "フラットと同じ露出・設定で遮光して撮影したフレームを合成します。";
+        i.name = tr("マスターダークフラット作成");
+        i.category = ASTRO_TR_KEY("マスター作成");
+        i.description = tr("フラットと同じ露出・設定で遮光して撮影したフレームを合成します。");
         i.params = combineParams("winsorized");
         registerComponent<MasterOf<FrameRole::DarkFlat>>(r, i);
     }
     {
         ComponentInfo i;
         i.id = "master.dark";
-        i.name = "マスターダーク作成";
-        i.category = "マスター作成";
-        i.description = "ライトと同じ露出・温度・ISO/ゲインで遮光して撮影したダークを合成します。";
+        i.name = tr("マスターダーク作成");
+        i.category = ASTRO_TR_KEY("マスター作成");
+        i.description = tr("ライトと同じ露出・温度・ISO/ゲインで遮光して撮影したダークを合成します。");
         i.params = combineParams("winsorized");
-        i.params.push_back(paramBool("subtractBias", "バイアスを引いて保持", false,
-                                     "ダーク係数（スケーリング）を使う場合に有効にします"));
+        i.params.push_back(paramBool("subtractBias", tr("バイアスを引いて保持"), false,
+                                     tr("ダーク係数（スケーリング）を使う場合に有効にします")));
         registerComponent<MasterOf<FrameRole::Dark>>(r, i);
     }
     {
         ComponentInfo i;
         i.id = "master.flat";
-        i.name = "マスターフラット作成";
-        i.category = "マスター作成";
-        i.description = "フラットからオフセットを引き、明るさを揃えて合成し、1.0 に正規化します。";
+        i.name = tr("マスターフラット作成");
+        i.category = ASTRO_TR_KEY("マスター作成");
+        i.description = tr("フラットからオフセットを引き、明るさを揃えて合成し、1.0 に正規化します。");
         i.params = combineParams("winsorized");
-        i.params.push_back(paramEnum("offset", "オフセット",
-                                     {{"auto", "自動（ダークフラット→バイアス→黒レベル）"},
-                                      {"darkflat", "マスターダークフラット"},
-                                      {"bias", "マスターバイアス"},
-                                      {"black", "黒レベル（メタデータ）"},
-                                      {"none", "引かない"}},
+        i.params.push_back(paramEnum("offset", tr("オフセット"),
+                                     {{"auto", tr("自動（ダークフラット→バイアス→黒レベル）")},
+                                      {"darkflat", tr("マスターダークフラット")},
+                                      {"bias", tr("マスターバイアス")},
+                                      {"black", tr("黒レベル（メタデータ）")},
+                                      {"none", tr("引かない")}},
                                      "auto"));
-        i.params.push_back(paramBool("normalize", "各フラットの明るさを揃える", true));
-        i.params.push_back(paramBool("equalizeCFA", "CFA色ごとに正規化", true,
-                                     "フラット光源の色かぶりを補正に持ち込まないようにします"));
-        i.params.push_back(paramFloat("minimum", "最小値（これ未満は補正しない）", 0.05, 0.0, 0.9));
+        i.params.push_back(paramBool("normalize", tr("各フラットの明るさを揃える"), true));
+        i.params.push_back(paramBool("equalizeCFA", tr("CFA色ごとに正規化"), true,
+                                     tr("フラット光源の色かぶりを補正に持ち込まないようにします")));
+        i.params.push_back(paramFloat("minimum", tr("最小値（これ未満は補正しない）"), 0.05, 0.0, 0.9));
         registerComponent<MasterFlat>(r, i);
     }
 }

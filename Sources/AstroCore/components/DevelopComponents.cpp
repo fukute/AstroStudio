@@ -19,6 +19,7 @@
 #include "core/Parallel.hpp"
 #include "core/Stats.hpp"
 #include "pipeline/Component.hpp"
+#include "i18n/I18n.hpp"
 
 namespace astro {
 namespace {
@@ -55,8 +56,8 @@ void forEachRGBRow(Image& img, F&& f) {
 
 void requireRGB(const Image& img, const std::string& what) {
     if (img.channels == 3) return;
-    if (img.isCFA()) throw ProcessError(what + "はRGB画像に適用します（「カラー現像」の後に配置してください）");
-    throw ProcessError(what + "はカラー（RGB）画像の処理です。モノクロ画像には使えません");
+    if (img.isCFA()) throw ProcessError(what + tr("はRGB画像に適用します（「カラー現像」の後に配置してください）"));
+    throw ProcessError(what + tr("はカラー（RGB）画像の処理です。モノクロ画像には使えません"));
 }
 
 // ---------------------------------------------------------------------------
@@ -97,7 +98,7 @@ public:
                 }
             }, 16);
         } else {
-            requireRGB(img, "ホワイトバランス");
+            requireRGB(img, tr("ホワイトバランス"));
             const float gr = float(g[0]), gg = float(g[1]), gb = float(g[2]);
             forEachRGBRow(img, [&](float& r, float& gn, float& b) {
                 r = ls.fromLight(ls.toLight(r) * gr);
@@ -106,7 +107,7 @@ public:
             });
         }
         if (img.meta.previewScale >= 1.0 && img.meta.fullWidth == 0)
-            ctx.info("ホワイトバランス: " + f3(params.getFloat("temperature")) + " K  倍率 R " + f3(g[0]) + " G " + f3(g[1]) +
+            ctx.info(tr("ホワイトバランス: ") + f3(params.getFloat("temperature")) + tr(" K  倍率 R ") + f3(g[0]) + " G " + f3(g[1]) +
                      " B " + f3(g[2]));
         img.meta.history.push_back("white balance " + params.get("temperature") + "K tint " + params.get("tint"));
     }
@@ -120,7 +121,7 @@ public:
     using Component::Component;
     int contextMargin() const override { return 0; }
     void apply(Image& img, ProcessContext&) override {
-        requireRGB(img, "彩度・自然彩度");
+        requireRGB(img, tr("彩度・自然彩度"));
         const float sat = static_cast<float>(params.getFloat("saturation") / 100.0);
         const float vib = static_cast<float>(params.getFloat("vibrance") / 100.0);
         if (sat == 0 && vib == 0) return;  // nothing to do
@@ -155,7 +156,7 @@ public:
     int contextMargin() const override { return 8 * static_cast<int>(params.getFloat("radius")) + 16; }
 
     void apply(Image& img, ProcessContext&) override {
-        requireRGB(img, "霞の除去");
+        requireRGB(img, tr("霞の除去"));
         const double amount = params.getFloat("amount") / 100.0;
         if (std::fabs(amount) < 1e-4) return;
         const int w = img.width, h = img.height;
@@ -411,7 +412,7 @@ public:
         const double vig = params.getFloat("vignetting") / 100.0;
         const double mid = params.getFloat("midpoint") / 100.0;
         if (std::fabs(k) > 1e-6 && img.isCFA())
-            throw ProcessError("レンズ補正（歪曲）はカラー現像の後に適用します");
+            throw ProcessError(tr("レンズ補正（歪曲）はカラー現像の後に適用します"));
         const FrameGeom g = frameGeom(img);
         // pincushion correction pulls the corners in: zoom so that the frame stays filled
         const double zoom = (params.getBool("fill") && k > 0) ? 1.0 / (1.0 + k) : 1.0;
@@ -503,7 +504,7 @@ public:
     }
 
     void apply(Image& img, ProcessContext& ctx) override {
-        requireRGB(img, "色収差の補正");
+        requireRGB(img, tr("色収差の補正"));
         const std::string mode = params.get("mode");
         double s[3] = {params.getFloat("red") / 1000.0, 0.0, params.getFloat("blue") / 1000.0};
         if (mode == "off") s[0] = s[2] = 0.0;  // 補正しない (the fringes can still be removed)
@@ -515,7 +516,7 @@ public:
             s[0] = (*est)[0];
             s[2] = (*est)[1];
             if (img.meta.previewScale >= 1.0 && img.meta.fullWidth == 0)
-                ctx.info("倍率色収差（自動）: R " + f3(s[0] * 1000) + " ‰  B " + f3(s[2] * 1000) + " ‰");
+                ctx.info(tr("倍率色収差（自動）: R ") + f3(s[0] * 1000) + " ‰  B " + f3(s[2] * 1000) + " ‰");
         }
         const FrameGeom g = frameGeom(img);
         const int w = img.width, h = img.height;
@@ -690,27 +691,27 @@ void registerDevelopComponents(Registry& r) {
     {
         ComponentInfo i;
         i.id = "tone.display";
-        i.name = "表示用の階調（リニア → sRGB）";
-        i.category = "基本補正";
-        i.description = "リニアの画像を、写真と同じ見た目（sRGB）に変換します。ハイライトはなめらかに飽和させ、色相は保ちます。"
-                        "自動の引き伸ばしと違い、どの画像にも同じ変換をするので、タイムラプスでちらつきません。";
+        i.name = tr("表示用の階調（リニア → sRGB）");
+        i.category = ASTRO_TR_KEY("基本補正");
+        i.description = tr("リニアの画像を、写真と同じ見た目（sRGB）に変換します。ハイライトはなめらかに飽和させ、色相は保ちます。"
+                        "自動の引き伸ばしと違い、どの画像にも同じ変換をするので、タイムラプスでちらつきません。");
         i.kind = ComponentKind::Transform;
         i.params = {
-            paramFloat("shoulder", "ハイライトのなめらかさ", 50.0, 0.0, 100.0),
-            paramFloat("black", "黒レベル（‰）", 0.0, 0.0, 100.0),
+            paramFloat("shoulder", tr("ハイライトのなめらかさ"), 50.0, 0.0, 100.0),
+            paramFloat("black", tr("黒レベル（‰）"), 0.0, 0.0, 100.0),
         };
         registerComponent<DisplayTransform>(r, i);
     }
     {
         ComponentInfo i;
         i.id = "adjust.white_balance";
-        i.name = "ホワイトバランス（色温度・色かぶり）";
-        i.category = "基本補正";
-        i.description = "撮影時の光の色温度を指定して色を補正します（6500 K で変化なし。小さくすると青く、大きくすると黄色く）。"
-                        "色かぶりは緑（−）〜マゼンタ（＋）の補正です。明るさは保ちます。";
+        i.name = tr("ホワイトバランス（色温度・色かぶり）");
+        i.category = ASTRO_TR_KEY("基本補正");
+        i.description = tr("撮影時の光の色温度を指定して色を補正します（6500 K で変化なし。小さくすると青く、大きくすると黄色く）。"
+                        "色かぶりは緑（−）〜マゼンタ（＋）の補正です。明るさは保ちます。");
         i.params = {
-            paramFloat("temperature", "色温度 (K)", 6500, 2000, 12000),
-            paramFloat("tint", "色かぶり（緑 − / マゼンタ ＋）", 0, -100, 100),
+            paramFloat("temperature", tr("色温度 (K)"), 6500, 2000, 12000),
+            paramFloat("tint", tr("色かぶり（緑 − / マゼンタ ＋）"), 0, -100, 100),
         };
         i.kind = ComponentKind::Transform;
         registerComponent<WhiteBalanceAdjust>(r, i);
@@ -718,12 +719,12 @@ void registerDevelopComponents(Registry& r) {
     {
         ComponentInfo i;
         i.id = "adjust.vibrance";
-        i.name = "彩度・自然彩度";
-        i.category = "基本補正";
-        i.description = "彩度は全体の鮮やかさ、自然彩度は色の薄い部分ほど強く効き、鮮やかな部分は飽和しにくい調整です。";
+        i.name = tr("彩度・自然彩度");
+        i.category = ASTRO_TR_KEY("基本補正");
+        i.description = tr("彩度は全体の鮮やかさ、自然彩度は色の薄い部分ほど強く効き、鮮やかな部分は飽和しにくい調整です。");
         i.params = {
-            paramFloat("vibrance", "自然彩度", 0, -100, 100),
-            paramFloat("saturation", "彩度", 0, -100, 100),
+            paramFloat("vibrance", tr("自然彩度"), 0, -100, 100),
+            paramFloat("saturation", tr("彩度"), 0, -100, 100),
         };
         i.kind = ComponentKind::Transform;
         registerComponent<VibranceSaturation>(r, i);
@@ -731,13 +732,13 @@ void registerDevelopComponents(Registry& r) {
     {
         ComponentInfo i;
         i.id = "adjust.dehaze";
-        i.name = "霞の除去";
-        i.category = "基本補正";
-        i.description = "霞・薄雲・光害で白っぽくなった部分のコントラストと色を戻します（ダークチャンネル法）。"
-                        "マイナスにすると霞を加えます。";
+        i.name = tr("霞の除去");
+        i.category = ASTRO_TR_KEY("基本補正");
+        i.description = tr("霞・薄雲・光害で白っぽくなった部分のコントラストと色を戻します（ダークチャンネル法）。"
+                        "マイナスにすると霞を加えます。");
         i.params = {
-            paramFloat("amount", "量", 30, -100, 100),
-            paramFloat("radius", "範囲 (px)", 15, 2, 100),
+            paramFloat("amount", tr("量"), 30, -100, 100),
+            paramFloat("radius", tr("範囲 (px)"), 15, 2, 100),
         };
         i.kind = ComponentKind::Transform;
         registerComponent<Dehaze>(r, i);
@@ -745,12 +746,12 @@ void registerDevelopComponents(Registry& r) {
     {
         ComponentInfo i;
         i.id = "adjust.clarity";
-        i.name = "明瞭度";
-        i.category = "基本補正";
-        i.description = "中間調の局所コントラスト（大きめの輪郭）を強めて立体感を出します。マイナスでやわらかくなります。";
+        i.name = tr("明瞭度");
+        i.category = ASTRO_TR_KEY("基本補正");
+        i.description = tr("中間調の局所コントラスト（大きめの輪郭）を強めて立体感を出します。マイナスでやわらかくなります。");
         i.params = {
-            paramFloat("amount", "明瞭度", 30, -100, 100),
-            paramFloat("radius", "範囲 (px)", 40, 2, 300),
+            paramFloat("amount", tr("明瞭度"), 30, -100, 100),
+            paramFloat("radius", tr("範囲 (px)"), 40, 2, 300),
         };
         i.kind = ComponentKind::Transform;
         registerComponent<Clarity>(r, i);
@@ -758,12 +759,12 @@ void registerDevelopComponents(Registry& r) {
     {
         ComponentInfo i;
         i.id = "adjust.exposure";
-        i.name = "露出・コントラスト";
-        i.category = "基本補正";
-        i.description = "露出は光の量（EV、1 で 2 倍）、コントラストは中間を中心にした S 字の調整です。";
+        i.name = tr("露出・コントラスト");
+        i.category = ASTRO_TR_KEY("基本補正");
+        i.description = tr("露出は光の量（EV、1 で 2 倍）、コントラストは中間を中心にした S 字の調整です。");
         i.params = {
-            paramFloat("exposure", "露出 (EV)", 0, -5, 5),
-            paramFloat("contrast", "コントラスト", 0, -100, 100),
+            paramFloat("exposure", tr("露出 (EV)"), 0, -5, 5),
+            paramFloat("contrast", tr("コントラスト"), 0, -100, 100),
         };
         i.kind = ComponentKind::Transform;
         registerComponent<ExposureContrast>(r, i);
@@ -771,16 +772,16 @@ void registerDevelopComponents(Registry& r) {
     {
         ComponentInfo i;
         i.id = "adjust.tone";
-        i.name = "ハイライト・シャドウ・白・黒";
-        i.category = "基本補正";
-        i.description = "ハイライト（明るい部分）・シャドウ（暗い部分）は周囲の明るさに合わせて調整するので、局所的な"
-                        "コントラストを保ちます。白レベル・黒レベルは最も明るい・暗い点を動かします。";
+        i.name = tr("ハイライト・シャドウ・白・黒");
+        i.category = ASTRO_TR_KEY("基本補正");
+        i.description = tr("ハイライト（明るい部分）・シャドウ（暗い部分）は周囲の明るさに合わせて調整するので、局所的な"
+                        "コントラストを保ちます。白レベル・黒レベルは最も明るい・暗い点を動かします。");
         i.params = {
-            paramFloat("highlights", "ハイライト", 0, -100, 100),
-            paramFloat("shadows", "シャドウ", 0, -100, 100),
-            paramFloat("whites", "白レベル", 0, -100, 100),
-            paramFloat("blacks", "黒レベル", 0, -100, 100),
-            paramFloat("radius", "周囲とみなす範囲 (px)", 30, 2, 300),
+            paramFloat("highlights", tr("ハイライト"), 0, -100, 100),
+            paramFloat("shadows", tr("シャドウ"), 0, -100, 100),
+            paramFloat("whites", tr("白レベル"), 0, -100, 100),
+            paramFloat("blacks", tr("黒レベル"), 0, -100, 100),
+            paramFloat("radius", tr("周囲とみなす範囲 (px)"), 30, 2, 300),
         };
         i.kind = ComponentKind::Transform;
         registerComponent<ToneRegions>(r, i);
@@ -788,14 +789,14 @@ void registerDevelopComponents(Registry& r) {
     {
         ComponentInfo i;
         i.id = "adjust.lens";
-        i.name = "レンズ補正（歪曲・周辺光量）";
-        i.category = "レンズ補正";
-        i.description = "歪曲収差（＋でたる型、−で糸巻き型を補正）と周辺光量（＋で四隅を明るく）を補正します。";
+        i.name = tr("レンズ補正（歪曲・周辺光量）");
+        i.category = ASTRO_TR_KEY("レンズ補正");
+        i.description = tr("歪曲収差（＋でたる型、−で糸巻き型を補正）と周辺光量（＋で四隅を明るく）を補正します。");
         i.params = {
-            paramFloat("distortion", "歪曲収差", 0, -100, 100),
-            paramBool("fill", "画面いっぱいに拡大（四隅の空白をなくす）", true),
-            paramFloat("vignetting", "周辺光量", 0, -100, 100),
-            paramFloat("midpoint", "周辺光量の中心からの範囲", 50, 0, 100),
+            paramFloat("distortion", tr("歪曲収差"), 0, -100, 100),
+            paramBool("fill", tr("画面いっぱいに拡大（四隅の空白をなくす）"), true),
+            paramFloat("vignetting", tr("周辺光量"), 0, -100, 100),
+            paramFloat("midpoint", tr("周辺光量の中心からの範囲"), 50, 0, 100),
         };
         i.kind = ComponentKind::Transform;
         registerComponent<LensCorrection>(r, i);
@@ -803,16 +804,16 @@ void registerDevelopComponents(Registry& r) {
     {
         ComponentInfo i;
         i.id = "adjust.chromatic";
-        i.name = "色収差の補正";
-        i.category = "レンズ補正";
-        i.description = "倍率色収差（画面の周辺で R・B が G とずれる）を、R・B の大きさを合わせて補正します（自動推定あり）。"
-                        "輪郭に出る紫・緑のフリンジも除去できます。";
+        i.name = tr("色収差の補正");
+        i.category = ASTRO_TR_KEY("レンズ補正");
+        i.description = tr("倍率色収差（画面の周辺で R・B が G とずれる）を、R・B の大きさを合わせて補正します（自動推定あり）。"
+                        "輪郭に出る紫・緑のフリンジも除去できます。");
         i.params = {
-            paramEnum("mode", "倍率色収差", {{"auto", "自動で推定"}, {"manual", "指定"}, {"off", "補正しない"}}, "auto"),
-            paramFloat("red", "R の大きさ（‰）", 0, -6, 6),
-            paramFloat("blue", "B の大きさ（‰）", 0, -6, 6),
-            paramFloat("purple", "紫のフリンジ除去", 0, 0, 100),
-            paramFloat("green", "緑のフリンジ除去", 0, 0, 100),
+            paramEnum("mode", tr("倍率色収差"), {{"auto", tr("自動で推定")}, {"manual", tr("指定")}, {"off", tr("補正しない")}}, "auto"),
+            paramFloat("red", tr("R の大きさ（‰）"), 0, -6, 6),
+            paramFloat("blue", tr("B の大きさ（‰）"), 0, -6, 6),
+            paramFloat("purple", tr("紫のフリンジ除去"), 0, 0, 100),
+            paramFloat("green", tr("緑のフリンジ除去"), 0, 0, 100),
         };
         i.kind = ComponentKind::Transform;
         registerComponent<ChromaticAberration>(r, i);

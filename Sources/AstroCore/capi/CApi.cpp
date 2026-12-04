@@ -39,6 +39,7 @@
 #include "polar/PolarAlign.hpp"
 #include "pipeline/Pipeline.hpp"
 #include "render/Preview.hpp"
+#include "i18n/I18n.hpp"
 
 using namespace astro;
 
@@ -129,9 +130,9 @@ PreviewOptions previewOpts(int maxDim, int colorMode, int stretch) {
 }
 
 std::unique_ptr<Component> makeComponent(const char* id, const char* json, std::string& err) {
-    if (!id) { err = "コンポーネントが指定されていません"; return nullptr; }
+    if (!id) { err = tr("コンポーネントが指定されていません"); return nullptr; }
     auto c = Registry::instance().create(id);
-    if (!c) { err = std::string("不明なコンポーネント: ") + id; return nullptr; }
+    if (!c) { err = std::string(tr("不明なコンポーネント: ")) + id; return nullptr; }
     if (json && *json) {
         Json root;
         if (!Json::parse(json, root, err)) return nullptr;
@@ -177,6 +178,11 @@ extern "C" {
 
 const char* as_version(void) { return "AstroStudio core 0.5.0 (processing: tone)"; }
 
+// ---------------------------------------------------------------- language
+int as_set_language(const char* code) { return code && i18n::setLanguage(std::string(code)) ? 1 : 0; }
+const char* as_language(void) { return i18n::code(); }
+const char* as_translate(const char* text) { return tr(text); }
+
 int as_has_raw_support(void) { return rawSupportAvailable() ? 1 : 0; }
 
 const char* as_supported_extensions(void) {
@@ -202,9 +208,11 @@ const char* as_component_id(int index) {
     if (index < 0 || index >= static_cast<int>(e.size())) return nullptr;
     return e[index]->info.id.c_str();
 }
-const char* as_component_name(const char* id) { auto e = entry(id); return e ? e->info.name.c_str() : nullptr; }
+// (the names and labels are made in the language set when the processes are first listed; tr() here also
+// covers those made before as_set_language)
+const char* as_component_name(const char* id) { auto e = entry(id); return e ? tr(e->info.name.c_str()) : nullptr; }
 const char* as_component_category(const char* id) { auto e = entry(id); return e ? e->info.category.c_str() : nullptr; }
-const char* as_component_description(const char* id) { auto e = entry(id); return e ? e->info.description.c_str() : nullptr; }
+const char* as_component_description(const char* id) { auto e = entry(id); return e ? tr(e->info.description.c_str()) : nullptr; }
 int as_component_kind(const char* id) { auto e = entry(id); return e ? static_cast<int>(e->info.kind) : -1; }
 int as_component_param_count(const char* id) { auto e = entry(id); return e ? static_cast<int>(e->info.params.size()) : 0; }
 
@@ -213,8 +221,8 @@ int as_component_param(const char* id, int index, ASParamSpec* out) {
     if (!e || !out || index < 0 || index >= static_cast<int>(e->info.params.size())) return 0;
     const ParamSpec& s = e->info.params[index];
     out->key = s.key.c_str();
-    out->label = s.label.c_str();
-    out->description = s.description.c_str();
+    out->label = tr(s.label.c_str());
+    out->description = tr(s.description.c_str());
     out->type = static_cast<int>(s.type);
     out->defaultValue = s.defaultValue.c_str();
     out->minValue = s.minValue;
@@ -228,7 +236,7 @@ const char* as_component_param_option(const char* id, int paramIndex, int option
     if (!e || paramIndex < 0 || paramIndex >= static_cast<int>(e->info.params.size())) return nullptr;
     const auto& opts = e->info.params[paramIndex].options;
     if (optionIndex < 0 || optionIndex >= static_cast<int>(opts.size())) return nullptr;
-    if (label) *label = opts[optionIndex].label.c_str();
+    if (label) *label = tr(opts[optionIndex].label.c_str());
     return opts[optionIndex].value.c_str();
 }
 
@@ -401,7 +409,7 @@ ASImage* as_image_detail_region(const ASImage* full, const ASImage* stats, int* 
 }
 
 int as_image_save_tiff(const ASImage* image, const char* path, int bits, int stretch, char* err, int errLen) {
-    if (!image || !path) { setErr(err, errLen, "画像がありません"); return 0; }
+    if (!image || !path) { setErr(err, errLen, tr("画像がありません")); return 0; }
     const Image& img = *image->img;
     StretchParams sp;
     const StretchParams* p = nullptr;
@@ -415,7 +423,7 @@ int as_image_save_tiff(const ASImage* image, const char* path, int bits, int str
 }
 
 int as_image_export_fits(const ASImage* image, const char* path, int bitpix, int stretch, char* err, int errLen) {
-    if (!image || !path) { setErr(err, errLen, "画像がありません"); return 0; }
+    if (!image || !path) { setErr(err, errLen, tr("画像がありません")); return 0; }
     const Image& img = *image->img;
     std::string e;
     if (stretch == 2 || (stretch == 1 && !img.meta.displayReferred)) {
@@ -444,7 +452,7 @@ int as_document_save(const char* path, const char* json, const ASImage* original
 int as_document_save_with_images(const char* path, const char* json, const ASImage* original, const char* const* names,
                                  const ASImage* const* images, int count, const uint8_t* previewJpeg, int previewLen,
                                  char* err, int errLen) {
-    if (!path || !json || !original) { setErr(err, errLen, "保存する内容がありません"); return 0; }
+    if (!path || !json || !original) { setErr(err, errLen, tr("保存する内容がありません")); return 0; }
     try {
         std::vector<uint8_t> pv;
         if (previewJpeg && previewLen > 0) pv.assign(previewJpeg, previewJpeg + previewLen);
@@ -461,7 +469,7 @@ int as_document_save_with_images(const char* path, const char* json, const ASIma
 }
 
 ASImage* as_document_load_image(const char* path, const char* name, char* err, int errLen) {
-    if (!path || !name) { setErr(err, errLen, "ファイルがありません"); return nullptr; }
+    if (!path || !name) { setErr(err, errLen, tr("ファイルがありません")); return nullptr; }
     try {
         auto img = std::make_shared<Image>();
         std::string e;
@@ -480,7 +488,7 @@ ASImage* as_image_blend(const ASImage* below, const ASImage* above, const char* 
 
 ASImage* as_image_blend_masked(const ASImage* below, const ASImage* above, const char* mode, double opacity,
                                const ASImage* mask, char* err, int errLen) {
-    if (!below || !above) { setErr(err, errLen, "重ねる画像がありません"); return nullptr; }
+    if (!below || !above) { setErr(err, errLen, tr("重ねる画像がありません")); return nullptr; }
     try {
         auto out = std::make_shared<Image>(*below->img);
         blendImage(*out, *above->img, mode ? mode : "normal", opacity, true, mask ? mask->img.get() : nullptr);
@@ -493,7 +501,7 @@ ASImage* as_image_blend_masked(const ASImage* below, const ASImage* above, const
 
 ASImage* as_document_load(const char* path, char** jsonOut, char* err, int errLen) {
     if (jsonOut) *jsonOut = nullptr;
-    if (!path) { setErr(err, errLen, "ファイルがありません"); return nullptr; }
+    if (!path) { setErr(err, errLen, tr("ファイルがありません")); return nullptr; }
     try {
         std::string json, e;
         auto img = std::make_shared<Image>();
@@ -604,7 +612,7 @@ int as_raw_thumbnail(const char* path, int minSize, uint8_t** data, int* size, i
         return 0;
     }
     auto* out = static_cast<uint8_t*>(std::malloc(std::max<size_t>(1, t.data.size())));
-    if (!out) { setErr(err, errLen, "メモリが足りません"); return 0; }
+    if (!out) { setErr(err, errLen, tr("メモリが足りません")); return 0; }
     if (!t.data.empty()) std::memcpy(out, t.data.data(), t.data.size());
     *data = out;
     if (size) *size = int(t.data.size());
@@ -644,7 +652,7 @@ ASImage* as_tl_render(const char* path, const ASImage* input, const char* stepsJ
     try {
         const auto steps = tl::parseSteps(stepsJson ? stepsJson : "");
         const auto opts = tl::parseOptions(optionsJson ? optionsJson : "");
-        std::string name = path ? std::string(path) : std::string("（アプリで読んだ画像）");
+        std::string name = path ? std::string(path) : std::string(tr("（アプリで読んだ画像）"));
         const size_t slash = name.find_last_of("/\\");
         if (path && slash != std::string::npos) name = name.substr(slash + 1);
         activity::Job job(name);
@@ -654,7 +662,7 @@ ASImage* as_tl_render(const char* path, const ASImage* input, const char* stepsJ
         if (input) {
             src = input->img;
         } else {
-            if (!path) { setErr(err, errLen, "画像がありません"); return nullptr; }
+            if (!path) { setErr(err, errLen, tr("画像がありません")); return nullptr; }
             std::string e;
             lastRawLoadTimes() = RawLoadTimes();
             const auto t0 = std::chrono::steady_clock::now();
@@ -852,7 +860,7 @@ int as_pixelmath_check(const char* expression, char* err, int errLen) {
 }
 
 int as_pixelmap_save(const char* paramsJson, const char* path, char* err, int errLen) {
-    if (!path) { setErr(err, errLen, "保存先がありません"); return -1; }
+    if (!path) { setErr(err, errLen, tr("保存先がありません")); return -1; }
     try {
         std::string e;
         auto c = makeComponent("repair.pixelmap", paramsJson, e);
@@ -1236,12 +1244,12 @@ int as_component_changes_geometry(const char* componentId) {
 
 ASImage* as_component_make_mask(const char* componentId, const char* paramsJson, const ASImage* input, char* err,
                                 int errLen) {
-    if (!input) { setErr(err, errLen, "入力画像がありません"); return nullptr; }
+    if (!input) { setErr(err, errLen, tr("入力画像がありません")); return nullptr; }
     try {
         std::string e;
         auto c = makeComponent(componentId, paramsJson, e);
         if (!c) { setErr(err, errLen, e); return nullptr; }
-        if (!c->isMaskOperation()) { setErr(err, errLen, "マスクの処理ではありません"); return nullptr; }
+        if (!c->isMaskOperation()) { setErr(err, errLen, tr("マスクの処理ではありません")); return nullptr; }
         Progress quiet;
         ProcessContext ctx;
         ctx.progress = &quiet;
@@ -1269,13 +1277,13 @@ char* as_component_last_messages(void) {
 ASImage* as_component_apply_masked(const char* componentId, const char* paramsJson, const ASImage* input,
                                    const ASImage* mask, char* err, int errLen) {
     tlsApplyMessages.clear();
-    if (!input) { setErr(err, errLen, "入力画像がありません"); return nullptr; }
+    if (!input) { setErr(err, errLen, tr("入力画像がありません")); return nullptr; }
     try {
         std::string e;
         auto c = makeComponent(componentId, paramsJson, e);
         if (!c) { setErr(err, errLen, e); return nullptr; }
         if (c->info().kind != ComponentKind::Transform) {
-            setErr(err, errLen, "この処理はプレビューに対応していません");
+            setErr(err, errLen, tr("この処理はプレビューに対応していません"));
             return nullptr;
         }
         // the notes of the process (info, warnings) are kept for as_component_last_messages
@@ -1354,16 +1362,16 @@ ASImage* as_pipeline_get_image(ASPipeline* p, int target, int index, char* err, 
     ProcessContext& ctx = p->pipeline.context;
     try {
         if (target == AS_TARGET_RESULT) {
-            if (!ctx.result) { setErr(err, errLen, "結果画像がありません"); return nullptr; }
+            if (!ctx.result) { setErr(err, errLen, tr("結果画像がありません")); return nullptr; }
             return new ASImage{ctx.result};
         }
         if (target == AS_ROLE_LIGHT) {
             auto& l = ctx.frames[0];
-            if (index < 0 || index >= static_cast<int>(l.size())) { setErr(err, errLen, "フレームがありません"); return nullptr; }
+            if (index < 0 || index >= static_cast<int>(l.size())) { setErr(err, errLen, tr("フレームがありません")); return nullptr; }
             return new ASImage{ctx.loadFrame(l[index])};
         }
         if (target > 0 && target < kRoleCount) {
-            if (!ctx.masters[target]) { setErr(err, errLen, "マスターがありません"); return nullptr; }
+            if (!ctx.masters[target]) { setErr(err, errLen, tr("マスターがありません")); return nullptr; }
             return new ASImage{ctx.masters[target]};
         }
     } catch (const std::exception& e) {
@@ -1431,12 +1439,12 @@ ASLucky* as_lucky_open_callback(int count, int width, int height, int color, dou
     l->src = lucky::callbackSource(count, width, height, color != 0, fps,
                                    [frame, user](int i, Image& out, std::string& error) {
                                        ASImage* a = frame(user, i);
-                                       if (!a) { error = "フレームを読めません"; return false; }
+                                       if (!a) { error = tr("フレームを読めません"); return false; }
                                        out = *a->img;
                                        delete a;
                                        return true;
                                    },
-                                   kind ? kind : "動画");
+                                   kind ? kind : tr("動画"));
     return l;
 }
 
@@ -1512,7 +1520,7 @@ char* as_lucky_frame_note(const ASLucky* l, int index) {
     if (!l || index < 0 || index >= int(l->info.size())) return dupText("");
     const auto& f = l->info[size_t(index)];
     if (!f.ok) return dupText(f.why);
-    return dupText(f.edge ? "端にかかっています（重ねません）" : "");
+    return dupText(f.edge ? tr("端にかかっています（重ねません）") : "");
 }
 
 int as_lucky_ranking(const ASLucky* l, int* out, int n) {
@@ -1524,7 +1532,7 @@ int as_lucky_ranking(const ASLucky* l, int* out, int n) {
 
 ASImage* as_lucky_stack(ASLucky* l, const char* optionsJson, ASProgressCallback progress, void* user, char* err, int errLen) {
     if (!l) return nullptr;
-    if (l->info.empty()) { setErr(err, errLen, "先にフレームを評価してください"); return nullptr; }
+    if (l->info.empty()) { setErr(err, errLen, tr("先にフレームを評価してください")); return nullptr; }
     Json o;
     std::string e;
     Json::parse(optionsJson && *optionsJson ? optionsJson : "{}", o, e);
@@ -1962,7 +1970,7 @@ char* as_polar_solve(const ASImage* image, const char* optionsJson) {
     Json::parse(optionsJson && *optionsJson ? optionsJson : "{}", o, e);
     if (!image) {
         out.set("ok", Json::number(0));
-        out.set("message", Json::string("画像がありません"));
+        out.set("message", Json::string(tr("画像がありません")));
         return dupText(out.dump(0));
     }
     polar::SolveOptions so;

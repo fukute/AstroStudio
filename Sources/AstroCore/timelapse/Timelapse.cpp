@@ -16,6 +16,7 @@
 #include "pipeline/Component.hpp"
 #include "pipeline/Context.hpp"
 #include "pipeline/Json.hpp"
+#include "i18n/I18n.hpp"
 
 namespace astro {
 namespace tl {
@@ -23,9 +24,9 @@ namespace detail {
 
 std::unique_ptr<Component> prepareStep(const std::string& id, const std::vector<std::pair<std::string, std::string>>& params) {
     auto c = Registry::instance().create(id);
-    if (!c) throw ProcessError("不明な処理: " + id);
+    if (!c) throw ProcessError(tr("不明な処理: ") + id);
     for (const auto& kv : params) c->params.set(kv.first, kv.second);
-    if (c->info().kind != ComponentKind::Transform) throw ProcessError(c->info().name + " は画像の処理ではありません");
+    if (c->info().kind != ComponentKind::Transform) throw ProcessError(c->info().name + tr(" は画像の処理ではありません"));
     Progress quiet;
     ProcessContext ctx;
     ctx.progress = &quiet;
@@ -37,9 +38,9 @@ std::unique_ptr<Component> prepareStep(const std::string& id, const std::vector<
 
 void runStep(const std::string& id, const std::vector<std::pair<std::string, std::string>>& params, Image& img) {
     auto c = Registry::instance().create(id);
-    if (!c) throw ProcessError("不明な処理: " + id);
+    if (!c) throw ProcessError(tr("不明な処理: ") + id);
     for (const auto& kv : params) c->params.set(kv.first, kv.second);
-    if (c->info().kind != ComponentKind::Transform) throw ProcessError(c->info().name + " は画像の処理ではありません");
+    if (c->info().kind != ComponentKind::Transform) throw ProcessError(c->info().name + tr(" は画像の処理ではありません"));
     Progress quiet;
     ProcessContext ctx;
     ctx.progress = &quiet;
@@ -168,8 +169,8 @@ std::vector<Step> parseSteps(const std::string& json) {
     if (json.empty()) return out;
     Json root;
     std::string err;
-    if (!Json::parse(json, root, err)) throw ProcessError("処理の指定が読めません: " + err);
-    if (!root.isArray()) throw ProcessError("処理の指定は配列です");
+    if (!Json::parse(json, root, err)) throw ProcessError(tr("処理の指定が読めません: ") + err);
+    if (!root.isArray()) throw ProcessError(tr("処理の指定は配列です"));
     for (const auto& it : root.items()) {
         Step s;
         if (const Json* id = it.get("id")) s.id = id->toText();
@@ -185,7 +186,7 @@ RenderOptions parseOptions(const std::string& json) {
     if (json.empty()) return o;
     Json root;
     std::string err;
-    if (!Json::parse(json, root, err)) throw ProcessError("レンダリングの指定が読めません: " + err);
+    if (!Json::parse(json, root, err)) throw ProcessError(tr("レンダリングの指定が読めません: ") + err);
     if (const Json* v = root.get("debayer")) o.debayer = v->toText();
     if (const Json* v = root.get("wb")) o.wb = v->toText();
     if (const Json* v = root.get("matrix")) o.cameraMatrix = v->toText() != "false" && v->toText() != "0";

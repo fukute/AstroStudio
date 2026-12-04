@@ -18,6 +18,7 @@
 #include "core/Parallel.hpp"
 #include "core/Stats.hpp"
 #include "pipeline/Component.hpp"
+#include "i18n/I18n.hpp"
 
 namespace astro {
 namespace {
@@ -74,7 +75,7 @@ bool luminanceMode(const ParamSet& p) { return p.get("colorMode") == "luminance"
 int ringRadius(double blurRadius) { return std::max(2, int(std::ceil(2.5 * blurRadius))); }
 
 ParamSpec colorModeParam() {
-    return paramEnum("colorMode", "適用", {{"luminance", "明るさだけ（色ノイズを増やさない）"}, {"rgb", "R・G・B それぞれ"}},
+    return paramEnum("colorMode", tr("適用"), {{"luminance", tr("明るさだけ（色ノイズを増やさない）")}, {"rgb", tr("R・G・B それぞれ")}},
                      "luminance");
 }
 
@@ -283,7 +284,7 @@ public:
     int contextMargin() const override { return 40; }
 
     void apply(Image& img, ProcessContext& ctx) override {
-        if (img.channels != 3) throw ProcessError("RGB のずれ補正はカラー画像に使います（「カラー現像」の後に）");
+        if (img.channels != 3) throw ProcessError(tr("RGB のずれ補正はカラー画像に使います（「カラー現像」の後に）"));
         std::array<double, 4> s{};  // R dx, dy; B dx, dy (pixels of the whole picture)
         double f = 1.0;
         if (params.get("mode") == "manual") {
@@ -341,7 +342,7 @@ public:
             }, 16);
         }
         if (img.meta.previewScale >= 1.0 && img.meta.fullWidth == 0)
-            ctx.info("RGB のずれ補正: 赤 (" + f3(s[0]) + ", " + f3(s[1]) + ") 青 (" + f3(s[2]) + ", " + f3(s[3]) + ") px");
+            ctx.info(tr("RGB のずれ補正: 赤 (") + f3(s[0]) + ", " + f3(s[1]) + tr(") 青 (") + f3(s[2]) + ", " + f3(s[3]) + ") px");
         img.meta.history.push_back("rgb align");
     }
 };
@@ -356,7 +357,7 @@ public:
 
     void apply(Image& img, ProcessContext& ctx) override {
         const StarField field = findStars(img, params.getFloat("sigma"), params.getInt("maxStars"));
-        if (field.stars.empty()) { ctx.warn("スターシャープ: 星が見つかりません"); return; }
+        if (field.stars.empty()) { ctx.warn(tr("スターシャープ: 星が見つかりません")); return; }
         const std::vector<float> mask = starMask(img, field, params.getFloat("size"));
         const double radius = std::max(0.3, 0.5 * (field.medianFwhm > 0 ? field.medianFwhm : 2.0));
         const float amount = static_cast<float>(params.getFloat("amount"));
@@ -373,7 +374,7 @@ public:
             return out;
         });
         if (img.meta.previewScale >= 1.0 && img.meta.fullWidth == 0)
-            ctx.info("スターシャープ: 星 " + std::to_string(field.stars.size()) + " 個  FWHM " + f3(field.medianFwhm) + " px");
+            ctx.info(tr("スターシャープ: 星 ") + std::to_string(field.stars.size()) + tr(" 個  FWHM ") + f3(field.medianFwhm) + " px");
         img.meta.history.push_back("star sharpen");
     }
 };
@@ -388,7 +389,7 @@ public:
 
     void apply(Image& img, ProcessContext& ctx) override {
         const StarField field = findStars(img, params.getFloat("sigma"), params.getInt("maxStars"));
-        if (field.stars.empty()) { ctx.warn("スターエンハンス: 星が見つかりません"); return; }
+        if (field.stars.empty()) { ctx.warn(tr("スターエンハンス: 星が見つかりません")); return; }
         const double amount = params.getFloat("amount");
         const double size = params.getFloat("size");
         // reference brightness: bright stars (90th percentile of the peaks) are not changed
@@ -424,7 +425,7 @@ public:
                 if (gain[i] > 0) p[i] += gain[i] * std::max(0.0f, p[i] - bg[i]);
         }
         if (img.meta.previewScale >= 1.0 && img.meta.fullWidth == 0)
-            ctx.info("スターエンハンス: 星 " + std::to_string(field.stars.size()) + " 個");
+            ctx.info(tr("スターエンハンス: 星 ") + std::to_string(field.stars.size()) + tr(" 個"));
         img.meta.history.push_back("star enhance");
     }
 };
@@ -449,9 +450,9 @@ public:
     }
 
     void apply(Image& img, ProcessContext& ctx) override {
-        if (img.channels != 3) throw ProcessError("青ハロ除去はRGB画像に適用します（「カラー現像」の後に配置してください）");
+        if (img.channels != 3) throw ProcessError(tr("青ハロ除去はRGB画像に適用します（「カラー現像」の後に配置してください）"));
         const StarField field = findStars(img, params.getFloat("sigma"), params.getInt("maxStars"));
-        if (field.stars.empty()) { ctx.warn("青ハロ除去: 星が見つかりません"); return; }
+        if (field.stars.empty()) { ctx.warn(tr("青ハロ除去: 星が見つかりません")); return; }
         const double size = params.getFloat("size");
         const double minFrac = params.getFloat("minBrightness");
         const float amount = static_cast<float>(params.getFloat("amount"));
@@ -605,7 +606,7 @@ public:
                 for (int ch = 0; ch < 3; ++ch) P[ch][f.i] = f.v[ch];
         }
         if (img.meta.previewScale >= 1.0 && img.meta.fullWidth == 0)
-            ctx.info("青ハロ除去: 星 " + std::to_string(t.size()) + " 個のまわり " + std::to_string(touched) + " 画素");
+            ctx.info(tr("青ハロ除去: 星 ") + std::to_string(t.size()) + tr(" 個のまわり ") + std::to_string(touched) + tr(" 画素"));
         img.meta.history.push_back("blue halo removal");
     }
 };
@@ -633,7 +634,7 @@ public:
         if (params.get("psf") == "manual") return params.getFloat("fwhm") * frameScale(img);
         const StarField field = findStars(img, 8.0, 300);
         if (field.stars.size() < 5 || field.medianFwhm <= 0) {
-            ctx.warn("デコンボリューション: 星が少ないため指定の FWHM を使います");
+            ctx.warn(tr("デコンボリューション: 星が少ないため指定の FWHM を使います"));
             return params.getFloat("fwhm") * frameScale(img);
         }
         return field.medianFwhm;  // pixels of img
@@ -753,7 +754,7 @@ public:
             return out;
         });
         if (img.meta.previewScale >= 1.0 && img.meta.fullWidth == 0)
-            ctx.info("デコンボリューション: PSF FWHM " + f3(fwhm) + " px  " + std::to_string(iterations) + " 回");
+            ctx.info(tr("デコンボリューション: PSF FWHM ") + f3(fwhm) + " px  " + std::to_string(iterations) + tr(" 回"));
         img.meta.history.push_back("Richardson-Lucy deconvolution");
     }
 };
@@ -764,35 +765,35 @@ void registerSharpenComponents(Registry& r) {
     {
         ComponentInfo i;
         i.id = "filter.sharpen";
-        i.name = "シャープ（アンシャープマスク）";
-        i.category = "シャープ・星";
-        i.description = "ぼかした画像との差を足して輪郭を強調します。しきい値以下の小さな差（ノイズ）は強調しません。";
+        i.name = tr("シャープ（アンシャープマスク）");
+        i.category = ASTRO_TR_KEY("シャープ・星");
+        i.description = tr("ぼかした画像との差を足して輪郭を強調します。しきい値以下の小さな差（ノイズ）は強調しません。");
         i.kind = ComponentKind::Transform;
         i.params = {
-            paramFloat("radius", "半径 (px)", 2.0, 0.3, 50.0),
-            paramFloat("amount", "強さ", 0.8, 0.0, 5.0),
-            paramFloat("threshold", "しきい値", 0.0, 0.0, 0.1),
+            paramFloat("radius", tr("半径 (px)"), 2.0, 0.3, 50.0),
+            paramFloat("amount", tr("強さ"), 0.8, 0.0, 5.0),
+            paramFloat("threshold", tr("しきい値"), 0.0, 0.0, 0.1),
             colorModeParam(),
-            paramBool("deringing", "星のまわりの暗い輪を抑える", true),
+            paramBool("deringing", tr("星のまわりの暗い輪を抑える"), true),
         };
         registerComponent<UnsharpMask>(r, i);
     }
     {
         ComponentInfo i;
         i.id = "filter.wavelet_sharpen";
-        i.name = "マルチバンド・シャープ（ウェーブレット）";
-        i.category = "シャープ・星";
-        i.description = "ウェーブレットで構造を大きさごと（1, 2, 4, 8, 16, 32 px）に分け、層ごとに強調（+）・抑制（−）します。"
-                        "ノイズの大きさの成分は強調しないので、ノイズを増やさずに星雲の構造を引き出せます。";
+        i.name = tr("マルチバンド・シャープ（ウェーブレット）");
+        i.category = ASTRO_TR_KEY("シャープ・星");
+        i.description = tr("ウェーブレットで構造を大きさごと（1, 2, 4, 8, 16, 32 px）に分け、層ごとに強調（+）・抑制（−）します。"
+                        "ノイズの大きさの成分は強調しないので、ノイズを増やさずに星雲の構造を引き出せます。");
         i.kind = ComponentKind::Transform;
         i.params = {
-            paramFloat("layer1", "1 px の構造", 0.0, -1.0, 3.0),
-            paramFloat("layer2", "2 px の構造", 0.5, -1.0, 3.0),
-            paramFloat("layer3", "4 px の構造", 0.5, -1.0, 3.0),
-            paramFloat("layer4", "8 px の構造", 0.3, -1.0, 3.0),
-            paramFloat("layer5", "16 px の構造", 0.0, -1.0, 3.0),
-            paramFloat("layer6", "32 px の構造", 0.0, -1.0, 3.0),
-            paramFloat("noise", "ノイズとみなす大きさ（σ倍）", 3.0, 0.0, 10.0),
+            paramFloat("layer1", tr("1 px の構造"), 0.0, -1.0, 3.0),
+            paramFloat("layer2", tr("2 px の構造"), 0.5, -1.0, 3.0),
+            paramFloat("layer3", tr("4 px の構造"), 0.5, -1.0, 3.0),
+            paramFloat("layer4", tr("8 px の構造"), 0.3, -1.0, 3.0),
+            paramFloat("layer5", tr("16 px の構造"), 0.0, -1.0, 3.0),
+            paramFloat("layer6", tr("32 px の構造"), 0.0, -1.0, 3.0),
+            paramFloat("noise", tr("ノイズとみなす大きさ（σ倍）"), 3.0, 0.0, 10.0),
             colorModeParam(),
         };
         registerComponent<WaveletSharpen>(r, i);
@@ -800,24 +801,24 @@ void registerSharpenComponents(Registry& r) {
     {
         ComponentInfo i;
         i.id = "planetary.wavelet";
-        i.name = "ウェーブレット（月・惑星）";
-        i.category = "月・惑星";
-        i.description = "重ねた月・惑星の画像の細かい模様を、大きさ（1, 2, 4, 8, 16, 32 px）ごとに強く引き出します（RegiStax の"
-                        "ウェーブレットと同じ考え方）。倍率 1 で元のまま、2 で 2 倍。ノイズ除去で、その層の小さな粒を先に取り除きます。";
+        i.name = tr("ウェーブレット（月・惑星）");
+        i.category = ASTRO_TR_KEY("月・惑星");
+        i.description = tr("重ねた月・惑星の画像の細かい模様を、大きさ（1, 2, 4, 8, 16, 32 px）ごとに強く引き出します（RegiStax の"
+                        "ウェーブレットと同じ考え方）。倍率 1 で元のまま、2 で 2 倍。ノイズ除去で、その層の小さな粒を先に取り除きます。");
         i.kind = ComponentKind::Transform;
         i.params = {
-            paramFloat("gain1", "1 px の倍率", 2.0, 0.0, 30.0),
-            paramFloat("denoise1", "1 px のノイズ除去", 0.25, 0.0, 1.0),
-            paramFloat("gain2", "2 px の倍率", 2.0, 0.0, 30.0),
-            paramFloat("denoise2", "2 px のノイズ除去", 0.1, 0.0, 1.0),
-            paramFloat("gain3", "4 px の倍率", 1.5, 0.0, 30.0),
-            paramFloat("denoise3", "4 px のノイズ除去", 0.0, 0.0, 1.0),
-            paramFloat("gain4", "8 px の倍率", 1.2, 0.0, 30.0),
-            paramFloat("denoise4", "8 px のノイズ除去", 0.0, 0.0, 1.0),
-            paramFloat("gain5", "16 px の倍率", 1.0, 0.0, 30.0),
-            paramFloat("denoise5", "16 px のノイズ除去", 0.0, 0.0, 1.0),
-            paramFloat("gain6", "32 px の倍率", 1.0, 0.0, 30.0),
-            paramFloat("denoise6", "32 px のノイズ除去", 0.0, 0.0, 1.0),
+            paramFloat("gain1", tr("1 px の倍率"), 2.0, 0.0, 30.0),
+            paramFloat("denoise1", tr("1 px のノイズ除去"), 0.25, 0.0, 1.0),
+            paramFloat("gain2", tr("2 px の倍率"), 2.0, 0.0, 30.0),
+            paramFloat("denoise2", tr("2 px のノイズ除去"), 0.1, 0.0, 1.0),
+            paramFloat("gain3", tr("4 px の倍率"), 1.5, 0.0, 30.0),
+            paramFloat("denoise3", tr("4 px のノイズ除去"), 0.0, 0.0, 1.0),
+            paramFloat("gain4", tr("8 px の倍率"), 1.2, 0.0, 30.0),
+            paramFloat("denoise4", tr("8 px のノイズ除去"), 0.0, 0.0, 1.0),
+            paramFloat("gain5", tr("16 px の倍率"), 1.0, 0.0, 30.0),
+            paramFloat("denoise5", tr("16 px のノイズ除去"), 0.0, 0.0, 1.0),
+            paramFloat("gain6", tr("32 px の倍率"), 1.0, 0.0, 30.0),
+            paramFloat("denoise6", tr("32 px のノイズ除去"), 0.0, 0.0, 1.0),
             colorModeParam(),
         };
         registerComponent<PlanetWavelet>(r, i);
@@ -825,85 +826,85 @@ void registerSharpenComponents(Registry& r) {
     {
         ComponentInfo i;
         i.id = "color.rgb_align";
-        i.name = "RGB のずれ補正（大気の分散）";
-        i.category = "月・惑星";
-        i.description = "低い空の惑星や月で、大気がプリズムのように働いて赤と青がずれて写った（縁が赤・青になる）のを、"
-                        "赤と青を緑に合わせて直します。自動では画像全体で測ります。";
+        i.name = tr("RGB のずれ補正（大気の分散）");
+        i.category = ASTRO_TR_KEY("月・惑星");
+        i.description = tr("低い空の惑星や月で、大気がプリズムのように働いて赤と青がずれて写った（縁が赤・青になる）のを、"
+                        "赤と青を緑に合わせて直します。自動では画像全体で測ります。");
         i.kind = ComponentKind::Transform;
         i.params = {
-            paramEnum("mode", "合わせ方", {{"auto", "自動（測る）"}, {"manual", "数値で指定"}}, "auto"),
-            paramFloat("rx", "赤 横（px）", 0.0, -20.0, 20.0),
-            paramFloat("ry", "赤 縦（px）", 0.0, -20.0, 20.0),
-            paramFloat("bx", "青 横（px）", 0.0, -20.0, 20.0),
-            paramFloat("by", "青 縦（px）", 0.0, -20.0, 20.0),
+            paramEnum("mode", tr("合わせ方"), {{"auto", tr("自動（測る）")}, {"manual", tr("数値で指定")}}, "auto"),
+            paramFloat("rx", tr("赤 横（px）"), 0.0, -20.0, 20.0),
+            paramFloat("ry", tr("赤 縦（px）"), 0.0, -20.0, 20.0),
+            paramFloat("bx", tr("青 横（px）"), 0.0, -20.0, 20.0),
+            paramFloat("by", tr("青 縦（px）"), 0.0, -20.0, 20.0),
         };
         registerComponent<RgbAlign>(r, i);
     }
     {
         ComponentInfo i;
         i.id = "filter.star_sharpen";
-        i.name = "スターシャープ";
-        i.category = "シャープ・星";
-        i.description = "検出した星の部分だけを細かくシャープにして、星像を引き締めます（背景のノイズは強調しません）。";
+        i.name = tr("スターシャープ");
+        i.category = ASTRO_TR_KEY("シャープ・星");
+        i.description = tr("検出した星の部分だけを細かくシャープにして、星像を引き締めます（背景のノイズは強調しません）。");
         i.kind = ComponentKind::Transform;
         i.params = {
-            paramFloat("amount", "強さ", 1.0, 0.0, 5.0),
-            paramFloat("size", "星の範囲（FWHM比）", 1.5, 0.5, 5.0),
-            paramFloat("sigma", "星の検出しきい値 (σ)", 5.0, 2.0, 50.0),
-            paramInt("maxStars", "星の数（最大）", 5000, 10, 50000),
+            paramFloat("amount", tr("強さ"), 1.0, 0.0, 5.0),
+            paramFloat("size", tr("星の範囲（FWHM比）"), 1.5, 0.5, 5.0),
+            paramFloat("sigma", tr("星の検出しきい値 (σ)"), 5.0, 2.0, 50.0),
+            paramInt("maxStars", tr("星の数（最大）"), 5000, 10, 50000),
             colorModeParam(),
-            paramBool("deringing", "星のまわりの暗い輪を抑える", true),
+            paramBool("deringing", tr("星のまわりの暗い輪を抑える"), true),
         };
         registerComponent<StarSharpen>(r, i);
     }
     {
         ComponentInfo i;
         i.id = "filter.star_enhance";
-        i.name = "スターエンハンス（微光星の強調）";
-        i.category = "シャープ・星";
-        i.description = "暗い星ほど強く持ち上げて、微光星を見やすくします。明るい星はほとんど変わりません。";
+        i.name = tr("スターエンハンス（微光星の強調）");
+        i.category = ASTRO_TR_KEY("シャープ・星");
+        i.description = tr("暗い星ほど強く持ち上げて、微光星を見やすくします。明るい星はほとんど変わりません。");
         i.kind = ComponentKind::Transform;
         i.params = {
-            paramFloat("amount", "強さ", 1.0, 0.0, 5.0),
-            paramFloat("size", "星の範囲（FWHM比）", 1.5, 0.5, 5.0),
-            paramFloat("sigma", "星の検出しきい値 (σ)", 4.0, 2.0, 50.0),
-            paramInt("maxStars", "星の数（最大）", 10000, 10, 50000),
+            paramFloat("amount", tr("強さ"), 1.0, 0.0, 5.0),
+            paramFloat("size", tr("星の範囲（FWHM比）"), 1.5, 0.5, 5.0),
+            paramFloat("sigma", tr("星の検出しきい値 (σ)"), 4.0, 2.0, 50.0),
+            paramInt("maxStars", tr("星の数（最大）"), 10000, 10, 50000),
         };
         registerComponent<StarEnhance>(r, i);
     }
     {
         ComponentInfo i;
         i.id = "color.blue_halo";
-        i.name = "青ハロ除去";
-        i.category = "シャープ・星";
-        i.description = "屈折式望遠鏡やレンズの色収差で明るい星のまわりに出る青（または紫）のにじみを、"
-                        "星のまわりだけで抑えます。星が空に加えた青だけを取るので、空の色と星の中心の色はそのままです。";
+        i.name = tr("青ハロ除去");
+        i.category = ASTRO_TR_KEY("シャープ・星");
+        i.description = tr("屈折式望遠鏡やレンズの色収差で明るい星のまわりに出る青（または紫）のにじみを、"
+                        "星のまわりだけで抑えます。星が空に加えた青だけを取るので、空の色と星の中心の色はそのままです。");
         i.kind = ComponentKind::Transform;
         i.params = {
-            paramFloat("amount", "強さ", 1.0, 0.0, 1.0),
-            paramFloat("size", "ハロの範囲（FWHM比）", 4.0, 1.0, 15.0),
-            paramFloat("minBrightness", "対象にする星の明るさ（最大比）", 0.05, 0.0, 1.0),
-            paramEnum("color", "にじみの色", {{"blue", "青"}, {"purple", "紫（青と赤）"}}, "blue"),
-            paramFloat("sigma", "星の検出しきい値 (σ)", 8.0, 2.0, 50.0),
-            paramInt("maxStars", "星の数（最大）", 2000, 10, 50000),
+            paramFloat("amount", tr("強さ"), 1.0, 0.0, 1.0),
+            paramFloat("size", tr("ハロの範囲（FWHM比）"), 4.0, 1.0, 15.0),
+            paramFloat("minBrightness", tr("対象にする星の明るさ（最大比）"), 0.05, 0.0, 1.0),
+            paramEnum("color", tr("にじみの色"), {{"blue", tr("青")}, {"purple", tr("紫（青と赤）")}}, "blue"),
+            paramFloat("sigma", tr("星の検出しきい値 (σ)"), 8.0, 2.0, 50.0),
+            paramInt("maxStars", tr("星の数（最大）"), 2000, 10, 50000),
         };
         registerComponent<BlueHaloRemoval>(r, i);
     }
     {
         ComponentInfo i;
         i.id = "filter.deconvolution";
-        i.name = "デコンボリューション";
-        i.category = "シャープ・星";
-        i.description = "大気のゆらぎや光学系による星像のぼけ（ガウス形の PSF）を Richardson-Lucy 法で戻します。"
-                        "PSF の大きさは星から自動で測れます。リニア画像に使うのが基本です。";
+        i.name = tr("デコンボリューション");
+        i.category = ASTRO_TR_KEY("シャープ・星");
+        i.description = tr("大気のゆらぎや光学系による星像のぼけ（ガウス形の PSF）を Richardson-Lucy 法で戻します。"
+                        "PSF の大きさは星から自動で測れます。リニア画像に使うのが基本です。");
         i.kind = ComponentKind::Transform;
         i.params = {
-            paramEnum("psf", "PSF（ぼけの大きさ）", {{"auto", "自動（星の FWHM）"}, {"manual", "指定"}}, "auto"),
-            paramFloat("fwhm", "PSF の FWHM（指定, px）", 2.5, 0.5, 15.0),
-            paramInt("iterations", "反復回数", 20, 1, 200),
-            paramFloat("amount", "強さ", 1.0, 0.0, 1.0),
-            paramFloat("damping", "ノイズの抑制（σ倍）", 2.0, 0.0, 10.0, "この差より小さい部分は戻さない（ノイズの増加を防ぐ）"),
-            paramBool("deringing", "星のまわりの暗い輪を抑える", true),
+            paramEnum("psf", tr("PSF（ぼけの大きさ）"), {{"auto", tr("自動（星の FWHM）")}, {"manual", tr("指定")}}, "auto"),
+            paramFloat("fwhm", tr("PSF の FWHM（指定, px）"), 2.5, 0.5, 15.0),
+            paramInt("iterations", tr("反復回数"), 20, 1, 200),
+            paramFloat("amount", tr("強さ"), 1.0, 0.0, 1.0),
+            paramFloat("damping", tr("ノイズの抑制（σ倍）"), 2.0, 0.0, 10.0, tr("この差より小さい部分は戻さない（ノイズの増加を防ぐ）")),
+            paramBool("deringing", tr("星のまわりの暗い輪を抑える"), true),
             colorModeParam(),
         };
         registerComponent<Deconvolution>(r, i);

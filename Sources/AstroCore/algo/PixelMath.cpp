@@ -5,6 +5,7 @@
 #include <cmath>
 #include <cstdlib>
 #include <stdexcept>
+#include "i18n/I18n.hpp"
 
 namespace astro {
 
@@ -56,7 +57,7 @@ struct PixelParser {
     PixelParser(const std::string& s, PixelExpression& e) : src(s), out(e) {}
 
     [[noreturn]] void fail(const std::string& msg) const {
-        throw std::runtime_error("ピクセル演算の式: " + msg + "（" + std::to_string(pos + 1) + " 文字目）");
+        throw std::runtime_error(tr("ピクセル演算の式: ") + msg + tr("（") + std::to_string(pos + 1) + tr(" 文字目）"));
     }
 
     void skip() {
@@ -82,21 +83,21 @@ struct PixelParser {
         out.ops_.push_back({code, v});
         depth += pushes - pops;
         out.depth_ = std::max(out.depth_, depth);
-        if (out.depth_ > 60) fail("式が複雑すぎます");
+        if (out.depth_ > 60) fail(tr("式が複雑すぎます"));
     }
 
     void parse() {
         ternary();
         skip();
-        if (pos != src.size()) fail("余分な文字 \"" + src.substr(pos, 8) + "\"");
-        if (depth != 1) fail("式が正しくありません");
+        if (pos != src.size()) fail(tr("余分な文字 \"") + src.substr(pos, 8) + "\"");
+        if (depth != 1) fail(tr("式が正しくありません"));
     }
 
     void ternary() {
         logicalOr();
         if (accept("?")) {
             ternary();
-            if (!accept(":")) fail("「:」がありません");
+            if (!accept(":")) fail(tr("「:」がありません"));
             ternary();
             emit(C_SELECT, 3, 3, 1);
         }
@@ -173,7 +174,7 @@ struct PixelParser {
 
     void primary() {
         skip();
-        if (pos >= src.size()) fail("式が途中で終わっています");
+        if (pos >= src.size()) fail(tr("式が途中で終わっています"));
         const char ch = src[pos];
         if (std::isdigit(static_cast<unsigned char>(ch)) || (ch == '.' && pos + 1 < src.size() &&
                                                              std::isdigit(static_cast<unsigned char>(src[pos + 1])))) {
@@ -187,7 +188,7 @@ struct PixelParser {
         if (ch == '(') {
             ++pos;
             ternary();
-            if (!accept(")")) fail("「)」がありません");
+            if (!accept(")")) fail(tr("「)」がありません"));
             return;
         }
         if (std::isalpha(static_cast<unsigned char>(ch)) || ch == '$' || ch == '_') {
@@ -201,7 +202,7 @@ struct PixelParser {
                 const FuncInfo* f = nullptr;
                 for (const auto& fi : kFuncs)
                     if (name == fi.name) f = &fi;
-                if (!f) fail("関数「" + name + "」はありません");
+                if (!f) fail(tr("関数「") + name + tr("」はありません"));
                 int argc = 0;
                 skip();
                 if (pos < src.size() && src[pos] == ')') {
@@ -211,15 +212,15 @@ struct PixelParser {
                         ternary();
                         ++argc;
                         if (accept(",")) continue;
-                        if (!accept(")")) fail("「)」がありません");
+                        if (!accept(")")) fail(tr("「)」がありません"));
                         break;
                     }
                 }
                 if (argc < f->minArgs || (f->maxArgs >= 0 && argc > f->maxArgs))
-                    fail("関数「" + name + "」の引数の数が違います");
+                    fail(tr("関数「") + name + tr("」の引数の数が違います"));
                 int code = f->code;
                 if (code == F_CLAMP && argc == 1) code = F_CLAMP01;
-                else if (code == F_CLAMP && argc == 2) fail("clamp は clamp(x) か clamp(x, 下限, 上限) です");
+                else if (code == F_CLAMP && argc == 2) fail(tr("clamp は clamp(x) か clamp(x, 下限, 上限) です"));
                 emit(code, argc, argc, 1);
                 return;
             }
@@ -231,9 +232,9 @@ struct PixelParser {
                     emit(C_VAR, v.index, 0, 1);
                     return;
                 }
-            fail("「" + name + "」は使えない名前です");
+            fail(tr("「") + name + tr("」は使えない名前です"));
         }
-        fail(std::string("予期しない文字 \"") + ch + "\"");
+        fail(std::string(tr("予期しない文字 \"")) + ch + "\"");
     }
 };
 

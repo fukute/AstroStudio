@@ -6,11 +6,12 @@
 #include <mutex>
 #include <stdexcept>
 #include <string>
+#include "i18n/I18n.hpp"
 
 namespace astro {
 
 struct CancelledError : std::runtime_error {
-    CancelledError() : std::runtime_error("処理がキャンセルされました") {}
+    CancelledError() : std::runtime_error(tr("処理がキャンセルされました")) {}
 };
 
 struct ProcessError : std::runtime_error {

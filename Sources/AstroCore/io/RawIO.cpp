@@ -24,6 +24,7 @@
 
 #ifdef ASTRO_HAVE_LIBRAW
 #include <libraw/libraw.h>
+#include "i18n/I18n.hpp"
 #endif
 
 namespace astro {
@@ -38,15 +39,15 @@ RawLoadTimes& lastRawLoadTimes() {
 
 bool rawSupportAvailable() { return false; }
 bool readRawHeader(const std::string&, ImageHeader&, std::string& error) {
-    error = "このビルドはRAW(LibRaw)に対応していません";
+    error = tr("このビルドはRAW(LibRaw)に対応していません");
     return false;
 }
 bool readRaw(const std::string&, Image&, std::string& error) {
-    error = "このビルドはRAW(LibRaw)に対応していません";
+    error = tr("このビルドはRAW(LibRaw)に対応していません");
     return false;
 }
 bool readRawThumbnail(const std::string&, int, RawThumbnail&, std::string& error) {
-    error = "このビルドはRAW(LibRaw)に対応していません";
+    error = tr("このビルドはRAW(LibRaw)に対応していません");
     return false;
 }
 
@@ -316,7 +317,7 @@ bool rawSupportAvailable() { return true; }
 bool readRawThumbnail(const std::string& path, int minSize, RawThumbnail& out, std::string& error) {
     auto rp = std::make_unique<LibRaw>();
     int r = openRaw(*rp, path);
-    if (r != LIBRAW_SUCCESS) { error = std::string("RAWを開けません: ") + libraw_strerror(r); return false; }
+    if (r != LIBRAW_SUCCESS) { error = std::string(tr("RAWを開けません: ")) + libraw_strerror(r); return false; }
     // of several previews: the smallest that is still large enough (less to read and to decode)
     int pick = -1;
 #if LIBRAW_COMPILE_CHECK_VERSION_NOTLESS(0, 21)
@@ -338,10 +339,10 @@ bool readRawThumbnail(const std::string& path, int minSize, RawThumbnail& out, s
     (void)minSize;
     r = rp->unpack_thumb();
 #endif
-    if (r != LIBRAW_SUCCESS) { error = std::string("埋め込みのプレビューがありません: ") + libraw_strerror(r); return false; }
+    if (r != LIBRAW_SUCCESS) { error = std::string(tr("埋め込みのプレビューがありません: ")) + libraw_strerror(r); return false; }
     int e = 0;
     libraw_processed_image_t* img = rp->dcraw_make_mem_thumb(&e);
-    if (!img) { error = std::string("埋め込みのプレビューを読めません: ") + libraw_strerror(e); return false; }
+    if (!img) { error = std::string(tr("埋め込みのプレビューを読めません: ")) + libraw_strerror(e); return false; }
     out = RawThumbnail();
     out.flip = rp->imgdata.sizes.flip;
     if (img->type == LIBRAW_IMAGE_JPEG) {
@@ -362,7 +363,7 @@ bool readRawThumbnail(const std::string& path, int minSize, RawThumbnail& out, s
             }
     } else {
         LibRaw::dcraw_clear_mem(img);
-        error = "埋め込みのプレビューの形式に対応していません";
+        error = tr("埋め込みのプレビューの形式に対応していません");
         return false;
     }
     LibRaw::dcraw_clear_mem(img);
@@ -372,8 +373,8 @@ bool readRawThumbnail(const std::string& path, int minSize, RawThumbnail& out, s
 bool readRawHeader(const std::string& path, ImageHeader& out, std::string& error) {
     auto rp = std::make_unique<LibRaw>();
     int r = openRaw(*rp, path);
-    if (r != LIBRAW_SUCCESS) { error = std::string("RAWを開けません: ") + libraw_strerror(r); return false; }
-    if (rp->imgdata.idata.filters == 9) { error = "X-Trans センサーは未対応です"; return false; }
+    if (r != LIBRAW_SUCCESS) { error = std::string(tr("RAWを開けません: ")) + libraw_strerror(r); return false; }
+    if (rp->imgdata.idata.filters == 9) { error = tr("X-Trans センサーは未対応です"); return false; }
     fillMeta(*rp, path, out);
     return true;
 }
@@ -387,23 +388,23 @@ bool readRaw(const std::string& path, Image& out, std::string& error) {
     auto rp = std::make_unique<LibRaw>();
     bool cancelled = false;
     const std::vector<char> file = readWholeFile(path, times, cancelled);
-    if (cancelled) { error = "中止しました"; return false; }
+    if (cancelled) { error = tr("中止しました"); return false; }
     activity::stage("decode");
-    const auto tr = clock::now();
+    const auto tRead = clock::now();
     int r = file.empty() ? LIBRAW_IO_ERROR : rp->open_buffer(file.data(), file.size());
     if (r != LIBRAW_SUCCESS) {
         rp->recycle();
         r = openRaw(*rp, path);  // formats LibRaw only reads from a file
     }
-    if (r != LIBRAW_SUCCESS) { error = std::string("RAWを開けません: ") + libraw_strerror(r); return false; }
+    if (r != LIBRAW_SUCCESS) { error = std::string(tr("RAWを開けません: ")) + libraw_strerror(r); return false; }
     const auto t1 = clock::now();
     (void)t0;
-    if (rp->imgdata.idata.filters == 9) { error = "X-Trans センサーは未対応です（今後対応予定）"; return false; }
+    if (rp->imgdata.idata.filters == 9) { error = tr("X-Trans センサーは未対応です（今後対応予定）"); return false; }
     if (rp->imgdata.idata.filters != 0 && rp->imgdata.idata.filters < 1000) {
-        error = "未対応のCFA配列です"; return false;
+        error = tr("未対応のCFA配列です"); return false;
     }
     r = rp->unpack();
-    if (r != LIBRAW_SUCCESS) { error = std::string("RAWの展開に失敗: ") + libraw_strerror(r); return false; }
+    if (r != LIBRAW_SUCCESS) { error = std::string(tr("RAWの展開に失敗: ")) + libraw_strerror(r); return false; }
     const auto t2 = clock::now();
 
     ImageHeader hdr;
@@ -441,12 +442,12 @@ bool readRaw(const std::string& path, Image& out, std::string& error) {
                 for (int c = 0; c < 3; ++c) out.at(x, y, c) = static_cast<float>(src[x][c] * k);
         }, 64);
     } else {
-        error = "このRAW形式のデータ配置には未対応です";
+        error = tr("このRAW形式のデータ配置には未対応です");
         return false;
     }
     out.meta = hdr.meta;
     const auto t3 = clock::now();
-    times.unpack = seconds(tr, t2);  // opening (the metadata) + decoding
+    times.unpack = seconds(tRead, t2);  // opening (the metadata) + decoding
     (void)t1;
     times.convert = seconds(t2, t3);
     times.valid = true;

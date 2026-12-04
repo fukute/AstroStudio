@@ -7,6 +7,7 @@
 #include <set>
 #include <unordered_map>
 #include <vector>
+#include "i18n/I18n.hpp"
 
 namespace astro {
 
@@ -169,22 +170,22 @@ MatchResult matchStars(const StarField& refField, const StarField& frmField, Tra
     const auto& ref = refField.stars;
     const auto& frm = frmField.stars;
     if (ref.size() < 3 || frm.size() < 3) {
-        res.message = "星が少なすぎます（基準 " + std::to_string(ref.size()) + " / このフレーム " +
-                      std::to_string(frm.size()) + "）";
+        res.message = tr("星が少なすぎます（基準 ") + std::to_string(ref.size()) + tr(" / このフレーム ") +
+                      std::to_string(frm.size()) + tr("）");
         return res;
     }
 
     const int K = std::max(10, std::min(120, count));
-    std::vector<Tri> tr = buildTriangles(ref, K, 7);
+    std::vector<Tri> tris = buildTriangles(ref, K, 7);
     std::vector<Tri> tf = buildTriangles(frm, K, 7);
-    std::sort(tr.begin(), tr.end(), [](const Tri& a, const Tri& b) { return a.r1 < b.r1; });
+    std::sort(tris.begin(), tris.end(), [](const Tri& a, const Tri& b) { return a.r1 < b.r1; });
 
     const int nr = std::min<int>(K, static_cast<int>(ref.size())), nf = std::min<int>(K, static_cast<int>(frm.size()));
     std::vector<int> votes(static_cast<size_t>(nr) * nf, 0);
     const double eps = 0.008;
     for (const Tri& f : tf) {
-        auto lo = std::lower_bound(tr.begin(), tr.end(), f.r1 - eps, [](const Tri& t, double v) { return t.r1 < v; });
-        for (auto it = lo; it != tr.end() && it->r1 <= f.r1 + eps; ++it) {
+        auto lo = std::lower_bound(tris.begin(), tris.end(), f.r1 - eps, [](const Tri& t, double v) { return t.r1 < v; });
+        for (auto it = lo; it != tris.end() && it->r1 <= f.r1 + eps; ++it) {
             if (std::fabs(it->r2 - f.r2) > eps || it->ccw != f.ccw) continue;
             for (int m = 0; m < 3; ++m) ++votes[static_cast<size_t>(it->v[m]) * nf + f.v[m]];
         }
@@ -206,7 +207,7 @@ MatchResult matchStars(const StarField& refField, const StarField& frmField, Tra
     if (cands.size() > 40) cands.resize(40);
     const size_t minPts = model == TransformModel::Affine ? 3 : 2;
     if (cands.size() < minPts + 1) {
-        res.message = "星のパターンが一致しません（候補 " + std::to_string(cands.size()) + "）";
+        res.message = tr("星のパターンが一致しません（候補 ") + std::to_string(cands.size()) + tr("）");
         return res;
     }
 
@@ -237,7 +238,7 @@ MatchResult matchStars(const StarField& refField, const StarField& frmField, Tra
             }
         }
     if (bestIn < static_cast<int>(minPts) + 1) {
-        res.message = "一致する星の組が見つかりません";
+        res.message = tr("一致する星の組が見つかりません");
         return res;
     }
 
@@ -259,7 +260,7 @@ MatchResult matchStars(const StarField& refField, const StarField& frmField, Tra
     res.transform = t;
     const size_t need = (ref.size() < 8 || frm.size() < 8) ? 3 : 6;
     res.ok = pairs.size() >= need;
-    if (!res.ok) res.message = "一致した星が少なすぎます（" + std::to_string(pairs.size()) + " 個）";
+    if (!res.ok) res.message = tr("一致した星が少なすぎます（") + std::to_string(pairs.size()) + tr(" 個）");
     return res;
 }
 

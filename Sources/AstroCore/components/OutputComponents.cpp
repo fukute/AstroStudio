@@ -2,13 +2,14 @@
 #include "core/FileUtil.hpp"
 #include "io/FitsIO.hpp"
 #include "pipeline/Component.hpp"
+#include "i18n/I18n.hpp"
 
 namespace astro {
 namespace {
 
 int bitpixOf(const ParamSet& p) { return p.get("bitDepth") == "16" ? 16 : -32; }
 
-std::vector<ParamOption> bitDepthOptions() { return {{"32f", "32bit 浮動小数点"}, {"16", "16bit 整数"}}; }
+std::vector<ParamOption> bitDepthOptions() { return {{"32f", tr("32bit 浮動小数点")}, {"16", tr("16bit 整数")}}; }
 
 // folder (numbered as a whole) or, without a folder, every file is numbered
 std::string outputFile(ProcessContext& ctx, const std::string& folder, const std::string& file) {
@@ -28,7 +29,7 @@ public:
     using Component::Component;
     void run(ProcessContext& ctx) override {
         auto& lights = ctx.list(FrameRole::Light);
-        if (lights.empty()) { ctx.warn("保存するライトフレームがありません"); return; }
+        if (lights.empty()) { ctx.warn(tr("保存するライトフレームがありません")); return; }
         const std::string folder = params.get("folder");
         const std::string prefix = params.get("prefix");
         const int bitpix = bitpixOf(params);
@@ -38,7 +39,7 @@ public:
             FrameRef& f = lights[i];
             if (!f.enabled) continue;
             ctx.progress->throwIfCancelled();
-            ctx.progress->report(double(i) / lights.size(), "保存 " + f.displayName());
+            ctx.progress->report(double(i) / lights.size(), tr("保存 ") + f.displayName());
             ImagePtr img = ctx.loadFrame(f);
             std::string err;
             const std::string path = outputFile(ctx, folder, prefix + fileStem(f.sourcePath) + ".fits");
@@ -46,7 +47,7 @@ public:
             if (!writeFits(path, *img, bitpix, err)) throw ProcessError(err);
             ++n;
         }
-        ctx.info(std::to_string(n) + " 枚を保存しました: " + dir);
+        ctx.info(std::to_string(n) + tr(" 枚を保存しました: ") + dir);
     }
 
     void plannedOutputs(const std::vector<std::string>& lights, std::vector<std::string>& out) const override {
@@ -69,10 +70,10 @@ public:
             std::string err;
             const std::string path = outputFile(ctx, folder, std::string("master_") + roleKey(r) + ".fits");
             if (!writeFits(path, *m, bitpix, err)) throw ProcessError(err);
-            ctx.info("保存: " + path);
+            ctx.info(tr("保存: ") + path);
             ++n;
         }
-        if (n == 0) ctx.info("保存するマスターがありません");
+        if (n == 0) ctx.info(tr("保存するマスターがありません"));
     }
 
     void plannedOutputs(const std::vector<std::string>&, std::vector<std::string>& out) const override {
@@ -86,11 +87,11 @@ class SaveImage : public Component {
 public:
     using Component::Component;
     void run(ProcessContext& ctx) override {
-        if (!ctx.result) { ctx.warn("保存する画像がありません（スタック前の段階です）"); return; }
+        if (!ctx.result) { ctx.warn(tr("保存する画像がありません（スタック前の段階です）")); return; }
         std::string err;
         const std::string path = ctx.outputPath(fitsName(params.get("fileName"), "result.fits"), false);
         if (!writeFits(path, *ctx.result, bitpixOf(params), err)) throw ProcessError(err);
-        ctx.info("保存: " + path);
+        ctx.info(tr("保存: ") + path);
     }
 
     void plannedOutputs(const std::vector<std::string>&, std::vector<std::string>& out) const override {
@@ -104,37 +105,37 @@ void registerOutputComponents(Registry& r) {
     {
         ComponentInfo i;
         i.id = "output.save_frames";
-        i.name = "フレーム保存";
-        i.category = "出力";
-        i.description = "現在のライトフレーム（キャリブレーション済みなど）をFITSで出力フォルダに保存します。";
+        i.name = tr("フレーム保存");
+        i.category = ASTRO_TR_KEY("出力");
+        i.description = tr("現在のライトフレーム（キャリブレーション済みなど）をFITSで出力フォルダに保存します。");
         i.params = {
-            paramString("folder", "サブフォルダ", "calibrated"),
-            paramString("prefix", "ファイル名の接頭辞", "cal_"),
-            paramEnum("bitDepth", "ビット深度", bitDepthOptions(), "32f"),
+            paramString("folder", tr("サブフォルダ"), "calibrated"),
+            paramString("prefix", tr("ファイル名の接頭辞"), "cal_"),
+            paramEnum("bitDepth", tr("ビット深度"), bitDepthOptions(), "32f"),
         };
         registerComponent<SaveFrames>(r, i);
     }
     {
         ComponentInfo i;
         i.id = "output.save_masters";
-        i.name = "マスター保存";
-        i.category = "出力";
-        i.description = "作成したマスターバイアス／ダークフラット／ダーク／フラットをFITSで保存します。";
+        i.name = tr("マスター保存");
+        i.category = ASTRO_TR_KEY("出力");
+        i.description = tr("作成したマスターバイアス／ダークフラット／ダーク／フラットをFITSで保存します。");
         i.params = {
-            paramString("folder", "サブフォルダ", "masters"),
-            paramEnum("bitDepth", "ビット深度", bitDepthOptions(), "32f"),
+            paramString("folder", tr("サブフォルダ"), "masters"),
+            paramEnum("bitDepth", tr("ビット深度"), bitDepthOptions(), "32f"),
         };
         registerComponent<SaveMasters>(r, i);
     }
     {
         ComponentInfo i;
         i.id = "output.save_image";
-        i.name = "画像保存";
-        i.category = "出力";
-        i.description = "スタック後（または単一画像読み込み後）の画像をFITSで保存します。";
+        i.name = tr("画像保存");
+        i.category = ASTRO_TR_KEY("出力");
+        i.description = tr("スタック後（または単一画像読み込み後）の画像をFITSで保存します。");
         i.params = {
-            paramString("fileName", "ファイル名", "result.fits"),
-            paramEnum("bitDepth", "ビット深度", bitDepthOptions(), "32f"),
+            paramString("fileName", tr("ファイル名"), "result.fits"),
+            paramEnum("bitDepth", tr("ビット深度"), bitDepthOptions(), "32f"),
         };
         registerComponent<SaveImage>(r, i);
     }

@@ -19,6 +19,7 @@
 #include "core/Stats.hpp"
 #include "io/ImageIO.hpp"
 #include "pipeline/Component.hpp"
+#include "i18n/I18n.hpp"
 
 namespace astro {
 namespace {
@@ -39,8 +40,8 @@ std::shared_ptr<const Image> loadCached(const std::string& path) {
     }
     std::string err;
     ImagePtr img = loadImage(path, err);
-    if (!img) throw ProcessError("画像を読み込めません: " + err);
-    if (img->isCFA()) throw ProcessError("ベイヤー画像はブレンドに使えません（カラー現像した画像を指定してください）");
+    if (!img) throw ProcessError(tr("画像を読み込めません: ") + err);
+    if (img->isCFA()) throw ProcessError(tr("ベイヤー画像はブレンドに使えません（カラー現像した画像を指定してください）"));
     std::shared_ptr<const Image> c = img;
     std::lock_guard<std::mutex> g(m);
     if (cache.size() > 3) cache.clear();
@@ -53,15 +54,15 @@ std::shared_ptr<const Image> otherImage(const ParamSet& params, ProcessContext& 
     const std::string src = params.get("source");
     if (src == "snapshot") {
         const std::string name = params.get("snapshot");
-        if (name.empty()) throw ProcessError("使うスナップショットの名前を指定してください");
+        if (name.empty()) throw ProcessError(tr("使うスナップショットの名前を指定してください"));
         auto it = ctx.snapshots.find(name);
         if (it != ctx.snapshots.end() && it->second) return it->second;
         if (auto s = findSnapshot(name)) return s;
-        throw ProcessError("スナップショット「" + name + "」がありません（この処理より前に「スナップショット」を置いてください）");
+        throw ProcessError(tr("スナップショット「") + name + tr("」がありません（この処理より前に「スナップショット」を置いてください）"));
     }
     if (src == "file") {
         const std::string path = params.get("path");
-        if (path.empty()) throw ProcessError("重ねる画像ファイルを指定してください");
+        if (path.empty()) throw ProcessError(tr("重ねる画像ファイルを指定してください"));
         return loadCached(path);
     }
     return nullptr;
@@ -113,9 +114,9 @@ public:
     int contextMargin() const override { return 0; }
     void apply(Image& img, ProcessContext& ctx) override {
         const std::string name = params.get("name");
-        if (name.empty()) throw ProcessError("スナップショットの名前を指定してください");
+        if (name.empty()) throw ProcessError(tr("スナップショットの名前を指定してください"));
         ctx.snapshots[name] = std::make_shared<Image>(img);
-        if (img.meta.previewScale >= 1.0 && img.meta.fullWidth == 0) ctx.info("スナップショット「" + name + "」を保存しました");
+        if (img.meta.previewScale >= 1.0 && img.meta.fullWidth == 0) ctx.info(tr("スナップショット「") + name + tr("」を保存しました"));
     }
 };
 
@@ -151,7 +152,7 @@ float blendValue(const std::string& mode, float b, float s) {
 }  // namespace
 
 void blendImage(Image& img, const Image& other, const std::string& mode, double opacity, bool ownFrame, const Image* mask) {
-    if (img.isCFA() || other.isCFA()) throw ProcessError("ベイヤー画像にはブレンドできません（カラー現像の後に配置してください）");
+    if (img.isCFA() || other.isCFA()) throw ProcessError(tr("ベイヤー画像にはブレンドできません（カラー現像の後に配置してください）"));
     {
         const OtherSampler os(other, img, ownFrame);
         std::unique_ptr<OtherSampler> ms;  // the mask belongs to `other` (sampled the same way)
@@ -190,7 +191,7 @@ public:
 
     void apply(Image& img, ProcessContext& ctx) override {
         auto other = otherImage(params, ctx);
-        if (!other) throw ProcessError("重ねる画像（スナップショットまたはファイル）を指定してください");
+        if (!other) throw ProcessError(tr("重ねる画像（スナップショットまたはファイル）を指定してください"));
         blendImage(img, *other, params.get("mode"), params.getFloat("opacity") / 100.0);
         img.meta.history.push_back("image blend " + params.get("mode") + " " + params.get("opacity") + "%");
     }
@@ -223,7 +224,7 @@ public:
         for (const auto& e : ex)
             for (PixelVar v : {PV_S, PV_SR, PV_SG, PV_SB, PV_SL}) needsOther = needsOther || e->uses(v);
         std::shared_ptr<const Image> other = otherImage(params, ctx);
-        if (needsOther && !other) throw ProcessError("式で s（もう1枚の画像）を使うときは、スナップショットかファイルを指定してください");
+        if (needsOther && !other) throw ProcessError(tr("式で s（もう1枚の画像）を使うときは、スナップショットかファイルを指定してください"));
         // statistics of the whole frame (previews / detail crops: of the full image)
         const ImageStats st = *frameMeasure<ImageStats>(img, "stats 3e5", [](const Image& ref) { return computeStats(ref, 300000); });
         const bool crop = img.meta.fullWidth > 0;
@@ -281,10 +282,10 @@ public:
 
 std::vector<ParamSpec> otherImageParams() {
     return {
-        paramEnum("source", "もう1枚の画像（s）", {{"none", "使わない"}, {"snapshot", "スナップショット"}, {"file", "ファイル"}},
+        paramEnum("source", tr("もう1枚の画像（s）"), {{"none", tr("使わない")}, {"snapshot", tr("スナップショット")}, {"file", tr("ファイル")}},
                   "snapshot"),
-        paramString("snapshot", "スナップショットの名前", "1"),
-        paramFile("path", "画像ファイル"),
+        paramString("snapshot", tr("スナップショットの名前"), "1"),
+        paramFile("path", tr("画像ファイル")),
     };
 }
 
@@ -294,59 +295,59 @@ void registerBlendComponents(Registry& r) {
     {
         ComponentInfo i;
         i.id = "snapshot.take";
-        i.name = "スナップショット";
-        i.category = "演算・ブレンド";
-        i.description = "この時点の画像に名前をつけて保存します（画像は変わりません）。あとのイメージブレンドや"
-                        "ピクセル演算で、もう1枚の画像として使えます。";
+        i.name = tr("スナップショット");
+        i.category = ASTRO_TR_KEY("演算・ブレンド");
+        i.description = tr("この時点の画像に名前をつけて保存します（画像は変わりません）。あとのイメージブレンドや"
+                        "ピクセル演算で、もう1枚の画像として使えます。");
         i.kind = ComponentKind::Transform;
         i.bayer = true;
-        i.params = {paramString("name", "名前", "1")};
+        i.params = {paramString("name", tr("名前"), "1")};
         registerComponent<Snapshot>(r, i);
     }
     {
         ComponentInfo i;
         i.id = "blend.image";
-        i.name = "イメージブレンド";
-        i.category = "演算・ブレンド";
-        i.description = "スナップショットまたは画像ファイルを描画モードで重ねます（不透明度・マスクも使えます）。"
-                        "星を強調した画像と元の画像の合成、HDR 合成の仕上げなどに。";
+        i.name = tr("イメージブレンド");
+        i.category = ASTRO_TR_KEY("演算・ブレンド");
+        i.description = tr("スナップショットまたは画像ファイルを描画モードで重ねます（不透明度・マスクも使えます）。"
+                        "星を強調した画像と元の画像の合成、HDR 合成の仕上げなどに。");
         i.kind = ComponentKind::Transform;
         i.params = otherImageParams();
-        i.params[0] = paramEnum("source", "重ねる画像", {{"snapshot", "スナップショット"}, {"file", "ファイル"}}, "snapshot");
-        i.params.push_back(paramEnum("mode", "描画モード",
-                                     {{"normal", "通常"}, {"multiply", "乗算"}, {"screen", "スクリーン"},
-                                      {"overlay", "オーバーレイ"}, {"softlight", "ソフトライト"},
-                                      {"hardlight", "ハードライト"}, {"darken", "比較（暗）"}, {"lighten", "比較（明）"},
-                                      {"add", "加算"}, {"subtract", "減算"}, {"difference", "差の絶対値"},
-                                      {"divide", "除算"}, {"dodge", "覆い焼きカラー"}, {"burn", "焼き込みカラー"},
-                                      {"average", "平均"}, {"luminosity", "輝度"}, {"color", "カラー"}},
+        i.params[0] = paramEnum("source", tr("重ねる画像"), {{"snapshot", tr("スナップショット")}, {"file", tr("ファイル")}}, "snapshot");
+        i.params.push_back(paramEnum("mode", tr("描画モード"),
+                                     {{"normal", tr("通常")}, {"multiply", tr("乗算")}, {"screen", tr("スクリーン")},
+                                      {"overlay", tr("オーバーレイ")}, {"softlight", tr("ソフトライト")},
+                                      {"hardlight", tr("ハードライト")}, {"darken", tr("比較（暗）")}, {"lighten", tr("比較（明）")},
+                                      {"add", tr("加算")}, {"subtract", tr("減算")}, {"difference", tr("差の絶対値")},
+                                      {"divide", tr("除算")}, {"dodge", tr("覆い焼きカラー")}, {"burn", tr("焼き込みカラー")},
+                                      {"average", tr("平均")}, {"luminosity", tr("輝度")}, {"color", tr("カラー")}},
                                      "normal"));
-        i.params.push_back(paramFloat("opacity", "不透明度 (%)", 100.0, 0.0, 100.0));
+        i.params.push_back(paramFloat("opacity", tr("不透明度 (%)"), 100.0, 0.0, 100.0));
         registerComponent<ImageBlend>(r, i);
     }
     {
         ComponentInfo i;
         i.id = "math.pixel";
-        i.name = "ピクセル演算";
-        i.category = "演算・ブレンド";
-        i.description = "式で画素の値を計算します。t：その色の値、r g b：画素の色、l：輝度、s：もう1枚の画像（sr sg sb sl）、"
+        i.name = tr("ピクセル演算");
+        i.category = ASTRO_TR_KEY("演算・ブレンド");
+        i.description = tr("式で画素の値を計算します。t：その色の値、r g b：画素の色、l：輝度、s：もう1枚の画像（sr sg sb sl）、"
                         "x y：位置（0〜1）、med mad mean：画像の統計。関数 abs sqrt exp ln log10 sin cos pow min max "
                         "clamp mix iif mtf smoothstep など、演算子 + - * / ^ < > == && || ? : が使えます。"
-                        "例：t*1.5 / max(t, s) / iif(l > 0.8, s, t) / mtf(0.2, t)";
+                        "例：t*1.5 / max(t, s) / iif(l > 0.8, s, t) / mtf(0.2, t)");
         i.kind = ComponentKind::Transform;
         i.bayer = true;
         i.params = {
-            paramString("expr", "式（全チャンネル）", "t"),
-            paramBool("separate", "R・G・B で別々の式を使う", false),
-            paramString("exprR", "R の式", "t"),
-            paramString("exprG", "G の式", "t"),
-            paramString("exprB", "B の式", "t"),
+            paramString("expr", tr("式（全チャンネル）"), "t"),
+            paramBool("separate", tr("R・G・B で別々の式を使う"), false),
+            paramString("exprR", tr("R の式"), "t"),
+            paramString("exprG", tr("G の式"), "t"),
+            paramString("exprB", tr("B の式"), "t"),
         };
         for (auto& p : otherImageParams()) i.params.push_back(p);
-        i.params[5] = paramEnum("source", "もう1枚の画像（s）",
-                                {{"none", "使わない"}, {"snapshot", "スナップショット"}, {"file", "ファイル"}}, "none");
-        i.params.push_back(paramEnum("range", "結果の範囲", {{"asis", "そのまま"}, {"clamp", "0〜1 に切り詰める"},
-                                                         {"rescale", "0〜1 に引き伸ばす"}}, "asis"));
+        i.params[5] = paramEnum("source", tr("もう1枚の画像（s）"),
+                                {{"none", tr("使わない")}, {"snapshot", tr("スナップショット")}, {"file", tr("ファイル")}}, "none");
+        i.params.push_back(paramEnum("range", tr("結果の範囲"), {{"asis", tr("そのまま")}, {"clamp", tr("0〜1 に切り詰める")},
+                                                         {"rescale", tr("0〜1 に引き伸ばす")}}, "asis"));
         registerComponent<PixelMath>(r, i);
     }
 }

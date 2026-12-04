@@ -10,6 +10,7 @@
 #include "algo/Align.hpp"
 #include "algo/Demosaic.hpp"
 #include "core/Parallel.hpp"
+#include "i18n/I18n.hpp"
 
 namespace astro {
 namespace lucky {
@@ -169,7 +170,7 @@ void analyzeFrame(const Image& im, const AnalyzeOptions& o, FrameInfo& f) {
     Plane B = L;
     blur(B, std::max(1.5, o.blur));  // the object (no noise, no hot pixels)
     const Range r = range(B);
-    if (r.hi - r.lo < 1e-4f) { f.why = "真っ暗（写っていません）"; return; }
+    if (r.hi - r.lo < 1e-4f) { f.why = tr("真っ暗（写っていません）"); return; }
     const bool planet = o.target == Target::Planet;
     const float thr = r.lo + (planet ? 0.25f : 0.10f) * (r.hi - r.lo);
     double sw = 0, sx = 0, sy = 0, sxx = 0, syy = 0;
@@ -189,7 +190,7 @@ void analyzeFrame(const Image& im, const AnalyzeOptions& o, FrameInfo& f) {
             x1 = std::max(x1, x);
             y1 = std::max(y1, y);
         }
-    if (n < 16 || sw <= 0) { f.why = "天体が見つかりません"; return; }
+    if (n < 16 || sw <= 0) { f.why = tr("天体が見つかりません"); return; }
     f.cx = sx / sw;
     f.cy = sy / sw;
     f.spreadX = std::sqrt(std::max(0.0, sxx / sw - f.cx * f.cx));
@@ -248,7 +249,7 @@ void analyzeFrame(const Image& im, const AnalyzeOptions& o, FrameInfo& f) {
         }
     }
     f.ok = f.quality > 0;
-    if (!f.ok) f.why = "評価できません";
+    if (!f.ok) f.why = tr("評価できません");
 }
 
 // a region of a plane (padded with the edge)
@@ -417,7 +418,7 @@ bool analyze(FrameSource& src, const AnalyzeOptions& opts, std::vector<FrameInfo
              std::string& error) {
     const int n = src.count();
     out.assign(size_t(std::max(0, n)), FrameInfo());
-    if (n <= 0) { error = "フレームがありません"; return false; }
+    if (n <= 0) { error = tr("フレームがありません"); return false; }
     const int chunk = std::max(4, int(workerCount()) * 2);
     for (int b = 0; b < n; b += chunk) {
         const int e = std::min(n, b + chunk);
@@ -430,8 +431,8 @@ bool analyze(FrameSource& src, const AnalyzeOptions& opts, std::vector<FrameInfo
             }
             analyzeFrame(im, opts, out[size_t(i)]);
         }, 1);
-        if (progress && !progress(double(e) / n, "フレームを評価中… " + std::to_string(e) + " / " + std::to_string(n))) {
-            error = "中止しました";
+        if (progress && !progress(double(e) / n, tr("フレームを評価中… ") + std::to_string(e) + " / " + std::to_string(n))) {
+            error = tr("中止しました");
             return false;
         }
     }
@@ -439,7 +440,7 @@ bool analyze(FrameSource& src, const AnalyzeOptions& opts, std::vector<FrameInfo
     int ok = 0;
     for (const FrameInfo& f : out) ok += f.ok ? 1 : 0;
     if (ok == 0) {
-        error = "使えるフレームがありません（" + out[0].why + "）";
+        error = tr("使えるフレームがありません（") + out[0].why + tr("）");
         return false;
     }
     return true;
@@ -484,14 +485,14 @@ int markDamaged(std::vector<FrameInfo>& info, const AnalyzeOptions& opts) {
         if (!f.ok) continue;
         std::string why;
         if (f.tear > std::max(4.0, 2.5 * mt) && f.tear > mt + 10 * st) {
-            why = "壊れたフレーム（行がずれています：転送エラー）";
+            why = tr("壊れたフレーム（行がずれています：転送エラー）");
         } else if (f.pattern > std::max(2.0, 1.8 * mp) && f.pattern > mp + 10 * sp) {
-            why = "壊れたフレーム（色の並びが混ざった帯があります：転送エラー）";
+            why = tr("壊れたフレーム（色の並びが混ざった帯があります：転送エラー）");
         } else if (f.quality > std::max(1.5 * q95, mq + 15 * sq)) {
-            why = "壊れたフレーム（ほかより極端にシャープ：転送エラー・ノイズ）";
+            why = tr("壊れたフレーム（ほかより極端にシャープ：転送エラー・ノイズ）");
         } else if (planet && f.inside && w.size() >= 20 &&
                    (std::fabs(f.spreadY - mh) > std::max(2.0, 0.08 * mh) || std::fabs(f.spreadX - mw) > std::max(2.0, 0.08 * mw))) {
-            why = "壊れたフレーム（円盤の形がほかと違います）";
+            why = tr("壊れたフレーム（円盤の形がほかと違います）");
         }
         if (why.empty()) continue;
         f.ok = false;
@@ -507,7 +508,7 @@ bool stack(FrameSource& src, const std::vector<FrameInfo>& info, const AnalyzeOp
            StackResult& out, const Progress& progress, std::string& error) {
     out = StackResult();
     const std::vector<int> rank = ranking(info);
-    if (rank.empty() || int(info.size()) != src.count()) { error = "使えるフレームがありません（先に評価してください）"; return false; }
+    if (rank.empty() || int(info.size()) != src.count()) { error = tr("使えるフレームがありません（先に評価してください）"); return false; }
     const int usable = int(rank.size());
     const int N = opts.keepCount > 0 ? std::min(usable, opts.keepCount)
                                      : std::max(1, std::min(usable, int(std::lround(usable * opts.keepPercent / 100.0))));
@@ -559,7 +560,7 @@ bool stack(FrameSource& src, const std::vector<FrameInfo>& info, const AnalyzeOp
 
     // 1. the reference: the mean of the best frames, aligned on the best one
     Image anchorImg;
-    if (!load(anchor, anchorImg)) { error = "基準のフレームを読めません"; return false; }
+    if (!load(anchor, anchorImg)) { error = tr("基準のフレームを読めません"); return false; }
     const Plane LA = luma(anchorImg);
     Plane ref0(rw, rh);
     for (int y = 0; y < rh; ++y)
@@ -591,7 +592,7 @@ bool stack(FrameSource& src, const std::vector<FrameInfo>& info, const AnalyzeOp
         }, 1);
         for (size_t j = 0; j < ref.v.size(); ++j) ref.v[j] = refW.v[j] > 0 ? ref.v[j] / refW.v[j] : ref0.v[j];
     }
-    if (!report(0.08, "基準を作成しました（" + std::to_string(Rn) + " 枚）")) { error = "中止しました"; return false; }
+    if (!report(0.08, tr("基準を作成しました（") + std::to_string(Rn) + tr(" 枚）"))) { error = tr("中止しました"); return false; }
 
     // 2. alignment points on the structure of the reference
     std::vector<ApRef> aps;
@@ -731,8 +732,8 @@ bool stack(FrameSource& src, const std::vector<FrameInfo>& info, const AnalyzeOp
             M.shiftSum = s;
             M.shifts = cnt;
         }, 1);
-        if (!report(0.08 + 0.37 * double(e) / C, "位置合わせ中… " + std::to_string(e) + " / " + std::to_string(C))) {
-            error = "中止しました";
+        if (!report(0.08 + 0.37 * double(e) / C, tr("位置合わせ中… ") + std::to_string(e) + " / " + std::to_string(C))) {
+            error = tr("中止しました");
             return false;
         }
     }
@@ -869,12 +870,12 @@ bool stack(FrameSource& src, const std::vector<FrameInfo>& info, const AnalyzeOp
         }
         done = int(e);
         if (!report(0.45 + 0.55 * double(done) / std::max<size_t>(1, stackOrder.size()),
-                    "重ね合わせ中… " + std::to_string(done) + " / " + std::to_string(stackOrder.size()))) {
-            error = "中止しました";
+                    tr("重ね合わせ中… ") + std::to_string(done) + " / " + std::to_string(stackOrder.size()))) {
+            error = tr("中止しました");
             return false;
         }
     }
-    if (usedFrames.empty()) { error = "重ねられるフレームがありません（位置合わせに失敗しました）"; return false; }
+    if (usedFrames.empty()) { error = tr("重ねられるフレームがありません（位置合わせに失敗しました）"); return false; }
 
     // 6. the result (the Moon / the Sun: only what the frames cover well)
     int cx0 = 0, cy0 = 0, cx1 = OW - 1, cy1 = OH - 1;
@@ -928,11 +929,11 @@ bool stack(FrameSource& src, const std::vector<FrameInfo>& info, const AnalyzeOp
         shiftCount += M.shifts;
     }
     out.meanLocalShift = shiftCount > 0 ? shiftSum / double(shiftCount) : 0.0;
-    out.message = std::to_string(out.framesStacked) + " フレームを重ねました（使えるフレーム " + std::to_string(usable) + " 枚の上位 " +
-                  std::to_string(N) + " 枚" + (localSel ? "、合わせる点ごとに選択" : "") + "、基準 " + std::to_string(Rn) + " 枚";
-    if (nAP > 0) out.message += "、合わせる点 " + std::to_string(nAP) + " 個・局所のずれ 平均 " + fmt("%.2f", out.meanLocalShift) + " px";
-    if (scale > 1) out.message += "、" + fmt("%.1f", scale) + " 倍の大きさ";
-    out.message += "）";
+    out.message = std::to_string(out.framesStacked) + tr(" フレームを重ねました（使えるフレーム ") + std::to_string(usable) + tr(" 枚の上位 ") +
+                  std::to_string(N) + tr(" 枚") + (localSel ? tr("、合わせる点ごとに選択") : "") + tr("、基準 ") + std::to_string(Rn) + tr(" 枚");
+    if (nAP > 0) out.message += tr("、合わせる点 ") + std::to_string(nAP) + tr(" 個・局所のずれ 平均 ") + fmt("%.2f", out.meanLocalShift) + " px";
+    if (scale > 1) out.message += tr("、") + fmt("%.1f", scale) + tr(" 倍の大きさ");
+    out.message += tr("）");
     return true;
 }
 

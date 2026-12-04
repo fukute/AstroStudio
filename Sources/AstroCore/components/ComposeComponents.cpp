@@ -20,14 +20,15 @@
 #include "components/ShapeMask.hpp"
 #include "io/ImageIO.hpp"
 #include "pipeline/Component.hpp"
+#include "i18n/I18n.hpp"
 
 namespace astro {
 namespace {
 
 ParamSpec alignParam(const std::string& def = "none") {
-    return paramEnum("align", "位置合わせ",
-                     {{"none", "しない（固定撮影）"}, {"stars", "「位置合わせ（星）」の結果を使う"},
-                      {"shift", "平行移動を自動で求める（風景・マクロ）"}},
+    return paramEnum("align", tr("位置合わせ"),
+                     {{"none", tr("しない（固定撮影）")}, {"stars", tr("「位置合わせ（星）」の結果を使う")},
+                      {"shift", tr("平行移動を自動で求める（風景・マクロ）")}},
                      def);
 }
 
@@ -46,12 +47,12 @@ ComposeSet gather(ProcessContext& ctx, std::string align, const char* what) {
     auto& lights = ctx.list(FrameRole::Light);
     for (auto& f : lights)
         if (f.enabled) s.use.push_back(&f);
-    if (s.use.empty()) throw ProcessError(std::string(what) + ": 合成するファイルがありません（「ファイル読み込み」のライトに指定します）");
+    if (s.use.empty()) throw ProcessError(std::string(what) + tr(": 合成するファイルがありません（「ファイル読み込み」のライトに指定します）"));
     if (align == "stars") {
         bool any = false;
         for (auto* f : s.use) any |= f->reg.valid;
         if (!any) {
-            ctx.warn(std::string(what) + ": 「位置合わせ（星）」の結果がないため位置合わせせずに合成します");
+            ctx.warn(std::string(what) + tr(": 「位置合わせ（星）」の結果がないため位置合わせせずに合成します"));
             align = "none";
         } else {
             std::vector<FrameRef*> ok;
@@ -77,7 +78,7 @@ Transform2D frameTransform(const ComposeSet& s, FrameRef& f, const Image& img, P
     if (s.align == "shift" && &f != s.ref) {
         double dx = 0, dy = 0;
         if (!estimateShift(*s.refImg, img, dx, dy)) {
-            ctx.warn("位置合わせ: " + f.displayName() + " のずれを求められませんでした（そのまま合成します）");
+            ctx.warn(tr("位置合わせ: ") + f.displayName() + tr(" のずれを求められませんでした（そのまま合成します）"));
             return Transform2D();
         }
         return translation(dx, dy);
@@ -103,7 +104,7 @@ void forEachAligned(ProcessContext& ctx, ComposeSet& s, const std::string& label
     try {
         ctx.loadFramesParallel(lights, [&](int, FrameRef& f, ImagePtr img) {
             if (img->width != s.W || img->height != s.H || img->channels != s.C)
-                throw ProcessError(f.displayName() + ": 画像の大きさ・形式が基準のファイルと違います");
+                throw ProcessError(f.displayName() + tr(": 画像の大きさ・形式が基準のファイルと違います"));
             const Transform2D t = frameTransform(s, f, *img, ctx);
             ImagePtr use = img;
             if (!t.isIdentity()) use = std::make_shared<Image>(warpImage(*img, t, s.W, s.H, kernel));
@@ -142,7 +143,7 @@ void finishResult(ProcessContext& ctx, ComposeSet& s, Image out, const std::stri
     out.meta.history.push_back(history);
     out.meta.displayReferred = s.refImg->meta.displayReferred;
     std::ostringstream os;
-    os << what << ": " << s.use.size() << " 枚  " << out.width << "x" << out.height
+    os << what << ": " << s.use.size() << tr(" 枚  ") << out.width << "x" << out.height
        << (out.isCFA() ? std::string(" ") + cfaName(out.cfa) : std::string(out.channels == 3 ? " RGB" : " Mono"));
     ctx.info(os.str());
     ctx.result = std::make_shared<Image>(std::move(out));
@@ -178,7 +179,7 @@ public:
 
     void run(ProcessContext& ctx) override {
         const std::string mode = params.get("mode");
-        ComposeSet s = gather(ctx, params.get("align"), "合成");
+        ComposeSet s = gather(ctx, params.get("align"), tr("合成"));
         const size_t n = size_t(s.W) * s.H * s.C;
         const bool minMax = mode == "lighten" || mode == "darken";
         std::vector<float> acc(n, minMax ? (mode == "lighten" ? -std::numeric_limits<float>::infinity()
@@ -210,7 +211,7 @@ public:
         // the black level of one frame, so that its removal later leaves no pedestal)
         const bool addBlack = mode == "add";
         const float* refBlack = s.refImg->meta.blackLevel;
-        forEachAligned(ctx, s, "合成", [&](int k, Image& img) {
+        forEachAligned(ctx, s, tr("合成"), [&](int k, Image& img) {
             if (addBlack) subtractBlackLevel(img);
             double w = weights[size_t(k)];
             if (noiseWeights) {  // 1 / noise^2 (finest wavelet layer of the luminance)
@@ -265,10 +266,10 @@ public:
                     const float v = out.data[i];
                     out.data[i] = v == v ? fg + m[p] * (v - fg) : fg;
                 }
-            ctx.info(std::string("合成する範囲をマスクで指定（範囲の外は") + (outsideMean ? "全ファイルの平均" : "基準のファイル") + "）");
+            ctx.info(std::string(tr("合成する範囲をマスクで指定（範囲の外は")) + (outsideMean ? tr("全ファイルの平均") : tr("基準のファイル")) + tr("）"));
         }
-        static const char* names[][2] = {{"lighten", "比較明合成"}, {"darken", "比較暗合成"}, {"add", "加算合成"},
-                                         {"mean", "加算平均合成"}, {"weighted", "加重平均合成"}};
+        static const char* names[][2] = {{"lighten", tr("比較明合成")}, {"darken", tr("比較暗合成")}, {"add", tr("加算合成")},
+                                         {"mean", tr("加算平均合成")}, {"weighted", tr("加重平均合成")}};
         std::string name = mode;
         for (auto& p : names)
             if (mode == p[0]) name = p[1];
@@ -311,11 +312,11 @@ class RemoveMoving : public Component {
 public:
     using Component::Component;
     void run(ProcessContext& ctx) override {
-        ComposeSet s = gather(ctx, params.get("align"), "動体除去");
-        if (s.use.size() < 3) ctx.warn("動体除去: 3枚以上で効果があります（多いほど確実）");
+        ComposeSet s = gather(ctx, params.get("align"), tr("動体除去"));
+        if (s.use.size() < 3) ctx.warn(tr("動体除去: 3枚以上で効果があります（多いほど確実）"));
         const CombineMethod m = params.get("method") == "sigma" ? CombineMethod::SigmaClip : CombineMethod::Median;
-        Image out = combineAll(ctx, s, m, "動体除去");
-        finishResult(ctx, s, std::move(out), "動体除去", "moving object removal");
+        Image out = combineAll(ctx, s, m, tr("動体除去"));
+        finishResult(ctx, s, std::move(out), tr("動体除去"), "moving object removal");
     }
 };
 
@@ -326,8 +327,8 @@ class MotionCompose : public Component {
 public:
     using Component::Component;
     void run(ProcessContext& ctx) override {
-        ComposeSet s = gather(ctx, params.get("align"), "モーション合成");
-        Image bg = combineAll(ctx, s, CombineMethod::Median, "背景の作成");
+        ComposeSet s = gather(ctx, params.get("align"), tr("モーション合成"));
+        Image bg = combineAll(ctx, s, CombineMethod::Median, tr("背景の作成"));
         for (auto& v : bg.data)
             if (v != v) v = 0;
         const std::vector<float> Lbg = lumaPlane(bg);
@@ -340,7 +341,7 @@ public:
         Progress::SubRange sr(*ctx.progress, 0.5, 1.0);
         for (size_t k = 0; k < s.use.size(); ++k) {
             ctx.progress->throwIfCancelled();
-            ctx.progress->report(double(k) / s.use.size(), "モーション合成 " + std::to_string(k + 1) + "/" + std::to_string(s.use.size()));
+            ctx.progress->report(double(k) / s.use.size(), tr("モーション合成 ") + std::to_string(k + 1) + "/" + std::to_string(s.use.size()));
             FrameRef& f = *s.use[k];
             ImagePtr img = std::make_shared<Image>(*ctx.loadFrame(f));
             const Transform2D t = frameTransform(s, f, *img, ctx);
@@ -370,7 +371,7 @@ public:
             }
             ctx.releaseFrameCache(f);
         }
-        finishResult(ctx, s, std::move(out), "モーション合成", "motion composite");
+        finishResult(ctx, s, std::move(out), tr("モーション合成"), "motion composite");
     }
 };
 
@@ -399,7 +400,7 @@ public:
     }
 
     void run(ProcessContext& ctx) override {
-        ComposeSet s = gather(ctx, params.get("align"), "被写界深度合成");
+        ComposeSet s = gather(ctx, params.get("align"), tr("被写界深度合成"));
         const double radius = params.getFloat("detail");
         const double smooth = params.getFloat("smooth");
         const double power = params.getFloat("sharpness");
@@ -415,7 +416,7 @@ public:
         const size_t n = size_t(s.W) * s.H;
         std::vector<float> acc(n * s.C, 0.0f), wsum(n, 0.0f), plain(n * s.C, 0.0f), cnt(n, 0.0f);
         std::mutex mu;
-        forEachAligned(ctx, s, "被写界深度合成", [&](int, Image& img) {
+        forEachAligned(ctx, s, tr("被写界深度合成"), [&](int, Image& img) {
             std::vector<float> m = focusMeasure(img, radius), w(n), ws(n);
             for (size_t i = 0; i < n; ++i)
                 w[i] = static_cast<float>(std::pow(std::min(1e6, double(m[i]) / mref) + 1e-6, power));
@@ -439,7 +440,7 @@ public:
                 const size_t j = size_t(c) * n + i;
                 out.data[j] = wsum[i] > 1e-30f ? acc[j] / wsum[i] : (cnt[i] > 0 ? plain[j] / cnt[i] : NAN);
             }
-        finishResult(ctx, s, std::move(out), "被写界深度合成", "focus stacking");
+        finishResult(ctx, s, std::move(out), tr("被写界深度合成"), "focus stacking");
     }
 };
 
@@ -454,8 +455,8 @@ public:
     void run(ProcessContext& ctx) override {
         std::string align = params.get("align");
         if (align == "none") align = "shift";
-        ComposeSet s = gather(ctx, align, "超解像合成");
-        if (s.use.size() < 4) ctx.warn("超解像合成: 少しずつずれたフレームが多いほど細部が出ます（4枚以上を推奨）");
+        ComposeSet s = gather(ctx, align, tr("超解像合成"));
+        if (s.use.size() < 4) ctx.warn(tr("超解像合成: 少しずつずれたフレームが多いほど細部が出ます（4枚以上を推奨）"));
         const double scale = std::max(1.0, params.getFloat("scale"));
         const double pf = std::min(1.0, std::max(0.1, params.getFloat("pixfrac")));
         // area of the reference frame to compose
@@ -471,8 +472,8 @@ public:
         const size_t no = size_t(Wo) * Ho;
         const size_t need = no * (Co + Cw) * sizeof(float) + s.refImg->byteSize() * 2;
         if (need > ctx.memoryBudget)
-            throw ProcessError("超解像合成: 必要なメモリ（" + std::to_string(need >> 20) + " MB）が上限（" +
-                               std::to_string(ctx.memoryBudget >> 20) + " MB）を超えます。範囲を中央に絞るか倍率を下げてください");
+            throw ProcessError(tr("超解像合成: 必要なメモリ（") + std::to_string(need >> 20) + tr(" MB）が上限（") +
+                               std::to_string(ctx.memoryBudget >> 20) + tr(" MB）を超えます。範囲を中央に絞るか倍率を下げてください"));
         std::vector<float> val(no * Co, 0.0f), wt(no * Cw, 0.0f);
         std::mutex mu;
         const double hs = 0.5 / scale, hd = 0.5 * pf;  // half sizes: output pixel / drop (frame pixels)
@@ -483,7 +484,7 @@ public:
         try {
             ctx.loadFramesParallel(lights, [&](int, FrameRef& f, ImagePtr img) {
                 if (img->width != s.W || img->height != s.H || img->channels != s.C)
-                    throw ProcessError(f.displayName() + ": 画像の大きさ・形式が基準のファイルと違います");
+                    throw ProcessError(f.displayName() + tr(": 画像の大きさ・形式が基準のファイルと違います"));
                 const Transform2D t = frameTransform(s, f, *img, ctx);
                 const double ts = std::max(0.2, t.scale());
                 std::lock_guard<std::mutex> lock(mu);
@@ -520,7 +521,7 @@ public:
                     }
                 }, 4);
                 ctx.releaseFrameCache(f);
-            }, "超解像合成");
+            }, tr("超解像合成"));
         } catch (...) {
             for (size_t i = 0; i < lights.size(); ++i) lights[i].enabled = saved[i];
             throw;
@@ -559,10 +560,10 @@ public:
             }
         }
         std::ostringstream os;
-        os << "超解像合成: 倍率 " << scale << "  ドロップ " << pf << (bayer ? "  ベイヤー・ドリズル（色ごと）" : "");
-        if (holes) os << "  穴埋め " << holes << " 画素";
+        os << tr("超解像合成: 倍率 ") << scale << tr("  ドロップ ") << pf << (bayer ? tr("  ベイヤー・ドリズル（色ごと）") : "");
+        if (holes) os << tr("  穴埋め ") << holes << tr(" 画素");
         ctx.info(os.str());
-        finishResult(ctx, s, std::move(out), "超解像合成", "super resolution (drizzle) x" + std::to_string(scale));
+        finishResult(ctx, s, std::move(out), tr("超解像合成"), "super resolution (drizzle) x" + std::to_string(scale));
     }
 };
 
@@ -575,7 +576,7 @@ std::vector<float> composeAreaMask(const ParamSet& params, const Image& like) {
     if (!file.empty()) {
         std::string err;
         ImagePtr m = loadImage(file, err);
-        if (!m) throw ProcessError("マスク画像を読み込めません: " + err);
+        if (!m) throw ProcessError(tr("マスク画像を読み込めません: ") + err);
         std::vector<float> out(n);
         float mx = 0;
         for (float v : m->data) if (v == v) mx = std::max(mx, v);
@@ -599,23 +600,23 @@ void registerComposeComponents(Registry& r) {
     {
         ComponentInfo i;
         i.id = "compose.blend";
-        i.name = "比較明・比較暗・加算・平均合成";
-        i.category = "合成";
-        i.description = "「ファイル読み込み」のファイルを1枚に合成します。比較明（星の軌跡・花火）、比較暗、加算、"
-                        "加算平均、加重平均（露出時間・ノイズ・指定の重み）から選べます。";
+        i.name = tr("比較明・比較暗・加算・平均合成");
+        i.category = ASTRO_TR_KEY("合成");
+        i.description = tr("「ファイル読み込み」のファイルを1枚に合成します。比較明（星の軌跡・花火）、比較暗、加算、"
+                        "加算平均、加重平均（露出時間・ノイズ・指定の重み）から選べます。");
         i.params = {
-            paramEnum("mode", "合成方法",
-                      {{"lighten", "比較明（明るい方）"}, {"darken", "比較暗（暗い方）"}, {"add", "加算"},
-                       {"mean", "加算平均"}, {"weighted", "加重平均"}},
+            paramEnum("mode", tr("合成方法"),
+                      {{"lighten", tr("比較明（明るい方）")}, {"darken", tr("比較暗（暗い方）")}, {"add", tr("加算")},
+                       {"mean", tr("加算平均")}, {"weighted", tr("加重平均")}},
                       "lighten"),
-            paramEnum("weights", "重み（加重平均）",
-                      {{"exposure", "露出時間"}, {"noise", "ノイズの少なさ（1/σ²）"}, {"manual", "指定"}}, "exposure"),
-            paramString("weightList", "重みの指定（ファイル順、カンマ区切り）", "1,1,1"),
+            paramEnum("weights", tr("重み（加重平均）"),
+                      {{"exposure", tr("露出時間")}, {"noise", tr("ノイズの少なさ（1/σ²）")}, {"manual", tr("指定")}}, "exposure"),
+            paramString("weightList", tr("重みの指定（ファイル順、カンマ区切り）"), "1,1,1"),
             alignParam(),
-            paramString("areaMask", "合成する範囲（マスク：調整画面の合成で描画）", "",
-                        "空・星の部分だけを合成し、地上（景色）は重ねないときに指定します"),
-            paramFile("areaMaskFile", "合成する範囲のマスク画像（白 = 合成する）"),
-            paramEnum("outside", "範囲の外（景色）", {{"ref", "基準のファイル（最初のファイル）"}, {"mean", "全ファイルの平均（ノイズが少ない）"}},
+            paramString("areaMask", tr("合成する範囲（マスク：調整画面の合成で描画）"), "",
+                        tr("空・星の部分だけを合成し、地上（景色）は重ねないときに指定します")),
+            paramFile("areaMaskFile", tr("合成する範囲のマスク画像（白 = 合成する）")),
+            paramEnum("outside", tr("範囲の外（景色）"), {{"ref", tr("基準のファイル（最初のファイル）")}, {"mean", tr("全ファイルの平均（ノイズが少ない）")}},
                       "mean"),
         };
         registerComponent<BlendCompose>(r, i);
@@ -623,11 +624,11 @@ void registerComposeComponents(Registry& r) {
     {
         ComponentInfo i;
         i.id = "compose.remove_moving";
-        i.name = "動体除去";
-        i.category = "合成";
-        i.description = "同じ場所を撮った複数のファイルから、場所が変わるもの（人・車・飛行機・雲）を取り除いた1枚を作ります。";
+        i.name = tr("動体除去");
+        i.category = ASTRO_TR_KEY("合成");
+        i.description = tr("同じ場所を撮った複数のファイルから、場所が変わるもの（人・車・飛行機・雲）を取り除いた1枚を作ります。");
         i.params = {
-            paramEnum("method", "方法", {{"median", "中央値"}, {"sigma", "外れ値を除いた平均（ノイズが少ない）"}}, "median"),
+            paramEnum("method", tr("方法"), {{"median", tr("中央値")}, {"sigma", tr("外れ値を除いた平均（ノイズが少ない）")}}, "median"),
             alignParam(),
         };
         registerComponent<RemoveMoving>(r, i);
@@ -635,13 +636,13 @@ void registerComposeComponents(Registry& r) {
     {
         ComponentInfo i;
         i.id = "compose.motion";
-        i.name = "モーション合成";
-        i.category = "合成";
-        i.description = "背景（中央値）に、各ファイルで動いている部分を順に重ねて、動きの連続写真を1枚にします。";
+        i.name = tr("モーション合成");
+        i.category = ASTRO_TR_KEY("合成");
+        i.description = tr("背景（中央値）に、各ファイルで動いている部分を順に重ねて、動きの連続写真を1枚にします。");
         i.params = {
-            paramFloat("sensitivity", "動きの検出しきい値（ノイズの倍数）", 6.0, 1.0, 50.0),
-            paramFloat("feather", "境界のぼかし (px)", 2.0, 0.0, 20.0),
-            paramEnum("order", "重ね方", {{"later", "後のファイルを上に"}, {"brighter", "背景より明るい部分だけ（光跡など）"}}, "later"),
+            paramFloat("sensitivity", tr("動きの検出しきい値（ノイズの倍数）"), 6.0, 1.0, 50.0),
+            paramFloat("feather", tr("境界のぼかし (px)"), 2.0, 0.0, 20.0),
+            paramEnum("order", tr("重ね方"), {{"later", tr("後のファイルを上に")}, {"brighter", tr("背景より明るい部分だけ（光跡など）")}}, "later"),
             alignParam(),
         };
         registerComponent<MotionCompose>(r, i);
@@ -649,13 +650,13 @@ void registerComposeComponents(Registry& r) {
     {
         ComponentInfo i;
         i.id = "compose.focus";
-        i.name = "被写界深度合成（フォーカススタッキング）";
-        i.category = "合成";
-        i.description = "ピント位置を変えて撮った複数のファイルから、場所ごとにピントの合った部分を選んで1枚にします。";
+        i.name = tr("被写界深度合成（フォーカススタッキング）");
+        i.category = ASTRO_TR_KEY("合成");
+        i.description = tr("ピント位置を変えて撮った複数のファイルから、場所ごとにピントの合った部分を選んで1枚にします。");
         i.params = {
-            paramFloat("detail", "ピントを測る範囲 (px)", 3.0, 0.5, 20.0),
-            paramFloat("smooth", "切り替えのなめらかさ (px)", 6.0, 0.0, 50.0),
-            paramFloat("sharpness", "選び方の鋭さ", 4.0, 1.0, 12.0, "大きいほど最もピントの合ったファイルだけを使います"),
+            paramFloat("detail", tr("ピントを測る範囲 (px)"), 3.0, 0.5, 20.0),
+            paramFloat("smooth", tr("切り替えのなめらかさ (px)"), 6.0, 0.0, 50.0),
+            paramFloat("sharpness", tr("選び方の鋭さ"), 4.0, 1.0, 12.0, tr("大きいほど最もピントの合ったファイルだけを使います")),
             alignParam("shift"),
         };
         registerComponent<FocusStack>(r, i);
@@ -663,16 +664,16 @@ void registerComposeComponents(Registry& r) {
     {
         ComponentInfo i;
         i.id = "compose.superres";
-        i.name = "超解像合成（ドリズル）";
-        i.category = "合成";
-        i.description = "少しずつずれて撮れた多数のファイル（ディザリング・手持ち連写）を細かい格子に落とし込み、"
-                        "元より高い解像度の1枚を作ります。ベイヤー画像は色ごとに落とし込むので補間（デベイヤー）が不要です。";
+        i.name = tr("超解像合成（ドリズル）");
+        i.category = ASTRO_TR_KEY("合成");
+        i.description = tr("少しずつずれて撮れた多数のファイル（ディザリング・手持ち連写）を細かい格子に落とし込み、"
+                        "元より高い解像度の1枚を作ります。ベイヤー画像は色ごとに落とし込むので補間（デベイヤー）が不要です。");
         i.params = {
-            paramFloat("scale", "倍率", 2.0, 1.0, 4.0),
-            paramFloat("pixfrac", "ドロップの大きさ（画素比）", 0.7, 0.1, 1.0, "小さいほどシャープ。枚数が少ないと穴があきます"),
-            paramEnum("area", "範囲", {{"full", "全体"}, {"center50", "中央 50%"}, {"center25", "中央 25%"}}, "full"),
-            paramEnum("align", "位置合わせ",
-                      {{"stars", "「位置合わせ（星）」の結果を使う"}, {"shift", "平行移動を自動で求める（風景・マクロ）"}}, "stars"),
+            paramFloat("scale", tr("倍率"), 2.0, 1.0, 4.0),
+            paramFloat("pixfrac", tr("ドロップの大きさ（画素比）"), 0.7, 0.1, 1.0, tr("小さいほどシャープ。枚数が少ないと穴があきます")),
+            paramEnum("area", tr("範囲"), {{"full", tr("全体")}, {"center50", tr("中央 50%")}, {"center25", tr("中央 25%")}}, "full"),
+            paramEnum("align", tr("位置合わせ"),
+                      {{"stars", tr("「位置合わせ（星）」の結果を使う")}, {"shift", tr("平行移動を自動で求める（風景・マクロ）")}}, "stars"),
         };
         registerComponent<SuperResolution>(r, i);
     }

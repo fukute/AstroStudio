@@ -16,6 +16,7 @@
 #include "core/FileUtil.hpp"
 #include "core/Parallel.hpp"
 #include "pipeline/Component.hpp"
+#include "i18n/I18n.hpp"
 
 namespace astro {
 namespace {
@@ -35,7 +36,7 @@ public:
 
     void run(ProcessContext& ctx) override {
         auto& lights = ctx.list(FrameRole::Light);
-        if (lights.empty()) { ctx.warn("位置合わせするライトフレームがありません"); return; }
+        if (lights.empty()) { ctx.warn(tr("位置合わせするライトフレームがありません")); return; }
 
         StarDetectParams sp;
         sp.sigma = params.getFloat("sigma");
@@ -58,7 +59,7 @@ public:
                 f.quality.background = sf.background;
                 f.quality.noise = sf.noise;
                 fields[idx] = std::move(sf);
-            }, "星の検出");
+            }, tr("星の検出"));
         }
 
         // ---- reference frame
@@ -78,7 +79,7 @@ public:
             }
         }
         if (ref < 0 || lights[ref].quality.stars < 3)
-            throw ProcessError("基準フレームに星が見つかりません（検出しきい値を下げてください）");
+            throw ProcessError(tr("基準フレームに星が見つかりません（検出しきい値を下げてください）"));
         ctx.referenceFrame = ref;
 
         // ---- match every frame to the reference
@@ -102,7 +103,7 @@ public:
                     if (!r.ok) failure[i] = r.message;
                 }
                 const int d = ++done;
-                if (d % 8 == 0) ctx.progress->report(double(d) / idx.size(), "位置合わせ " + std::to_string(d) + "/" +
+                if (d % 8 == 0) ctx.progress->report(double(d) / idx.size(), tr("位置合わせ ") + std::to_string(d) + "/" +
                                                                                std::to_string(idx.size()));
             });
         }
@@ -115,13 +116,13 @@ public:
             FrameRef& f = lights[i];
             if (!f.reg.valid) {
                 f.enabled = false;
-                status[i] = "失敗: " + failure[i];
-                ctx.warn("位置合わせできません: " + f.displayName() + "（" + failure[i] + "）");
+                status[i] = tr("失敗: ") + failure[i];
+                ctx.warn(tr("位置合わせできません: ") + f.displayName() + tr("（") + failure[i] + tr("）"));
                 ++failed;
             } else if (f.quality.stars < minRatio * lights[ref].quality.stars) {
                 f.enabled = false;
-                status[i] = "除外: 星が少ない（雲・結露など）";
-                ctx.warn("星が少ないため除外: " + f.displayName() + "（" + std::to_string(f.quality.stars) + " 個）");
+                status[i] = tr("除外: 星が少ない（雲・結露など）");
+                ctx.warn(tr("星が少ないため除外: ") + f.displayName() + tr("（") + std::to_string(f.quality.stars) + tr(" 個）"));
                 ++excluded;
             }
         }
@@ -134,7 +135,7 @@ public:
             const size_t drop = static_cast<size_t>(std::floor(ok.size() * worstPct / 100.0));
             for (size_t k = 0; k < drop; ++k) {
                 lights[ok[k]].enabled = false;
-                status[ok[k]] = "除外: 星像が大きい（FWHM " + fx(lights[ok[k]].quality.fwhm, 2) + "）";
+                status[ok[k]] = tr("除外: 星像が大きい（FWHM ") + fx(lights[ok[k]].quality.fwhm, 2) + tr("）");
                 ++excluded;
             }
         }
@@ -151,12 +152,12 @@ public:
                 maxShift = std::max(maxShift, std::hypot(u - cx, v - cy));
                 maxRot = std::max(maxRot, std::fabs(lights[i].reg.refToFrame.rotationDeg()));
             }
-        ctx.info("基準フレーム: " + rf.displayName() + "（星 " + std::to_string(rf.quality.stars) + " 個、FWHM " +
-                 fx(rf.quality.fwhm, 2) + " px）");
-        ctx.info("位置合わせ: " + std::to_string(good) + " 枚成功" +
-                 (failed ? "  失敗 " + std::to_string(failed) + " 枚" : std::string()) +
-                 (excluded ? "  除外 " + std::to_string(excluded) + " 枚" : std::string()) + "  最大回転 " +
-                 fx(maxRot, 2) + "°  最大移動 " + fx(maxShift, 1) + " px");
+        ctx.info(tr("基準フレーム: ") + rf.displayName() + tr("（星 ") + std::to_string(rf.quality.stars) + tr(" 個、FWHM ") +
+                 fx(rf.quality.fwhm, 2) + tr(" px）"));
+        ctx.info(tr("位置合わせ: ") + std::to_string(good) + tr(" 枚成功") +
+                 (failed ? tr("  失敗 ") + std::to_string(failed) + tr(" 枚") : std::string()) +
+                 (excluded ? tr("  除外 ") + std::to_string(excluded) + tr(" 枚") : std::string()) + tr("  最大回転 ") +
+                 fx(maxRot, 2) + tr("°  最大移動 ") + fx(maxShift, 1) + " px");
 
         if (params.getBool("report") && !ctx.outputDir.empty()) writeReport(ctx, lights, idx, ref, status);
     }
@@ -170,7 +171,7 @@ private:
                      const std::vector<std::string>& status) {
         const std::string path = ctx.outputPath("registration.csv", false);
         std::unique_ptr<FILE, int (*)(FILE*)> f(openFile(path, "wb"), &std::fclose);
-        if (!f) { ctx.warn("レポートを書けません: " + path); return; }
+        if (!f) { ctx.warn(tr("レポートを書けません: ") + path); return; }
         std::fputs("\xEF\xBB\xBF", f.get());  // UTF-8 BOM (Excel)
         std::fputs("file,used,stars,fwhm_px,roundness,background,noise,rotation_deg,dx_px,dy_px,scale,matched,rms_px,status\n", f.get());
         const double cx = lights[ref].header.width / 2.0, cy = lights[ref].header.height / 2.0;
@@ -184,10 +185,10 @@ private:
                << ',' << fx(fr.quality.noise * 65535, 2) << ',' << fx(fr.reg.refToFrame.rotationDeg(), 4) << ','
                << fx(u - cx, 3) << ',' << fx(v - cy, 3) << ',' << fx(fr.reg.refToFrame.scale(), 6) << ','
                << fr.reg.inliers << ',' << fx(fr.reg.rms, 3) << ",\""
-               << (i == ref ? std::string("基準") : (status[i].empty() ? std::string("OK") : status[i])) << "\"\n";
+               << (i == ref ? std::string(tr("基準")) : (status[i].empty() ? std::string("OK") : status[i])) << "\"\n";
             std::fputs(os.str().c_str(), f.get());
         }
-        ctx.info("位置合わせの結果: " + path);
+        ctx.info(tr("位置合わせの結果: ") + path);
     }
 };
 
@@ -235,8 +236,8 @@ public:
         for (auto& f : lights) anyReg |= f.reg.valid;
         for (auto& f : lights)
             if (f.enabled && (f.reg.valid || !anyReg)) use.push_back(&f);
-        if (use.empty()) throw ProcessError("スタックするライトフレームがありません");
-        if (!anyReg) ctx.warn("位置合わせの結果がないため、位置合わせせずに重ねます（「位置合わせ」を前に追加してください）");
+        if (use.empty()) throw ProcessError(tr("スタックするライトフレームがありません"));
+        if (!anyReg) ctx.warn(tr("位置合わせの結果がないため、位置合わせせずに重ねます（「位置合わせ」を前に追加してください）"));
         const int n = static_cast<int>(use.size());
 
         // reference geometry = the reference frame as it is now (after per-frame transforms)
@@ -289,7 +290,7 @@ public:
                     img.reset();
                     stack.put(slot, std::move(warped));
                     ctx.releaseFrameCache(f);
-                }, "位置合わせ・重ね合わせ");
+                }, tr("位置合わせ・重ね合わせ"));
             } catch (...) {
                 for (size_t i = 0; i < lights.size(); ++i) lights[i].enabled = saved[i];
                 throw;
@@ -301,9 +302,9 @@ public:
                         stack.countOf(FrameStack::Kind::DiskU16);
         {
             std::ostringstream os;
-            os << "  " << n << " 枚: メモリ " << mem << " 枚 (" << (stack.memoryUsed() >> 20) << " MB)";
-            if (mem < n) os << "  一時ファイル " << (n - mem) << " 枚 (" << (stack.diskBytes() >> 20) << " MB)";
-            os << (stack.countOf(FrameStack::Kind::MemF16) + stack.countOf(FrameStack::Kind::DiskF16) ? "  半精度保持" : "");
+            os << "  " << n << tr(" 枚: メモリ ") << mem << tr(" 枚 (") << (stack.memoryUsed() >> 20) << " MB)";
+            if (mem < n) os << tr("  一時ファイル ") << (n - mem) << tr(" 枚 (") << (stack.diskBytes() >> 20) << " MB)";
+            os << (stack.countOf(FrameStack::Kind::MemF16) + stack.countOf(FrameStack::Kind::DiskF16) ? tr("  半精度保持") : "");
             ctx.info(os.str());
         }
 
@@ -325,14 +326,14 @@ public:
                 if (r.y0 & 1) ++r.y0;
             }
             if (r.x1 - r.x0 < W / 4 || r.y1 - r.y0 < H / 4) {
-                ctx.warn("全フレームが重なる範囲が狭いため切り抜きません");
+                ctx.warn(tr("全フレームが重なる範囲が狭いため切り抜きません"));
             } else if (r.x0 > 0 || r.y0 > 0 || r.x1 < W || r.y1 < H) {
                 Image c(r.x1 - r.x0, r.y1 - r.y0, out.channels, out.cfa);
                 c.meta = out.meta;
                 for (int ch = 0; ch < out.channels; ++ch)
                     for (int y = r.y0; y < r.y1; ++y)
                         std::copy(out.row(y, ch) + r.x0, out.row(y, ch) + r.x1, c.row(y - r.y0, ch));
-                cropInfo = "  切り抜き (" + std::to_string(r.x0) + "," + std::to_string(r.y0) + ") " +
+                cropInfo = tr("  切り抜き (") + std::to_string(r.x0) + "," + std::to_string(r.y0) + ") " +
                            std::to_string(c.width) + "x" + std::to_string(c.height);
                 out = std::move(c);
             }
@@ -345,10 +346,10 @@ public:
         for (auto* f : use) out.meta.exposure += f->header.meta.exposure;
         out.meta.history.push_back("stacked " + std::to_string(n) + " frames, " + params.get("method") + ", " + norm);
         std::ostringstream os;
-        os << "スタック完了: " << n << " 枚  " << out.width << "x" << out.height
+        os << tr("スタック完了: ") << n << tr(" 枚  ") << out.width << "x" << out.height
            << (out.isCFA() ? std::string(" ") + cfaName(out.cfa) : std::string(out.channels == 3 ? " RGB" : " Mono"));
-        if (rep.samples) os << "  除外 " << fx(100.0 * (rep.rejectedLow + rep.rejectedHigh) / rep.samples, 2) << "%";
-        os << cropInfo << "  総露出 " << fx(out.meta.exposure / 60.0, 1) << " 分";
+        if (rep.samples) os << tr("  除外 ") << fx(100.0 * (rep.rejectedLow + rep.rejectedHigh) / rep.samples, 2) << "%";
+        os << cropInfo << tr("  総露出 ") << fx(out.meta.exposure / 60.0, 1) << tr(" 分");
         ctx.info(os.str());
         ctx.result = std::make_shared<Image>(std::move(out));
         ctx.imageStage = true;
@@ -376,54 +377,54 @@ void registerStackingComponents(Registry& r) {
     {
         ComponentInfo i;
         i.id = "register.stars";
-        i.name = "位置合わせ（星）";
-        i.category = "コンポジット";
-        i.description = "各フレームの星を検出し、三角形のパターンで基準フレームの星と対応づけて、"
+        i.name = tr("位置合わせ（星）");
+        i.category = ASTRO_TR_KEY("コンポジット");
+        i.description = tr("各フレームの星を検出し、三角形のパターンで基準フレームの星と対応づけて、"
                         "回転・平行移動（必要なら拡大縮小）を求めます。子午線反転（180°回転）にも対応。"
-                        "星の数・星像の大きさ（FWHM）で質の悪いフレームを除外できます。";
+                        "星の数・星像の大きさ（FWHM）で質の悪いフレームを除外できます。");
         i.params = {
-            paramEnum("model", "変形のモデル",
-                      {{"rigid", "回転＋移動（通常）"}, {"similarity", "回転＋移動＋拡大縮小"},
-                       {"affine", "アフィン（歪みを含む）"}},
+            paramEnum("model", tr("変形のモデル"),
+                      {{"rigid", tr("回転＋移動（通常）")}, {"similarity", tr("回転＋移動＋拡大縮小")},
+                       {"affine", tr("アフィン（歪みを含む）")}},
                       "rigid"),
-            paramEnum("reference", "基準フレーム", {{"auto", "自動（星像が最も小さいフレーム）"}, {"first", "最初のフレーム"}},
+            paramEnum("reference", tr("基準フレーム"), {{"auto", tr("自動（星像が最も小さいフレーム）")}, {"first", tr("最初のフレーム")}},
                       "auto"),
-            paramFloat("sigma", "検出しきい値 (σ)", 5.0, 2.0, 50.0, "小さくすると暗い星まで検出します"),
-            paramInt("maxStars", "使用する星の数（最大）", 300, 20, 2000),
-            paramFloat("tolerance", "許容誤差 (px)", 2.5, 0.5, 10.0),
-            paramFloat("minStarRatio", "星数の下限（基準比 %）", 25, 0, 100, "雲や結露で星が減ったフレームを除外"),
-            paramFloat("rejectWorstFwhm", "星像の大きいフレームを除外 (%)", 0, 0, 90, "ピンぼけ・ブレの多いフレームを除外"),
-            paramBool("report", "結果をCSVで保存", true, "出力フォルダに registration.csv"),
+            paramFloat("sigma", tr("検出しきい値 (σ)"), 5.0, 2.0, 50.0, tr("小さくすると暗い星まで検出します")),
+            paramInt("maxStars", tr("使用する星の数（最大）"), 300, 20, 2000),
+            paramFloat("tolerance", tr("許容誤差 (px)"), 2.5, 0.5, 10.0),
+            paramFloat("minStarRatio", tr("星数の下限（基準比 %）"), 25, 0, 100, tr("雲や結露で星が減ったフレームを除外")),
+            paramFloat("rejectWorstFwhm", tr("星像の大きいフレームを除外 (%)"), 0, 0, 90, tr("ピンぼけ・ブレの多いフレームを除外")),
+            paramBool("report", tr("結果をCSVで保存"), true, tr("出力フォルダに registration.csv")),
         };
         registerComponent<RegisterStars>(r, i);
     }
     {
         ComponentInfo i;
         i.id = "stack.integrate";
-        i.name = "スタック（コンポジット）";
-        i.category = "コンポジット";
-        i.description = "位置合わせの結果で各フレームを基準フレームに重ね、外れ値（人工衛星・飛行機・宇宙線）を除外して"
+        i.name = tr("スタック（コンポジット）");
+        i.category = ASTRO_TR_KEY("コンポジット");
+        i.description = tr("位置合わせの結果で各フレームを基準フレームに重ね、外れ値（人工衛星・飛行機・宇宙線）を除外して"
                         "合成します。ベイヤー画像は色を混ぜずにベイヤーのまま合成するので、"
-                        "保持メモリはRGBの1/3で、その後の「カラー現像」は1回で済みます。";
+                        "保持メモリはRGBの1/3で、その後の「カラー現像」は1回で済みます。");
         i.params = {
-            paramEnum("method", "合成方法",
-                      {{"auto", "自動（20枚以上はシグマクリップ、未満はウィンザライズド）"},
-                       {"sigma", "シグマクリップ平均"}, {"winsorized", "ウィンザライズド・シグマクリップ"},
-                       {"median", "中央値"}, {"average", "平均"}},
+            paramEnum("method", tr("合成方法"),
+                      {{"auto", tr("自動（20枚以上はシグマクリップ、未満はウィンザライズド）")},
+                       {"sigma", tr("シグマクリップ平均")}, {"winsorized", tr("ウィンザライズド・シグマクリップ")},
+                       {"median", tr("中央値")}, {"average", tr("平均")}},
                       "auto"),
-            paramFloat("sigmaLow", "シグマ下限", 3.0, 0.5, 10.0),
-            paramFloat("sigmaHigh", "シグマ上限", 3.0, 0.5, 10.0),
-            paramInt("iterations", "反復回数", 5, 1, 20),
-            paramEnum("normalization", "明るさの正規化",
-                      {{"additive", "背景を揃える（加算）"}, {"multiplicative", "比率を揃える（乗算）"}, {"none", "しない"}},
-                      "additive", "薄明や光害で背景の明るさが変わるフレームを揃えます"),
-            paramEnum("bayerKernel", "補間（ベイヤー画像）",
-                      {{"rcd", "RCD補間（高画質）"}, {"samecolor", "同色画素の補間（高速・やや柔らかい）"}}, "rcd",
-                      "どちらも結果はベイヤーのまま（色が混ざらない）"),
-            paramEnum("kernel", "補間（RGB画像）", {{"bicubic", "バイキュービック"}, {"bilinear", "バイリニア"}}, "bicubic"),
-            paramEnum("crop", "切り抜き", {{"common", "全フレームが重なる範囲"}, {"none", "基準フレームの範囲"}}, "common"),
-            paramEnum("precision", "保持精度", {{"float16", "半精度（メモリ半分・推奨）"}, {"float32", "単精度"}},
-                      "float16", "半精度の誤差は1枚のノイズより十分小さい値です"),
+            paramFloat("sigmaLow", tr("シグマ下限"), 3.0, 0.5, 10.0),
+            paramFloat("sigmaHigh", tr("シグマ上限"), 3.0, 0.5, 10.0),
+            paramInt("iterations", tr("反復回数"), 5, 1, 20),
+            paramEnum("normalization", tr("明るさの正規化"),
+                      {{"additive", tr("背景を揃える（加算）")}, {"multiplicative", tr("比率を揃える（乗算）")}, {"none", tr("しない")}},
+                      "additive", tr("薄明や光害で背景の明るさが変わるフレームを揃えます")),
+            paramEnum("bayerKernel", tr("補間（ベイヤー画像）"),
+                      {{"rcd", tr("RCD補間（高画質）")}, {"samecolor", tr("同色画素の補間（高速・やや柔らかい）")}}, "rcd",
+                      tr("どちらも結果はベイヤーのまま（色が混ざらない）")),
+            paramEnum("kernel", tr("補間（RGB画像）"), {{"bicubic", tr("バイキュービック")}, {"bilinear", tr("バイリニア")}}, "bicubic"),
+            paramEnum("crop", tr("切り抜き"), {{"common", tr("全フレームが重なる範囲")}, {"none", tr("基準フレームの範囲")}}, "common"),
+            paramEnum("precision", tr("保持精度"), {{"float16", tr("半精度（メモリ半分・推奨）")}, {"float32", tr("単精度")}},
+                      "float16", tr("半精度の誤差は1枚のノイズより十分小さい値です")),
         };
         registerComponent<StackIntegrate>(r, i);
     }

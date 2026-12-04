@@ -8,6 +8,7 @@
 #include "core/Parallel.hpp"
 #include "core/Stats.hpp"
 #include "pipeline/Component.hpp"
+#include "i18n/I18n.hpp"
 
 namespace astro {
 namespace {
@@ -209,7 +210,7 @@ GradientFit fitGradient(const Image& ref, int degree, int grid, double tol) {
                 if (s.value > med + 3.0 * tol * sig) s.used = false;
         }
         if (!fitPoly(samples, degree, tol, fit.model[g]))
-            throw ProcessError("カブリ補正: 背景のサンプルが足りません（格子を細かくするか、許容範囲を広げてください）");
+            throw ProcessError(tr("カブリ補正: 背景のサンプルが足りません（格子を細かくするか、許容範囲を広げてください）"));
         std::vector<float> vals;
         double lo = 1e30, hi = -1e30;
         for (const auto& s : samples) {
@@ -244,7 +245,7 @@ public:
         key << "gradient " << degree << " " << grid << " " << tol;
         const auto fit = frameMeasure<GradientFit>(img, key.str(), [&](const Image& ref) {
             if (img.isCFA() != ref.isCFA() || (!img.isCFA() && img.channels != ref.channels))
-                throw ProcessError("カブリ補正: 画像の形式が統計用の画像と違います");
+                throw ProcessError(tr("カブリ補正: 画像の形式が統計用の画像と違います"));
             return fitGradient(ref, degree, grid, tol);
         });
         const Poly* model = fit->model;
@@ -280,8 +281,8 @@ public:
         if (img.meta.previewScale >= 1.0 && img.meta.fullWidth == 0) {
             std::ostringstream os;
             os.precision(4);
-            os << "カブリ補正: " << degree << "次の曲面  背景サンプル " << fit->used << " / " << fit->cells
-               << "  補正量（最大−最小） " << fit->amplitude * 65535.0 << " ADU";
+            os << tr("カブリ補正: ") << degree << tr("次の曲面  背景サンプル ") << fit->used << " / " << fit->cells
+               << tr("  補正量（最大−最小） ") << fit->amplitude * 65535.0 << " ADU";
             ctx.info(os.str());
         }
         img.meta.history.push_back(divide ? "gradient removal (divide)" : "gradient removal (subtract)");
@@ -293,20 +294,20 @@ public:
 void registerBackgroundComponents(Registry& r) {
     ComponentInfo i;
     i.id = "background.gradient";
-    i.name = "カブリ補正（自動）";
-    i.category = "背景";
-    i.description = "画像を格子に分け、星や星雲のない背景の明るさに滑らかな曲面（多項式）を当てはめて、"
+    i.name = tr("カブリ補正（自動）");
+    i.category = ASTRO_TR_KEY("背景");
+    i.description = tr("画像を格子に分け、星や星雲のない背景の明るさに滑らかな曲面（多項式）を当てはめて、"
                     "光害や月明かりによる明るさの傾き・色かぶりを取り除きます。リニア画像（ストレッチ前）に使います。"
-                    "「背景モデルを出力」で、取り除く量を確認できます。";
+                    "「背景モデルを出力」で、取り除く量を確認できます。");
     i.kind = ComponentKind::Transform;
     i.bayer = true;
     i.params = {
-        paramInt("degree", "曲面の次数", 2, 1, 4, "1: 傾きだけ、2: 中央が明るい・暗い、3〜4: 複雑なカブリ"),
-        paramInt("grid", "サンプル格子（長辺の分割数）", 16, 4, 64),
-        paramFloat("tolerance", "背景とみなす範囲 (σ)", 2.0, 0.5, 10.0, "小さいほど星雲など明るい部分を除外します"),
-        paramEnum("mode", "補正方法", {{"subtract", "減算（光害・カブリ）"}, {"divide", "除算（周辺減光）"}}, "subtract"),
-        paramBool("keepLevel", "背景の明るさを保つ", true, "オフにすると背景が 0 付近になります（減算のとき）"),
-        paramEnum("output", "出力", {{"corrected", "補正した画像"}, {"model", "背景モデル（確認用）"}}, "corrected"),
+        paramInt("degree", tr("曲面の次数"), 2, 1, 4, tr("1: 傾きだけ、2: 中央が明るい・暗い、3〜4: 複雑なカブリ")),
+        paramInt("grid", tr("サンプル格子（長辺の分割数）"), 16, 4, 64),
+        paramFloat("tolerance", tr("背景とみなす範囲 (σ)"), 2.0, 0.5, 10.0, tr("小さいほど星雲など明るい部分を除外します")),
+        paramEnum("mode", tr("補正方法"), {{"subtract", tr("減算（光害・カブリ）")}, {"divide", tr("除算（周辺減光）")}}, "subtract"),
+        paramBool("keepLevel", tr("背景の明るさを保つ"), true, tr("オフにすると背景が 0 付近になります（減算のとき）")),
+        paramEnum("output", tr("出力"), {{"corrected", tr("補正した画像")}, {"model", tr("背景モデル（確認用）")}}, "corrected"),
     };
     registerComponent<GradientRemoval>(r, i);
 }

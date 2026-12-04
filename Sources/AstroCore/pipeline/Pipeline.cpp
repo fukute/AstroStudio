@@ -13,6 +13,7 @@
 #include "algo/ToneCurve.hpp"
 #include "pipeline/Json.hpp"
 #include "core/FrameMeasures.hpp"
+#include "i18n/I18n.hpp"
 
 namespace astro {
 
@@ -186,12 +187,12 @@ void Pipeline::applyTransform(Component* t, ProcessContext& ctx) {
     t->apply(img, ctx);
     const Image& m = *ctx.mask;
     if (img.width != m.width || img.height != m.height || img.width != before.width || img.height != before.height) {
-        ctx.warn("画像のサイズが変わったため、選択マスクを解除しました（" + t->info().name + "）");
+        ctx.warn(tr("画像のサイズが変わったため、選択マスクを解除しました（") + t->info().name + tr("）"));
         ctx.mask.reset();
         return;
     }
     if (img.channels != before.channels) {
-        ctx.warn("「" + t->info().name + "」は色数が変わるため、選択マスクを使わずに画像全体に適用しました");
+        ctx.warn(tr("「") + t->info().name + tr("」は色数が変わるため、選択マスクを使わずに画像全体に適用しました"));
         return;
     }
     const float* mk = m.plane(0);
@@ -263,7 +264,7 @@ void Pipeline::run(Progress& progress, int stopBefore) {
     if (ctx.numberOutputs && !outputDir.empty() && !plannedOutputs().empty()) {
         char num[16];
         std::snprintf(num, sizeof(num), "%04d", ctx.runNumber);
-        progress.info(std::string("出力ファイルには連番 _") + num + " を付けます（上書きしません）");
+        progress.info(std::string(tr("出力ファイルには連番 _")) + num + tr(" を付けます（上書きしません）"));
     }
 
     statusCount_ = static_cast<int>(steps.size());
@@ -288,13 +289,13 @@ void Pipeline::run(Progress& progress, int stopBefore) {
         status_[i].store(static_cast<int>(on || notReached ? StepStatus::None : StepStatus::Skipped));
         if (on) active.push_back(i);
     }
-    if (active.empty() && stopBefore < 0) throw ProcessError("実行する処理がありません");
+    if (active.empty() && stopBefore < 0) throw ProcessError(tr("実行する処理がありません"));
     if (reuse) {
         const Component* last = stageCache_.start > 0 ? steps[stageCache_.start - 1].component.get() : nullptr;
-        progress.info("前回の実行でスタックした画像を再利用します" +
-                      (last ? "（「" + last->info().name + "」までは再実行しません）" : std::string()));
+        progress.info(tr("前回の実行でスタックした画像を再利用します") +
+                      (last ? tr("（「") + last->info().name + tr("」までは再実行しません）") : std::string()));
     }
-    if (skippedOutputs > 0) progress.info("途中までの実行では、ファイルの保存は行いません");
+    if (skippedOutputs > 0) progress.info(tr("途中までの実行では、ファイルの保存は行いません"));
 
     try {
         runSteps(active, progress);
@@ -312,8 +313,8 @@ void Pipeline::run(Progress& progress, int stopBefore) {
         int lights = 0;
         for (const FrameRef& f : context.list(FrameRole::Light)) lights += f.enabled ? 1 : 0;
         if (lights == 1)
-            progress.info("ライトが1枚でスタックしないため、処理は「処理後ライト」に適用しました"
-                          "（仕上げだけなら「単一画像読み込み」を使うと、途中までの実行でスタック結果の再利用などが使えます）");
+            progress.info(tr("ライトが1枚でスタックしないため、処理は「処理後ライト」に適用しました"
+                          "（仕上げだけなら「単一画像読み込み」を使うと、途中までの実行でスタック結果の再利用などが使えます）"));
     }
     if (stopBefore >= 0) {  // input of the step being edited
         if (context.imageStage) {
@@ -328,8 +329,8 @@ void Pipeline::run(Progress& progress, int stopBefore) {
     const double sec = std::chrono::duration<double>(clock::now() - t0).count();
     std::ostringstream os;
     os.precision(1);
-    os << std::fixed << (stopBefore >= 0 ? "途中まで完了 (" : "完了 (") << sec << " 秒)";
-    if (!ctx.warnings.empty()) os << "  警告 " << ctx.warnings.size() << " 件";
+    os << std::fixed << (stopBefore >= 0 ? tr("途中まで完了 (") : tr("完了 (")) << sec << tr(" 秒)");
+    if (!ctx.warnings.empty()) os << tr("  警告 ") << ctx.warnings.size() << tr(" 件");
     progress.info(os.str());
 }
 
@@ -383,7 +384,7 @@ void Pipeline::runSteps(const std::vector<int>& active, Progress& progress) {
         if (!ctx.imageStage) {
             for (size_t k = 0; k < chain.size();) {
                 if (chain[k]->isMaskOperation()) {
-                    ctx.warn("「" + chain[k]->info().name + "」はスタック後（1枚の画像）にだけ使えます。スキップしました");
+                    ctx.warn(tr("「") + chain[k]->info().name + tr("」はスタック後（1枚の画像）にだけ使えます。スキップしました"));
                     setStatus(chainIdx[k], StepStatus::Skipped);
                     chain.erase(chain.begin() + k);
                     chainIdx.erase(chainIdx.begin() + k);
@@ -406,18 +407,18 @@ void Pipeline::runSteps(const std::vector<int>& active, Progress& progress) {
             // nothing is read or written now: applied when each frame is loaded
             // (registration, stacking, saving, preview)
             ctx.deferred.insert(ctx.deferred.end(), chain.begin(), chain.end());
-            progress.info("▶ " + names + "（各フレームを読み込むときに適用します）");
+            progress.info("▶ " + names + tr("（各フレームを読み込むときに適用します）"));
         } else if (!chain.empty()) {
             progress.info("▶ " + names);
             if (ctx.imageStage) {
-                if (!ctx.result) throw ProcessError("処理対象の画像がありません");
+                if (!ctx.result) throw ProcessError(tr("処理対象の画像がありません"));
                 for (size_t k = 0; k < chain.size(); ++k) {
                     keepInput(chainIdx[k]);
                     applyTransform(chain[k], ctx);
                 }
             } else {
                 auto& lights = ctx.list(FrameRole::Light);
-                if (lights.empty()) ctx.warn("ライトフレームがないため「" + names + "」をスキップしました");
+                if (lights.empty()) ctx.warn(tr("ライトフレームがないため「") + names + tr("」をスキップしました"));
                 std::vector<size_t> order;
                 for (size_t i = 0; i < lights.size(); ++i)
                     if (lights[i].enabled) order.push_back(i);
@@ -512,7 +513,7 @@ bool Pipeline::fromJson(const std::string& text, std::string& error) {
     if (!Json::parse(text, root, error)) return false;
     const Json* fmt = root.get("format");
     if (!root.isObject() || !fmt || fmt->asString() != "AstroStudioPipeline") {
-        error = "AstroStudio の処理フローファイルではありません";
+        error = tr("AstroStudio の処理フローファイルではありません");
         return false;
     }
     std::vector<PipelineStep> newSteps;
@@ -523,7 +524,7 @@ bool Pipeline::fromJson(const std::string& text, std::string& error) {
             if (!id) continue;
             auto c = Registry::instance().create(id->asString());
             if (!c) {
-                error = "不明なコンポーネント: " + id->asString();
+                error = tr("不明なコンポーネント: ") + id->asString();
                 return false;
             }
             PipelineStep s;

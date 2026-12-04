@@ -13,6 +13,7 @@
 #include "core/Parallel.hpp"
 #include "pipeline/Component.hpp"
 #include "pipeline/Json.hpp"
+#include "i18n/I18n.hpp"
 
 namespace astro {
 namespace {
@@ -74,7 +75,7 @@ public:
                     }
             }
             if (img.meta.previewScale >= 1.0 && img.meta.fullWidth == 0)
-                ctx.info("星マスク: " + std::to_string(field.stars.size()) + " 個の星");
+                ctx.info(tr("星マスク: ") + std::to_string(field.stars.size()) + tr(" 個の星"));
         }
         const double blur = params.getFloat("blur") * scale;
         if (blur > 0.05) {
@@ -176,63 +177,63 @@ void registerMaskComponents(Registry& r) {
     {
         ComponentInfo i;
         i.id = "mask.create";
-        i.name = "選択マスク";
-        i.category = "マスク";
-        i.description = "これ以降の処理を、マスクの部分だけに適用します（「マスク解除」まで、または次のマスクまで）。"
-                        "星マスク（星だけ）、反転で星以外、明るさの範囲で選択できます。調整ウィンドウでは選択部分が赤く表示されます。";
+        i.name = tr("選択マスク");
+        i.category = ASTRO_TR_KEY("マスク");
+        i.description = tr("これ以降の処理を、マスクの部分だけに適用します（「マスク解除」まで、または次のマスクまで）。"
+                        "星マスク（星だけ）、反転で星以外、明るさの範囲で選択できます。調整ウィンドウでは選択部分が赤く表示されます。");
         i.kind = ComponentKind::Transform;
         i.bayer = true;
         i.params = {
-            paramEnum("type", "種類", {{"stars", "星マスク"}, {"range", "明るさの範囲"}}, "stars"),
-            paramBool("invert", "反転（星以外／範囲外を選択）", false),
-            paramFloat("sigma", "星の検出しきい値 (σ)", 4.0, 1.5, 50.0),
-            paramFloat("size", "星マスクの大きさ（FWHM比）", 1.5, 0.3, 6.0),
-            paramInt("maxStars", "星の数（最大）", 3000, 10, 50000),
-            paramFloat("low", "範囲：下限", 0.1, 0.0, 1.0),
-            paramFloat("high", "範囲：上限", 1.0, 0.0, 1.0),
-            paramFloat("softness", "範囲：境界のなめらかさ", 0.05, 0.0, 0.5),
-            paramFloat("blur", "ぼかし (px)", 2.0, 0.0, 50.0),
-            paramFloat("strength", "強さ", 1.0, 0.0, 1.0),
+            paramEnum("type", tr("種類"), {{"stars", tr("星マスク")}, {"range", tr("明るさの範囲")}}, "stars"),
+            paramBool("invert", tr("反転（星以外／範囲外を選択）"), false),
+            paramFloat("sigma", tr("星の検出しきい値 (σ)"), 4.0, 1.5, 50.0),
+            paramFloat("size", tr("星マスクの大きさ（FWHM比）"), 1.5, 0.3, 6.0),
+            paramInt("maxStars", tr("星の数（最大）"), 3000, 10, 50000),
+            paramFloat("low", tr("範囲：下限"), 0.1, 0.0, 1.0),
+            paramFloat("high", tr("範囲：上限"), 1.0, 0.0, 1.0),
+            paramFloat("softness", tr("範囲：境界のなめらかさ"), 0.05, 0.0, 0.5),
+            paramFloat("blur", tr("ぼかし (px)"), 2.0, 0.0, 50.0),
+            paramFloat("strength", tr("強さ"), 1.0, 0.0, 1.0),
         };
         registerComponent<MaskCreate>(r, i);
     }
     {
         ComponentInfo i;
         i.id = "mask.shape";
-        i.name = "範囲マスク（円形・矩形・グラデーション・ブラシ）";
-        i.category = "マスク";
-        i.description = "これ以降の処理を、指定した範囲だけに適用します。円形・楕円、矩形（境界のぼかし付き）、線形グラデーション"
-                        "（始点で 100%、終点で 0%）、ブラシ（マウスで塗る・消す）。位置と大きさは画像全体に対する割合です。";
+        i.name = tr("範囲マスク（円形・矩形・グラデーション・ブラシ）");
+        i.category = ASTRO_TR_KEY("マスク");
+        i.description = tr("これ以降の処理を、指定した範囲だけに適用します。円形・楕円、矩形（境界のぼかし付き）、線形グラデーション"
+                        "（始点で 100%、終点で 0%）、ブラシ（マウスで塗る・消す）。位置と大きさは画像全体に対する割合です。");
         i.kind = ComponentKind::Transform;
         i.bayer = true;
         i.params = {
-            paramEnum("shape", "形", {{"ellipse", "円形・楕円"}, {"rect", "矩形"}, {"linear", "線形グラデーション"},
-                                      {"brush", "ブラシ（塗る）"}}, "ellipse"),
-            paramFloat("cx", "中心 X（幅に対する割合）", 0.5, -1.0, 2.0),
-            paramFloat("cy", "中心 Y（高さに対する割合）", 0.5, -1.0, 2.0),
-            paramFloat("rx", "横の半径（幅に対する割合）", 0.25, 0.001, 2.0),
-            paramFloat("ry", "縦の半径（高さに対する割合）", 0.25, 0.001, 2.0),
-            paramFloat("angle", "回転（度）", 0.0, -180.0, 180.0),
-            paramFloat("feather", "境界のぼかし (%)", 30.0, 0.0, 100.0),
-            paramFloat("x1", "グラデーション始点 X", 0.5, -1.0, 2.0),
-            paramFloat("y1", "グラデーション始点 Y", 0.3, -1.0, 2.0),
-            paramFloat("x2", "グラデーション終点 X", 0.5, -1.0, 2.0),
-            paramFloat("y2", "グラデーション終点 Y", 0.7, -1.0, 2.0),
-            paramString("strokes", "ブラシの描画", ""),
-            paramFloat("brushSize", "ブラシの大きさ（短辺に対する %）", 4.0, 0.1, 50.0),
-            paramFloat("brushFeather", "ブラシのぼかし (%)", 50.0, 0.0, 100.0),
-            paramFloat("brushFlow", "ブラシの強さ (%)", 100.0, 1.0, 100.0),
-            paramBool("invert", "反転（範囲の外側に適用）", false),
-            paramFloat("amount", "マスクの強さ (%)", 100.0, 0.0, 100.0),
+            paramEnum("shape", tr("形"), {{"ellipse", tr("円形・楕円")}, {"rect", tr("矩形")}, {"linear", tr("線形グラデーション")},
+                                      {"brush", tr("ブラシ（塗る）")}}, "ellipse"),
+            paramFloat("cx", tr("中心 X（幅に対する割合）"), 0.5, -1.0, 2.0),
+            paramFloat("cy", tr("中心 Y（高さに対する割合）"), 0.5, -1.0, 2.0),
+            paramFloat("rx", tr("横の半径（幅に対する割合）"), 0.25, 0.001, 2.0),
+            paramFloat("ry", tr("縦の半径（高さに対する割合）"), 0.25, 0.001, 2.0),
+            paramFloat("angle", tr("回転（度）"), 0.0, -180.0, 180.0),
+            paramFloat("feather", tr("境界のぼかし (%)"), 30.0, 0.0, 100.0),
+            paramFloat("x1", tr("グラデーション始点 X"), 0.5, -1.0, 2.0),
+            paramFloat("y1", tr("グラデーション始点 Y"), 0.3, -1.0, 2.0),
+            paramFloat("x2", tr("グラデーション終点 X"), 0.5, -1.0, 2.0),
+            paramFloat("y2", tr("グラデーション終点 Y"), 0.7, -1.0, 2.0),
+            paramString("strokes", tr("ブラシの描画"), ""),
+            paramFloat("brushSize", tr("ブラシの大きさ（短辺に対する %）"), 4.0, 0.1, 50.0),
+            paramFloat("brushFeather", tr("ブラシのぼかし (%)"), 50.0, 0.0, 100.0),
+            paramFloat("brushFlow", tr("ブラシの強さ (%)"), 100.0, 1.0, 100.0),
+            paramBool("invert", tr("反転（範囲の外側に適用）"), false),
+            paramFloat("amount", tr("マスクの強さ (%)"), 100.0, 0.0, 100.0),
         };
         registerComponent<MaskShape>(r, i);
     }
     {
         ComponentInfo i;
         i.id = "mask.clear";
-        i.name = "マスク解除";
-        i.category = "マスク";
-        i.description = "選択マスクを解除し、これ以降の処理を画像全体に適用します。";
+        i.name = tr("マスク解除");
+        i.category = ASTRO_TR_KEY("マスク");
+        i.description = tr("選択マスクを解除し、これ以降の処理を画像全体に適用します。");
         i.kind = ComponentKind::Transform;
         i.bayer = true;
         registerComponent<MaskClear>(r, i);
@@ -241,11 +242,11 @@ void registerMaskComponents(Registry& r) {
 
 std::shared_ptr<Image> renderShapeMaskJson(const Image& img, const std::string& json) {
     auto c = Registry::instance().create("mask.shape");
-    if (!c) throw ProcessError("マスクの処理がありません");
+    if (!c) throw ProcessError(tr("マスクの処理がありません"));
     Json root;
     std::string err;
     if (!json.empty()) {
-        if (!Json::parse(json, root, err)) throw ProcessError("マスクの指定が読めません: " + err);
+        if (!Json::parse(json, root, err)) throw ProcessError(tr("マスクの指定が読めません: ") + err);
         for (const auto& m : root.members()) c->params.set(m.first, m.second.toText());
     }
     return renderShapeMask(img, c->params);

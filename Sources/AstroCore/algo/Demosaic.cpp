@@ -7,6 +7,7 @@
 #include "core/Parallel.hpp"
 #include "core/Progress.hpp"
 #include "gpu/Gpu.hpp"
+#include "i18n/I18n.hpp"
 
 namespace astro {
 namespace {
@@ -264,7 +265,7 @@ Image rcd(const Image& in) {
 }  // namespace
 
 Image demosaic(const Image& in, DemosaicMethod method) {
-    if (!in.isCFA()) throw ProcessError("ベイヤー配列の画像ではありません");
+    if (!in.isCFA()) throw ProcessError(tr("ベイヤー配列の画像ではありません"));
     Image out;
     switch (method) {
         case DemosaicMethod::SuperPixel: out = superPixel(in); break;

@@ -12,16 +12,17 @@
 #include "algo/FrameStack.hpp"
 #include "io/ImageIO.hpp"
 #include "pipeline/Component.hpp"
+#include "i18n/I18n.hpp"
 
 namespace astro {
 
 const char* roleLabel(FrameRole r) {
     switch (r) {
-        case FrameRole::Light: return "ライト";
-        case FrameRole::Dark: return "ダーク";
-        case FrameRole::Flat: return "フラット";
-        case FrameRole::Bias: return "バイアス";
-        case FrameRole::DarkFlat: return "ダークフラット";
+        case FrameRole::Light: return tr("ライト");
+        case FrameRole::Dark: return tr("ダーク");
+        case FrameRole::Flat: return tr("フラット");
+        case FrameRole::Bias: return tr("バイアス");
+        case FrameRole::DarkFlat: return tr("ダークフラット");
     }
     return "";
 }
@@ -183,7 +184,7 @@ int ProcessContext::loadFramesParallel(std::vector<FrameRef>& list,
                 sink(k, f, std::move(img));
                 const int d = ++done;
                 if (progress)
-                    progress->report(double(d) / n, label + " 読み込み " + std::to_string(d) + "/" + std::to_string(n));
+                    progress->report(double(d) / n, label + tr(" 読み込み ") + std::to_string(d) + "/" + std::to_string(n));
             } catch (const std::exception& e) {
                 std::lock_guard<std::mutex> lock(errMutex);
                 if (error.empty()) error = e.what();
@@ -202,7 +203,7 @@ int ProcessContext::loadFramesParallel(std::vector<FrameRef>& list,
 }
 
 std::string ProcessContext::outputPath(const std::string& name, bool folder) const {
-    if (outputDir.empty()) throw ProcessError("出力フォルダが設定されていません");
+    if (outputDir.empty()) throw ProcessError(tr("出力フォルダが設定されていません"));
     std::string n = name;
     if (numberOutputs && runNumber > 0 && !n.empty()) {
         char num[16];

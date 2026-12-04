@@ -13,12 +13,13 @@
 #include "core/Stats.hpp"
 #include "pipeline/Component.hpp"
 #include "render/Preview.hpp"
+#include "i18n/I18n.hpp"
 
 namespace astro {
 namespace {
 
 std::vector<ParamOption> colorModeOptions() {
-    return {{"rgb", "R・G・Bそれぞれ"}, {"luminance", "輝度に適用（色相を保つ）"}};
+    return {{"rgb", tr("R・G・Bそれぞれ")}, {"luminance", tr("輝度に適用（色相を保つ）")}};
 }
 
 void sampleCurve(int n, float* out, const std::function<double(double)>& f) {
@@ -303,7 +304,7 @@ public:
         });
         std::ostringstream os;
         os.precision(4);
-        os << "オートストレッチ: 黒点 " << sp.c0[1] << "  中間調 " << sp.mid[1];
+        os << tr("オートストレッチ: 黒点 ") << sp.c0[1] << tr("  中間調 ") << sp.mid[1];
         if (img.meta.previewScale >= 1.0) ctx.info(os.str());
         img.meta.history.push_back("auto stretch");
         img.meta.displayReferred = true;
@@ -316,81 +317,81 @@ void registerToneComponents(Registry& r) {
     {
         ComponentInfo i;
         i.id = "tone.levels";
-        i.name = "レベル調整";
-        i.category = "階調";
-        i.description = "黒点（シャドウ）・中間調・白点（ハイライト）を調整します。RGB一括と、R・G・B個別"
-                        "（カラーバランス）の両方を設定できます。中間調 0.5 で変化なし。";
+        i.name = tr("レベル調整");
+        i.category = ASTRO_TR_KEY("階調");
+        i.description = tr("黒点（シャドウ）・中間調・白点（ハイライト）を調整します。RGB一括と、R・G・B個別"
+                        "（カラーバランス）の両方を設定できます。中間調 0.5 で変化なし。");
         i.kind = ComponentKind::Transform;
         for (const char* s : {"", "R", "G", "B"}) {
             const std::string lab = *s ? std::string(" ") + s : std::string(" RGB");
-            i.params.push_back(paramFloat(std::string("black") + s, "黒点" + lab, 0.0, -0.5, 1.0));
-            i.params.push_back(paramFloat(std::string("mid") + s, "中間調" + lab, 0.5, 0.0005, 0.9995));
-            i.params.push_back(paramFloat(std::string("white") + s, "白点" + lab, 1.0, 0.0, 2.0));
+            i.params.push_back(paramFloat(std::string("black") + s, tr("黒点") + lab, 0.0, -0.5, 1.0));
+            i.params.push_back(paramFloat(std::string("mid") + s, tr("中間調") + lab, 0.5, 0.0005, 0.9995));
+            i.params.push_back(paramFloat(std::string("white") + s, tr("白点") + lab, 1.0, 0.0, 2.0));
         }
         registerComponent<Levels>(r, i);
     }
     {
         ComponentInfo i;
         i.id = "tone.curves";
-        i.name = "トーンカーブ";
-        i.category = "階調";
-        i.description = "制御点を動かして階調を自由に変えます。RGB一括と、R・G・B個別のカーブを使えます。";
+        i.name = tr("トーンカーブ");
+        i.category = ASTRO_TR_KEY("階調");
+        i.description = tr("制御点を動かして階調を自由に変えます。RGB一括と、R・G・B個別のカーブを使えます。");
         i.kind = ComponentKind::Transform;
         i.params = {
-            paramCurve("curve", "カーブ RGB"),
-            paramCurve("curveR", "カーブ R"),
-            paramCurve("curveG", "カーブ G"),
-            paramCurve("curveB", "カーブ B"),
-            paramEnum("colorMode", "RGBカーブの適用", colorModeOptions(), "rgb"),
+            paramCurve("curve", tr("カーブ RGB")),
+            paramCurve("curveR", tr("カーブ R")),
+            paramCurve("curveG", tr("カーブ G")),
+            paramCurve("curveB", tr("カーブ B")),
+            paramEnum("colorMode", tr("RGBカーブの適用"), colorModeOptions(), "rgb"),
         };
         registerComponent<ToneCurves>(r, i);
     }
     {
         ComponentInfo i;
         i.id = "tone.pinpoint";
-        i.name = "ピンポイント・トーンカーブ";
-        i.category = "階調";
-        i.description = "指定した明るさ（階調）の付近だけを強く引き伸ばします。星雲の淡い部分の強調に。"
-                        "調整ウィンドウではプレビューをクリックすると、その場所の明るさを指定できます。";
+        i.name = tr("ピンポイント・トーンカーブ");
+        i.category = ASTRO_TR_KEY("階調");
+        i.description = tr("指定した明るさ（階調）の付近だけを強く引き伸ばします。星雲の淡い部分の強調に。"
+                        "調整ウィンドウではプレビューをクリックすると、その場所の明るさを指定できます。");
         i.kind = ComponentKind::Transform;
         i.params = {
-            paramFloat("point", "引き伸ばす階調", 0.1, 0.0, 1.0),
-            paramFloat("strength", "強さ", 8.0, 0.0, 200.0),
-            paramFloat("width", "幅", 0.05, 0.002, 0.5),
-            paramEnum("colorMode", "適用", colorModeOptions(), "luminance"),
+            paramFloat("point", tr("引き伸ばす階調"), 0.1, 0.0, 1.0),
+            paramFloat("strength", tr("強さ"), 8.0, 0.0, 200.0),
+            paramFloat("width", tr("幅"), 0.05, 0.002, 0.5),
+            paramEnum("colorMode", tr("適用"), colorModeOptions(), "luminance"),
         };
         registerComponent<PinpointCurve>(r, i);
     }
     {
         ComponentInfo i;
         i.id = "tone.ddp";
-        i.name = "デジタル現像";
-        i.category = "階調";
-        i.description = "輝度差の大きい天体の階調を圧縮しながら淡い部分を持ち上げます（リニア画像に使用）。"
-                        "ぼかし画像を使って輪郭も強調します。";
+        i.name = tr("デジタル現像");
+        i.category = ASTRO_TR_KEY("階調");
+        i.description = tr("輝度差の大きい天体の階調を圧縮しながら淡い部分を持ち上げます（リニア画像に使用）。"
+                        "ぼかし画像を使って輪郭も強調します。");
         i.kind = ComponentKind::Transform;
         i.params = {
-            paramEnum("blackMode", "黒レベル", {{"auto", "自動（背景から）"}, {"manual", "手動"}}, "auto"),
-            paramFloat("black", "黒レベル（手動）", 0.0, -0.1, 0.9),
-            paramFloat("background", "背景の明るさ（仕上がり）", 0.15, 0.01, 0.6),
-            paramFloat("radius", "ぼかし半径 (px)", 1.5, 0.0, 30.0),
-            paramFloat("edge", "輪郭強調", 1.0, 0.0, 1.0, "0 = ぼかしを使わない（単純な双曲線変換）"),
-            paramEnum("colorMode", "適用", colorModeOptions(), "rgb"),
+            paramEnum("blackMode", tr("黒レベル"), {{"auto", tr("自動（背景から）")}, {"manual", tr("手動")}}, "auto"),
+            paramFloat("black", tr("黒レベル（手動）"), 0.0, -0.1, 0.9),
+            paramFloat("background", tr("背景の明るさ（仕上がり）"), 0.15, 0.01, 0.6),
+            paramFloat("radius", tr("ぼかし半径 (px)"), 1.5, 0.0, 30.0),
+            paramFloat("edge", tr("輪郭強調"), 1.0, 0.0, 1.0, tr("0 = ぼかしを使わない（単純な双曲線変換）")),
+            paramEnum("colorMode", tr("適用"), colorModeOptions(), "rgb"),
         };
         registerComponent<DigitalDevelopment>(r, i);
     }
     {
         ComponentInfo i;
         i.id = "tone.autostretch";
-        i.name = "オートストレッチ";
-        i.category = "階調";
-        i.description = "画像の統計（背景の中央値とばらつき）から黒点と中間調を自動で決めて引き伸ばします"
-                        "（PixInsight の STF 自動ストレッチを画像に適用するのと同じ）。";
+        i.name = tr("オートストレッチ");
+        i.category = ASTRO_TR_KEY("階調");
+        i.description = tr("画像の統計（背景の中央値とばらつき）から黒点と中間調を自動で決めて引き伸ばします"
+                        "（PixInsight の STF 自動ストレッチを画像に適用するのと同じ）。");
         i.kind = ComponentKind::Transform;
         i.params = {
-            paramBool("linked", "RGBを連動（色を保つ）", true, "オフにすると背景の色かぶりも取れます"),
-            paramFloat("target", "背景の明るさ（仕上がり）", 0.25, 0.02, 0.6),
-            paramFloat("clip", "黒点（背景から σ）", 2.8, 0.0, 10.0),
+            paramBool("linked", tr("RGBを連動（色を保つ）"), true, tr("オフにすると背景の色かぶりも取れます")),
+            paramFloat("target", tr("背景の明るさ（仕上がり）"), 0.25, 0.02, 0.6),
+            paramFloat("clip", tr("黒点（背景から σ）"), 2.8, 0.0, 10.0),
         };
         registerComponent<AutoStretch>(r, i);
     }

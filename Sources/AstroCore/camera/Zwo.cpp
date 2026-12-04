@@ -17,6 +17,7 @@
 #include <windows.h>
 #else
 #include <dlfcn.h>
+#include "i18n/I18n.hpp"
 #endif
 
 namespace astro {
@@ -160,14 +161,14 @@ Sdk& sdk() {
     }
     if (!lib) {
         if (failedPath.empty()) {
-            s.error = "ZWO の SDK（libASICamera2）が見つかりません。tools/install_zwo_sdk.sh で入れるか、設定でライブラリの場所を指定してください";
+            s.error = tr("ZWO の SDK（libASICamera2）が見つかりません。tools/install_zwo_sdk.sh で入れるか、設定でライブラリの場所を指定してください");
         } else if (why.find("incompatible architecture") != std::string::npos || why.find("wrong architecture") != std::string::npos) {
-            s.error = "ZWO の SDK（" + failedPath + "）は、この Mac の CPU 用ではありません（Intel 用のライブラリを Apple silicon で使うなど）。"
-                      "tools/install_zwo_sdk.sh で両対応のものを入れてください";
+            s.error = tr("ZWO の SDK（") + failedPath + tr("）は、この Mac の CPU 用ではありません（Intel 用のライブラリを Apple silicon で使うなど）。"
+                      "tools/install_zwo_sdk.sh で両対応のものを入れてください");
         } else if (why.find("libusb") != std::string::npos) {
-            s.error = "ZWO の SDK に必要な libusb が見つかりません。ターミナルで brew install libusb を実行してください";
+            s.error = tr("ZWO の SDK に必要な libusb が見つかりません。ターミナルで brew install libusb を実行してください");
         } else {
-            s.error = "ZWO の SDK（" + failedPath + "）を読み込めません: " + why;
+            s.error = tr("ZWO の SDK（") + failedPath + tr("）を読み込めません: ") + why;
         }
         return s;
     }
@@ -181,7 +182,7 @@ Sdk& sdk() {
                     get(s.SetControl, "ASISetControlValue") && get(s.SetROI, "ASISetROIFormat") && get(s.StartExp, "ASIStartExposure") &&
                     get(s.StopExp, "ASIStopExposure") && get(s.ExpStatus, "ASIGetExpStatus") && get(s.GetData, "ASIGetDataAfterExp");
     if (!ok) {
-        s.error = "ZWO の SDK が古いか壊れています（" + s.path + "）";
+        s.error = tr("ZWO の SDK が古いか壊れています（") + s.path + tr("）");
         return s;
     }
     s.loaded = true;
@@ -213,7 +214,7 @@ public:
         std::lock_guard<std::mutex> g(sdkLock());
         Sdk& s = sdk();
         if (s.Open(id_) != ASI_SUCCESS || s.Init(id_) != ASI_SUCCESS) {
-            error = "カメラを開けません（ほかのソフトが使っている？）: " + info_.name;
+            error = tr("カメラを開けません（ほかのソフトが使っている？）: ") + info_.name;
             return false;
         }
         int n = 0;
@@ -243,29 +244,29 @@ public:
             s.GetControl(id_, t, &v, &a);
             return double(v);
         };
-        out.push_back({"exposure", "露出時間", 0.000032, 3600, 0.001, exposure_, true, {}, "秒", ""});
+        out.push_back({"exposure", tr("露出時間"), 0.000032, 3600, 0.001, exposure_, true, {}, tr("秒"), ""});
         if (caps_.count(ASI_GAIN))
-            out.push_back({"gain", "ゲイン", double(caps_[ASI_GAIN].MinValue), double(caps_[ASI_GAIN].MaxValue), 1, value(ASI_GAIN), true, {}, "", ""});
+            out.push_back({"gain", tr("ゲイン"), double(caps_[ASI_GAIN].MinValue), double(caps_[ASI_GAIN].MaxValue), 1, value(ASI_GAIN), true, {}, "", ""});
         if (caps_.count(ASI_OFFSET))
-            out.push_back({"offset", "オフセット（ブラックレベル）", double(caps_[ASI_OFFSET].MinValue), double(caps_[ASI_OFFSET].MaxValue), 1,
+            out.push_back({"offset", tr("オフセット（ブラックレベル）"), double(caps_[ASI_OFFSET].MinValue), double(caps_[ASI_OFFSET].MaxValue), 1,
                            value(ASI_OFFSET), true, {}, "", ""});
         std::vector<std::string> bins;
         for (int b : asi_.SupportedBins)
             if (b > 0) bins.push_back(std::to_string(b) + "×" + std::to_string(b));
-        out.push_back({"bin", "ビニング", 0, double(bins.size() - 1), 1, double(binIndex_), true, bins, "", ""});
-        out.push_back({"bits", "階調", 0, 1, 1, bits16_ ? 1.0 : 0.0, true, {"8 bit（速い）", "16 bit"}, "", ""});
-        if (caps_.count(ASI_TEMPERATURE)) out.push_back({"temperature", "センサー温度", -50, 80, 0.1, value(ASI_TEMPERATURE) / 10.0, false, {}, "℃", ""});
+        out.push_back({"bin", tr("ビニング"), 0, double(bins.size() - 1), 1, double(binIndex_), true, bins, "", ""});
+        out.push_back({"bits", tr("階調"), 0, 1, 1, bits16_ ? 1.0 : 0.0, true, {tr("8 bit（速い）"), "16 bit"}, "", ""});
+        if (caps_.count(ASI_TEMPERATURE)) out.push_back({"temperature", tr("センサー温度"), -50, 80, 0.1, value(ASI_TEMPERATURE) / 10.0, false, {}, "℃", ""});
         if (asi_.IsCoolerCam && caps_.count(ASI_TARGET_TEMP)) {
-            out.push_back({"cooler", "冷却", 0, 1, 1, value(ASI_COOLER_ON), true, {"切", "入"}, "", ""});
-            out.push_back({"target", "冷却の目標温度", double(caps_[ASI_TARGET_TEMP].MinValue), double(caps_[ASI_TARGET_TEMP].MaxValue), 1,
+            out.push_back({"cooler", tr("冷却"), 0, 1, 1, value(ASI_COOLER_ON), true, {tr("切"), tr("入")}, "", ""});
+            out.push_back({"target", tr("冷却の目標温度"), double(caps_[ASI_TARGET_TEMP].MinValue), double(caps_[ASI_TARGET_TEMP].MaxValue), 1,
                            value(ASI_TARGET_TEMP), true, {}, "℃", ""});
             if (caps_.count(ASI_COOLER_POWER_PERC))
-                out.push_back({"cooler_power", "冷却の出力", 0, 100, 1, value(ASI_COOLER_POWER_PERC), false, {}, "%", ""});
+                out.push_back({"cooler_power", tr("冷却の出力"), 0, 100, 1, value(ASI_COOLER_POWER_PERC), false, {}, "%", ""});
         }
         if (caps_.count(ASI_BANDWIDTHOVERLOAD))
-            out.push_back({"bandwidth", "USB の帯域", double(caps_[ASI_BANDWIDTHOVERLOAD].MinValue), double(caps_[ASI_BANDWIDTHOVERLOAD].MaxValue), 1,
-                           value(ASI_BANDWIDTHOVERLOAD), true, {}, "%", "画像が途切れるときは下げます"});
-        if (caps_.count(ASI_ANTI_DEW_HEATER)) out.push_back({"dew", "結露防止ヒーター", 0, 1, 1, value(ASI_ANTI_DEW_HEATER), true, {"切", "入"}, "", ""});
+            out.push_back({"bandwidth", tr("USB の帯域"), double(caps_[ASI_BANDWIDTHOVERLOAD].MinValue), double(caps_[ASI_BANDWIDTHOVERLOAD].MaxValue), 1,
+                           value(ASI_BANDWIDTHOVERLOAD), true, {}, "%", tr("画像が途切れるときは下げます")});
+        if (caps_.count(ASI_ANTI_DEW_HEATER)) out.push_back({"dew", tr("結露防止ヒーター"), 0, 1, 1, value(ASI_ANTI_DEW_HEATER), true, {tr("切"), tr("入")}, "", ""});
         return out;
     }
 
@@ -274,7 +275,7 @@ public:
         Sdk& s = sdk();
         auto put = [&](ASI_CONTROL_TYPE t, long value) {
             if (s.SetControl(id_, t, value, ASI_FALSE) != ASI_SUCCESS) {
-                error = "設定できません: " + id;
+                error = tr("設定できません: ") + id;
                 return false;
             }
             return true;
@@ -298,12 +299,12 @@ public:
             bin_ = bins.empty() ? 1 : bins[size_t(binIndex_)];
             if (s.SetROI(id_, int(asi_.MaxWidth) / bin_ / 8 * 8, int(asi_.MaxHeight) / bin_ / 2 * 2, bin_,
                          bits16_ ? ASI_IMG_RAW16 : ASI_IMG_RAW8) != ASI_SUCCESS) {
-                error = "このビニング・階調にできません";
+                error = tr("このビニング・階調にできません");
                 return false;
             }
             return true;
         }
-        error = "この設定はありません: " + id;
+        error = tr("この設定はありません: ") + id;
         return false;
     }
 
@@ -313,7 +314,7 @@ public:
         exposure_ = std::max(0.000032, seconds);
         s.SetControl(id_, ASI_EXPOSURE, long(exposure_ * 1e6), ASI_FALSE);
         if (s.StartExp(id_, dark ? ASI_TRUE : ASI_FALSE) != ASI_SUCCESS) {
-            error = "露出を始められません";
+            error = tr("露出を始められません");
             return false;
         }
         exposing_ = true;
@@ -331,7 +332,7 @@ public:
         if (st == ASI_EXP_SUCCESS) return State::Ready;
         if (st == ASI_EXP_FAILED) {
             exposing_ = false;
-            lastError = "露出に失敗しました（USB の帯域を下げると直ることがあります）";
+            lastError = tr("露出に失敗しました（USB の帯域を下げると直ることがあります）");
             return State::Failed;
         }
         return State::Exposing;
@@ -345,7 +346,7 @@ public:
         if (bits16_) {
             std::vector<uint16_t> buf(size_t(w) * h);
             if (s.GetData(id_, reinterpret_cast<unsigned char*>(buf.data()), long(buf.size() * 2)) != ASI_SUCCESS) {
-                error = "画像を受け取れません";
+                error = tr("画像を受け取れません");
                 exposing_ = false;
                 return false;
             }
@@ -353,7 +354,7 @@ public:
         } else {
             std::vector<uint8_t> buf(size_t(w) * h);
             if (s.GetData(id_, buf.data(), long(buf.size())) != ASI_SUCCESS) {
-                error = "画像を受け取れません";
+                error = tr("画像を受け取れません");
                 exposing_ = false;
                 return false;
             }
@@ -436,7 +437,7 @@ public:
                     found = true;
                 }
             if (!found) {
-                error = "ZWO のカメラが見つかりません";
+                error = tr("ZWO のカメラが見つかりません");
                 return nullptr;
             }
             std::lock_guard<std::mutex> g(sdkLock());

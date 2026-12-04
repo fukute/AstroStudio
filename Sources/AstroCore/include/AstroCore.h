@@ -58,6 +58,14 @@ typedef void (*ASLogCallback)(void* user, int level, const char* message);
 
 /* ---- library ---------------------------------------------------------- */
 AS_API const char* as_version(void);
+
+/* Language of the texts the core makes (messages, names and labels of the processes): "ja" (default) or "en".
+ * Set it first, before anything else: texts made before keep their language. 1 = a known language. */
+AS_API int as_set_language(const char* code);
+AS_API const char* as_language(void);
+/* a text of the core in the current language (for texts that are also keys, such as the categories of
+ * as_component_category, which stay Japanese); the text itself when there is nothing to change */
+AS_API const char* as_translate(const char* text);
 AS_API int as_has_raw_support(void);
 /* comma separated lower-case extensions, e.g. "fits,fit,fts,dng,cr2,..." */
 AS_API const char* as_supported_extensions(void);
@@ -79,7 +87,7 @@ typedef struct {
 AS_API int as_component_count(void);
 AS_API const char* as_component_id(int index);
 AS_API const char* as_component_name(const char* componentId);
-AS_API const char* as_component_category(const char* componentId);
+AS_API const char* as_component_category(const char* componentId); /* Japanese (a key): show as_translate() of it */
 AS_API const char* as_component_description(const char* componentId);
 AS_API int as_component_kind(const char* componentId);
 AS_API int as_component_param_count(const char* componentId);

@@ -9,6 +9,7 @@
 
 #include "core/FileUtil.hpp"
 #include "core/Parallel.hpp"
+#include "i18n/I18n.hpp"
 
 namespace astro {
 namespace {
@@ -123,13 +124,13 @@ std::vector<uint8_t> srgbIccProfile() {
 }
 
 bool writeTiff(const std::string& path, const Image& img, int bits, const StretchParams* stretch, std::string& error) {
-    if (img.empty()) { error = "画像が空です"; return false; }
-    if (bits != 8 && bits != 16 && bits != 32) { error = "未対応のビット深度"; return false; }
+    if (img.empty()) { error = tr("画像が空です"); return false; }
+    if (bits != 8 && bits != 16 && bits != 32) { error = tr("未対応のビット深度"); return false; }
     const bool isFloat = bits == 32;  // 32 bit: IEEE float, values as they are (full scale = 1)
     const int spp = img.channels >= 3 ? 3 : 1;
     const uint32_t W = static_cast<uint32_t>(img.width), H = static_cast<uint32_t>(img.height);
     const uint64_t dataBytes = uint64_t(W) * H * spp * (bits / 8);
-    if (dataBytes > 0xFFFFFFF0ull) { error = "画像が大きすぎます（4GB超）"; return false; }
+    if (dataBytes > 0xFFFFFFF0ull) { error = tr("画像が大きすぎます（4GB超）"); return false; }
 
     // ---- pixel data (interleaved)
     std::vector<uint8_t> data(static_cast<size_t>(dataBytes));
@@ -214,10 +215,10 @@ bool writeTiff(const std::string& path, const Image& img, int bits, const Stretc
     // ResolutionUnit (296) is optional (default: inch)
 
     std::unique_ptr<FILE, int (*)(FILE*)> f(openFile(path, "wb"), &std::fclose);
-    if (!f) { error = "書き込めません: " + path; return false; }
+    if (!f) { error = tr("書き込めません: ") + path; return false; }
     if (std::fwrite(hdr.data(), 1, hdr.size(), f.get()) != hdr.size() ||
         std::fwrite(data.data(), 1, data.size(), f.get()) != data.size()) {
-        error = "書き込みエラー: " + path;
+        error = tr("書き込みエラー: ") + path;
         return false;
     }
     return true;

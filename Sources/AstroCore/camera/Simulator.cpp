@@ -11,6 +11,7 @@
 #include "core/Parallel.hpp"
 #include "polar/Astro.hpp"
 #include "polar/PoleCatalog.hpp"
+#include "i18n/I18n.hpp"
 
 namespace astro {
 namespace cam {
@@ -266,21 +267,21 @@ public:
     std::vector<Control> controls() override {
         std::lock_guard<std::mutex> g(m_);
         std::vector<Control> c;
-        c.push_back({"exposure", "露出時間", 0.001, 600, 0.001, p_.exposure, true, {}, "秒", ""});
-        c.push_back({"gain", "ゲイン", 0, 500, 1, p_.gain, true, {}, "", ""});
-        c.push_back({"offset", "オフセット（ブラックレベル）", 0, 100, 1, p_.offset, true, {}, "", ""});
-        c.push_back({"temperature", "センサー温度", -40, 60, 0.1, 18.5, false, {}, "℃", ""});
-        c.push_back({"sim_view", "（試験）見ている所", 0, 1, 1, double(p_.view), true, {"極付近（極軸望遠鏡カメラ）", "星野（主鏡筒）"}, "", ""});
-        c.push_back({"sim_alt", "（試験）極軸の高度のずれ", -180, 180, 0.5, p_.altError, true, {}, "′", "＋：極軸が高すぎる"});
-        c.push_back({"sim_az", "（試験）極軸の方位のずれ", -180, 180, 0.5, p_.azError, true, {}, "′", "＋：極軸が東にずれている"});
-        c.push_back({"sim_ra", "（試験）赤経軸を回す", -180, 180, 1, p_.raAngle, true, {}, "°", ""});
-        c.push_back({"sim_track", "（試験）追尾", 0, 1, 1, p_.tracking ? 1.0 : 0.0, true, {"止める", "する"}, "", ""});
-        c.push_back({"sim_ha", "（試験）向き：時角", -90, 90, 1, p_.pointHA, true, {}, "°", "星野：0 は子午線、＋は西"});
-        c.push_back({"sim_dec", "（試験）向き：赤緯", -85, 85, 1, p_.pointDec, true, {}, "°", ""});
-        c.push_back({"sim_fov", "（試験）写る範囲（横）", 0.3, 40, 0.1, p_.fov, true, {}, "°", ""});
-        c.push_back({"sim_clouds", "（試験）雲", 0, 1, 0.05, p_.clouds, true, {}, "", ""});
-        c.push_back({"sim_mirror", "（試験）鏡像（天頂ミラー）", 0, 1, 1, p_.mirror ? 1.0 : 0.0, true, {"なし", "あり"}, "", ""});
-        c.push_back({"sim_flat", "（試験）フラット用の光源", 0, 1, 1, p_.flatPanel ? 1.0 : 0.0, true, {"なし", "あり"}, "", ""});
+        c.push_back({"exposure", tr("露出時間"), 0.001, 600, 0.001, p_.exposure, true, {}, tr("秒"), ""});
+        c.push_back({"gain", tr("ゲイン"), 0, 500, 1, p_.gain, true, {}, "", ""});
+        c.push_back({"offset", tr("オフセット（ブラックレベル）"), 0, 100, 1, p_.offset, true, {}, "", ""});
+        c.push_back({"temperature", tr("センサー温度"), -40, 60, 0.1, 18.5, false, {}, "℃", ""});
+        c.push_back({"sim_view", tr("（試験）見ている所"), 0, 1, 1, double(p_.view), true, {tr("極付近（極軸望遠鏡カメラ）"), tr("星野（主鏡筒）")}, "", ""});
+        c.push_back({"sim_alt", tr("（試験）極軸の高度のずれ"), -180, 180, 0.5, p_.altError, true, {}, "′", tr("＋：極軸が高すぎる")});
+        c.push_back({"sim_az", tr("（試験）極軸の方位のずれ"), -180, 180, 0.5, p_.azError, true, {}, "′", tr("＋：極軸が東にずれている")});
+        c.push_back({"sim_ra", tr("（試験）赤経軸を回す"), -180, 180, 1, p_.raAngle, true, {}, "°", ""});
+        c.push_back({"sim_track", tr("（試験）追尾"), 0, 1, 1, p_.tracking ? 1.0 : 0.0, true, {tr("止める"), tr("する")}, "", ""});
+        c.push_back({"sim_ha", tr("（試験）向き：時角"), -90, 90, 1, p_.pointHA, true, {}, "°", tr("星野：0 は子午線、＋は西")});
+        c.push_back({"sim_dec", tr("（試験）向き：赤緯"), -85, 85, 1, p_.pointDec, true, {}, "°", ""});
+        c.push_back({"sim_fov", tr("（試験）写る範囲（横）"), 0.3, 40, 0.1, p_.fov, true, {}, "°", ""});
+        c.push_back({"sim_clouds", tr("（試験）雲"), 0, 1, 0.05, p_.clouds, true, {}, "", ""});
+        c.push_back({"sim_mirror", tr("（試験）鏡像（天頂ミラー）"), 0, 1, 1, p_.mirror ? 1.0 : 0.0, true, {tr("なし"), tr("あり")}, "", ""});
+        c.push_back({"sim_flat", tr("（試験）フラット用の光源"), 0, 1, 1, p_.flatPanel ? 1.0 : 0.0, true, {tr("なし"), tr("あり")}, "", ""});
         return c;
     }
 
@@ -309,10 +310,10 @@ public:
         else if (id == "sim_mirror") p_.mirror = v >= 0.5;
         else if (id == "sim_flat") p_.flatPanel = v >= 0.5;
         else if (id == "temperature") {
-            error = "センサー温度は読むだけです";
+            error = tr("センサー温度は読むだけです");
             return false;
         } else {
-            error = "この設定はありません: " + id;
+            error = tr("この設定はありません: ") + id;
             return false;
         }
         return true;
@@ -345,7 +346,7 @@ public:
         {
             std::lock_guard<std::mutex> g(m_);
             if (started_ <= 0) {
-                error = "撮影していません";
+                error = tr("撮影していません");
                 return false;
             }
             {
@@ -382,19 +383,19 @@ private:
 
 class SimDriver : public Driver {
 public:
-    std::string name() const override { return "シミュレーター"; }
+    std::string name() const override { return tr("シミュレーター"); }
     bool available(std::string&) override { return true; }
     std::vector<CameraInfo> list(std::string&) override {
         std::vector<CameraInfo> v(2);
         v[0].id = "sim:polar";
-        v[0].name = "シミュレーター（極軸望遠鏡カメラ）";
+        v[0].name = tr("シミュレーター（極軸望遠鏡カメラ）");
         v[0].width = 1280;
         v[0].height = 960;
         v[0].pixelSize = 3.75;
         v[0].bits = 12;
-        v[0].note = "本物の星（極付近）・極軸のずれ・赤経軸の回転を試せます";
+        v[0].note = tr("本物の星（極付近）・極軸のずれ・赤経軸の回転を試せます");
         v[1].id = "sim:color";
-        v[1].name = "シミュレーター（カラー・主鏡筒）";
+        v[1].name = tr("シミュレーター（カラー・主鏡筒）");
         v[1].width = 1920;
         v[1].height = 1080;
         v[1].color = true;
@@ -402,7 +403,7 @@ public:
         v[1].pixelSize = 2.9;
         v[1].bits = 12;
         v[1].cooler = false;
-        v[1].note = "星野・雲・ホットピクセル・周辺減光（ライブスタック・ダーク・フラット・ドリフト法を試せます）";
+        v[1].note = tr("星野・雲・ホットピクセル・周辺減光（ライブスタック・ダーク・フラット・ドリフト法を試せます）");
         for (auto& c : v) c.driver = name();
         return v;
     }
@@ -425,7 +426,7 @@ public:
             }
             return std::unique_ptr<Camera>(new SimCamera(c, p));
         }
-        error = "シミュレーターにこのカメラはありません";
+        error = tr("シミュレーターにこのカメラはありません");
         return nullptr;
     }
 };

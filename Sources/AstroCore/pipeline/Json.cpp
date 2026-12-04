@@ -6,6 +6,7 @@
 #include <cstdlib>
 #include <locale>
 #include <sstream>
+#include "i18n/I18n.hpp"
 
 namespace astro {
 
@@ -117,7 +118,7 @@ struct Parser {
     explicit Parser(const std::string& text) : t(text) {}
 
     void ws() { while (i < t.size() && (t[i] == ' ' || t[i] == '\n' || t[i] == '\r' || t[i] == '\t')) ++i; }
-    bool fail(const std::string& m) { if (err.empty()) err = m + " (位置 " + std::to_string(i) + ")"; return false; }
+    bool fail(const std::string& m) { if (err.empty()) err = m + tr(" (位置 ") + std::to_string(i) + ")"; return false; }
 
     static void utf8(std::string& s, unsigned cp) {
         if (cp < 0x80) s += static_cast<char>(cp);
@@ -132,7 +133,7 @@ struct Parser {
     }
 
     bool hex4(unsigned& v) {
-        if (i + 4 > t.size()) return fail("不正な \\u エスケープ");
+        if (i + 4 > t.size()) return fail(tr("不正な \\u エスケープ"));
         v = 0;
         for (int k = 0; k < 4; ++k) {
             char c = t[i++];
@@ -140,13 +141,13 @@ struct Parser {
             if (c >= '0' && c <= '9') v |= c - '0';
             else if (c >= 'a' && c <= 'f') v |= c - 'a' + 10;
             else if (c >= 'A' && c <= 'F') v |= c - 'A' + 10;
-            else return fail("不正な \\u エスケープ");
+            else return fail(tr("不正な \\u エスケープ"));
         }
         return true;
     }
 
     bool str(std::string& out) {
-        if (t[i] != '"') return fail("文字列が必要です");
+        if (t[i] != '"') return fail(tr("文字列が必要です"));
         ++i;
         while (i < t.size()) {
             char c = t[i++];
@@ -175,19 +176,19 @@ struct Parser {
                         utf8(out, cp);
                         break;
                     }
-                    default: return fail("不正なエスケープ");
+                    default: return fail(tr("不正なエスケープ"));
                 }
             } else {
                 out += c;
             }
         }
-        return fail("文字列が閉じていません");
+        return fail(tr("文字列が閉じていません"));
     }
 
     bool value(Json& out, int depth) {
-        if (depth > 64) return fail("ネストが深すぎます");
+        if (depth > 64) return fail(tr("ネストが深すぎます"));
         ws();
-        if (i >= t.size()) return fail("値がありません");
+        if (i >= t.size()) return fail(tr("値がありません"));
         char c = t[i];
         if (c == '{') {
             ++i;
@@ -197,9 +198,9 @@ struct Parser {
             for (;;) {
                 ws();
                 std::string k;
-                if (i >= t.size() || !str(k)) return fail("キーが必要です");
+                if (i >= t.size() || !str(k)) return fail(tr("キーが必要です"));
                 ws();
-                if (i >= t.size() || t[i] != ':') return fail("':' が必要です");
+                if (i >= t.size() || t[i] != ':') return fail(tr("':' が必要です"));
                 ++i;
                 Json v;
                 if (!value(v, depth + 1)) return false;
@@ -207,7 +208,7 @@ struct Parser {
                 ws();
                 if (i < t.size() && t[i] == ',') { ++i; continue; }
                 if (i < t.size() && t[i] == '}') { ++i; return true; }
-                return fail("'}' が必要です");
+                return fail(tr("'}' が必要です"));
             }
         }
         if (c == '[') {
@@ -222,7 +223,7 @@ struct Parser {
                 ws();
                 if (i < t.size() && t[i] == ',') { ++i; continue; }
                 if (i < t.size() && t[i] == ']') { ++i; return true; }
-                return fail("']' が必要です");
+                return fail(tr("']' が必要です"));
             }
         }
         if (c == '"') {
@@ -238,12 +239,12 @@ struct Parser {
         while (i < t.size() && (std::isdigit(static_cast<unsigned char>(t[i])) || t[i] == '-' || t[i] == '+' ||
                                 t[i] == '.' || t[i] == 'e' || t[i] == 'E'))
             ++i;
-        if (start == i) return fail("不正な値");
+        if (start == i) return fail(tr("不正な値"));
         std::istringstream is(t.substr(start, i - start));
         is.imbue(std::locale::classic());
         double d;
         is >> d;
-        if (is.fail()) return fail("不正な数値");
+        if (is.fail()) return fail(tr("不正な数値"));
         out = Json::number(d);
         return true;
     }
@@ -255,7 +256,7 @@ bool Json::parse(const std::string& text, Json& out, std::string& error) {
     Parser p(text);
     if (!p.value(out, 0)) { error = p.err; return false; }
     p.ws();
-    if (p.i != text.size()) { error = "JSONの後ろに余分なデータがあります"; return false; }
+    if (p.i != text.size()) { error = tr("JSONの後ろに余分なデータがあります"); return false; }
     return true;
 }
 

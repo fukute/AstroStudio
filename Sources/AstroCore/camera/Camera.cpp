@@ -2,6 +2,7 @@
 
 #include <chrono>
 #include <thread>
+#include "i18n/I18n.hpp"
 
 namespace astro {
 namespace cam {
@@ -41,7 +42,7 @@ std::unique_ptr<Camera> open(const std::string& id, std::string& error) {
         for (const CameraInfo& c : d->list(err))
             if (c.id == id) return d->open(id, error);
     }
-    error = "カメラが見つかりません（外れた・電源が切れた？）: " + id;
+    error = tr("カメラが見つかりません（外れた・電源が切れた？）: ") + id;
     return nullptr;
 }
 
@@ -51,20 +52,20 @@ bool capture(Camera& camera, double seconds, bool dark, Image& out, std::string&
     for (;;) {
         if (cancel && cancel->load()) {
             camera.abort();
-            error = "中止しました";
+            error = tr("中止しました");
             return false;
         }
         double p = 0;
         const State s = camera.state(p);
         if (s == State::Ready) break;
         if (s == State::Failed || s == State::Idle) {
-            error = camera.lastError.empty() ? "撮影できませんでした" : camera.lastError;
+            error = camera.lastError.empty() ? tr("撮影できませんでした") : camera.lastError;
             return false;
         }
         const double waited = std::chrono::duration<double>(std::chrono::steady_clock::now() - started).count();
         if (waited > seconds + 120) {  // the camera does not answer
             camera.abort();
-            error = "カメラが応答しません（露出の後 2 分）";
+            error = tr("カメラが応答しません（露出の後 2 分）");
             return false;
         }
         std::this_thread::sleep_for(std::chrono::milliseconds(seconds < 0.5 ? 5 : 50));

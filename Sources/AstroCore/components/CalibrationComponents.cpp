@@ -8,17 +8,18 @@
 #include "core/Parallel.hpp"
 #include "core/Stats.hpp"
 #include "pipeline/Component.hpp"
+#include "i18n/I18n.hpp"
 
 namespace astro {
 namespace {
 
 void checkGeometry(const Image& img, const Image& master, const char* what) {
     if (!img.sameGeometry(master))
-        throw ProcessError(std::string(what) + " とライトのサイズが一致しません: " + img.meta.sourcePath + " (" +
+        throw ProcessError(std::string(what) + tr(" とライトのサイズが一致しません: ") + img.meta.sourcePath + " (" +
                            std::to_string(img.width) + "x" + std::to_string(img.height) + " / " +
                            std::to_string(master.width) + "x" + std::to_string(master.height) + ")");
     if (img.isCFA() && master.isCFA() && img.cfa != master.cfa)
-        throw ProcessError(std::string(what) + " とライトのベイヤー配列が一致しません");
+        throw ProcessError(std::string(what) + tr(" とライトのベイヤー配列が一致しません"));
 }
 
 // ---------------------------------------------------------------------------
@@ -40,29 +41,29 @@ public:
             if (ctx.darkIncludesBias) {
                 mode_ = Mode::Dark;
                 if (std::fabs(scale_ - 1.0f) > 1e-4f)
-                    ctx.warn("バイアスを含むダークに係数をかけています。正確なスケーリングにはマスターダーク作成で"
-                             "「バイアスを引いて保持」を有効にしてください");
+                    ctx.warn(tr("バイアスを含むダークに係数をかけています。正確なスケーリングにはマスターダーク作成で"
+                             "「バイアスを引いて保持」を有効にしてください"));
             } else {
                 mode_ = Mode::BiasPlusDark;
-                if (!bias_) throw ProcessError("バイアスを引いたダークですが、マスターバイアスがありません");
+                if (!bias_) throw ProcessError(tr("バイアスを引いたダークですが、マスターバイアスがありません"));
             }
         } else {
             const std::string fb = params.get("fallback");
             if ((fb == "auto" || fb == "bias") && bias_) mode_ = Mode::Bias;
             else if (fb == "auto" || fb == "black") mode_ = Mode::Black;
             if (mode_ == Mode::None) {
-                ctx.warn("マスターダークがないため、ダーク減算をスキップします");
+                ctx.warn(tr("マスターダークがないため、ダーク減算をスキップします"));
                 active = false;
                 return;
             }
-            ctx.warn(mode_ == Mode::Bias ? "マスターダークがないため、マスターバイアスを引きます"
-                                         : "マスターダークがないため、RAWの黒レベルを引きます");
+            ctx.warn(mode_ == Mode::Bias ? tr("マスターダークがないため、マスターバイアスを引きます")
+                                         : tr("マスターダークがないため、RAWの黒レベルを引きます"));
         }
     }
 
     void apply(Image& img, ProcessContext&) override {
-        if (mode_ == Mode::Dark || mode_ == Mode::BiasPlusDark) checkGeometry(img, *dark_, "マスターダーク");
-        if (mode_ == Mode::Bias || mode_ == Mode::BiasPlusDark) checkGeometry(img, *bias_, "マスターバイアス");
+        if (mode_ == Mode::Dark || mode_ == Mode::BiasPlusDark) checkGeometry(img, *dark_, tr("マスターダーク"));
+        if (mode_ == Mode::Bias || mode_ == Mode::BiasPlusDark) checkGeometry(img, *bias_, tr("マスターバイアス"));
         const float k = scale_, ped = pedestal_;
         const Mode mode = mode_;
         const Image* D = dark_.get();
@@ -114,13 +115,13 @@ public:
     void prepare(ProcessContext& ctx) override {
         flat_ = ctx.master(FrameRole::Flat);
         if (!flat_) {
-            ctx.warn("マスターフラットがないため、フラット補正をスキップします");
+            ctx.warn(tr("マスターフラットがないため、フラット補正をスキップします"));
             active = false;
         }
     }
 
     void apply(Image& img, ProcessContext&) override {
-        checkGeometry(img, *flat_, "マスターフラット");
+        checkGeometry(img, *flat_, tr("マスターフラット"));
         subtractBlackLevel(img);  // only the light is divided by the flat, not the sensor's pedestal
         const Image& F = *flat_;
         parallelFor(0, img.height * img.channels, [&](int idx) {
@@ -195,11 +196,11 @@ public:
                 const double pct = 100.0 * ctx.hotPixels.size() / D.planeSize();
                 std::ostringstream os;
                 os.precision(3);
-                os << "マスターダークからホットピクセル " << ctx.hotPixels.size() << " 個 (" << pct << "%) を検出";
+                os << tr("マスターダークからホットピクセル ") << ctx.hotPixels.size() << tr(" 個 (") << pct << tr("%) を検出");
                 ctx.info(os.str());
-                if (pct > 1.0) ctx.warn("ホットピクセルが多すぎます。ダークのシグマ値を大きくしてください");
+                if (pct > 1.0) ctx.warn(tr("ホットピクセルが多すぎます。ダークのシグマ値を大きくしてください"));
             } else {
-                ctx.info("マスターダークがないため、ホットピクセルマップは使用しません");
+                ctx.info(tr("マスターダークがないため、ホットピクセルマップは使用しません"));
             }
         }
         if (!(useMap_ && ctx.hotPixelMapValid) && !detect_) active = false;
@@ -280,18 +281,18 @@ void registerCalibrationComponents(Registry& r) {
     {
         ComponentInfo i;
         i.id = "calib.dark";
-        i.name = "ダーク減算";
-        i.category = "キャリブレーション";
-        i.description = "ライトからマスターダークを引き、熱ノイズ・アンプグロー・ホットピクセルを抑えます。"
-                        "ベイヤー配列のまま処理します。";
+        i.name = tr("ダーク減算");
+        i.category = ASTRO_TR_KEY("キャリブレーション");
+        i.description = tr("ライトからマスターダークを引き、熱ノイズ・アンプグロー・ホットピクセルを抑えます。"
+                        "ベイヤー配列のまま処理します。");
         i.kind = ComponentKind::Transform;
         i.bayer = true;
         i.params = {
-            paramFloat("scale", "ダーク係数", 1.0, 0.0, 3.0, "通常は 1.0"),
-            paramFloat("pedestal", "ペデスタル (ADU)", 0.0, 0.0, 5000.0, "減算後に加える一定値（負値の回避用）"),
-            paramEnum("fallback", "ダークがない場合",
-                      {{"auto", "自動（バイアス→黒レベル）"}, {"bias", "バイアスを引く"},
-                       {"black", "黒レベルを引く"}, {"none", "何もしない"}},
+            paramFloat("scale", tr("ダーク係数"), 1.0, 0.0, 3.0, tr("通常は 1.0")),
+            paramFloat("pedestal", tr("ペデスタル (ADU)"), 0.0, 0.0, 5000.0, tr("減算後に加える一定値（負値の回避用）")),
+            paramEnum("fallback", tr("ダークがない場合"),
+                      {{"auto", tr("自動（バイアス→黒レベル）")}, {"bias", tr("バイアスを引く")},
+                       {"black", tr("黒レベルを引く")}, {"none", tr("何もしない")}},
                       "auto"),
         };
         registerComponent<DarkSubtract>(r, i);
@@ -299,9 +300,9 @@ void registerCalibrationComponents(Registry& r) {
     {
         ComponentInfo i;
         i.id = "calib.flat";
-        i.name = "フラット補正";
-        i.category = "キャリブレーション";
-        i.description = "正規化したマスターフラットで割り、周辺減光やゴミの影を補正します。";
+        i.name = tr("フラット補正");
+        i.category = ASTRO_TR_KEY("キャリブレーション");
+        i.description = tr("正規化したマスターフラットで割り、周辺減光やゴミの影を補正します。");
         i.kind = ComponentKind::Transform;
         i.bayer = true;
         registerComponent<FlatDivide>(r, i);
@@ -309,18 +310,18 @@ void registerCalibrationComponents(Registry& r) {
     {
         ComponentInfo i;
         i.id = "calib.cosmetic";
-        i.name = "ホット/クールピクセル除去";
-        i.category = "キャリブレーション";
-        i.description = "マスターダークから作ったホットピクセルマップと、各フレームでの孤立点検出で欠陥画素を"
-                        "同色の近傍画素から補間します。";
+        i.name = tr("ホット/クールピクセル除去");
+        i.category = ASTRO_TR_KEY("キャリブレーション");
+        i.description = tr("マスターダークから作ったホットピクセルマップと、各フレームでの孤立点検出で欠陥画素を"
+                        "同色の近傍画素から補間します。");
         i.kind = ComponentKind::Transform;
         i.bayer = true;
         i.params = {
-            paramBool("useDarkMap", "マスターダークのマップを使う", true),
-            paramFloat("darkSigma", "マップのしきい値 (σ)", 5.0, 1.0, 50.0),
-            paramBool("detect", "各フレームで孤立点を検出", false),
-            paramFloat("hotSigma", "ホット検出 (σ)", 8.0, 0.0, 100.0, "0 で無効"),
-            paramFloat("coldSigma", "クール検出 (σ)", 0.0, 0.0, 100.0, "0 で無効"),
+            paramBool("useDarkMap", tr("マスターダークのマップを使う"), true),
+            paramFloat("darkSigma", tr("マップのしきい値 (σ)"), 5.0, 1.0, 50.0),
+            paramBool("detect", tr("各フレームで孤立点を検出"), false),
+            paramFloat("hotSigma", tr("ホット検出 (σ)"), 8.0, 0.0, 100.0, tr("0 で無効")),
+            paramFloat("coldSigma", tr("クール検出 (σ)"), 0.0, 0.0, 100.0, tr("0 で無効")),
         };
         registerComponent<Cosmetic>(r, i);
     }

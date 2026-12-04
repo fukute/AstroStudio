@@ -18,6 +18,7 @@
 
 #include "pipeline/Context.hpp"
 #include "pipeline/Param.hpp"
+#include "i18n/I18n.hpp"
 
 namespace astro {
 
@@ -129,9 +130,9 @@ void registerChannelComponents(Registry& r);
 // (instead of a result whose colours are mixed up)
 inline void checkBayerInput(const Component& c, const Image& img) {
     if (img.isCFA() && c.info().kind == ComponentKind::Transform && !c.info().bayer && !c.isMaskOperation())
-        throw ProcessError("「" + c.info().name +
-                           "」は RAW（ベイヤー配列）のままでは使えません（隣り合う画素が別の色なので色が混ざります）。"
-                           "先に「カラー現像」を入れてください");
+        throw ProcessError(tr("「") + c.info().name +
+                           tr("」は RAW（ベイヤー配列）のままでは使えません（隣り合う画素が別の色なので色が混ざります）。"
+                           "先に「カラー現像」を入れてください"));
 }
 
 }  // namespace astro

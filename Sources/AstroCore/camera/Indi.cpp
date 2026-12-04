@@ -35,6 +35,7 @@ static const SocketHandle kNoSocket = INVALID_SOCKET;
 #include <poll.h>
 #include <sys/socket.h>
 #include <unistd.h>
+#include "i18n/I18n.hpp"
 typedef int SocketHandle;
 static const SocketHandle kNoSocket = -1;
 #endif
@@ -237,7 +238,7 @@ public:
         hints.ai_family = AF_UNSPEC;
         hints.ai_socktype = SOCK_STREAM;
         if (getaddrinfo(host_.c_str(), std::to_string(port_).c_str(), &hints, &res) != 0 || !res) {
-            error = "INDI サーバーの名前を解決できません: " + host_;
+            error = tr("INDI サーバーの名前を解決できません: ") + host_;
             return false;
         }
         SocketHandle s = kNoSocket;
@@ -250,7 +251,7 @@ public:
         }
         freeaddrinfo(res);
         if (s == kNoSocket) {
-            error = "INDI サーバーにつながりません（" + host_ + ":" + std::to_string(port_) + "。indiserver が動いているか確かめてください）";
+            error = tr("INDI サーバーにつながりません（") + host_ + ":" + std::to_string(port_) + tr("。indiserver が動いているか確かめてください）");
             return false;
         }
         sock_ = s;
@@ -541,7 +542,7 @@ public:
             return e && e->value == "On" && it->second.state != "Busy" && d.props.count("CCD_EXPOSURE");
         });
         if (!ok) {
-            error = "INDI のカメラにつながりません: " + dev_;
+            error = tr("INDI のカメラにつながりません: ") + dev_;
             return false;
         }
         // the driver defines the rest of its properties (gain, ISO, cooler …) after connecting: until they stop
@@ -599,13 +600,13 @@ public:
             return it == p.end() ? nullptr : it->second.find(elem);
         };
         Element* e = num("CCD_EXPOSURE", "CCD_EXPOSURE_VALUE");
-        out.push_back({"exposure", "露出時間", e && e->min > 0 ? e->min : 0.001, e && e->max > 0 ? e->max : 3600, 0.001, exposure_, true, {}, "秒", ""});
+        out.push_back({"exposure", tr("露出時間"), e && e->min > 0 ? e->min : 0.001, e && e->max > 0 ? e->max : 3600, 0.001, exposure_, true, {}, tr("秒"), ""});
         if ((e = num("CCD_GAIN", "GAIN")) || (e = num("CCD_CONTROLS", "Gain")))
-            out.push_back({"gain", "ゲイン", e->min, e->max, e->step > 0 ? e->step : 1, number(e->value), true, {}, "", ""});
+            out.push_back({"gain", tr("ゲイン"), e->min, e->max, e->step > 0 ? e->step : 1, number(e->value), true, {}, "", ""});
         if ((e = num("CCD_OFFSET", "OFFSET")) || (e = num("CCD_CONTROLS", "Offset")))
-            out.push_back({"offset", "オフセット（ブラックレベル）", e->min, e->max, e->step > 0 ? e->step : 1, number(e->value), true, {}, "", ""});
+            out.push_back({"offset", tr("オフセット（ブラックレベル）"), e->min, e->max, e->step > 0 ? e->step : 1, number(e->value), true, {}, "", ""});
         if (p.count("CCD_ISO")) {
-            Control c{"iso", "ISO 感度", 0, 0, 1, 0, true, {}, "", ""};
+            Control c{"iso", tr("ISO 感度"), 0, 0, 1, 0, true, {}, "", ""};
             int i = 0;
             for (const auto& el : p["CCD_ISO"].elements) {
                 c.choices.push_back(el.second.label);
@@ -616,15 +617,15 @@ public:
             out.push_back(c);
         }
         if ((e = num("CCD_BINNING", "HOR_BIN")))
-            out.push_back({"bin", "ビニング", std::max(1.0, e->min), std::max(1.0, e->max), 1, number(e->value), true, {}, "", ""});
+            out.push_back({"bin", tr("ビニング"), std::max(1.0, e->min), std::max(1.0, e->max), 1, number(e->value), true, {}, "", ""});
         if ((e = num("CCD_TEMPERATURE", "CCD_TEMPERATURE_VALUE"))) {
-            out.push_back({"temperature", "センサー温度", e->min, e->max, 0.1, number(e->value), false, {}, "℃", ""});
+            out.push_back({"temperature", tr("センサー温度"), e->min, e->max, 0.1, number(e->value), false, {}, "℃", ""});
             if (p["CCD_TEMPERATURE"].perm.find('w') != std::string::npos)
-                out.push_back({"target", "冷却の目標温度", e->min, e->max, 1, target_, true, {}, "℃", "設定すると冷却を始めます"});
+                out.push_back({"target", tr("冷却の目標温度"), e->min, e->max, 1, target_, true, {}, "℃", tr("設定すると冷却を始めます")});
         }
         if (p.count("CCD_COOLER")) {
             Element* on = p["CCD_COOLER"].find("COOLER_ON");
-            out.push_back({"cooler", "冷却", 0, 1, 1, on && on->value == "On" ? 1.0 : 0.0, true, {"切", "入"}, "", ""});
+            out.push_back({"cooler", tr("冷却"), 0, 1, 1, on && on->value == "On" ? 1.0 : 0.0, true, {tr("切"), tr("入")}, "", ""});
         }
         return out;
     }
@@ -653,7 +654,7 @@ public:
                 const auto& els = p["CCD_ISO"].elements;
                 const size_t k = size_t(std::max(0.0, v));
                 if (k >= els.size()) {
-                    error = "この ISO はありません";
+                    error = tr("この ISO はありません");
                     return false;
                 }
                 const std::string name = els[k].first;
@@ -667,7 +668,7 @@ public:
             return true;
         }
         if (prop.empty()) {
-            error = "このカメラにこの設定はありません: " + id;
+            error = tr("このカメラにこの設定はありません: ") + id;
             return false;
         }
         if (prop == "CCD_BINNING") c_->setNumber(dev_, prop, {{"HOR_BIN", v}, {"VER_BIN", v}});
@@ -701,7 +702,7 @@ public:
         exposing_ = true;
         c_->setNumber(dev_, "CCD_EXPOSURE", {{"CCD_EXPOSURE_VALUE", exposure_}});
         if (!c_->alive()) {
-            error = "INDI サーバーとの接続が切れました";
+            error = tr("INDI サーバーとの接続が切れました");
             exposing_ = false;
             return false;
         }
@@ -713,14 +714,14 @@ public:
         std::lock_guard<std::mutex> g(c_->m_);
         Device& d = c_->devices[dev_];
         if (!c_->alive()) {
-            lastError = "INDI サーバーとの接続が切れました";
+            lastError = tr("INDI サーバーとの接続が切れました");
             return State::Failed;
         }
         if (d.blobCount > blobsBefore_) return State::Ready;
         auto it = d.props.find("CCD_EXPOSURE");
         const double el = std::chrono::duration<double>(std::chrono::steady_clock::now() - started_).count();
         if (it != d.props.end() && it->second.state == "Alert" && el > 0.5) {
-            lastError = "カメラが露出に失敗しました" + (d.lastMessage.empty() ? std::string() : "（" + d.lastMessage + "）");
+            lastError = tr("カメラが露出に失敗しました") + (d.lastMessage.empty() ? std::string() : tr("（") + d.lastMessage + tr("）"));
             exposing_ = false;
             return State::Failed;
         }
@@ -739,7 +740,7 @@ public:
         }
         exposing_ = false;
         if (bytes.empty()) {
-            error = "画像が届いていません";
+            error = tr("画像が届いていません");
             return false;
         }
         // through a file: FITS, or the camera's own RAW (LibRaw)
@@ -751,7 +752,7 @@ public:
             FILE* f = std::fopen(path.string().c_str(), "wb");
             if (!f || std::fwrite(bytes.data(), 1, bytes.size(), f) != bytes.size()) {
                 if (f) std::fclose(f);
-                error = "一時ファイルに書けません";
+                error = tr("一時ファイルに書けません");
                 return false;
             }
             std::fclose(f);
@@ -822,7 +823,7 @@ public:
                 if (Element* e = p["CCD_INFO"].find("CCD_PIXEL_SIZE")) i.pixelSize = number(e->value);
             }
             i.color = p.count("CCD_CFA") > 0;
-            i.note = "INDI サーバー経由";
+            i.note = tr("INDI サーバー経由");
             out.push_back(i);
         }
         return out;

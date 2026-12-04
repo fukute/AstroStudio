@@ -11,6 +11,7 @@
 #include "core/FileUtil.hpp"
 #include "core/Parallel.hpp"
 #include "io/ImageIO.hpp"
+#include "i18n/I18n.hpp"
 
 namespace astro {
 namespace live {
@@ -94,15 +95,15 @@ LiveStacker::LiveStacker(const Options& o) : o_(o) {}
 bool LiveStacker::prepare(std::string& error) {
     if (!o_.dark.empty()) {
         dark_ = loadImage(o_.dark, error);
-        if (!dark_) { error = "ダークを読めません: " + error; return false; }
+        if (!dark_) { error = tr("ダークを読めません: ") + error; return false; }
     }
     if (!o_.flat.empty()) {
         flat_ = loadImage(o_.flat, error);
-        if (!flat_) { error = "フラットを読めません: " + error; return false; }
+        if (!flat_) { error = tr("フラットを読めません: ") + error; return false; }
         if (!o_.bias.empty()) {
             // the offset of the camera taken from the flat (else the flat corrects too little)
             ImagePtr b = loadImage(o_.bias, error);
-            if (!b) { error = "バイアスを読めません: " + error; return false; }
+            if (!b) { error = tr("バイアスを読めません: ") + error; return false; }
             if (b->width == flat_->width && b->height == flat_->height && b->channels == flat_->channels) {
                 auto f = std::make_shared<Image>(*flat_);
                 for (size_t i = 0; i < f->data.size(); ++i) f->data[i] = std::max(1e-6f, f->data[i] - b->data[i]);
@@ -157,7 +158,7 @@ FrameReport LiveStacker::addFile(const std::string& path) {
     if (!p) {
         FrameReport r;
         r.name = fileName(path);
-        r.reason = "読めません: " + err;
+        r.reason = tr("読めません: ") + err;
         std::lock_guard<std::mutex> g(m_);
         ++rejected_;
         return r;
@@ -183,7 +184,7 @@ FrameReport LiveStacker::addMaster(const Image& frame, const std::string& name) 
         m2_.assign(n, 0.0f);
         count_.assign(n, 0);
     } else if (frame.width != W_ || frame.height != H_ || frame.channels != C_) {
-        r.reason = "大きさがほかのフレームと違います";
+        r.reason = tr("大きさがほかのフレームと違います");
         ++rejected_;
         return r;
     }
@@ -268,18 +269,18 @@ FrameReport LiveStacker::add(const Image& frame, const std::string& name) {
     r.background = field.background;
 
     if (!first && (img.width != W || img.height != H || img.channels != C))
-        return reject("大きさ・色がほかのフレームと違います");
-    if (o_.align && r.stars < 8) return reject("星が少なすぎます（" + std::to_string(r.stars) + " 個。雲・ピンぼけ？）");
+        return reject(tr("大きさ・色がほかのフレームと違います"));
+    if (o_.align && r.stars < 8) return reject(tr("星が少なすぎます（") + std::to_string(r.stars) + tr(" 個。雲・ピンぼけ？）"));
     if (!first) {
         if (o_.minStarsRatio > 0 && r.stars < o_.minStarsRatio * double(ref.stars.size()))
-            return reject("星が少ない（" + std::to_string(r.stars) + " 個、基準 " + std::to_string(ref.stars.size()) + " 個。雲？）");
+            return reject(tr("星が少ない（") + std::to_string(r.stars) + tr(" 個、基準 ") + std::to_string(ref.stars.size()) + tr(" 個。雲？）"));
         if (o_.maxFwhmRatio > 0 && ref.medianFwhm > 0 && r.fwhm > o_.maxFwhmRatio * ref.medianFwhm)
-            return reject("星がぼけています（FWHM " + fmt1(r.fwhm) + " px、基準 " + fmt1(ref.medianFwhm) + " px）");
+            return reject(tr("星がぼけています（FWHM ") + fmt1(r.fwhm) + tr(" px、基準 ") + fmt1(ref.medianFwhm) + tr(" px）"));
     }
     Image aligned;
     if (!first && o_.align) {
         const MatchResult m = matchStars(ref, field, TransformModel::Rigid, 2.5);
-        if (!m.ok) return reject("位置を合わせられません" + (m.message.empty() ? std::string() : "（" + m.message + "）"));
+        if (!m.ok) return reject(tr("位置を合わせられません") + (m.message.empty() ? std::string() : tr("（") + m.message + tr("）")));
         Transform2D t = m.transform;
         if (!o_.rotation) {  // translation only: the shift at the centre
             double u, v;
@@ -315,7 +316,7 @@ FrameReport LiveStacker::add(const Image& frame, const std::string& name) {
         m2_.assign(o_.sigmaClip ? n : 0, 0.0f);
         count_.assign(n, 0);
     } else if (aligned.width != W_ || aligned.height != H_ || ac != C_) {
-        return finish(false, "大きさ・色がほかのフレームと違います");
+        return finish(false, tr("大きさ・色がほかのフレームと違います"));
     }
     // the sky made equal to the reference's (an offset per channel)
     std::vector<float> off(size_t(C_), 0.0f);

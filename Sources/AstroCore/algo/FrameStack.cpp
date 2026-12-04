@@ -9,6 +9,7 @@
 #include "core/FileUtil.hpp"
 #include "core/Progress.hpp"
 #include "core/Stats.hpp"
+#include "i18n/I18n.hpp"
 
 namespace astro {
 
@@ -118,7 +119,7 @@ void FrameStack::computeSlotMedians(Slot& s, const Image& img) {
 
 void FrameStack::putView(int index, const Image* img) {
     if (img->width != width_ || img->height != height_ || img->channels != channels_)
-        throw ProcessError("フレームのサイズが一致しません: " + img->meta.sourcePath);
+        throw ProcessError(tr("フレームのサイズが一致しません: ") + img->meta.sourcePath);
     Slot& s = slots_.at(static_cast<size_t>(index));
     s.kind = Kind::MemF32;
     s.view = img;
@@ -129,9 +130,9 @@ void FrameStack::putView(int index, const Image* img) {
 
 void FrameStack::put(int index, ImagePtr img) {
     if (img->width != width_ || img->height != height_ || img->channels != channels_)
-        throw ProcessError("フレームのサイズが一致しません: " + fileName(img->meta.sourcePath) + " (" +
+        throw ProcessError(tr("フレームのサイズが一致しません: ") + fileName(img->meta.sourcePath) + " (" +
                            std::to_string(img->width) + "x" + std::to_string(img->height) + ")");
-    if (offset_ && !offset_->sameGeometry(*img)) throw ProcessError("オフセット画像のサイズが一致しません");
+    if (offset_ && !offset_->sameGeometry(*img)) throw ProcessError(tr("オフセット画像のサイズが一致しません"));
 
     Slot& s = slots_.at(static_cast<size_t>(index));
     s.name = img->meta.sourcePath;
@@ -185,10 +186,10 @@ void FrameStack::put(int index, ImagePtr img) {
     std::snprintf(name, sizeof(name), "frame_%05d.bin", index);
     s.path = joinPath(spillDir_, name);
     std::unique_ptr<FILE, int (*)(FILE*)> f(openFile(s.path, "wb"), &std::fclose);
-    if (!f) throw ProcessError("一時ファイルを作成できません: " + s.path);
+    if (!f) throw ProcessError(tr("一時ファイルを作成できません: ") + s.path);
     const void* src = packed16 ? static_cast<const void*>(packed.data()) : static_cast<const void*>(img->data.data());
     if (std::fwrite(src, packed16 ? 2 : 4, samples, f.get()) != samples)
-        throw ProcessError("一時ファイルの書き込みに失敗しました（ディスクの空き容量を確認してください）: " + s.path);
+        throw ProcessError(tr("一時ファイルの書き込みに失敗しました（ディスクの空き容量を確認してください）: ") + s.path);
     s.kind = u16 ? Kind::DiskU16 : (f16 ? Kind::DiskF16 : Kind::DiskF32);
 }
 
@@ -198,9 +199,9 @@ void FrameStack::readDiskRows(int index, int c, int y0, int rows, void* dst) con
     const uint64_t offset = (static_cast<uint64_t>(c) * height_ + y0) * width_ * bpp;
     const size_t count = static_cast<size_t>(rows) * width_;
     std::unique_ptr<FILE, int (*)(FILE*)> f(openFile(s.path, "rb"), &std::fclose);
-    if (!f) throw ProcessError("一時ファイルを開けません: " + s.path);
+    if (!f) throw ProcessError(tr("一時ファイルを開けません: ") + s.path);
     if (!seekFile(f.get(), offset) || std::fread(dst, bpp, count, f.get()) != count)
-        throw ProcessError("一時ファイルの読み込みに失敗しました: " + s.path);
+        throw ProcessError(tr("一時ファイルの読み込みに失敗しました: ") + s.path);
 }
 
 }  // namespace astro

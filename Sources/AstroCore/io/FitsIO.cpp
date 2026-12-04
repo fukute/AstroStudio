@@ -10,6 +10,7 @@
 #include <vector>
 
 #include "core/FileUtil.hpp"
+#include "i18n/I18n.hpp"
 
 namespace astro {
 namespace {
@@ -77,13 +78,13 @@ bool readHeaderCards(FILE* f, HeaderCards& h, std::string& error) {
     bool first = true;
     for (;;) {
         if (std::fread(block, 1, kBlock, f) != kBlock) {
-            error = "FITSヘッダーが不完全です";
+            error = tr("FITSヘッダーが不完全です");
             return false;
         }
         h.headerBytes += kBlock;
         if (first) {
             if (std::strncmp(block, "SIMPLE  ", 8) != 0) {
-                error = "FITSファイルではありません (SIMPLE がありません)";
+                error = tr("FITSファイルではありません (SIMPLE がありません)");
                 return false;
             }
             first = false;
@@ -94,7 +95,7 @@ bool readHeaderCards(FILE* f, HeaderCards& h, std::string& error) {
             parseCard(card, h);
         }
         if (h.headerBytes > 2880 * 1000) {
-            error = "FITSヘッダーに END がありません";
+            error = tr("FITSヘッダーに END がありません");
             return false;
         }
     }
@@ -207,32 +208,32 @@ std::string cardText(const std::string& key, const std::string& text) {
 
 bool readFitsHeader(const std::string& path, ImageHeader& out, std::string& error) {
     FilePtr f(openFile(path, "rb"));
-    if (!f) { error = "ファイルを開けません: " + path; return false; }
+    if (!f) { error = tr("ファイルを開けません: ") + path; return false; }
     HeaderCards h;
     if (!readHeaderCards(f.get(), h, error)) return false;
     fillHeader(h, out);
     out.meta.sourcePath = path;
-    if (out.width <= 0 || out.height <= 0) { error = "FITSに画像データがありません"; return false; }
+    if (out.width <= 0 || out.height <= 0) { error = tr("FITSに画像データがありません"); return false; }
     return true;
 }
 
 bool readFits(const std::string& path, Image& out, std::string& error) {
     FilePtr f(openFile(path, "rb"));
-    if (!f) { error = "ファイルを開けません: " + path; return false; }
+    if (!f) { error = tr("ファイルを開けません: ") + path; return false; }
     HeaderCards h;
     if (!readHeaderCards(f.get(), h, error)) return false;
 
     ImageHeader hdr;
     fillHeader(h, hdr);
     const int bitpix = static_cast<int>(h.num("BITPIX", 0));
-    if (hdr.width <= 0 || hdr.height <= 0) { error = "FITSに画像データがありません"; return false; }
+    if (hdr.width <= 0 || hdr.height <= 0) { error = tr("FITSに画像データがありません"); return false; }
     if (hdr.channels != 1 && hdr.channels != 3) {
-        error = "未対応のチャンネル数です (NAXIS3=" + std::to_string(hdr.channels) + ")";
+        error = tr("未対応のチャンネル数です (NAXIS3=") + std::to_string(hdr.channels) + ")";
         return false;
     }
     const int bytesPer = std::abs(bitpix) / 8;
     if (!(bitpix == 8 || bitpix == 16 || bitpix == 32 || bitpix == 64 || bitpix == -32 || bitpix == -64)) {
-        error = "未対応の BITPIX です: " + std::to_string(bitpix);
+        error = tr("未対応の BITPIX です: ") + std::to_string(bitpix);
         return false;
     }
     const double bzero = h.num("BZERO", 0.0);
@@ -241,7 +242,7 @@ bool readFits(const std::string& path, Image& out, std::string& error) {
     const size_t count = static_cast<size_t>(hdr.width) * hdr.height * hdr.channels;
     std::vector<unsigned char> raw(count * bytesPer);
     if (std::fread(raw.data(), 1, raw.size(), f.get()) != raw.size()) {
-        error = "FITSの画像データが不完全です";
+        error = tr("FITSの画像データが不完全です");
         return false;
     }
 
@@ -288,12 +289,12 @@ bool readFits(const std::string& path, Image& out, std::string& error) {
 
 bool writeFits(const std::string& path, const Image& img, int bitpix, std::string& error) {
     if (bitpix != -32 && bitpix != -64 && bitpix != 8 && bitpix != 16 && bitpix != 32) {
-        error = "未対応の出力 BITPIX";
+        error = tr("未対応の出力 BITPIX");
         return false;
     }
-    if (img.empty()) { error = "画像が空です"; return false; }
+    if (img.empty()) { error = tr("画像が空です"); return false; }
     FilePtr f(openFile(path, "wb"));
-    if (!f) { error = "書き込めません: " + path; return false; }
+    if (!f) { error = tr("書き込めません: ") + path; return false; }
 
     std::vector<std::string> cards;
     cards.push_back(cardLogical("SIMPLE", true, "conforms to FITS standard"));
@@ -354,7 +355,7 @@ bool writeFits(const std::string& path, const Image& img, int bitpix, std::strin
     std::string header;
     for (auto& c : cards) header += c;
     header.append((kBlock - header.size() % kBlock) % kBlock, ' ');
-    if (std::fwrite(header.data(), 1, header.size(), f.get()) != header.size()) { error = "書き込みエラー"; return false; }
+    if (std::fwrite(header.data(), 1, header.size(), f.get()) != header.size()) { error = tr("書き込みエラー"); return false; }
 
     const size_t count = img.data.size();
     const size_t bytesPer = static_cast<size_t>(std::abs(bitpix) / 8);
@@ -388,7 +389,7 @@ bool writeFits(const std::string& path, const Image& img, int bitpix, std::strin
     }
     size_t pad = (kBlock - buf.size() % kBlock) % kBlock;
     buf.insert(buf.end(), pad, 0);
-    if (std::fwrite(buf.data(), 1, buf.size(), f.get()) != buf.size()) { error = "書き込みエラー"; return false; }
+    if (std::fwrite(buf.data(), 1, buf.size(), f.get()) != buf.size()) { error = tr("書き込みエラー"); return false; }
     return true;
 }
 

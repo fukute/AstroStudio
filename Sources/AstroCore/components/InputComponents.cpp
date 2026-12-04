@@ -6,6 +6,7 @@
 #include "core/FileUtil.hpp"
 #include "io/ImageIO.hpp"
 #include "pipeline/Component.hpp"
+#include "i18n/I18n.hpp"
 
 namespace astro {
 namespace {
@@ -58,12 +59,12 @@ public:
                 std::string err;
                 if (!loadImageHeader(path, f.header, err)) throw ProcessError(fileName(path) + ": " + err);
                 list.push_back(std::move(f));
-                ctx.progress->report(double(++done) / std::max<size_t>(1, totalFiles), "ヘッダー読み込み " + fileName(path));
+                ctx.progress->report(double(++done) / std::max<size_t>(1, totalFiles), tr("ヘッダー読み込み ") + fileName(path));
             }
             if (!list.empty()) {
                 const auto& h = list.front().header;
                 std::ostringstream os;
-                os << roleLabel(role) << ": " << list.size() << " 枚  " << h.width << "x" << h.height
+                os << roleLabel(role) << ": " << list.size() << tr(" 枚  ") << h.width << "x" << h.height
                    << (h.channels == 3 ? " RGB" : (h.cfa != CFAPattern::None ? std::string(" ") + cfaName(h.cfa) : " Mono"))
                    << "  " << h.meta.camera;
                 if (h.meta.exposure > 0) os << "  " << h.meta.exposure << "s";
@@ -74,7 +75,7 @@ public:
         }
 
         auto& lights = ctx.list(FrameRole::Light);
-        if (lights.empty()) ctx.warn("ライトフレームが指定されていません");
+        if (lights.empty()) ctx.warn(tr("ライトフレームが指定されていません"));
         if (!check) return;
 
         // Geometry must match inside each group and against the lights
@@ -88,10 +89,10 @@ public:
                 const auto& a = f.header;
                 const auto& b = first.header;
                 if (a.width != b.width || a.height != b.height || a.channels != b.channels)
-                    throw ProcessError(std::string(roleLabel(role)) + " のサイズが一致しません: " + f.displayName() + " (" +
+                    throw ProcessError(std::string(roleLabel(role)) + tr(" のサイズが一致しません: ") + f.displayName() + " (" +
                                        std::to_string(a.width) + "x" + std::to_string(a.height) + ")");
                 if (a.cfa != b.cfa)
-                    ctx.warn(std::string(roleLabel(role)) + " のベイヤー配列が異なります: " + f.displayName() + " (" +
+                    ctx.warn(std::string(roleLabel(role)) + tr(" のベイヤー配列が異なります: ") + f.displayName() + " (" +
                              cfaName(a.cfa) + " / " + cfaName(b.cfa) + ")");
             }
         }
@@ -103,19 +104,19 @@ public:
             if (la.empty() || lb.empty()) return;
             double ea = medianExposure(la), eb = medianExposure(lb);
             if (ea > 0 && eb > 0 && std::fabs(ea - eb) / eb > 0.02)
-                ctx.warn(std::string(roleLabel(a)) + " の露出時間 (" + fmt1(ea) + "s) が " + roleLabel(b) + " (" + fmt1(eb) +
-                         "s) と異なります");
+                ctx.warn(std::string(roleLabel(a)) + tr(" の露出時間 (") + fmt1(ea) + tr("s) が ") + roleLabel(b) + " (" + fmt1(eb) +
+                         tr("s) と異なります"));
             int ca, cb;
             double ta = meanTemperature(la, ca), tb = meanTemperature(lb, cb);
             if (ca && cb && std::fabs(ta - tb) > 3.0)
-                ctx.warn(std::string(roleLabel(a)) + " の温度 (" + fmt1(ta) + "℃) が " + roleLabel(b) + " (" + fmt1(tb) +
-                         "℃) と 3℃以上違います");
+                ctx.warn(std::string(roleLabel(a)) + tr(" の温度 (") + fmt1(ta) + tr("℃) が ") + roleLabel(b) + " (" + fmt1(tb) +
+                         tr("℃) と 3℃以上違います"));
             double ia = la.front().header.meta.iso, ib = lb.front().header.meta.iso;
             if (ia > 0 && ib > 0 && ia != ib)
-                ctx.warn(std::string(roleLabel(a)) + " のISO (" + fmt1(ia) + ") が " + roleLabel(b) + " (" + fmt1(ib) + ") と異なります");
+                ctx.warn(std::string(roleLabel(a)) + tr(" のISO (") + fmt1(ia) + tr(") が ") + roleLabel(b) + " (" + fmt1(ib) + tr(") と異なります"));
             double ga = la.front().header.meta.gain, gb = lb.front().header.meta.gain;
             if (std::isfinite(ga) && std::isfinite(gb) && ga != gb)
-                ctx.warn(std::string(roleLabel(a)) + " のゲインが " + roleLabel(b) + " と異なります");
+                ctx.warn(std::string(roleLabel(a)) + tr(" のゲインが ") + roleLabel(b) + tr(" と異なります"));
         };
         compare(FrameRole::Dark, FrameRole::Light);
         compare(FrameRole::DarkFlat, FrameRole::Flat);
@@ -131,7 +132,7 @@ public:
 
     void run(ProcessContext& ctx) override {
         const std::string path = params.get("path");
-        if (path.empty()) throw ProcessError("画像ファイルが指定されていません");
+        if (path.empty()) throw ProcessError(tr("画像ファイルが指定されていません"));
         std::string err;
         ImagePtr img = loadImage(path, err);
         if (!img) throw ProcessError(err);
@@ -141,14 +142,14 @@ public:
         else if (tone == "stretched") img->meta.displayReferred = true;
         ctx.result = img;
         ctx.imageStage = true;
-        ctx.info("画像: " + fileName(path) + "  " + std::to_string(img->width) + "x" + std::to_string(img->height) +
+        ctx.info(tr("画像: ") + fileName(path) + "  " + std::to_string(img->width) + "x" + std::to_string(img->height) +
                  (img->isCFA() ? std::string(" ") + cfaName(img->cfa) : std::string(img->channels == 3 ? " RGB" : " Mono")) +
                  "  " + img->meta.sourceFormat);
         ctx.info(img->meta.displayReferred
-                     ? std::string("階調処理済みの画像として扱います（表示は値のまま）") +
-                           (tone == "auto" ? "。リニアの場合は「階調」を「リニア」にしてください" : "")
-                     : std::string("リニア画像として扱います（表示は引き伸ばし）") +
-                           (tone == "auto" && img->meta.sourceFormat == "TIFF" ? "。現像済みの写真の場合は「階調」を「階調処理済み」にしてください" : ""));
+                     ? std::string(tr("階調処理済みの画像として扱います（表示は値のまま）")) +
+                           (tone == "auto" ? tr("。リニアの場合は「階調」を「リニア」にしてください") : "")
+                     : std::string(tr("リニア画像として扱います（表示は引き伸ばし）")) +
+                           (tone == "auto" && img->meta.sourceFormat == "TIFF" ? tr("。現像済みの写真の場合は「階調」を「階調処理済み」にしてください") : ""));
     }
 };
 
@@ -158,36 +159,36 @@ void registerInputComponents(Registry& r) {
     {
         ComponentInfo i;
         i.id = "input.files";
-        i.name = "ファイル読み込み";
-        i.category = "入力";
-        i.description = "ライト・ダーク・フラット・バイアス・ダークフラットの各フレームを指定します。"
-                        "カメラRAW（各社）・DNG・FITS・TIFFに対応。";
+        i.name = tr("ファイル読み込み");
+        i.category = ASTRO_TR_KEY("入力");
+        i.description = tr("ライト・ダーク・フラット・バイアス・ダークフラットの各フレームを指定します。"
+                        "カメラRAW（各社）・DNG・FITS・TIFFに対応。");
         i.kind = ComponentKind::Context;
         i.params = {
-            paramFileList("lights", "ライト"),
-            paramFileList("darks", "ダーク"),
-            paramFileList("flats", "フラット"),
-            paramFileList("bias", "バイアス"),
-            paramFileList("darkflats", "ダークフラット"),
-            paramBool("check", "整合性チェック", true, "サイズ・露出時間・温度・ISOの不一致を確認します"),
+            paramFileList("lights", tr("ライト")),
+            paramFileList("darks", tr("ダーク")),
+            paramFileList("flats", tr("フラット")),
+            paramFileList("bias", tr("バイアス")),
+            paramFileList("darkflats", tr("ダークフラット")),
+            paramBool("check", tr("整合性チェック"), true, tr("サイズ・露出時間・温度・ISOの不一致を確認します")),
         };
         registerComponent<FileInput>(r, i);
     }
     {
         ComponentInfo i;
         i.id = "input.image";
-        i.name = "単一画像読み込み";
-        i.category = "入力";
-        i.description = "スタック済みなどの1枚の画像を読み込み、以降の処理を画像に対して行います。"
-                        "FITS・TIFF（8/16/32bit、無圧縮・LZW・ZIP）・カメラRAW・DNGに対応。";
+        i.name = tr("単一画像読み込み");
+        i.category = ASTRO_TR_KEY("入力");
+        i.description = tr("スタック済みなどの1枚の画像を読み込み、以降の処理を画像に対して行います。"
+                        "FITS・TIFF（8/16/32bit、無圧縮・LZW・ZIP）・カメラRAW・DNGに対応。");
         i.kind = ComponentKind::Context;
         i.params = {
-            paramFile("path", "画像ファイル"),
-            paramEnum("tone", "階調",
-                      {{"auto", "自動判定"}, {"linear", "リニア（スタック直後など）"},
-                       {"stretched", "階調処理済み（現像・仕上げ済み）"}},
-                      "auto", "表示と、TIFF保存の「自動」の扱いが変わります。8bit TIFFや背景が明るい画像は階調処理済みと判定します"),
-            paramBool("subtractBlack", "RAWの黒レベルを引く", true, "カメラRAWを直接読み込む場合に必要（FITS・TIFFでは影響なし）"),
+            paramFile("path", tr("画像ファイル")),
+            paramEnum("tone", tr("階調"),
+                      {{"auto", tr("自動判定")}, {"linear", tr("リニア（スタック直後など）")},
+                       {"stretched", tr("階調処理済み（現像・仕上げ済み）")}},
+                      "auto", tr("表示と、TIFF保存の「自動」の扱いが変わります。8bit TIFFや背景が明るい画像は階調処理済みと判定します")),
+            paramBool("subtractBlack", tr("RAWの黒レベルを引く"), true, tr("カメラRAWを直接読み込む場合に必要（FITS・TIFFでは影響なし）")),
         };
         registerComponent<SingleImageInput>(r, i);
     }

@@ -7,6 +7,7 @@
 #include "core/Parallel.hpp"
 #include <mutex>
 #include "core/Stats.hpp"
+#include "i18n/I18n.hpp"
 
 namespace astro {
 namespace {
@@ -121,7 +122,7 @@ float combineStack(float* v, int n, const CombineParams& p, int& rejLow, int& re
 
 Image combineFrames(const std::vector<const Image*>& frames, const CombineParams& params,
                     Progress* progress, CombineReport* report) {
-    if (frames.empty()) throw ProcessError("合成するフレームがありません");
+    if (frames.empty()) throw ProcessError(tr("合成するフレームがありません"));
     const Image& ref = *frames.front();
     FrameStack stack(ref.width, ref.height, ref.channels, ref.cfa, 0, std::string());
     stack.setComputeMedians(params.normalization != CombineNormalization::None);
@@ -133,9 +134,9 @@ Image combineFrames(const std::vector<const Image*>& frames, const CombineParams
 Image combineFrameStack(const FrameStack& stack, const CombineParams& params, Progress* progress,
                         CombineReport* report, size_t stripBudget, std::vector<uint16_t>* coverage) {
     const int n = stack.size();
-    if (n == 0) throw ProcessError("合成するフレームがありません");
+    if (n == 0) throw ProcessError(tr("合成するフレームがありません"));
     for (int i = 0; i < n; ++i)
-        if (stack.slot(i).kind == FrameStack::Kind::Empty) throw ProcessError("フレームが読み込まれていません");
+        if (stack.slot(i).kind == FrameStack::Kind::Empty) throw ProcessError(tr("フレームが読み込まれていません"));
 
     const int W = stack.width(), H = stack.height(), C = stack.channels();
     const int groups = stack.groupCount();
@@ -146,7 +147,7 @@ Image combineFrameStack(const FrameStack& stack, const CombineParams& params, Pr
     // ---- normalization factors (frame 0 is the reference)
     std::vector<float> mul(static_cast<size_t>(n) * 3, 1.0f), add(static_cast<size_t>(n) * 3, 0.0f);
     if (params.normalization != CombineNormalization::None && n > 1) {
-        if (!stack.mediansValid()) throw ProcessError("正規化に必要な統計値がありません");
+        if (!stack.mediansValid()) throw ProcessError(tr("正規化に必要な統計値がありません"));
         for (int i = 0; i < n; ++i)
             for (int g = 0; g < groups; ++g) {
                 const double r = stack.slot(0).median[g], m = stack.slot(i).median[g];

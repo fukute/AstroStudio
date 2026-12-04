@@ -12,6 +12,7 @@
 #include "io/TiffIO.hpp"
 #include "pipeline/Component.hpp"
 #include "render/Preview.hpp"
+#include "i18n/I18n.hpp"
 
 namespace astro {
 namespace {
@@ -43,8 +44,8 @@ public:
         subtractBlackLevel(img);
         if (!img.isCFA()) {
             if (!warned_.exchange(true))
-                ctx.info("カラー現像: ベイヤー配列ではない画像はそのまま通します（" +
-                         std::string(img.channels == 3 ? "RGB" : "モノクロ") + "）");
+                ctx.info(tr("カラー現像: ベイヤー配列ではない画像はそのまま通します（") +
+                         std::string(img.channels == 3 ? "RGB" : tr("モノクロ")) + tr("）"));
             return;
         }
         Image rgb = demosaic(img, method_);
@@ -73,7 +74,7 @@ public:
         if (mode == "camera") {
             const float* m = img.meta.camMul;
             if (m[0] == 1.0f && m[1] == 1.0f && m[2] == 1.0f) {
-                if (!logged_.exchange(true)) ctx.warn("撮影時のホワイトバランス情報がありません（FITSなど）。補正しません");
+                if (!logged_.exchange(true)) ctx.warn(tr("撮影時のホワイトバランス情報がありません（FITSなど）。補正しません"));
                 return;
             }
             for (int c = 0; c < 3; ++c) gain[c] = m[c] / m[1];
@@ -88,7 +89,7 @@ public:
             gain[2] = params.getFloat("blue");
         }
         if (img.groupCount() < 3) {
-            if (!logged_.exchange(true)) ctx.info("ホワイトバランス: モノクロ画像のためスキップします");
+            if (!logged_.exchange(true)) ctx.info(tr("ホワイトバランス: モノクロ画像のためスキップします"));
             return;
         }
         parallelFor(0, img.height * img.channels, [&](int idx) {
@@ -99,7 +100,7 @@ public:
         if (mode == "camera") for (float& v : img.meta.camMul) v = 1.0f;  // applied once
         std::string line = "WB " + mode + " R " + f3(gain[0]) + " G " + f3(gain[1]) + " B " + f3(gain[2]);
         img.meta.history.push_back(line);
-        if (!logged_.exchange(true)) ctx.info("ホワイトバランス: R×" + f3(gain[0]) + " G×" + f3(gain[1]) + " B×" + f3(gain[2]));
+        if (!logged_.exchange(true)) ctx.info(tr("ホワイトバランス: R×") + f3(gain[0]) + " G×" + f3(gain[1]) + " B×" + f3(gain[2]));
     }
 
 private:
@@ -117,11 +118,11 @@ public:
 
     void apply(Image& img, ProcessContext& ctx) override {
         if (img.channels != 3) {
-            throw ProcessError(img.isCFA() ? "カラーマトリクスはRGB画像に適用します（「カラー現像」の後に配置してください）"
-                                           : "カラーマトリクスはカラー（RGB）画像の処理です。モノクロ画像には使えません");
+            throw ProcessError(img.isCFA() ? tr("カラーマトリクスはRGB画像に適用します（「カラー現像」の後に配置してください）")
+                                           : tr("カラーマトリクスはカラー（RGB）画像の処理です。モノクロ画像には使えません"));
         }
         if (!img.meta.hasColorMatrix) {
-            if (!logged_.exchange(true)) ctx.warn("カメラのカラーマトリクス情報がありません。スキップします");
+            if (!logged_.exchange(true)) ctx.warn(tr("カメラのカラーマトリクス情報がありません。スキップします"));
             return;
         }
         subtractBlackLevel(img);  // the matrix mixes the colours: their black levels too
@@ -146,7 +147,7 @@ public:
         img.meta.history.push_back("camera color matrix applied (strength " + f3(s) + ")");
         if (!logged_.exchange(true)) {
             std::ostringstream os;
-            os << "カラーマトリクス適用（強さ " << f3(s) << "）";
+            os << tr("カラーマトリクス適用（強さ ") << f3(s) << tr("）");
             ctx.info(os.str());
         }
     }
@@ -163,7 +164,7 @@ public:
     using Component::Component;
 
     void run(ProcessContext& ctx) override {
-        if (ctx.outputDir.empty()) throw ProcessError("出力フォルダが設定されていません");
+        if (ctx.outputDir.empty()) throw ProcessError(tr("出力フォルダが設定されていません"));
         const int bits = params.get("bitDepth") == "8" ? 8 : 16;
         const std::string st = params.get("stretch");
         bool noted = false;
@@ -178,13 +179,13 @@ public:
             if (!noted) {
                 noted = true;
                 if (stretch && img.meta.displayReferred)
-                    ctx.warn("TIFF: 階調処理済みの画像をさらにオートストレッチして保存します（プレビューより明るくなります）");
+                    ctx.warn(tr("TIFF: 階調処理済みの画像をさらにオートストレッチして保存します（プレビューより明るくなります）"));
                 else if (!stretch && !img.meta.displayReferred)
-                    ctx.warn("TIFF: リニア画像をそのまま保存します（暗く見えます。トーン処理を入れるか「自動」にしてください）");
+                    ctx.warn(tr("TIFF: リニア画像をそのまま保存します（暗く見えます。トーン処理を入れるか「自動」にしてください）"));
                 else if (stretch)
-                    ctx.info("TIFF: リニア画像のためオートストレッチして保存します（プレビューの「自動」表示と同じ）");
+                    ctx.info(tr("TIFF: リニア画像のためオートストレッチして保存します（プレビューの「自動」表示と同じ）"));
                 else
-                    ctx.info("TIFF: 階調処理した値をそのまま保存します（プレビューの「自動」表示と同じ）");
+                    ctx.info(tr("TIFF: 階調処理した値をそのまま保存します（プレビューの「自動」表示と同じ）"));
             }
             std::string err;
             if (!writeTiff(path, img, bits, p, err)) throw ProcessError(err);
@@ -192,24 +193,24 @@ public:
         if (ctx.result) {
             const std::string path = ctx.outputPath(tiffName(), false);
             save(*ctx.result, path);
-            ctx.info("保存: " + path);
+            ctx.info(tr("保存: ") + path);
             return;
         }
         auto& lights = ctx.list(FrameRole::Light);
-        if (lights.empty()) { ctx.warn("保存する画像がありません"); return; }
+        if (lights.empty()) { ctx.warn(tr("保存する画像がありません")); return; }
         const std::string folder = params.get("folder");
         const std::string dir = folder.empty() ? ctx.outputDir : ctx.outputPath(folder, true);
         size_t n = 0;
         for (size_t i = 0; i < lights.size(); ++i) {
             if (!lights[i].enabled) continue;
             ctx.progress->throwIfCancelled();
-            ctx.progress->report(double(i) / lights.size(), "TIFF保存 " + lights[i].displayName());
+            ctx.progress->report(double(i) / lights.size(), tr("TIFF保存 ") + lights[i].displayName());
             ImagePtr img = ctx.loadFrame(lights[i]);
             const std::string file = fileStem(lights[i].sourcePath) + ".tif";
             save(*img, folder.empty() ? ctx.outputPath(file, false) : joinPath(dir, file));
             ++n;
         }
-        ctx.info(std::to_string(n) + " 枚をTIFFで保存しました: " + dir);
+        ctx.info(std::to_string(n) + tr(" 枚をTIFFで保存しました: ") + dir);
     }
 
     // which one is written depends on the sequence (result image or frames): both are listed
@@ -234,17 +235,17 @@ void registerColorComponents(Registry& r) {
     {
         ComponentInfo i;
         i.id = "color.debayer";
-        i.name = "カラー現像（デベイヤー）";
-        i.category = "現像";
-        i.description = "ベイヤー配列の画像をRGBカラー画像に変換します。スタック後の画像にも、"
-                        "スタック前の各フレームにも使えます。値はクリップせずリニアのまま保持します。";
+        i.name = tr("カラー現像（デベイヤー）");
+        i.category = ASTRO_TR_KEY("現像");
+        i.description = tr("ベイヤー配列の画像をRGBカラー画像に変換します。スタック後の画像にも、"
+                        "スタック前の各フレームにも使えます。値はクリップせずリニアのまま保持します。");
         i.kind = ComponentKind::Transform;
         i.bayer = true;
         i.params = {
-            paramEnum("method", "方式",
-                      {{"rcd", "RCD（推奨・星像がきれい）"},
-                       {"bilinear", "バイリニア（高速）"},
-                       {"superpixel", "スーパーピクセル（1/2サイズ・補間なし）"}},
+            paramEnum("method", tr("方式"),
+                      {{"rcd", tr("RCD（推奨・星像がきれい）")},
+                       {"bilinear", tr("バイリニア（高速）")},
+                       {"superpixel", tr("スーパーピクセル（1/2サイズ・補間なし）")}},
                       "rcd"),
         };
         registerComponent<Debayer>(r, i);
@@ -252,52 +253,52 @@ void registerColorComponents(Registry& r) {
     {
         ComponentInfo i;
         i.id = "color.white_balance";
-        i.name = "ホワイトバランス";
-        i.category = "現像";
-        i.description = "R・G・Bの感度差を補正します。デベイヤーの前（ベイヤーのまま）でも後でも使えます。"
-                        "背景の光害カブリの除去は後処理で行います。";
+        i.name = tr("ホワイトバランス");
+        i.category = ASTRO_TR_KEY("現像");
+        i.description = tr("R・G・Bの感度差を補正します。デベイヤーの前（ベイヤーのまま）でも後でも使えます。"
+                        "背景の光害カブリの除去は後処理で行います。");
         i.kind = ComponentKind::Transform;
         i.bayer = true;
         i.params = {
-            paramEnum("mode", "方式",
-                      {{"camera", "撮影時の設定（RAWのメタデータ）"},
-                       {"median", "自動（各色の中央値を揃える）"},
-                       {"manual", "手動"}},
+            paramEnum("mode", tr("方式"),
+                      {{"camera", tr("撮影時の設定（RAWのメタデータ）")},
+                       {"median", tr("自動（各色の中央値を揃える）")},
+                       {"manual", tr("手動")}},
                       "camera"),
-            paramFloat("red", "R 倍率（手動）", 2.0, 0.05, 20.0),
-            paramFloat("green", "G 倍率（手動）", 1.0, 0.05, 20.0),
-            paramFloat("blue", "B 倍率（手動）", 1.5, 0.05, 20.0),
+            paramFloat("red", tr("R 倍率（手動）"), 2.0, 0.05, 20.0),
+            paramFloat("green", tr("G 倍率（手動）"), 1.0, 0.05, 20.0),
+            paramFloat("blue", tr("B 倍率（手動）"), 1.5, 0.05, 20.0),
         };
         registerComponent<WhiteBalance>(r, i);
     }
     {
         ComponentInfo i;
         i.id = "color.camera_matrix";
-        i.name = "カラーマトリクス（カメラ→sRGB）";
-        i.category = "現像";
-        i.description = "RAWに記録されたカメラ固有の色変換を適用し、色を正しい色空間（sRGBリニア）に変換します。"
-                        "ホワイトバランスの後に配置します。強さを下げるとノイズの増加を抑えられます。";
+        i.name = tr("カラーマトリクス（カメラ→sRGB）");
+        i.category = ASTRO_TR_KEY("現像");
+        i.description = tr("RAWに記録されたカメラ固有の色変換を適用し、色を正しい色空間（sRGBリニア）に変換します。"
+                        "ホワイトバランスの後に配置します。強さを下げるとノイズの増加を抑えられます。");
         i.kind = ComponentKind::Transform;
         i.params = {
-            paramFloat("strength", "強さ", 1.0, 0.0, 1.0, "0 = 適用しない、1 = カメラの値どおり"),
+            paramFloat("strength", tr("強さ"), 1.0, 0.0, 1.0, tr("0 = 適用しない、1 = カメラの値どおり")),
         };
         registerComponent<CameraMatrix>(r, i);
     }
     {
         ComponentInfo i;
         i.id = "output.save_tiff";
-        i.name = "TIFF保存";
-        i.category = "出力";
-        i.description = "結果画像（スタック前なら各フレーム）をTIFFで保存します。"
-                        "オートストレッチを選ぶと、ほかのアプリでそのまま見られる明るさで保存します。";
+        i.name = tr("TIFF保存");
+        i.category = ASTRO_TR_KEY("出力");
+        i.description = tr("結果画像（スタック前なら各フレーム）をTIFFで保存します。"
+                        "オートストレッチを選ぶと、ほかのアプリでそのまま見られる明るさで保存します。");
         i.params = {
-            paramString("fileName", "ファイル名（結果画像）", "result.tif"),
-            paramString("folder", "サブフォルダ（各フレーム）", "tiff"),
-            paramEnum("bitDepth", "ビット深度", {{"16", "16bit"}, {"8", "8bit"}}, "16"),
-            paramEnum("stretch", "明るさ",
-                      {{"auto", "自動（リニア画像だけ引き伸ばす：プレビューの「自動」と同じ）"},
-                       {"none", "そのまま（階調処理した値）"}, {"linked", "オートストレッチ（色を保つ）"},
-                       {"unlinked", "オートストレッチ（色ごと）"}},
+            paramString("fileName", tr("ファイル名（結果画像）"), "result.tif"),
+            paramString("folder", tr("サブフォルダ（各フレーム）"), "tiff"),
+            paramEnum("bitDepth", tr("ビット深度"), {{"16", "16bit"}, {"8", "8bit"}}, "16"),
+            paramEnum("stretch", tr("明るさ"),
+                      {{"auto", tr("自動（リニア画像だけ引き伸ばす：プレビューの「自動」と同じ）")},
+                       {"none", tr("そのまま（階調処理した値）")}, {"linked", tr("オートストレッチ（色を保つ）")},
+                       {"unlinked", tr("オートストレッチ（色ごと）")}},
                       "auto"),
         };
         registerComponent<SaveTiff>(r, i);

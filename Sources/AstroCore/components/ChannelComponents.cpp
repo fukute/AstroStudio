@@ -14,6 +14,7 @@
 #include "core/Stats.hpp"
 #include "io/ImageIO.hpp"
 #include "pipeline/Component.hpp"
+#include "i18n/I18n.hpp"
 
 namespace astro {
 namespace {
@@ -25,7 +26,7 @@ struct Channel {
 };
 
 ImagePtr toMono(const ImagePtr& in, const std::string& label) {
-    if (in->isCFA()) throw ProcessError(label + ": ベイヤー画像（RAW）は使えません。モノクロ画像（FITS など）を指定してください");
+    if (in->isCFA()) throw ProcessError(label + tr(": ベイヤー画像（RAW）は使えません。モノクロ画像（FITS など）を指定してください"));
     if (in->channels == 1) return in;
     auto m = std::make_shared<Image>(in->width, in->height, 1);
     m->meta = in->meta;
@@ -67,8 +68,8 @@ public:
             ch.push_back(std::move(c));
             ctx.info(w.second + ": " + fileName(path) + "  " + std::to_string(img->width) + "x" + std::to_string(img->height));
         }
-        if (ch.empty()) throw ProcessError("合成する画像を指定してください");
-        if (mode == "lrgb" && params.get("fileL").empty()) ctx.warn("L の画像がないため RGB 合成として処理します");
+        if (ch.empty()) throw ProcessError(tr("合成する画像を指定してください"));
+        if (mode == "lrgb" && params.get("fileL").empty()) ctx.warn(tr("L の画像がないため RGB 合成として処理します"));
 
         // ---- align to the first image
         const Image& ref = *ch[0].img;
@@ -87,22 +88,22 @@ public:
                 if (ok) {
                     std::ostringstream os;
                     os.precision(3);
-                    os << ch[k].label << ": 星 " << mr.inliers << " 個で位置合わせ（ずれ " << t.c << ", " << t.f
-                       << " px、回転 " << t.rotationDeg() << "°）";
+                    os << ch[k].label << tr(": 星 ") << mr.inliers << tr(" 個で位置合わせ（ずれ ") << t.c << ", " << t.f
+                       << tr(" px、回転 ") << t.rotationDeg() << tr("°）");
                     ctx.info(os.str());
                 } else {
-                    ctx.warn(ch[k].label + ": 星で位置合わせできません（" + mr.message + "）。平行移動で合わせます");
+                    ctx.warn(ch[k].label + tr(": 星で位置合わせできません（") + mr.message + tr("）。平行移動で合わせます"));
                 }
             }
             if (align == "translation" || (align == "stars" && !ok)) {
                 double dx = 0, dy = 0;
                 ok = estimateShift(ref, img, dx, dy);
                 t = translation(dx, dy);
-                if (!ok) ctx.warn(ch[k].label + ": 位置合わせできませんでした（そのまま重ねます）");
+                if (!ok) ctx.warn(ch[k].label + tr(": 位置合わせできませんでした（そのまま重ねます）"));
             }
             const bool needWarp = !t.isIdentity() || img.width != ref.width || img.height != ref.height;
             if (align == "none" && (img.width != ref.width || img.height != ref.height))
-                throw ProcessError(ch[k].label + " の大きさが " + ch[0].label + " と違います（位置合わせを使ってください）");
+                throw ProcessError(ch[k].label + tr(" の大きさが ") + ch[0].label + tr(" と違います（位置合わせを使ってください）"));
             if (needWarp) {
                 auto warped = std::make_shared<Image>(warpImage(img, t, ref.width, ref.height, WarpKernel::Bicubic));
                 warped->meta = img.meta;
@@ -163,14 +164,14 @@ public:
             for (int i = 0; i < 3; ++i) {
                 bool used = false;
                 for (int o = 0; o < 3; ++o) used = used || mix[o][i] != 0;
-                if (used && !in[i]) ctx.warn(std::string(lab[i]) + " の画像がありません（0 として合成します）");
+                if (used && !in[i]) ctx.warn(std::string(lab[i]) + tr(" の画像がありません（0 として合成します）"));
             }
         } else {
             in = {plane("fileR"), plane("fileG"), plane("fileB")};
             mix[0][0] = mix[1][1] = mix[2][2] = 1;
             static const char* lab[3] = {"R", "G", "B"};
             for (int i = 0; i < 3; ++i)
-                if (!in[i]) ctx.warn(std::string(lab[i]) + " の画像がありません（0 として合成します）");
+                if (!in[i]) ctx.warn(std::string(lab[i]) + tr(" の画像がありません（0 として合成します）"));
         }
         const double gain[3] = {params.getFloat("weightR") / 100.0, params.getFloat("weightG") / 100.0,
                                 params.getFloat("weightB") / 100.0};
@@ -216,8 +217,8 @@ public:
         out->meta.history.push_back("channel combination " + mode);
         ctx.result = out;
         ctx.imageStage = true;
-        ctx.info("チャンネル合成: " + std::to_string(w) + "x" + std::to_string(h) + " RGB（" + std::to_string(ch.size()) +
-                 " 枚から）");
+        ctx.info(tr("チャンネル合成: ") + std::to_string(w) + "x" + std::to_string(h) + tr(" RGB（") + std::to_string(ch.size()) +
+                 tr(" 枚から）"));
     }
 };
 
@@ -226,24 +227,24 @@ public:
 void registerChannelComponents(Registry& r) {
     ComponentInfo i;
     i.id = "input.channels";
-    i.name = "チャンネル合成（RGB・LRGB・ナローバンド）";
-    i.category = "入力";
-    i.description = "別々に撮ったモノクロ画像から、RGB 合成・LRGB 合成（L で輝度を置き換え）・ナローバンド合成（SAO＝SII/Hα/OIII "
-                    "のハッブルパレット、HOO など、自由な配合も可）でカラー画像を作ります。最初の画像に星で位置合わせします。";
+    i.name = tr("チャンネル合成（RGB・LRGB・ナローバンド）");
+    i.category = ASTRO_TR_KEY("入力");
+    i.description = tr("別々に撮ったモノクロ画像から、RGB 合成・LRGB 合成（L で輝度を置き換え）・ナローバンド合成（SAO＝SII/Hα/OIII "
+                    "のハッブルパレット、HOO など、自由な配合も可）でカラー画像を作ります。最初の画像に星で位置合わせします。");
     i.kind = ComponentKind::Context;
     i.params = {
-        paramEnum("mode", "合成の種類", {{"rgb", "RGB 合成"}, {"lrgb", "LRGB 合成"}, {"narrow", "ナローバンド（SAO・HOO など）"}},
+        paramEnum("mode", tr("合成の種類"), {{"rgb", tr("RGB 合成")}, {"lrgb", tr("LRGB 合成")}, {"narrow", tr("ナローバンド（SAO・HOO など）")}},
                   "rgb"),
-        paramFile("fileL", "L（輝度）"),
+        paramFile("fileL", tr("L（輝度）")),
         paramFile("fileR", "R"),
         paramFile("fileG", "G"),
         paramFile("fileB", "B"),
         paramFile("fileHa", "Hα"),
         paramFile("fileOIII", "OIII"),
         paramFile("fileSII", "SII"),
-        paramEnum("palette", "パレット",
-                  {{"sho", "SHO（ハッブル：R=SII G=Hα B=OIII）"}, {"hoo", "HOO（R=Hα G,B=OIII）"},
-                   {"hos", "HOS（R=Hα G=OIII B=SII）"}, {"hso", "HSO（R=Hα G=SII B=OIII）"}, {"custom", "自由に配合"}},
+        paramEnum("palette", tr("パレット"),
+                  {{"sho", tr("SHO（ハッブル：R=SII G=Hα B=OIII）")}, {"hoo", tr("HOO（R=Hα G,B=OIII）")},
+                   {"hos", tr("HOS（R=Hα G=OIII B=SII）")}, {"hso", tr("HSO（R=Hα G=SII B=OIII）")}, {"custom", tr("自由に配合")}},
                   "sho"),
         paramFloat("mix_rH", "R ← Hα (%)", 0, 0, 200),
         paramFloat("mix_rO", "R ← OIII (%)", 0, 0, 200),
@@ -254,14 +255,14 @@ void registerChannelComponents(Registry& r) {
         paramFloat("mix_bH", "B ← Hα (%)", 0, 0, 200),
         paramFloat("mix_bO", "B ← OIII (%)", 100, 0, 200),
         paramFloat("mix_bS", "B ← SII (%)", 0, 0, 200),
-        paramFloat("weightR", "R の強さ (%)", 100, 0, 400),
-        paramFloat("weightG", "G の強さ (%)", 100, 0, 400),
-        paramFloat("weightB", "B の強さ (%)", 100, 0, 400),
-        paramFloat("lWeight", "L の効き (%)", 100, 0, 100),
-        paramEnum("normalize", "明るさをそろえる",
-                  {{"none", "そろえない"}, {"background", "背景の明るさ"}, {"scale", "背景と明るさの幅（線形フィット）"}},
+        paramFloat("weightR", tr("R の強さ (%)"), 100, 0, 400),
+        paramFloat("weightG", tr("G の強さ (%)"), 100, 0, 400),
+        paramFloat("weightB", tr("B の強さ (%)"), 100, 0, 400),
+        paramFloat("lWeight", tr("L の効き (%)"), 100, 0, 100),
+        paramEnum("normalize", tr("明るさをそろえる"),
+                  {{"none", tr("そろえない")}, {"background", tr("背景の明るさ")}, {"scale", tr("背景と明るさの幅（線形フィット）")}},
                   "background"),
-        paramEnum("align", "位置合わせ", {{"stars", "星で合わせる"}, {"translation", "平行移動"}, {"none", "しない"}}, "stars"),
+        paramEnum("align", tr("位置合わせ"), {{"stars", tr("星で合わせる")}, {"translation", tr("平行移動")}, {"none", tr("しない")}}, "stars"),
     };
     registerComponent<ChannelCombine>(r, i);
 }

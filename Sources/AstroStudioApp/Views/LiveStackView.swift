@@ -58,7 +58,7 @@ struct LiveStackView: View {
             }
             .pickerStyle(.segmented)
             .labelsHidden()
-            .frame(width: 200)
+            .fixedSize()
             Picker(L("表示"), selection: $lm.stretchMode) {
                 ForEach(StretchMode.allCases) { Text($0.label).tag($0) }
             }

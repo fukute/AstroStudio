@@ -473,7 +473,7 @@ private struct TLPreview: View {
             }
             .pickerStyle(.segmented)
             .labelsHidden()
-            .frame(width: 210)
+            .fixedSize()
             if video {
                 TLVideoComparePicker(player: tl.player)
             } else if !tl.framing {

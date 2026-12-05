@@ -418,7 +418,7 @@ struct StepEditorView: View {
             }
             .pickerStyle(.segmented)
             .labelsHidden()
-            .frame(width: 170)
+            .fixedSize()
             Picker(L("表示"), selection: $preview.display) {
                 ForEach(EditorDisplay.allCases) { Text($0.label).tag($0) }
             }

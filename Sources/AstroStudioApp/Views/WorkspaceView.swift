@@ -100,7 +100,7 @@ struct WorkspaceView: View {
                 }
                 .pickerStyle(.segmented)
                 .labelsHidden()
-                .frame(width: 160)
+                .fixedSize()
             }
             Picker(L("表示"), selection: $ws.display) {
                 ForEach(EditorDisplay.allCases) { Text($0.label).tag($0) }

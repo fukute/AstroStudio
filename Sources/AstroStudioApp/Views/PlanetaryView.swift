@@ -55,7 +55,7 @@ struct PlanetaryView: View {
             }
             .pickerStyle(.segmented)
             .labelsHidden()
-            .frame(width: 150)
+            .fixedSize()
             .disabled(!pm.hasSource)
             Picker("", selection: $pm.display) {
                 ForEach(PlanetaryDisplay.allCases) { Text($0.label).tag($0) }
@@ -70,7 +70,7 @@ struct PlanetaryView: View {
                 }
                 .pickerStyle(.segmented)
                 .labelsHidden()
-                .frame(width: 190)
+                .fixedSize()
                 .help(L("仕上げ（RGB のずれ補正・ウェーブレット）の前と後。比較：白い線をドラッグ（全体表示ではどこからでも、拡大中は線の上か ⌥ を押しながら）"))
                 Toggle(L("合わせる点"), isOn: $pm.showPoints)
                     .lineLimit(1)

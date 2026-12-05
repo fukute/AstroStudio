@@ -95,7 +95,7 @@ struct GlobalSettingsView: View {
                     }
                     .labelsHidden()
                     .pickerStyle(.segmented)
-                    .frame(width: 110)
+                    .fixedSize()
                     if model.memoryBudgetMB == 0 {
                         Text(L("%@ GB（搭載 %@ GB）", ComponentCatalog.autoMemoryBudgetMB / 1024, ComponentCatalog.physicalMemoryMB / 1024))
                     } else {

@@ -719,8 +719,8 @@ RGB をそろえる	Match RGB
 シーケンスを実行	Run the sequence
 見え方（データは変えません）：	Display (the data is not changed): 
 ＝	 = 
-仕上げ前	Before finishing
-仕上げ後	After finishing
+仕上げ前	Before
+仕上げ後	After
 仕上げ（RGB のずれ補正・ウェーブレット）の前と後。比較：白い線をドラッグ（全体表示ではどこからでも、拡大中は線の上か ⌥ を押しながら）	Before and after finishing (RGB shift correction, wavelets). Compare: drag the white line (anywhere in the whole view; when zoomed, on the line or with ⌥)
 合わせる点	Alignment points
 位置を合わせた点（枠の色：緑ほど多くのフレームを重ねた）	Aligned points (frame color: the greener, the more frames stacked)

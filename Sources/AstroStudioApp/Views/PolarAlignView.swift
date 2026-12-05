@@ -178,7 +178,7 @@ private struct PolarImageBar: View {
             }
             .pickerStyle(.segmented)
             .labelsHidden()
-            .frame(width: 220)
+            .fixedSize()
             .help(L("拡大：軸（＋）・追いかけている星の付近"))
             Toggle(L("星の名前"), isOn: $pm.showStars).toggleStyle(.checkbox)
             Spacer()

@@ -38,6 +38,8 @@ jobs:
               timeout 60 build/linux/apps/qt/AstroStudio
             test -s "linux-$lang.png"
           done
+          python3 -m pip install --quiet pillow
+          python3 tools/check_screenshot.py linux-en.png linux-ja.png
       - uses: actions/upload-artifact@v4
         with:
           name: screenshots-linux
@@ -82,6 +84,9 @@ jobs:
           $p = Start-Process -FilePath build\windows\apps\qt\Release\AstroStudio.exe -PassThru -Wait
           if ($p.ExitCode -ne 0) { throw "exit code $($p.ExitCode)" }
           if (-not (Test-Path windows.png)) { throw "no screenshot" }
+          python -m pip install --quiet pillow
+          python tools\check_screenshot.py windows.png
+          if ($LASTEXITCODE -ne 0) { throw "the screenshot looks empty" }
       - name: Package (windeployqt)
         shell: pwsh
         run: |

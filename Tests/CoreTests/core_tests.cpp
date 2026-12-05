@@ -3,8 +3,15 @@
 // vignetting and a dust shadow are generated, written as 16-bit FITS (like
 // a camera would), then the step-1 pipeline is run through the C API.
 #if defined(_WIN32)
+#ifndef WIN32_LEAN_AND_MEAN
+#define WIN32_LEAN_AND_MEAN
+#endif
 #include <winsock2.h>
 #include <ws2tcpip.h>
+// macros of the Windows headers that are names in these tests
+#undef small
+#undef near
+#undef far
 #else
 #include <arpa/inet.h>
 #include <fcntl.h>

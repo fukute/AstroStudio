@@ -1,0 +1,214 @@
+#include "ImageView.h"
+
+#include <QPainter>
+#include <QQuickWindow>
+#include <QTimer>
+#include <QtConcurrent/QtConcurrent>
+#include <cmath>
+
+ImageView::ImageView(QQuickItem* parent) : QQuickPaintedItem(parent) {
+    setAcceptedMouseButtons(Qt::LeftButton);
+    setAcceptHoverEvents(true);
+    setAntialiasing(false);
+    setFillColor(QColor(24, 24, 26));
+    detailTimer_ = new QTimer(this);
+    detailTimer_->setSingleShot(true);
+    detailTimer_->setInterval(120);
+    connect(detailTimer_, &QTimer::timeout, this, &ImageView::requestDetail);
+}
+
+ImageView::~ImageView() { ++generation_; }
+
+double ImageView::dpr() const { return window() ? window()->effectiveDevicePixelRatio() : 1.0; }
+
+void ImageView::setImage(ImageHandle* image) {
+    if (image_ == image) return;
+    const bool sameSize = image_ && image && image_->width() == image->width() && image_->height() == image->height();
+    image_ = image;
+    detail_ = QImage();
+    ++generation_;
+    if (!sameSize || fitting_) fit();  // a new image of the same size keeps the view (another stretch …)
+    else viewMoved();
+    emit imageChanged();
+}
+
+double ImageView::fitScale() const {
+    if (!image_ || image_->width() <= 0 || width() <= 0) return 1;
+    const double d = dpr();
+    return std::min(width() * d / image_->width(), height() * d / image_->height());
+}
+
+void ImageView::fit() {
+    scale_ = fitScale();
+    fitting_ = true;
+    if (image_) {
+        const double d = dpr();
+        origin_ = QPointF((image_->width() - width() * d / scale_) / 2, (image_->height() - height() * d / scale_) / 2);
+    }
+    viewMoved();
+}
+
+void ImageView::actualSize() {
+    if (!image_) return;
+    const QPointF c(width() / 2, height() / 2);
+    zoomAround(c, dpr() / scale_);
+}
+
+void ImageView::zoomBy(double factor) { zoomAround(QPointF(width() / 2, height() / 2), factor); }
+
+QPointF ImageView::toImage(QPointF p) const {
+    const double d = dpr();
+    return origin_ + QPointF(p.x() * d / scale_, p.y() * d / scale_);
+}
+
+void ImageView::zoomAround(QPointF p, double factor) {
+    if (!image_) return;
+    const QPointF before = toImage(p);
+    const double minScale = std::min(fitScale(), 1.0) * 0.5;
+    const double maxScale = 32 * dpr();
+    scale_ = std::clamp(scale_ * factor, minScale, maxScale);
+    fitting_ = std::abs(scale_ - fitScale()) < 1e-6;
+    const double d = dpr();
+    origin_ = before - QPointF(p.x() * d / scale_, p.y() * d / scale_);
+    clampOffset();
+    viewMoved();
+}
+
+void ImageView::clampOffset() {
+    if (!image_) return;
+    const double d = dpr();
+    const double vw = width() * d / scale_, vh = height() * d / scale_;
+    auto clampAxis = [](double o, double view, double size) {
+        if (view >= size) return (size - view) / 2;  // centred
+        return std::clamp(o, 0.0, size - view);
+    };
+    origin_.setX(clampAxis(origin_.x(), vw, image_->width()));
+    origin_.setY(clampAxis(origin_.y(), vh, image_->height()));
+}
+
+void ImageView::viewMoved() {
+    update();
+    emit viewChanged();
+    // more detail than the overview has: render the visible part from the full image
+    if (image_ && !image_->overview().isNull()) {
+        const double overviewScale = double(image_->overview().width()) / std::max(1, image_->width());
+        if (scale_ > overviewScale * 1.05) {
+            detailTimer_->start();
+            return;
+        }
+    }
+    detail_ = QImage();
+}
+
+void ImageView::requestDetail() {
+    if (!image_) return;
+    const double d = dpr();
+    QRectF view(origin_, QSizeF(width() * d / scale_, height() * d / scale_));
+    view = view.intersected(QRectF(0, 0, image_->width(), image_->height()));
+    if (view.isEmpty()) return;
+    // whole pixels around the visible part
+    const QRectF r(std::floor(view.left()), std::floor(view.top()),
+                   std::ceil(view.right()) - std::floor(view.left()), std::ceil(view.bottom()) - std::floor(view.top()));
+    const int outW = std::max(1, int(std::lround(r.width() * scale_)));
+    const int outH = std::max(1, int(std::lround(r.height() * scale_)));
+    if (outW > 8192 || outH > 8192) return;
+    const int gen = ++generation_;
+    const double s = scale_;
+    // the image, its stretch and color mode by value: the render does not touch the handle
+    const CoreImage keep = image_->image();
+    const ASDisplayStretch stretch = image_->stretch();
+    const int color = image_->colorMode();
+    auto future = QtConcurrent::run([keep, stretch, color, r, outW, outH]() -> QImage {
+        return ImageHandle::renderRegion(keep, color, stretch, r.x(), r.y(), r.width(), r.height(), outW, outH);
+    });
+    auto* watcher = new QFutureWatcher<QImage>(this);
+    connect(watcher, &QFutureWatcher<QImage>::finished, this, [this, watcher, gen, r, s]() {
+        watcher->deleteLater();
+        if (gen != generation_) return;
+        detail_ = watcher->result();
+        detailRect_ = r;
+        detailScale_ = s;
+        update();
+        emit viewChanged();
+    });
+    watcher->setFuture(future);
+}
+
+void ImageView::paint(QPainter* p) {
+    if (!image_ || image_->overview().isNull()) return;
+    const double d = dpr();
+    p->save();
+    p->scale(1 / d, 1 / d);  // device pixels
+    auto target = [&](const QRectF& img) {
+        return QRectF((img.x() - origin_.x()) * scale_, (img.y() - origin_.y()) * scale_, img.width() * scale_,
+                      img.height() * scale_);
+    };
+    const QImage& ov = image_->overview();
+    const QRectF whole(0, 0, image_->width(), image_->height());
+    const double ovScale = double(ov.width()) / image_->width();
+    p->setRenderHint(QPainter::SmoothPixmapTransform, scale_ < ovScale);
+    p->drawImage(target(whole), ov, QRectF(0, 0, ov.width(), ov.height()));
+    if (!detail_.isNull()) {
+        p->setRenderHint(QPainter::SmoothPixmapTransform, false);
+        p->drawImage(target(detailRect_), detail_, QRectF(0, 0, detail_.width(), detail_.height()));
+    }
+    p->restore();
+}
+
+void ImageView::geometryChange(const QRectF& n, const QRectF& o) {
+    QQuickPaintedItem::geometryChange(n, o);
+    if (fitting_) fit();
+    else {
+        clampOffset();
+        viewMoved();
+    }
+}
+
+void ImageView::wheelEvent(QWheelEvent* e) {
+    if (!image_) return;
+    const double steps = e->angleDelta().y() / 120.0;
+    if (steps == 0 && e->pixelDelta().y() != 0) {
+        zoomAround(e->position(), std::pow(1.0025, e->pixelDelta().y()));
+    } else {
+        zoomAround(e->position(), std::pow(1.25, steps));
+    }
+    e->accept();
+}
+
+void ImageView::mousePressEvent(QMouseEvent* e) {
+    dragging_ = true;
+    dragStart_ = e->position();
+    originStart_ = origin_;
+    setCursor(Qt::ClosedHandCursor);
+    e->accept();
+}
+
+void ImageView::mouseMoveEvent(QMouseEvent* e) {
+    if (!dragging_ || !image_) return;
+    const double d = dpr();
+    const QPointF delta = e->position() - dragStart_;
+    origin_ = originStart_ - QPointF(delta.x() * d / scale_, delta.y() * d / scale_);
+    fitting_ = false;
+    clampOffset();
+    viewMoved();
+}
+
+void ImageView::mouseReleaseEvent(QMouseEvent*) {
+    dragging_ = false;
+    unsetCursor();
+}
+
+void ImageView::mouseDoubleClickEvent(QMouseEvent* e) {
+    if (fitting_) zoomAround(e->position(), dpr() / scale_);
+    else fit();
+}
+
+void ImageView::hoverMoveEvent(QHoverEvent* e) {
+    if (!image_) return;
+    const QPointF ip = toImage(e->position());
+    const int x = int(std::floor(ip.x())), y = int(std::floor(ip.y()));
+    if (x < 0 || y < 0 || x >= image_->width() || y >= image_->height()) emit hovered(-1, -1);
+    else emit hovered(x, y);
+}
+
+void ImageView::hoverLeaveEvent(QHoverEvent*) { emit hovered(-1, -1); }

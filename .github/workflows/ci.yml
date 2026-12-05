@@ -5,23 +5,102 @@ on:
   pull_request:
 
 jobs:
-  core-linux:
-    name: Core tests (Linux)
-    runs-on: ubuntu-latest
+  linux:
+    name: Core tests and Qt app (Linux)
+    runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
       - name: Dependencies
-        run: sudo apt-get update && sudo apt-get install -y libraw-dev zlib1g-dev pkg-config
-      - name: Texts in English (core and app)
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libraw-dev zlib1g-dev pkg-config ninja-build libgl-dev \
+            qt6-base-dev qt6-declarative-dev qml6-module-qtquick qml6-module-qtquick-controls \
+            qml6-module-qtquick-layouts qml6-module-qtquick-dialogs qml6-module-qtquick-templates \
+            qml6-module-qtquick-window qml6-module-qtqml-workerscript qml6-module-qtcore
+      - name: Texts in English (core, macOS app, Qt app)
         run: |
           python3 tools/i18n_core.py check
           python3 tools/i18n_app.py check
+          python3 tools/i18n_qt.py check
       - name: Build
         run: |
-          cmake -S . -B build/cmake -DCMAKE_BUILD_TYPE=Release
-          cmake --build build/cmake -j4
+          cmake --preset linux
+          cmake --build --preset linux
       - name: Test
-        run: ctest --test-dir build/cmake --output-on-failure
+        run: ctest --preset linux
+      - name: App starts (English and Japanese)
+        run: |
+          export QT_QPA_PLATFORM=offscreen
+          for lang in en ja; do
+            mkdir -p "$RUNNER_TEMP/$lang/AstroStudio"
+            printf '[General]\nlanguage=%s\n' "$lang" > "$RUNNER_TEMP/$lang/AstroStudio/AstroStudio.conf"
+            XDG_CONFIG_HOME="$RUNNER_TEMP/$lang" ASTRO_SCREENSHOT="linux-$lang.png:2500" \
+              timeout 60 build/linux/apps/qt/AstroStudio
+            test -s "linux-$lang.png"
+          done
+      - uses: actions/upload-artifact@v4
+        with:
+          name: screenshots-linux
+          path: linux-*.png
+
+  windows:
+    name: Core tests and Qt app (Windows, Visual Studio 2022)
+    runs-on: windows-2022
+    env:
+      VCPKG_DEFAULT_BINARY_CACHE: ${{ github.workspace }}\vcpkg-cache
+    steps:
+      - uses: actions/checkout@v4
+      - name: vcpkg binary cache
+        uses: actions/cache@v4
+        with:
+          path: vcpkg-cache
+          key: vcpkg-windows-${{ hashFiles('vcpkg.json') }}-v1
+      - name: Qt
+        uses: jurplel/install-qt-action@v4
+        with:
+          version: '6.8.*'
+          arch: win64_msvc2022_64
+          cache: true
+      - uses: ilammy/msvc-dev-cmd@v1
+      - name: Configure
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force vcpkg-cache | Out-Null
+          $env:VCPKG_ROOT = $env:VCPKG_INSTALLATION_ROOT
+          $env:QTDIR = $env:QT_ROOT_DIR
+          cmake --preset windows
+      - name: Build
+        run: cmake --build --preset windows --parallel
+      - name: Test
+        run: ctest --preset windows
+      - name: App starts (offscreen)
+        shell: pwsh
+        run: |
+          $env:QT_QPA_PLATFORM = "offscreen"
+          $env:QT_PLUGIN_PATH = "$env:QT_ROOT_DIR\plugins"   # the offscreen plugin (windeployqt copies only qwindows)
+          $env:ASTRO_SCREENSHOT = "$pwd\windows.png:3000"
+          $p = Start-Process -FilePath build\windows\apps\qt\Release\AstroStudio.exe -PassThru -Wait
+          if ($p.ExitCode -ne 0) { throw "exit code $($p.ExitCode)" }
+          if (-not (Test-Path windows.png)) { throw "no screenshot" }
+      - name: Package (windeployqt)
+        shell: pwsh
+        run: |
+          $out = "dist\AstroStudio"
+          New-Item -ItemType Directory -Force $out | Out-Null
+          Copy-Item build\windows\apps\qt\Release\AstroStudio.exe $out
+          windeployqt --release --qmldir apps\qt\qml --no-translations --no-system-d3d-compiler --no-opengl-sw `
+            "$out\AstroStudio.exe"
+          # the C++ runtime next to the app (no Visual C++ Redistributable needed)
+          Copy-Item "$env:VCToolsRedistDir\x64\Microsoft.VC143.CRT\*.dll" $out
+          Copy-Item LICENSE, THIRD_PARTY_NOTICES.md, README.md $out
+      - uses: actions/upload-artifact@v4
+        with:
+          name: AstroStudio-windows-x64
+          path: dist
+      - uses: actions/upload-artifact@v4
+        with:
+          name: screenshots-windows
+          path: windows.png
 
   mac:
     name: Core tests and app (macOS)
@@ -32,7 +111,7 @@ jobs:
         run: brew install libraw
       - name: Core
         run: |
-          cmake -S . -B build/cmake -DCMAKE_BUILD_TYPE=Release
+          cmake -S . -B build/cmake -DCMAKE_BUILD_TYPE=Release -DASTRO_BUILD_APP=OFF
           cmake --build build/cmake -j4
           ctest --test-dir build/cmake --output-on-failure
       - name: App

@@ -1,0 +1,59 @@
+{
+  "version": 6,
+  "cmakeMinimumRequired": { "major": 3, "minor": 25, "patch": 0 },
+  "configurePresets": [
+    {
+      "name": "windows",
+      "displayName": "Windows x64 — Visual Studio 2022 solution",
+      "description": "build/windows/AstroStudio.sln. LibRaw and zlib from vcpkg (VCPKG_ROOT), Qt 6 from QTDIR or CMAKE_PREFIX_PATH (e.g. C:/Qt/6.8.3/msvc2022_64).",
+      "generator": "Visual Studio 17 2022",
+      "architecture": "x64",
+      "binaryDir": "${sourceDir}/build/windows",
+      "toolchainFile": "$env{VCPKG_ROOT}/scripts/buildsystems/vcpkg.cmake",
+      "cacheVariables": {
+        "VCPKG_TARGET_TRIPLET": "x64-windows-static-md",
+        "CMAKE_PREFIX_PATH": "$env{QTDIR}"
+      },
+      "condition": { "type": "equals", "lhs": "${hostSystemName}", "rhs": "Windows" }
+    },
+    {
+      "name": "windows-vs2026",
+      "inherits": "windows",
+      "displayName": "Windows x64 — Visual Studio 2026 solution (CMake 4.2 or later)",
+      "generator": "Visual Studio 18 2026",
+      "binaryDir": "${sourceDir}/build/windows-vs2026"
+    },
+    {
+      "name": "windows-ninja",
+      "inherits": "windows",
+      "displayName": "Windows x64 — Ninja (Visual Studio \"Open Folder\")",
+      "generator": "Ninja Multi-Config",
+      "architecture": { "value": "x64", "strategy": "external" },
+      "binaryDir": "${sourceDir}/build/windows-ninja"
+    },
+    {
+      "name": "linux",
+      "displayName": "Linux — Ninja, Release",
+      "description": "Qt 6 (qt6-base-dev qt6-declarative-dev), LibRaw (libraw-dev) and zlib from the distribution.",
+      "generator": "Ninja",
+      "binaryDir": "${sourceDir}/build/linux",
+      "cacheVariables": { "CMAKE_BUILD_TYPE": "Release" },
+      "condition": { "type": "equals", "lhs": "${hostSystemName}", "rhs": "Linux" }
+    }
+  ],
+  "buildPresets": [
+    { "name": "windows", "configurePreset": "windows", "configuration": "Release" },
+    { "name": "windows-vs2026", "configurePreset": "windows-vs2026", "configuration": "Release" },
+    { "name": "windows-ninja", "configurePreset": "windows-ninja", "configuration": "Release" },
+    { "name": "linux", "configurePreset": "linux" }
+  ],
+  "testPresets": [
+    {
+      "name": "windows",
+      "configurePreset": "windows",
+      "configuration": "Release",
+      "output": { "outputOnFailure": true }
+    },
+    { "name": "linux", "configurePreset": "linux", "output": { "outputOnFailure": true } }
+  ]
+}

@@ -166,16 +166,33 @@ cmake --build build -j
 | 順番 | 対象 | 内容 | 状態 |
 |---|---|---|---|
 | 1 | Intel Mac | LibRaw をソースから両対応で作る（`tools/build_libraw.sh`）、両対応のアプリ（`tools/build_mac_app.sh`）、Intel Mac の GPU の選び方 | 済（2026-12-05） |
-| 2 | Windows（Visual Studio） | コアを MSVC でビルド（カメラの通信は Winsock、ZWO の SDK は LoadLibrary、パスは UTF-8 → `_wfopen`）、vcpkg で LibRaw・zlib、Qt 6 の画面 | 予定 |
-| 3 | Linux | コアは GCC・Clang でビルドとテスト済み。画面は Windows と同じ Qt 6 | 予定 |
-| 4 | Android・iPhone | Qt 6 の画面を小さい画面向けに。載せる機能を選ぶ（例：極軸合わせ・ライブスタック・月と惑星） | 予定 |
+| 2 | Windows（Visual Studio） | コアを MSVC でビルド（カメラの通信は Winsock、ZWO の SDK は LoadLibrary、パスは UTF-8 → `_wfopen`）、vcpkg で LibRaw・zlib、Qt 6 の画面（`apps/qt`） | 進行中：画像処理の画面まで（2026-12-06） |
+| 3 | Linux | Windows と同じ Qt 6 の画面。CI（Ubuntu 24.04、Qt 6.4）でビルドと起動を確認 | 進行中：Windows と同時 |
+| 4 | Windows・Linux の残りの画面 | 画像の調整 → 月・惑星 → タイムラプス（動画の書き出し：Media Foundation／ffmpeg）→ ライブスタック・極軸合わせ（ZWO の Windows 用 SDK、INDI） | 予定 |
+| 5 | iPhone・iPad・Android | Qt 6 の画面を小さい画面・タッチ向けに。載せる機能を選ぶ（例：極軸合わせ・ライブスタック・月と惑星） | 予定 |
 
-### Windows（Visual Studio）
+### Windows・Linux の画面（Qt 6、`apps/qt`）
 
-* `CMakeLists.txt` をそのまま Visual Studio で開けます（`/utf-8` 指定済み）
-* LibRaw は vcpkg：`vcpkg install libraw:x64-windows`、`-DCMAKE_TOOLCHAIN_FILE=.../vcpkg.cmake`
-* パスは UTF-8 で受け取り、内部で `_wfopen` / `std::filesystem::u8path` に変換（日本語フォルダ対応）
-* UI は `AstroCore.h` の C API を呼ぶだけで、コンポーネント一覧とパラメーター定義から画面を生成できます
+* トップの `CMakeLists.txt` が Qt 6（6.4 以降）を見つけると `apps/qt` も作ります。Visual Studio では
+  `CMakePresets.json` の **windows**（.sln）・**windows-ninja**（フォルダーを開く）・**windows-vs2026**、Linux は **linux**
+* 依存：`vcpkg.json`（LibRaw・zlib、triplet `x64-windows-static-md` で exe に静的にリンク）、Qt は `QTDIR`
+  （または `CMAKE_PREFIX_PATH`）。Windows ではビルドのたびに windeployqt で Qt の DLL を exe の隣にコピーします
+  （`ASTRO_WINDEPLOYQT`）
+* 構成：
+  * `src/CoreBridge` … C API の包み（処理の一覧 `Catalog`、画像 `ImageHandle`：表示用の引き伸ばしと縮小画像）
+  * `src/ProcessingModel` … 処理フローの画面の状態（macOS の `StudioModel` と同じ動き。実行は別スレッド、
+    進み具合は 50 ms ごと、設定は QSettings に保存）。QML からは `Studio`
+  * `src/ImageView` … 拡大縮小できる画像の表示（縮小画像をすぐ描き、拡大したら見えている部分だけを
+    `as_image_render_region` で別スレッドで描いて重ねる）。QML からは `AstroImageView`
+  * `src/I18n` … 言語（macOS 版と同じく日本語の文字列がキー。英語は `Localization_en.inc`）。QML では `I18n.t("…")`、C++ では `L("…")`
+  * `qml/` … 画面（Fusion スタイル、暗い配色）。`Main`（左に画面の切り替え）、`ProcessingPage`（処理シーケンス・
+    設定・プレビューの 3 列）、`ParamEditor`（パラメーターの種類ごとの入力：数値・選択・チェック・パス・ファイル一覧・トーンカーブ）
+* 文字列：`python3 tools/i18n_qt.py check` で英語の漏れを検査、`table` で `Localization_en.inc` を作り直します。
+  macOS 版と同じ文字列は `app_en.tsv` の英語をそのまま使い、Qt 版だけのものは `tools/i18n/qt_en.tsv` に書きます
+* 確認用の環境変数：`ASTRO_SCREENSHOT=ファイル.png[:ミリ秒]`（その時点の画面を保存して終了）、`ASTRO_AUTORUN=1`
+  （起動時に処理を実行）、`ASTRO_EVAL="Studio.selected = 9"`（起動後に JavaScript を実行）。`QT_QPA_PLATFORM=offscreen`
+  と組み合わせると画面なしで確認でき、CI ではこれで英語・日本語の画面を撮っています（Artifacts の screenshots-*）
+* Qt 6.4（Ubuntu 24.04）でも動くように、6.5 以降の機能（`loadFromModule` など）は使っていません
 
 ### GPU
 

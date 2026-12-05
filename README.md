@@ -4,9 +4,9 @@
 位置合わせ・コンポジットし、画像の調整・タイムラプス・月と惑星のラッキーイメージング・ライブスタック・
 極軸合わせまでを 1 つのアプリで行います。
 
-*An astrophotography processing app for macOS (SwiftUI) with a portable C++17 core: calibration, stacking,
-post-processing, time-lapse, lucky imaging of the Moon and planets, live stacking and polar alignment.
-The documentation is in Japanese.*
+*An astrophotography processing app for macOS (SwiftUI), Windows and Linux (Qt 6) with a portable C++17 core:
+calibration, stacking, post-processing, time-lapse, lucky imaging of the Moon and planets, live stacking and
+polar alignment. The documentation is in Japanese.*
 
 > **AI による生成について**　このリポジトリのソースコード・テスト・ドキュメントは、AI（Anthropic の Claude）が
 > 生成したものです。作者は機能の指示と、実際の機材・撮影データでの動作確認を行っています。
@@ -15,8 +15,9 @@ The documentation is in Japanese.*
 > The author directed the features and tested the app with real equipment and data.*
 
 画像処理はすべて移植できる C++17 のコア（`Sources/AstroCore`）にあり、画面は C API
-（`Sources/AstroCore/include/AstroCore.h`）を呼ぶだけです。今の画面は macOS 用（SwiftUI）で、
-Windows・Linux・Android・iPhone へは同じコアを使って移植する予定です（[移植の計画](docs/DEVELOPMENT.md#移植の計画)）。
+（`Sources/AstroCore/include/AstroCore.h`）を呼ぶだけです。macOS の画面は SwiftUI、Windows・Linux の画面は
+Qt 6（`apps/qt`、今は「画像処理」の画面まで）で、iPhone・iPad・Android へも同じコアと Qt の画面で移植していきます
+（[移植の計画](docs/DEVELOPMENT.md#移植の計画)）。
 
 ## 主な機能
 
@@ -42,14 +43,19 @@ Windows・Linux・Android・iPhone へは同じコアを使って移植する予
 *The app is in Japanese and English: Japanese when macOS's first language is Japanese, English otherwise.
 Change it with **Language / 言語** in the app menu (takes effect after a restart).*
 
-翻訳を直す・増やすときは `tools/i18n/core_en.tsv`（コア）と `tools/i18n/app_en.tsv`（アプリ）を編集し、
-`python3 tools/i18n_core.py table` と `python3 tools/i18n_app.py table` で表を作り直します
+翻訳を直す・増やすときは `tools/i18n/core_en.tsv`（コア）、`tools/i18n/app_en.tsv`（アプリ、Windows・Linux と共通）、
+`tools/i18n/qt_en.tsv`（Windows・Linux だけの文字列）を編集し、`python3 tools/i18n_core.py table`・
+`python3 tools/i18n_app.py table`・`python3 tools/i18n_qt.py table` で表を作り直します
 （新しい文字列は `wrap` で翻訳の対象にし、`check` で漏れを確認します）。
 
 ## 動作環境
 
-* macOS 13 以降、Apple silicon と Intel の Mac
-* ビルドに Xcode 15 以降
+* macOS 13 以降、Apple silicon と Intel の Mac（ビルドに Xcode 15 以降）
+* Windows 10・11（64 ビット）（ビルドに Visual Studio 2022 以降、Qt 6.8、vcpkg）
+* Linux（Qt 6.4 以降。Ubuntu 24.04 で確認）
+
+Windows・Linux 版は移植の途中で、今は「画像処理」（キャリブレーション・位置合わせ・スタック・カラー現像・
+仕上げの処理フロー）の画面が使えます。ほかの画面は順に移植します。
 
 ## ビルド（macOS）
 
@@ -94,6 +100,41 @@ Xcode で両対応にするときは、`tools/build_libraw.sh` のあと `Config
   プロジェクトを作り直します（設定はこのスクリプトにあります）
 * `Package.swift`（Swift Package として Xcode で開く方法）も使えます
 
+## ビルド（Windows・Visual Studio）
+
+Visual Studio のプロジェクトとして開けます（CMake のプロジェクトです）。用意するもの：
+
+* Visual Studio 2022 以降（「C++ によるデスクトップ開発」。vcpkg と CMake も一緒に入ります）
+* Qt 6.8（[Qt のインストーラー](https://www.qt.io/download-qt-installer-oss) で「MSVC 2022 64-bit」）。
+  環境変数 `QTDIR` を Qt のフォルダ（例 `C:\Qt\6.8.3\msvc2022_64`）にします
+* LibRaw と zlib は `vcpkg.json` から自動で入ります（初回の構成で数分）
+
+**Visual Studio で開く**：「フォルダーを開く」でこのフォルダを開き、構成で **windows-ninja**（または windows）を選んで、
+スタートアップ項目 **AstroStudio.exe** を実行します。
+
+**ソリューション（.sln）を作る**：「x64 Native Tools Command Prompt for VS 2022」で
+
+```bat
+cmake --preset windows
+start build\windows\AstroStudio.sln
+```
+
+（スタートアップ プロジェクトは AstroStudioQt になっています。構成を Release にして F5。VS 2026 は `cmake --preset windows-vs2026`。）
+コマンドだけでビルドするときは `cmake --build --preset windows`、テストは `ctest --preset windows`。
+
+配布用のフォルダは `windeployqt --release --qmldir apps\qt\qml build\windows\apps\qt\Release\AstroStudio.exe` で作ります。
+GitHub Actions でも毎回ビルドしていて、各実行の Artifacts の **AstroStudio-windows-x64** をそのまま使えます。
+
+## ビルド（Linux）
+
+```bash
+sudo apt install cmake ninja-build libraw-dev zlib1g-dev pkg-config qt6-base-dev qt6-declarative-dev \
+  qml6-module-qtquick-controls qml6-module-qtquick-layouts qml6-module-qtquick-dialogs \
+  qml6-module-qtquick-templates qml6-module-qtquick-window qml6-module-qtqml-workerscript qml6-module-qtcore
+cmake --preset linux && cmake --build --preset linux
+build/linux/apps/qt/AstroStudio
+```
+
 ## コアだけのビルドとテスト（macOS・Linux・Windows）
 
 ```bash
@@ -103,8 +144,8 @@ ctest --test-dir build/cmake --output-on-failure
 ```
 
 LibRaw は `tools/build_libraw.sh` で作ったもの（`ThirdParty/LibRaw`）、なければ pkg-config（Linux：
-`libraw-dev`）や vcpkg（Windows：`vcpkg install libraw:x64-windows`）のものを使います。
-テストの内容は [開発者向けメモ](docs/DEVELOPMENT.md#テスト) にあります。
+`libraw-dev`）や vcpkg（Windows：`vcpkg.json`）のものを使います。Qt 6 が見つかると Qt の画面（`apps/qt`）も作ります
+（`-DASTRO_BUILD_APP=OFF` で作りません）。テストの内容は [開発者向けメモ](docs/DEVELOPMENT.md#テスト) にあります。
 
 ## ドキュメント
 

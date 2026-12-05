@@ -6,17 +6,19 @@
 #   cmake --build build --config Release
 #   ctest --test-dir build -C Release --output-on-failure
 #
-# Windows + LibRaw (vcpkg):
-#   vcpkg install libraw:x64-windows
-#   cmake -S . -B build -DCMAKE_TOOLCHAIN_FILE=<vcpkg>/scripts/buildsystems/vcpkg.cmake
+# Windows (Visual Studio 2022): open this folder in Visual Studio ("Open a local folder"), or
+#   cmake --preset windows          (CMakePresets.json; LibRaw and zlib from vcpkg.json, Qt from QTDIR)
+#   then build/windows/AstroStudio.sln
+# The Qt app (Windows, Linux …) is in apps/qt (ASTRO_BUILD_APP, on when Qt 6 is found).
 cmake_minimum_required(VERSION 3.16)
-project(AstroStudioCore LANGUAGES CXX)
+project(AstroStudio LANGUAGES CXX)
 
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 
 option(ASTRO_WITH_LIBRAW "Enable camera RAW / DNG support via LibRaw" ON)
 option(ASTRO_BUILD_TESTS "Build unit tests" ON)
+option(ASTRO_BUILD_APP "Build the Qt app (apps/qt) when Qt 6 is found" ON)
 
 file(GLOB_RECURSE ASTRO_CORE_SOURCES CONFIGURE_DEPENDS
      ${CMAKE_CURRENT_SOURCE_DIR}/Sources/AstroCore/*.cpp)
@@ -27,8 +29,11 @@ target_include_directories(AstroCore
     PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/Sources/AstroCore)
 
 if(MSVC)
-    target_compile_options(AstroCore PRIVATE /utf-8 /W3 /O2)
-    target_compile_definitions(AstroCore PRIVATE _CRT_SECURE_NO_WARNINGS NOMINMAX)
+    target_compile_options(AstroCore PRIVATE /utf-8 /W3)
+    # M_PI …, no min/max macros from windows.h, the C runtime without its "unsafe" warnings
+    target_compile_definitions(AstroCore PUBLIC _USE_MATH_DEFINES NOMINMAX PRIVATE _CRT_SECURE_NO_WARNINGS)
+    # parallel compilation in Visual Studio
+    target_compile_options(AstroCore PRIVATE /MP /bigobj)
 else()
     target_compile_options(AstroCore PRIVATE -Wall -Wextra)
 endif()
@@ -107,4 +112,15 @@ if(ASTRO_BUILD_TESTS)
     endif()
     add_test(NAME stack_stress_small COMMAND stack_stress 40 640 480)
     add_test(NAME stack_align_small COMMAND stack_stress stack 30 800 600)
+endif()
+
+# the app (Qt 6): Windows, Linux …
+if(ASTRO_BUILD_APP)
+    find_package(Qt6 6.4 QUIET COMPONENTS Quick QuickControls2 Concurrent)
+    if(Qt6_FOUND)
+        add_subdirectory(apps/qt)
+        message(STATUS "Qt app: Qt ${Qt6_VERSION}")
+    else()
+        message(STATUS "Qt app: not built (Qt 6 not found; set CMAKE_PREFIX_PATH to the Qt folder)")
+    endif()
 endif()

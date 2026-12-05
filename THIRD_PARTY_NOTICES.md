@@ -48,6 +48,9 @@ in this repository. It is used in one of two ways:
   `tools/build_mac_app.sh` carries LibRaw's licence files (`Contents/Resources/Licenses`). The source of
   LibRaw is available at the address above.
 * Homebrew's `libraw`, linked dynamically (development builds on one Mac).
+* Windows (`vcpkg.json`): vcpkg builds the unmodified LibRaw 0.22 from source and it is linked statically
+  into `AstroStudio.exe`, used under the **CDDL 1.0**, with its dependencies Jasper (JasPer License),
+  Little CMS (MIT) and zlib (zlib license). Linux: the distribution's `libraw` (linked dynamically).
 
 LibRaw is optional (`ASTRO_LIBRAW_*` in `Config/AstroStudio.xcconfig`); without it the app reads FITS and TIFF.
 
@@ -56,11 +59,24 @@ LibRaw: Copyright (C) 2008-2025 LibRaw LLC (info@libraw.org)
 Based on dcraw by Dave Coffin.
 ```
 
+## Qt 6 (the Windows / Linux app, apps/qt)
+
+The app for Windows and Linux uses [Qt 6](https://www.qt.io/) (Qt Core, Gui, Qml, Quick, Quick Controls,
+Quick Dialogs, Concurrent) under the **GNU LGPL version 3**. Qt is linked dynamically: the Windows package
+carries the unmodified Qt DLLs, which can be replaced by other builds of the same Qt version. The source of
+Qt is available at https://download.qt.io/official_releases/qt/ and https://code.qt.io/.
+
+```
+Qt: Copyright (C) The Qt Company Ltd. and other contributors.
+Licensed under the GNU Lesser General Public License version 3 (https://www.gnu.org/licenses/lgpl-3.0.html).
+```
+
 ## Libraries that are not included (system libraries, or loaded at run time)
 
 | Library | Used for | License | How |
 |---|---|---|---|
-| [zlib](https://zlib.net/) | compressed FITS / INDI images | zlib license | system library |
+| [zlib](https://zlib.net/) | compressed FITS / INDI images | zlib license | system library (Windows: static, from vcpkg) |
+| Microsoft Visual C++ runtime | the Windows app | Microsoft's redistribution terms | the DLLs next to `AstroStudio.exe` (redistributable files of Visual Studio) |
 | ZWO ASI Camera SDK (`libASICamera2`) | ZWO cameras | ZWO's SDK license | not distributed: loaded at run time when the user has installed it |
 
 INDI is used only as a network protocol (XML over TCP); no INDI code is included.

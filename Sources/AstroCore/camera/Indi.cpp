@@ -22,6 +22,7 @@
 
 #include "camera/Camera.hpp"
 #include "io/ImageIO.hpp"
+#include "core/FileUtil.hpp"
 #include "i18n/I18n.hpp"
 
 #ifdef _WIN32
@@ -749,7 +750,7 @@ public:
         const auto path = std::filesystem::temp_directory_path() /
                           ("astrostudio_indi_" + std::to_string(reinterpret_cast<uintptr_t>(this)) + "_" + std::to_string(++count_) + ext);
         {
-            FILE* f = std::fopen(path.string().c_str(), "wb");
+            FILE* f = openFile(pathToUtf8(path), "wb");
             if (!f || std::fwrite(bytes.data(), 1, bytes.size(), f) != bytes.size()) {
                 if (f) std::fclose(f);
                 error = tr("一時ファイルに書けません");
@@ -757,7 +758,7 @@ public:
             }
             std::fclose(f);
         }
-        ImagePtr img = loadImage(path.string(), error);
+        ImagePtr img = loadImage(pathToUtf8(path), error);
         std::error_code ec;
         std::filesystem::remove(path, ec);
         if (!img) return false;

@@ -1,0 +1,9 @@
+{
+  "$comment": "Libraries for Windows (Visual Studio): LibRaw (camera RAW / DNG) and zlib (compressed FITS). Used through CMakePresets.json (vcpkg toolchain). Qt 6 is installed separately (Qt installer or aqtinstall).",
+  "name": "astrostudio",
+  "version-string": "0.5.0",
+  "dependencies": [
+    "libraw",
+    "zlib"
+  ]
+}

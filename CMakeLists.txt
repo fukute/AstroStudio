@@ -34,7 +34,11 @@ if(MSVC)
     target_compile_definitions(AstroCore PUBLIC _USE_MATH_DEFINES NOMINMAX PRIVATE _CRT_SECURE_NO_WARNINGS)
     # parallel compilation in Visual Studio
     target_compile_options(AstroCore PRIVATE /MP /bigobj)
-else()
+endif()
+if(WIN32)
+    target_link_libraries(AstroCore PUBLIC ws2_32)   # INDI (network cameras)
+endif()
+if(NOT MSVC)
     target_compile_options(AstroCore PRIVATE -Wall -Wextra)
 endif()
 

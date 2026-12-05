@@ -2,16 +2,19 @@
 // Synthetic Bayer frames with bias, dark current, amp glow, hot pixels,
 // vignetting and a dust shadow are generated, written as 16-bit FITS (like
 // a camera would), then the step-1 pipeline is run through the C API.
-#if !defined(_WIN32)
+#if defined(_WIN32)
+#include <winsock2.h>
+#include <ws2tcpip.h>
+#else
+#include <arpa/inet.h>
 #include <fcntl.h>
+#include <netinet/in.h>
+#include <poll.h>
+#include <sys/socket.h>
 #include <sys/stat.h>
 #include <unistd.h>
 #endif
 #include <thread>
-#include <poll.h>
-#include <sys/socket.h>
-#include <arpa/inet.h>
-#include <netinet/in.h>
 #include <atomic>
 #include <set>
 #include <numeric>
@@ -5313,9 +5316,39 @@ void testVideoPixelsAndThumbs(const fs::path& base) {
     }
 }
 
+// sockets of the fake INDI server (BSD sockets / Winsock)
+#if defined(_WIN32)
+using SockT = SOCKET;
+const SockT kNoSock = INVALID_SOCKET;
+static void closeSock(SockT s) { closesocket(s); }
+static int pollSock(SockT s, int ms) {
+    WSAPOLLFD p{s, POLLRDNORM, 0};
+    return WSAPoll(&p, 1, ms);
+}
+static void startSockets() {
+    static const bool started = [] {
+        WSADATA d;
+        return WSAStartup(MAKEWORD(2, 2), &d) == 0;
+    }();
+    (void)started;
+}
+const int kShutBoth = SD_BOTH;
+#else
+using SockT = int;
+const SockT kNoSock = -1;
+static void closeSock(SockT s) { ::close(s); }
+static int pollSock(SockT s, int ms) {
+    pollfd p{s, POLLIN, 0};
+    return poll(&p, 1, ms);
+}
+static void startSockets() {}
+const int kShutBoth = SHUT_RDWR;
+#endif
+
 // a fake INDI server (one client): a CCD with gain / offset / ISO that sends a FITS frame after an exposure
 struct FakeIndi {
-    int listenFd = -1, port = 0;
+    SockT listenFd = kNoSock;
+    int port = 0;
     std::thread th;
     std::atomic<bool> stop{false};
     std::vector<unsigned char> fits;
@@ -5324,7 +5357,9 @@ struct FakeIndi {
     std::mutex m;
     bool start(const std::vector<unsigned char>& frame) {
         fits = frame;
+        startSockets();
         listenFd = ::socket(AF_INET, SOCK_STREAM, 0);
+        if (listenFd == kNoSock) return false;
         sockaddr_in a{};
         a.sin_family = AF_INET;
         a.sin_addr.s_addr = htonl(INADDR_LOOPBACK);
@@ -5336,25 +5371,24 @@ struct FakeIndi {
         th = std::thread([this] { run(); });
         return true;
     }
-    static void sendAll(int fd, const std::string& s) {
+    static void sendAll(SockT fd, const std::string& s) {
         size_t off = 0;
         while (off < s.size()) {
-            const auto n = ::send(fd, s.data() + off, std::min<size_t>(s.size() - off, 7000), 0);  // in pieces
+            const auto n = ::send(fd, s.data() + off, int(std::min<size_t>(s.size() - off, 7000)), 0);  // in pieces
             if (n <= 0) return;
             off += size_t(n);
         }
     }
     void run() {
-        const int fd = ::accept(listenFd, nullptr, nullptr);
-        if (fd < 0) return;
+        const SockT fd = ::accept(listenFd, nullptr, nullptr);
+        if (fd == kNoSock) return;
         const std::string dev = "Fake CCD";
         std::string buf;
         char chunk[4096];
         double gain = 50, offset = 10;
         while (!stop) {
-            pollfd p{fd, POLLIN, 0};
-            if (poll(&p, 1, 50) <= 0) continue;
-            const auto n = ::recv(fd, chunk, sizeof chunk, 0);
+            if (pollSock(fd, 50) <= 0) continue;
+            const auto n = ::recv(fd, chunk, int(sizeof chunk), 0);
             if (n <= 0) break;
             buf.append(chunk, size_t(n));
             {
@@ -5427,13 +5461,13 @@ struct FakeIndi {
                 }
             }
         }
-        ::close(fd);
+        closeSock(fd);
     }
     ~FakeIndi() {
         stop = true;
-        if (listenFd >= 0) {
-            ::shutdown(listenFd, SHUT_RDWR);
-            ::close(listenFd);
+        if (listenFd != kNoSock) {
+            ::shutdown(listenFd, kShutBoth);
+            closeSock(listenFd);
         }
         if (th.joinable()) th.join();
     }

@@ -1,5 +1,7 @@
 # AstroStudio 機能と使い方
 
+[English](en/MANUAL.md) | **日本語**
+
 README の「ビルド」でアプリを作ったあとの、機能ごとの説明です。開発者向けの設計・テストは [DEVELOPMENT.md](DEVELOPMENT.md)、
 変更の記録は [CHANGELOG.md](CHANGELOG.md) にあります。
 
@@ -458,7 +460,7 @@ RCD は星のような細かい点像で、バイリニアより誤差がおよ�
 
 | 部分 | 内容 |
 |---|---|
-| カメラ | **ZWO ASI**（ZWO の ASI Camera SDK の `libASICamera2.dylib` を `/usr/local/lib` などに入れる、または場所を指定）、**INDI**（indiserver・KStars/Ekos・StellarMate・Astroberry の CCD。キヤノン・ニコン・ソニーのデジカメも INDI の gPhoto ドライバーで）、**シミュレーター**（極軸カメラ・カラーの星野カメラ：練習・試験用）。↻ で探し直し、「接続」 |
+| カメラ | **ZWO ASI**（ZWO の ASI Camera SDK の `libASICamera2.dylib` を `/usr/local/lib` などに入れる、または場所を指定。Apple silicon では `tools/install_zwo_sdk.sh` で入ります）、**INDI**（indiserver・KStars/Ekos・StellarMate・Astroberry の CCD。キヤノン・ニコン・ソニーのデジカメも INDI の gPhoto ドライバーで）、**シミュレーター**（極軸カメラ・カラーの星野カメラ：練習・試験用）。↻ で探し直し、「接続」 |
 | 設定 | 露出時間（秒・よく使う値のメニュー）と、カメラが持つもの：ゲイン・オフセット（ブラックレベル）・ISO・ビニング・冷却（目標温度・冷却の強さ・センサー温度は 5 秒ごとに更新）・USB の帯域・ヒーター。ゲイン・オフセット・冷却は撮影中も変えられます（次のフレームから） |
 | 撮影 | 「撮影開始」で 1 枚ずつ撮り、**FITS（16 bit）で保存**（保存先 / 対象名_日時 / Light_0001.fits …、FITS に OBJECT・露出・ゲイン・OFFSET・ISO・画素の大きさ・撮影場所 SITELAT / SITELONG・日時）してから重ねます。重ねている間に次を露出します（遅れたら 2 枚まで待たせる）。枚数を決めて止める・一時停止・リセット。保存しないで重ねるだけにもできます |
 | マスター | カメラで**ダーク**（今の露出時間）・**フラット**（露出を自動で探して明るさ約 45%）・**バイアス**（最短の露出）を枚数分撮り、飛び出した値を除いた平均で作って「Masters」フォルダに保存し、そのまま使います。バイアスはフラットから引きます |
@@ -514,3 +516,4 @@ ZWO はカメラがない環境で作ったので、ASICamera2.h のとおりの
 
 * 富士フイルム X-Trans、Foveon、4色CFA は未対応
 * ダーク係数の自動最適化、バッドカラム補正は未実装
+* Windows・Linux 版は今は「画像処理」の画面だけです（[移植の計画](DEVELOPMENT.md#移植の計画)）

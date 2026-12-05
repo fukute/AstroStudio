@@ -1,0 +1,271 @@
+# AstroStudio — developer notes
+
+**English** | [日本語](../DEVELOPMENT.md)
+
+The design (processing flow and components), the tests, and the plan for porting to other operating systems.
+
+> Translated from the Japanese version. The texts of the app and the core are written in Japanese in the source
+> code (they are the keys of the translation tables), so the examples below contain Japanese strings.
+
+## Design of the processing flow (components)
+
+Every feature (loading, making masters, corrections, saving, and compositing and post-processing) is implemented
+as a **component**, and components are put in any order in a **processing flow** and run. Each step can be
+disabled with its check box.
+
+* **Context components** (⚙) … run once for the whole job (loading files, making masters, saving, alignment and
+  stacking)
+* **Transform components** (▦) … process one image. Before stacking they are applied to every light, after stacking
+  (or after "Load one image") to the result image. Consecutive transforms are fused, so each frame is read and
+  written only once
+
+The user interface is generated from the parameter definitions of the components, so a new feature needs no UI
+code.
+
+The standard flow:
+
+```
+1. Load files                 ⚙
+2. Make master bias           ⚙
+3. Make master dark flat      ⚙
+4. Make master dark           ⚙
+5. Make master flat           ⚙
+6. Dark subtraction           ▦  ┐
+7. Flat correction            ▦  ├ processed together, one frame at a time
+8. Hot / cold pixel removal   ▦  ┘
+9. Save masters               ⚙
+10. Save frames               ⚙
+```
+
+### Formulas
+
+```
+master flat     F = combine_i( s_i · (Flat_i − Offset) )  … s_i: factor matching the brightness of each flat
+                F ← F / median_c(F)                        … c: per CFA color (R/G/B)
+calibrated      L' = (L − k·D + pedestal) / F              … D: master dark (including bias)
+                (with "subtract and keep the bias": L − B − k·D)
+```
+
+### Data conventions
+
+* Pixels are float32, the full scale of a 16-bit ADC = 1.0 (negative values are kept after calibration; nothing is
+  clipped along the way)
+* The Bayer pattern name is the order seen from the first row and column of the data (FITS keeps the row order of
+  the file, RAW the orientation of the sensor, without rotation)
+* What exceeds the memory limit (default: automatic = 60% of the installed memory, leaving at least 4 GB for the
+  system) is stored temporarily in `_astrostudio_work/` in the output folder
+
+### Large numbers of frames (200 or more)
+
+Making masters (and stacking lights) collects the frames in a **FrameStack** before combining them.
+
+1. **Parallel decoding**: RAW / FITS are unpacked in several threads at once (LibRaw uses one thread per file)
+2. **Memory first**: as many frames as fit in the memory limit are kept in memory. The sensor's 16-bit data is
+   **kept as 16-bit, losslessly** (half of float; about 90 MB per 45-megapixel frame)
+3. **Temporary files only for the rest**: raw data without headers, written once
+4. **Strip combining**: the image is split into horizontal strips, and only the needed rows are read from the
+   temporary files (the read buffer is at most 512 MB; memory use stays constant as the frame count grows)
+5. The flat offset (dark flat / bias) is subtracted when reading, so flats can stay 16-bit
+
+Lights are corrected one at a time while the next frame is read ahead and decoded in the background; what does not
+fit in memory is written in the background. Whether everything is in memory, partly in temporary files or entirely
+in temporary files, the results are bit-identical (confirmed by tests).
+
+### Adding a component
+
+```cpp
+class MyTransform : public Component {
+public:
+    using Component::Component;
+    void prepare(ProcessContext& ctx) override { /* preparation; active = false when not needed */ }
+    void apply(Image& img, ProcessContext& ctx) override { /* process the image */ }
+};
+
+void registerMyComponents(Registry& r) {
+    ComponentInfo i;
+    i.id = "color.debayer";  i.name = "カラー現像";  i.category = "現像";   // Japanese: the keys of the translation
+    i.kind = ComponentKind::Transform;
+    i.params = { paramEnum("method", "方式", {{"bilinear","バイリニア"},{"vng","VNG"}}, "vng") };
+    registerComponent<MyTransform>(r, i);
+}
+// add registerMyComponents(reg); to Registry::instance() in Registry.cpp
+```
+
+Names, labels and descriptions are written in Japanese and translated at run time: add their English to
+`tools/i18n/core_en.tsv` and run `python3 tools/i18n_core.py table` (`python3 tools/i18n_core.py check` lists the
+missing ones; CI runs it).
+
+
+## Tests
+
+The core builds and tests with CMake alone (macOS / Linux / Windows).
+
+```bash
+cmake -S . -B build -DCMAKE_BUILD_TYPE=Release
+cmake --build build -j
+./build/core_tests
+```
+
+`Tests/CoreTests/core_tests.cpp` generates synthetic Bayer frames with bias, dark current, amp glow, hot pixels,
+vignetting, dust shadows and cosmic rays as 16-bit FITS, runs the standard flow through the C API and checks:
+
+* Vignetting, dust shadows and amp glow are flattened to within 3–4%; with the flat disabled the dust shadow stays
+* No hot pixels remain, the master dark rejects cosmic rays, the master flat is 1.0 per color
+* In-memory and work-file processing give identical results; FITS round trip, JSON round trip, cancel, the size
+  mismatch error
+* Detection of isolated points removes hot pixels without removing star cores
+* All FrameStack storage modes (float / 16-bit / temporary files / mixed / strips of one row) × all combine methods
+  × with and without normalization give identical results
+* Zoomed display: 100% rendering matches the pixel values, zoomed parts and the whole view share the same stretch,
+  superpixel colors of Bayer images, the Bayer pattern of cut-outs
+* Selection masks: only the masked part is processed and everything after "Remove mask" again; the adjustment
+  window's preview (with a mask) matches the sequence; full-resolution cut-out + processing matches the sequence;
+  processes using statistics use those of the whole image
+* Partial runs reuse the stacked image (and save no files); changing a setting before stacking prevents reuse
+* TIFF: libtiff LZW + predictor files, our own 8/16-bit files, the tone detection of "Load one image" (318 formats
+  were compared with tifffile and Pillow during development)
+* Gradient removal (background unevenness 0.066 → 0.0007, nebulae kept), cut-outs of the zoomed view match the
+  sequence (gradient removal within 0.0005, LHE identical), arcsinh (color order, monotonic), masked stretch
+  (background as targeted, bright pixels 1/27 of an ordinary stretch), LHE (local contrast ×1.6), HDR (core
+  0.95 → 0.37, background unchanged, ratios of details kept)
+* Group 4: star FWHM 3.56 px → sharpen 2.78, star sharpen 2.72, deconvolution 2.15 (star flux within ±5%, background
+  unchanged); wavelet enhancement does not increase noise; faint stars ×2.2, bright stars ×1.0; excess blue of blue
+  halos 0.049 → 0.000
+* Compositing: lighten, darken, add, average, weighted average (exposure time, given), removing moving objects,
+  motion composite, focus stacking (both sides in focus), translation estimate (12.6, 1.5 px → 12.601, 1.500),
+  average with alignment, super resolution (error 27% lower than enlarging one frame)
+* Step 5: pixel math (detecting errors in expressions, operator precedence, positions and statistics agree between
+  cut-outs and the whole image), snapshots and image blend (normal 50%, multiply, screen, difference, luminosity,
+  positions in the preview, files, the error for a missing snapshot), smart repair (trail 0.9 → error 0.0002, noise
+  0.0098 [0.010 around it], repair inside a mask), pixel mapping (hot pixels and defective columns found from a
+  Bayer dark and corrected, saving and loading maps, clicked pixels), channel combination (shifted R, G, B aligned
+  with stars, matching backgrounds, LRGB, SHO and HOO mixes)
+* Masks: ellipse (inside, outside, feathering, rotation), rectangle (invert, strength), linear gradient, brush (paint,
+  erase); cut-outs of the zoomed view and the whole image agree exactly; difference from the preview 0.017;
+  +1 EV exposure only inside the mask
+* Area masks for compositing: lighten on the sky only (star trails 0.90); on the ground the average of 4 files (car
+  lights 0.303 = the average, noise 0.020 → 0.0099) / the first file
+* Time-lapse: display tone (18% gray → 0.461; highlights keep their hue without saturating; a second pass changes
+  nothing), rendering one frame (crop + 192×108; +1 EV gives ×2.00 brightness), RAW development (black and white
+  levels and as-shot white balance give gray 0.400; the size of reduced development recorded; redrawing from a
+  developed image), reduction (area average) and enlargement (bicubic), 16-bit input and 8-bit BGRA output, star
+  trails (growing, not outside the mask, the last 3 frames, fading by half), brightness per tile (0.1 and 0.4
+  without bright points), exposure maps per tile (±1 EV at the tile centers, smooth between)
+* Crop and rotate: no change at the defaults, area and size, 90° rotation (pixels identical), flips, straightening
+  keeps the center
+* Export: FITS 8/16/32/-32/-64-bit round trips, TIFF 32-bit float round trip, saving and loading the AstroStudio
+  format (damaged files give errors)
+* Layers: lighten takes the brighter, darken 50% gives the expected value, blending images of different sizes,
+  cut-outs of the zoomed view overlap pixel for pixel, layer images saved in and read back from AstroStudio files,
+  layer masks (inside only, combined with opacity, layers of different sizes)
+* Review: RAW black level (black stays black after white balance), FITS black and saturation levels and NaN, zoomed
+  view = applied result for 9 processes, display while editing a star mask, preview statistics = the whole image,
+  chromatic aberration "no correction", the monochrome message, pixel math on RAW, add-compositing of RAW, blue halo
+  removal (bluish sky: sky inside the disk 0.2003 → 0.1996, B/G of a blue star 1.380 → 1.380, around a bright blue
+  star B/G 1.31 → 1.29, halo 0.038 → 0.001, sideways bleeding 0.126 → 0.010; before: sky 0.20 → 0.15, blue star
+  1.38 → 1.00)
+* Every image process applied to images containing NaN (edges after alignment) and to very small images does not
+  crash (AddressSanitizer also confirms no out-of-range memory access)
+* Basic corrections: no change at 6500 K, direction of color temperature (R/B 0.20 at 3200 K, 1.50 at 9000 K) and
+  tint, brightness kept, saturation +50 gives ×1.5, vibrance ×1.38 on pale colors / ×1.01 on vivid ones, dehaze
+  (contrast 0.17 → 0.51), clarity, exposure +1 EV doubles, contrast, white, black, highlights, shadows, lens
+  correction (identity, direction of barrel correction, vignetting, agreement with cut-outs), automatic lateral
+  chromatic aberration correction (R−G shift 0.51 → 0.004 px, B−G 0.34 → 0.009 px), purple fringe removal
+* Noise reduction (noise 0.010 → 0.003 with stars nearly kept; color noise 0.028 → 0.011 keeping 103% of star color
+  and 99% of brightness), color calibration with stars (R/G 1.30 → 1.00, B/G 0.70 → 1.00), background
+  neutralization, SCNR, hue adjustment, Lab (identity, neutral colors), matrix
+* Moon and planets: SER and AVI write / read round trips (mono 8-bit, Bayer 12-bit with timestamps, RGB), quality
+  ranking (correlation > 0.9), stacked image error below half that of the best frame, placement of alignment points,
+  frames supplied by the app (C API callback), wavelets (identity at gain 1, sharper), RGB shift correction
+* Live stacking: the synthetic sequence above (darks, flats, rotation, satellites, clouds, wind, sky brightness),
+  Bayer, the C API and files, reset while processing
+* Cameras: the simulator (capture, darks, tracking, master dark), a fake INDI server (listing, settings, capture,
+  receiving FITS)
+* Polar alignment: solving near the pole (unknown field of view, mirrored, narrow fields, pole outside the image,
+  southern hemisphere, no false solutions), the RA axis, altitude and azimuth error (with and without refraction),
+  drift (meridian and east, refraction)
+* Frames of 10-bit video (Y'CbCr round trip within 0.002, black 64 / white 940, chroma 512 for gray, 16-bit ARGB),
+  the preview JPEG inside a RAW (DNG) and its orientation
+* Adjustment anti-flicker: per-photo measurements recorded (names and counts), drawing with smoothed values cuts
+  the flicker to 1/3 or less, both given values and records, photos without measurements use nearby photos'
+  values and measurements with different counts are excluded, the C API (JSON), which processes measure the whole
+  image (decided on a test image), the same measurements on the GPU (reference device)
+* Language: English texts of components, parameters and messages, composed messages (`as_set_language`)
+
+Tests with many frames (N darks, flats and lights + dark flats, run in memory / mixed / temporary files and
+compared):
+
+```bash
+./build/stack_stress 200 2000 1500      # count width height [work folder]
+./build/stack_stress 20 8192 5464       # 45 megapixels
+./build/stack_stress stack 200 2000 1500  # alignment + stacking (200 rotated and shifted lights)
+```
+
+CI (`.github/workflows/ci.yml`) builds and tests on every push: Linux (core tests, translation checks, the Qt app
+started in English and Japanese with screenshots), Windows (Visual Studio 2022, core tests, the Qt app started and
+packaged as the artifact **AstroStudio-windows-x64**) and macOS (core tests and the Xcode build of the app).
+
+## Porting plan
+
+The user interface is rebuilt for each OS, and all image processing uses the C++ core as it is
+(`Sources/AstroCore`, C API in `include/AstroCore.h`). macOS keeps the SwiftUI version; the other systems share one
+interface made with **Qt 6** (C++).
+
+| Order | Target | Work | State |
+|---|---|---|---|
+| 1 | Intel Mac | LibRaw built from source for both CPUs (`tools/build_libraw.sh`), an app for both CPUs (`tools/build_mac_app.sh`), GPU choice on Intel Macs | Done (2026-12-05) |
+| 2 | Windows (Visual Studio) | The core built with MSVC (camera networking with Winsock, the ZWO SDK through LoadLibrary, UTF-8 paths → `_wfopen`), LibRaw and zlib from vcpkg, the Qt 6 interface (`apps/qt`) | In progress: up to the Image Processing screen (2026-12-06) |
+| 3 | Linux | The same Qt 6 interface as Windows; build and start checked in CI (Ubuntu 24.04, Qt 6.4) | In progress, together with Windows |
+| 4 | The other screens on Windows and Linux | Image Adjustment → Moon & Planets → Time-lapse (video export: Media Foundation / ffmpeg) → Live Stack and Polar Alignment (ZWO's Windows SDK, INDI) | Planned |
+| 5 | iPhone, iPad, Android | The Qt 6 interface adapted to small screens and touch, with a chosen set of features (e.g. polar alignment, live stacking, Moon and planets) | Planned |
+
+### The Windows and Linux interface (Qt 6, `apps/qt`)
+
+* The top-level `CMakeLists.txt` builds `apps/qt` when it finds Qt 6 (6.4 or later). In Visual Studio use the
+  presets of `CMakePresets.json`: **windows** (.sln), **windows-ninja** ("Open Folder"), **windows-vs2026**; on Linux
+  **linux**
+* Dependencies: `vcpkg.json` (LibRaw and zlib, linked statically into the exe with the triplet
+  `x64-windows-static-md`); Qt from `QTDIR` (or `CMAKE_PREFIX_PATH`). On Windows every build copies the Qt DLLs next
+  to the exe with windeployqt (`ASTRO_WINDEPLOYQT`)
+* Structure:
+  * `src/CoreBridge` … wrappers of the C API (the list of processes `Catalog`; images `ImageHandle`: display stretch
+    and reduced overview)
+  * `src/ProcessingModel` … the state of the processing screen (behaves like `StudioModel` of the macOS app; runs in
+    another thread, progress every 50 ms, settings saved in QSettings). `Studio` in QML
+  * `src/ImageView` … a zoomable image view (draws the reduced image at once; when zoomed in, renders only the
+    visible part with `as_image_render_region` in another thread and draws it on top). `AstroImageView` in QML
+  * `src/I18n` … the language (Japanese texts are the keys, as in the macOS app; English in `Localization_en.inc`).
+    `I18n.t("…")` in QML, `L("…")` in C++
+  * `qml/` … the screens (Fusion style, dark colors). `Main` (screen switcher on the left), `ProcessingPage`
+    (sequence, settings and preview in three columns), `ParamEditor` (inputs per parameter type: number, choice,
+    check box, path, file list, tone curve)
+* Texts: `python3 tools/i18n_qt.py check` finds missing English, `table` rebuilds `Localization_en.inc`. Texts shared
+  with the macOS app take their English from `app_en.tsv`; texts of the Qt app only go to `tools/i18n/qt_en.tsv`
+* Environment variables for checks: `ASTRO_SCREENSHOT=file.png[:milliseconds]` (saves the window at that time and
+  quits), `ASTRO_AUTORUN=1` (runs the processing at start), `ASTRO_EVAL="Studio.selected = 9"` (runs JavaScript after
+  start). With `QT_QPA_PLATFORM=offscreen` they work without a display; CI takes English and Japanese screenshots
+  this way (artifacts screenshots-*, checked by `tools/check_screenshot.py`)
+* To run with Qt 6.4 (Ubuntu 24.04), features of Qt 6.5 and later (`loadFromModule` …) are not used
+
+### GPU
+
+The GPU processing (`Sources/AstroCore/gpu`) runs the same computations (`GpuKernels.inc`) on any GPU through Metal
+(macOS). On other systems the CPU gives the same results (`GpuStub.cpp`). Vulkan or OpenCL will be added later for
+Windows, Linux and Android.
+
+On Intel Macs, a GPU that shares memory with the CPU (integrated GPU) is preferred when there is one (the buffers
+are in shared memory, so with a discrete GPU [AMD] every access crosses the bus). Macs with only discrete GPUs (Mac
+Pro …) use them.
+
+## Documentation
+
+The documents are written in Japanese (`README.md`, `docs/*.md`) and translated into English (`README.en.md`,
+`docs/en/*.md`). When a document changes, change both.
+
+## Open issues
+
+* Moon and planets: tuning with real planetary videos (SER, AVI) (size of alignment points, default quality
+  settings), automatic cropping (planets), ProRes / HEVC video export (e.g. a video of rotating Jupiter)
+* Moon and planets: tune the edge strength after stacking and similar, with RegiStax and PIPP as references
+* Live stacking and polar alignment: checks and tuning with real cameras (ZWO, INDI) under the real sky, direct
+  connection of digital cameras (ImageCaptureCore)

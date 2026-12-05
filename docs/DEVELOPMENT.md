@@ -1,5 +1,7 @@
 # AstroStudio 開発者向けメモ
 
+[English](en/DEVELOPMENT.md) | **日本語**
+
 設計（処理フローとコンポーネント）、テスト、他の OS への移植の予定です。
 
 ## 処理フロー（コンポーネント）の設計
@@ -80,6 +82,9 @@ void registerMyComponents(Registry& r) {
 // Registry.cpp の Registry::instance() に registerMyComponents(reg); を追加
 ```
 
+名前・ラベル・説明は日本語で書き、実行時に翻訳します。英語を `tools/i18n/core_en.tsv` に足して
+`python3 tools/i18n_core.py table` を実行します（`python3 tools/i18n_core.py check` で足りないものを表示。CI でも検査します）。
+
 
 ## テスト
 
@@ -149,6 +154,7 @@ cmake --build build -j
 * 10 bit の動画のフレーム（Y'CbCr の往復 0.002 以内・黒 64／白 940・灰の色差 512、ARGB 16 bit）、RAW（DNG）に入ったプレビューの JPEG と向き
 * 調整のちらつき防止：写真ごとの測定値の記録（名前と数）、なめらかにした値で描くとちらつきが 1/3 以下、与えた値と記録の両方、
   測定のない写真は近くの写真の値・数の違う測定は除く、C API（JSON）、どの処理が画像全体を測るか（試験画像で判定）、GPU（参照デバイス）でも同じ測定値
+* 言語：コンポーネント・パラメーター・メッセージの英語、組み立てたメッセージ（`as_set_language`）
 
 大量フレームのテスト（ダーク・フラット・ライト各N枚＋ダークフラット、メモリ／混在／一時ファイルの3通りで実行し結果を比較）：
 
@@ -157,6 +163,10 @@ cmake --build build -j
 ./build/stack_stress 20 8192 5464       # 4500万画素相当
 ./build/stack_stress stack 200 2000 1500  # 位置合わせ＋スタック（回転・移動するライト200枚）
 ```
+
+CI（`.github/workflows/ci.yml`）は push のたびにビルドとテストをします：Linux（コアのテスト・翻訳の検査・Qt のアプリを
+英語と日本語で起動して画面を撮る）、Windows（Visual Studio 2022・コアのテスト・Qt のアプリの起動と、Artifacts
+**AstroStudio-windows-x64** への配布用フォルダ）、macOS（コアのテストと Xcode でのアプリのビルド）。
 
 ## 移植の計画
 
@@ -191,7 +201,8 @@ cmake --build build -j
   macOS 版と同じ文字列は `app_en.tsv` の英語をそのまま使い、Qt 版だけのものは `tools/i18n/qt_en.tsv` に書きます
 * 確認用の環境変数：`ASTRO_SCREENSHOT=ファイル.png[:ミリ秒]`（その時点の画面を保存して終了）、`ASTRO_AUTORUN=1`
   （起動時に処理を実行）、`ASTRO_EVAL="Studio.selected = 9"`（起動後に JavaScript を実行）。`QT_QPA_PLATFORM=offscreen`
-  と組み合わせると画面なしで確認でき、CI ではこれで英語・日本語の画面を撮っています（Artifacts の screenshots-*）
+  と組み合わせると画面なしで確認でき、CI ではこれで英語・日本語の画面を撮っています（Artifacts の screenshots-*、
+  `tools/check_screenshot.py` で空でないことを確認）
 * Qt 6.4（Ubuntu 24.04）でも動くように、6.5 以降の機能（`loadFromModule` など）は使っていません
 
 ### GPU
@@ -201,6 +212,11 @@ GPU の処理（`Sources/AstroCore/gpu`）は、どの GPU でも同じ計算（
 
 Intel Mac では、CPU とメモリを共有する GPU（内蔵 GPU）があればそちらを使います（バッファが共有メモリなので、
 外付けの GPU〔AMD〕ではアクセスのたびにバスを通るため）。外付けの GPU だけの Mac（Mac Pro など）ではそれを使います。
+
+## ドキュメント
+
+ドキュメントは日本語（`README.md`・`docs/*.md`）で書き、英語に訳しています（`README.en.md`・`docs/en/*.md`）。
+ドキュメントを直すときは両方を直します。
 
 ## 今後の課題
 

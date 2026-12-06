@@ -10,7 +10,7 @@ qt_add_executable(AstroStudio WIN32 MACOSX_BUNDLE
     src/I18n.h src/I18n.cpp
     src/CoreBridge.h src/CoreBridge.cpp
     src/ImageView.h src/ImageView.cpp
-    src/ProcessingModel.h src/ProcessingModel.cpp src/Theme.h src/Theme.cpp
+    src/ProcessingModel.h src/ProcessingModel.cpp src/Theme.h src/Theme.cpp src/AdjustModel.h src/AdjustModel.cpp
 )
 
 qt_add_qml_module(AstroStudio
@@ -20,7 +20,7 @@ qt_add_qml_module(AstroStudio
     NO_RESOURCE_TARGET_PATH
     QML_FILES qml/Main.qml qml/ProcessingPage.qml qml/StepList.qml qml/ComponentPicker.qml qml/Inspector.qml
               qml/ParamEditor.qml qml/FileListEditor.qml qml/CurveEditor.qml qml/PreviewPane.qml qml/FlowDialogs.qml
-              qml/ComingSoon.qml qml/Section.qml
+              qml/ComingSoon.qml qml/Section.qml qml/AdjustPage.qml qml/Histogram.qml
 )
 
 target_include_directories(AstroStudio PRIVATE src ${CMAKE_SOURCE_DIR}/Sources/AstroCore/include)

@@ -81,6 +81,11 @@ Pane {
                         ToolTip.delay: 600
                         ToolTip.text: I18n.t("ベイヤー画像を簡易カラー（2×2スーパーピクセル）で表示します")
                     }
+                    ToolButton {
+                        text: I18n.t("画像の調整で開く")
+                        enabled: Studio.previewImage !== null
+                        onClicked: Adjust.openImage(Studio.previewImage, Studio.previewTitle)
+                    }
                     // the display stretch (label and menu together)
                     Row {
                         spacing: 6

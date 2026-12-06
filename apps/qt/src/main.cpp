@@ -12,6 +12,7 @@
 #include "CoreBridge.h"
 #include "I18n.h"
 #include "ImageView.h"
+#include "AdjustModel.h"
 #include "ProcessingModel.h"
 #include "Theme.h"
 
@@ -31,6 +32,8 @@ int main(int argc, char* argv[]) {
     Catalog::instance().refreshGpu();
     auto* studio = new ProcessingModel(&app);
     qmlRegisterSingletonInstance("AstroCore", 1, 0, "Studio", studio);
+    auto* adjust = new AdjustModel(&app);
+    qmlRegisterSingletonInstance("AstroCore", 1, 0, "Adjust", adjust);
     qmlRegisterType<ImageView>("AstroCore", 1, 0, "AstroImageView");
     qmlRegisterAnonymousType<ImageHandle>("AstroCore", 1);
 
@@ -51,9 +54,10 @@ int main(int argc, char* argv[]) {
     const QString eval = qEnvironmentVariable("ASTRO_EVAL");
     if (!eval.isEmpty() && !engine.rootObjects().isEmpty()) {
         QObject* root = engine.rootObjects().first();
-        QTimer::singleShot(600, root, [&engine, root, studio, eval]() {
+        QTimer::singleShot(600, root, [&engine, root, studio, adjust, eval]() {
             auto* context = new QQmlContext(engine.rootContext(), root);
             context->setContextProperty(QStringLiteral("Studio"), studio);
+            context->setContextProperty(QStringLiteral("Adjust"), adjust);
             QQmlExpression expr(context, root, eval);
             expr.evaluate();
             if (expr.hasError()) qWarning("ASTRO_EVAL: %s", qPrintable(expr.error().toString()));

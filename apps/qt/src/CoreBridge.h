@@ -23,6 +23,9 @@ struct FrameRoleInfo {
 };
 extern const FrameRoleInfo kFrameRoles[5];
 
+// urls / paths of files and folders: the supported image files (folders: their files, sorted by name)
+QStringList expandImageFiles(const QVariantList& urls);
+
 // texts about an image (the same as the macOS app)
 QString imageSummary(const ASImageInfo& info);
 QString statisticsText(const ASImage* image);

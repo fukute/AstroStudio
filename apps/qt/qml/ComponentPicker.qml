@@ -7,7 +7,9 @@ import AstroCore
 Popup {
     id: root
     property int position: 0
+    property bool transformsOnly: false   // image adjustment: only processes of one image
     readonly property var groups: Catalog.groups()
+    signal picked(string componentId, int position)
 
     function openAt(p) {
         position = p
@@ -22,6 +24,7 @@ Popup {
         items.clear()
         for (const g of groups) {
             for (const c of g.items) {
+                if (transformsOnly && !c.transform) continue
                 if (q !== "" && c.name.toLowerCase().indexOf(q) < 0 && c.description.toLowerCase().indexOf(q) < 0
                         && g.title.toLowerCase().indexOf(q) < 0)
                     continue
@@ -33,8 +36,9 @@ Popup {
 
     function pick(i) {
         if (i < 0 || i >= items.count) return
-        Studio.insertStep(items.get(i).componentId, position)
+        const id = items.get(i).componentId
         close()
+        picked(id, position)
     }
 
     parent: Overlay.overlay

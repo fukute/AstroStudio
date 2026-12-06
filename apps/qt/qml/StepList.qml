@@ -292,7 +292,10 @@ Pane {
         }
     }
 
-    ComponentPicker { id: picker }
+    ComponentPicker {
+        id: picker
+        onPicked: function(componentId, position) { Studio.insertStep(componentId, position) }
+    }
     FlowDialogs { id: flowDialogs }
 
     // the line between two boxes: a "+" inserts a process there

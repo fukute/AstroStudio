@@ -9,13 +9,14 @@ Item {
     id: root
     property var spec
     property int step: -1
-    readonly property string value: { Studio.revision; return Studio.value(step, spec.key) }
+    property var target: Studio   // the model of the settings: Studio (processing) or Adjust (image adjustment)
+    readonly property string value: { root.target.revision; return root.target.value(step, spec.key) }
     readonly property bool bounded: spec.max > spec.min
 
     implicitHeight: loader.implicitHeight
     implicitWidth: 240  // (not from the content: the width comes from the panel)
 
-    function set(v) { Studio.setValue(step, spec.key, v) }
+    function set(v) { root.target.setValue(step, spec.key, v) }
 
     // 4 decimals at most, no trailing zeros (the same as the macOS app)
     function fmt(d) {
@@ -211,6 +212,7 @@ Item {
         id: fileListEditor
         FileListEditor {
             title: root.spec.label
+            target: root.target
             step: root.step
             key: root.spec.key
         }

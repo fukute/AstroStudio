@@ -10,7 +10,8 @@ ColumnLayout {
     property string title
     property int step: -1
     property string key
-    readonly property var files: { Studio.revision; return Studio.files(step, key) }
+    property var target: Studio
+    readonly property var files: { root.target.revision; return root.target.files(step, key) }
     property int headerRevision: 0
     property var selection: ({})   // path -> true
 
@@ -128,7 +129,7 @@ ColumnLayout {
             anchors.fill: parent
             keys: ["text/uri-list"]
             onDropped: function(d) {
-                if (d.hasUrls) Studio.addFiles(root.step, root.key, d.urls)
+                if (d.hasUrls) root.target.addFiles(root.step, root.key, d.urls)
                 d.acceptProposedAction()
             }
         }
@@ -149,7 +150,7 @@ ColumnLayout {
             text: I18n.t("削除")
             enabled: root.selectedPaths().length > 0
             onClicked: {
-                Studio.removeFiles(root.step, root.key, root.selectedPaths())
+                root.target.removeFiles(root.step, root.key, root.selectedPaths())
                 root.selection = ({})
             }
         }
@@ -157,7 +158,7 @@ ColumnLayout {
             text: I18n.t("すべて削除")
             enabled: root.files.length > 0
             onClicked: {
-                Studio.clearFiles(root.step, root.key)
+                root.target.clearFiles(root.step, root.key)
                 root.selection = ({})
             }
         }
@@ -168,11 +169,11 @@ ColumnLayout {
         title: I18n.t("%@ファイル（またはフォルダ）を選択", [root.title])
         fileMode: FileDialog.OpenFiles
         nameFilters: root.imageFilters()
-        onAccepted: Studio.addFiles(root.step, root.key, selectedFiles)
+        onAccepted: root.target.addFiles(root.step, root.key, selectedFiles)
     }
     FolderDialog {
         id: folderDialog
         title: I18n.t("%@ファイル（またはフォルダ）を選択", [root.title])
-        onAccepted: Studio.addFiles(root.step, root.key, [selectedFolder])
+        onAccepted: root.target.addFiles(root.step, root.key, [selectedFolder])
     }
 }

@@ -1,6 +1,7 @@
 #include "CoreBridge.h"
 
 #include <QDir>
+#include <QUrl>
 #include <QFileInfo>
 #include <QPointer>
 #include <QSettings>
@@ -42,6 +43,22 @@ CoreImage loadImage(const QString& path, QString* error) {
     ASImage* img = as_image_load(path.toUtf8().constData(), err, sizeof err);
     if (!img && error) *error = QString::fromUtf8(err);
     return wrapImage(img);
+}
+
+QStringList expandImageFiles(const QVariantList& urls) {
+    const QStringList exts = Catalog::instance().supportedExtensions();
+    QStringList out;
+    for (const QVariant& v : urls) {
+        const QString path = v.canConvert<QUrl>() && v.toUrl().isLocalFile() ? v.toUrl().toLocalFile() : v.toString();
+        const QFileInfo fi(path);
+        if (fi.isDir()) {
+            for (const QFileInfo& f : QDir(path).entryInfoList(QDir::Files, QDir::Name))
+                if (exts.contains(f.suffix().toLower())) out << QDir::toNativeSeparators(f.absoluteFilePath());
+        } else if (fi.isFile() && exts.contains(fi.suffix().toLower())) {
+            out << QDir::toNativeSeparators(fi.absoluteFilePath());
+        }
+    }
+    return out;
 }
 
 QString imageSummary(const ASImageInfo& i) {
@@ -165,6 +182,9 @@ Catalog::Catalog() {
                                    {"categoryTitle", categoryTitle(category)},
                                    {"description", cstr(as_component_description(idp))},
                                    {"transform", as_component_kind(idp) == AS_KIND_TRANSFORM},
+                                   {"maskOperation", as_component_is_mask_operation(idp) == 1},
+                                   {"geometry", as_component_changes_geometry(idp) == 1},
+                                   {"acceptsBayer", as_component_accepts_bayer(idp) == 1},
                                    {"params", params}};
     }
 }
@@ -221,7 +241,10 @@ QVariantList Catalog::groups() const {
         }
         QVariantMap g = out[at.value(cat)].toMap();
         QVariantList items = g.value("items").toList();
-        items << QVariantMap{{"id", c.value("id")}, {"name", c.value("name")}, {"description", c.value("description")}};
+        items << QVariantMap{{"id", c.value("id")},
+                             {"name", c.value("name")},
+                             {"description", c.value("description")},
+                             {"transform", c.value("transform")}};
         g.insert("items", items);
         out[at.value(cat)] = g;
     }

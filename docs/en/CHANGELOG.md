@@ -2,6 +2,17 @@
 
 **English** | [日本語](../CHANGELOG.md)
 
+## 2026-12-07
+
+* New: **Image Adjustment** in the Windows and Linux versions. Processes are applied to an image (a file, a dropped
+  file or the result of Image Processing) and checked before / after / compared (drag the white line). The settings
+  of the selected process are on the left; the histogram (R, G, B, luminance, log) and the history (on / off,
+  reorder, delete; processes inside a selection mask are indented) on the right. The preview is computed on a
+  reduced image at once and then replaced by the whole image, so zooming in shows real pixels (intermediate results
+  are kept within a memory budget: changing a late process does not recompute the early ones). Export (TIFF 16 / 32
+  bit, FITS, PNG, JPEG) and "Add to the Sequence". A RAW gets debayering first. Drawing mask shapes on the image,
+  layers, the crop frame and AstroStudio files will follow
+
 ## 2026-12-06
 
 * New: **the GPU on Windows and Linux (OpenCL)**. On NVIDIA, AMD and Intel GPUs, debayering (RCD), blurs and

@@ -17,12 +17,19 @@ class ImageView : public QQuickPaintedItem {
     Q_PROPERTY(double zoom READ zoom NOTIFY viewChanged)          // screen pixels per image pixel
     Q_PROPERTY(bool fitting READ fitting NOTIFY viewChanged)      // the whole image is shown
     Q_PROPERTY(bool detailShown READ detailShown NOTIFY viewChanged)
+    // comparison: the image before, shown left of the line at `split` (0..1 of the width; < 0: no comparison)
+    Q_PROPERTY(ImageHandle* compareImage READ compareImage WRITE setCompareImage NOTIFY compareChanged)
+    Q_PROPERTY(double split READ split WRITE setSplit NOTIFY compareChanged)
 public:
     explicit ImageView(QQuickItem* parent = nullptr);
     ~ImageView() override;
 
     ImageHandle* image() const { return image_; }
     void setImage(ImageHandle* image);
+    ImageHandle* compareImage() const { return compare_; }
+    void setCompareImage(ImageHandle* image);
+    double split() const { return split_; }
+    void setSplit(double s);
     double zoom() const { return scale_ / std::max(1.0, dpr()); }
     bool fitting() const { return fitting_; }
     bool detailShown() const { return !detail_.isNull(); }
@@ -36,6 +43,7 @@ public:
 signals:
     void imageChanged();
     void viewChanged();
+    void compareChanged();
     // image pixel under the pointer (-1, -1: outside)
     void hovered(int x, int y);
 
@@ -58,7 +66,9 @@ private:
     void viewMoved();
     void requestDetail();
 
-    QPointer<ImageHandle> image_;
+    QPointer<ImageHandle> image_, compare_;
+    double split_ = -1;
+    bool draggingSplit_ = false;
     double scale_ = 1;      // device pixels per image pixel
     QPointF origin_;        // image point at the top left of the item
     bool fitting_ = true;

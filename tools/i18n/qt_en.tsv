@@ -23,3 +23,12 @@ GPU を確認しています…	Checking the GPU…
 外観: システムに合わせる	Appearance: Like the System
 外観: ダーク	Appearance: Dark
 外観: ライト	Appearance: Light
+%@（プレビュー・全体を計算中…）	%@ (preview; computing the whole image…)
+FITS・TIFF・RAW をドロップするか、「開く…」または「処理結果を開く」	Drop a FITS, TIFF or RAW file, or use "Open…" or "Open the Processing Result"
+「画像処理」でプレビューしている画像を開きます	Opens the image shown in the preview of "Image Processing"
+シーケンスに追加	Add to the Sequence
+処理はまだありません	No processes yet
+処理結果を開く	Open the Processing Result
+右の「処理を追加」で処理を足すと、ここで設定を変えられます	Add a process with "Add a process" on the right to change its settings here
+書き出しています…	Exporting…
+画像を開いてください	Open an image

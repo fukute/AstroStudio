@@ -181,7 +181,7 @@ ApplicationWindow {
                             verticalAlignment: Text.AlignVCenter
                             wrapMode: Text.WordWrap
                             font.bold: window.page === index
-                            opacity: index === 0 || window.page === index ? 1 : 0.7
+                            opacity: index <= 1 || window.page === index ? 1 : 0.7
                         }
                         Rectangle {
                             visible: window.page === index
@@ -212,11 +212,12 @@ ApplicationWindow {
             Layout.fillHeight: true
             currentIndex: window.page
             ProcessingPage {}
+            AdjustPage {}
             Repeater {
-                model: window.pages.length - 1
+                model: window.pages.length - 2
                 delegate: ComingSoon {
-                    title: window.pages[index + 1].title
-                    summary: window.pages[index + 1].summary
+                    title: window.pages[index + 2].title
+                    summary: window.pages[index + 2].summary
                 }
             }
         }
@@ -241,6 +242,12 @@ ApplicationWindow {
     }
 
     FlowDialogs { id: flowDialogs }
+
+    // an image opened for adjustment (from the processing screen too): show that screen
+    Connections {
+        target: Adjust
+        function onImageChanged() { window.page = 1 }
+    }
 
     Dialog {
         id: restartDialog

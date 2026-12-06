@@ -32,6 +32,20 @@ void ImageView::setImage(ImageHandle* image) {
     emit imageChanged();
 }
 
+void ImageView::setCompareImage(ImageHandle* image) {
+    if (compare_ == image) return;
+    compare_ = image;
+    update();
+    emit compareChanged();
+}
+
+void ImageView::setSplit(double s) {
+    if (s == split_) return;
+    split_ = s;
+    update();
+    emit compareChanged();
+}
+
 double ImageView::fitScale() const {
     if (!image_ || image_->width() <= 0 || width() <= 0) return 1;
     const double d = dpr();
@@ -152,6 +166,21 @@ void ImageView::paint(QPainter* p) {
         p->setRenderHint(QPainter::SmoothPixmapTransform, false);
         p->drawImage(target(detailRect_), detail_, QRectF(0, 0, detail_.width(), detail_.height()));
     }
+    // comparison: the image before on the left of the line (scaled to the same place)
+    if (compare_ && !compare_->overview().isNull() && split_ >= 0) {
+        const double lineX = split_ * width() * d;
+        p->save();
+        p->setClipRect(QRectF(0, 0, lineX, height() * d));
+        const QImage& cv = compare_->overview();
+        p->setRenderHint(QPainter::SmoothPixmapTransform, scale_ < double(cv.width()) / std::max(1, image_->width()));
+        p->drawImage(target(whole), cv, QRectF(0, 0, cv.width(), cv.height()));
+        p->restore();
+        p->setRenderHint(QPainter::Antialiasing, true);
+        p->setPen(QPen(QColor(255, 255, 255, 230), 2 * d));
+        p->drawLine(QPointF(lineX, 0), QPointF(lineX, height() * d));
+        p->setBrush(QColor(255, 255, 255, 230));
+        p->drawEllipse(QPointF(lineX, height() * d / 2), 7 * d, 7 * d);
+    }
     p->restore();
 }
 
@@ -176,6 +205,13 @@ void ImageView::wheelEvent(QWheelEvent* e) {
 }
 
 void ImageView::mousePressEvent(QMouseEvent* e) {
+    // the comparison line can be grabbed ±12 px around it; in the whole view (nothing to move) anywhere
+    if (compare_ && split_ >= 0 && (std::abs(e->position().x() - split_ * width()) <= 12 || fitting_)) {
+        draggingSplit_ = true;
+        setSplit(std::clamp(e->position().x() / std::max(1.0, width()), 0.0, 1.0));
+        e->accept();
+        return;
+    }
     dragging_ = true;
     dragStart_ = e->position();
     originStart_ = origin_;
@@ -184,6 +220,10 @@ void ImageView::mousePressEvent(QMouseEvent* e) {
 }
 
 void ImageView::mouseMoveEvent(QMouseEvent* e) {
+    if (draggingSplit_) {
+        setSplit(std::clamp(e->position().x() / std::max(1.0, width()), 0.0, 1.0));
+        return;
+    }
     if (!dragging_ || !image_) return;
     const double d = dpr();
     const QPointF delta = e->position() - dragStart_;
@@ -194,6 +234,7 @@ void ImageView::mouseMoveEvent(QMouseEvent* e) {
 }
 
 void ImageView::mouseReleaseEvent(QMouseEvent*) {
+    draggingSplit_ = false;
     dragging_ = false;
     unsetCursor();
 }

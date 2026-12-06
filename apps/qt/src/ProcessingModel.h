@@ -142,7 +142,6 @@ private:
     void applyStatuses();
     int firstInputStep() const;
     void loadHeaders(const QStringList& paths);
-    QStringList expand(const QVariantList& urls) const;
 
     ASPipeline* core_;
     QVariantList steps_;

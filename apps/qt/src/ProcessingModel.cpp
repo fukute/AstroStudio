@@ -303,29 +303,9 @@ QUrl ProcessingModel::pathToUrl(const QString& path) const { return QUrl::fromLo
 
 QString ProcessingModel::fileName(const QString& path) const { return QFileInfo(path).fileName(); }
 
-// folders: the supported files in them (sorted by name)
-QStringList ProcessingModel::expand(const QVariantList& urls) const {
-    const QStringList exts = Catalog::instance().supportedExtensions();
-    QStringList out;
-    for (const QVariant& v : urls) {
-        const QString path = v.canConvert<QUrl>() && v.toUrl().isLocalFile() ? v.toUrl().toLocalFile() : v.toString();
-        const QFileInfo fi(path);
-        if (fi.isDir()) {
-            QStringList found;
-            QDir dir(path);
-            for (const QFileInfo& f : dir.entryInfoList(QDir::Files, QDir::Name))
-                if (exts.contains(f.suffix().toLower())) found << QDir::toNativeSeparators(f.absoluteFilePath());
-            out << found;
-        } else if (fi.isFile() && exts.contains(fi.suffix().toLower())) {
-            out << QDir::toNativeSeparators(fi.absoluteFilePath());
-        }
-    }
-    return out;
-}
-
 void ProcessingModel::addFiles(int step, const QString& key, const QVariantList& urls) {
     QStringList list = files(step, key);
-    for (const QString& p : expand(urls))
+    for (const QString& p : expandImageFiles(urls))
         if (!list.contains(p)) list << p;
     setValue(step, key, list.join(QLatin1Char('\n')));
     loadHeaders(list);

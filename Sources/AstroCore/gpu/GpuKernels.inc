@@ -7,6 +7,7 @@
 // KP (the parameters) is in GpuParams.inc.
 // The text is also the OpenCL C program (GpuOpenCL.cpp: Windows, Linux), so it stays C: no references (pointers
 // instead), C casts such as (int)x rather than the C++ form, no overloads.
+// The text is in several ASTRO_GPU_SOURCE pieces: a string literal of MSVC is at most 16 KB (the pieces are joined).
 // Rules: no preprocessor lines and no string / character literals inside, float literals with f,
 // int indices, only min / max / fabs / sqrt / exp / exp2 / pow / sin / floor.
 ASTRO_GPU_SOURCE(
@@ -224,6 +225,8 @@ inline void kr_rcd_bpq(KARGS) {
                  3.0f * (b0[i - w2 + 2] + b0[i + w2 - 2]) + 6.0f * b0[i]);
 }
 
+)
+ASTRO_GPU_SOURCE(
 /* b0 bP, b1 bQ -> b2 PQ */
 inline void kr_rcd_pq(KARGS) {
     int x = gx + 4, y = gy + 4, W = p.W;
@@ -448,6 +451,8 @@ inline void kr_min_v(KARGS) {
 
 /* ---- adjustments (planar RGB b0, plane size n) ------------------------------------------- */
 
+)
+ASTRO_GPU_SOURCE(
 /* colour temperature: gains m0 m1 m2, k0 display referred */
 inline void kr_wb_gain(KARGS) {
     int i = gx, n = p.n;

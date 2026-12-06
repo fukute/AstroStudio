@@ -11,7 +11,7 @@
 #   cmake --preset windows-vs2026 / windows-vs2022 → build/windows-vs20xx/AstroStudio.sln
 #   (CMakePresets.json; LibRaw and zlib from vcpkg.json, Qt from QTDIR)
 # The Qt app (Windows, Linux …) is in apps/qt (ASTRO_BUILD_APP, on when Qt 6 is found).
-cmake_minimum_required(VERSION 3.16)
+cmake_minimum_required(VERSION 3.21)
 project(AstroStudio LANGUAGES CXX)
 
 set(CMAKE_CXX_STANDARD 17)
@@ -121,10 +121,30 @@ endif()
 
 # the app (Qt 6): Windows, Linux …
 if(ASTRO_BUILD_APP)
-    find_package(Qt6 6.4 QUIET COMPONENTS Quick QuickControls2 Concurrent)
+    set(_astro_qt_components Quick QuickControls2 Concurrent)
+    find_package(Qt6 6.4 QUIET COMPONENTS ${_astro_qt_components})
+    # Windows: without QTDIR / CMAKE_PREFIX_PATH, take the newest Qt of the Qt installer (C:\Qt\6.x.y\msvc20xx_64)
+    if(NOT Qt6_FOUND AND WIN32 AND CMAKE_SIZEOF_VOID_P EQUAL 8)
+        file(GLOB _astro_qt_dirs LIST_DIRECTORIES true "C:/Qt/6.*/msvc20*_64" "$ENV{USERPROFILE}/Qt/6.*/msvc20*_64")
+        list(SORT _astro_qt_dirs COMPARE NATURAL ORDER DESCENDING)
+        foreach(_astro_qt_dir IN LISTS _astro_qt_dirs)
+            if(EXISTS "${_astro_qt_dir}/lib/cmake/Qt6/Qt6Config.cmake")
+                set(Qt6_DIR "${_astro_qt_dir}/lib/cmake/Qt6" CACHE PATH "Qt 6 (found in the Qt installer's folder)" FORCE)
+                find_package(Qt6 6.4 QUIET COMPONENTS ${_astro_qt_components})
+                if(Qt6_FOUND)
+                    message(STATUS "Qt app: using ${_astro_qt_dir} (set QTDIR to use another Qt)")
+                    break()
+                endif()
+            endif()
+        endforeach()
+    endif()
     if(Qt6_FOUND)
         add_subdirectory(apps/qt)
         message(STATUS "Qt app: Qt ${Qt6_VERSION}")
+    elseif(WIN32)
+        message(WARNING "Qt 6 was not found, so the app (AstroStudio.exe) is not built: only the core and the tests.\n"
+            "Set the environment variable QTDIR to the Qt folder (e.g. C:/Qt/6.12.1/msvc2022_64, the folder with "
+            "bin/windeployqt.exe), restart Visual Studio and reconfigure (Project > Delete Cache and Reconfigure).")
     else()
         message(STATUS "Qt app: not built (Qt 6 not found; set CMAKE_PREFIX_PATH to the Qt folder)")
     endif()

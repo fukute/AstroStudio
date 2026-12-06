@@ -117,6 +117,10 @@ start build\windows-vs2026\AstroStudio.sln
 
 うまくいかないとき：
 
+* **AstroStudio.exe ができない**（ビルドされるのがコアとテストだけで、AstroStudioQt のプロジェクトがない）：構成のときに Qt が
+  見つかっていません（出力に「Qt 6 was not found」の警告）。環境変数 `QTDIR` を Qt のフォルダ（`bin\windeployqt.exe` がある
+  フォルダ）にして Visual Studio を開き直し、「プロジェクト → キャッシュを削除して再構成」。`C:\Qt` に入れた Qt は `QTDIR` が
+  なくても自動で探します（いちばん新しい版）
 * `MSB8020`（Visual Studio 2022 (v143) のビルド ツールが見つからない）：Visual Studio のバージョンと違う構成を選んでいます。
   「フォルダーを開く」では **windows**、.sln では入っている Visual Studio の版の構成を使ってください
 * `vcpkg install failed`：`build\<構成>\vcpkg-manifest-install.log` に理由があります

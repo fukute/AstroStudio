@@ -39,6 +39,8 @@ class ImageHandle : public QObject {
     Q_PROPERTY(int height READ height CONSTANT)
 public:
     ImageHandle(CoreImage image, int colorMode, int stretchMode, int overviewMax = 2400, QObject* parent = nullptr);
+    ImageHandle(CoreImage image, int colorMode, const ASDisplayStretch& stretch, int overviewMax = 2400,
+                QObject* parent = nullptr);
     int width() const { return width_; }
     int height() const { return height_; }
     const CoreImage& image() const { return image_; }
@@ -52,6 +54,7 @@ public:
                                double y, double w, double h, int outW, int outH);
 
 private:
+    void makeOverview(int overviewMax);
     CoreImage image_;
     int colorMode_;
     ASDisplayStretch stretch_{};

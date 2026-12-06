@@ -32,3 +32,14 @@ FITS・TIFF・RAW をドロップするか、「開く…」または「処理�
 右の「処理を追加」で処理を足すと、ここで設定を変えられます	Add a process with "Add a process" on the right to change its settings here
 書き出しています…	Exporting…
 画像を開いてください	Open an image
+   良さ %@	   quality %@
+2 枚以上の画像を選んでください	Choose two or more images
+MP4・MOV は Windows・Linux 版ではまだ開けません（SER か無圧縮の AVI を使ってください）	MP4 and MOV cannot be opened in the Windows / Linux version yet (use SER or uncompressed AVI)
+SER・無圧縮の AVI、または連写した画像（FITS・TIFF・RAW など、複数選択）	SER, uncompressed AVI, or a burst of images (FITS, TIFF, RAW …, select several)
+フレーム %@ / %@	Frame %@ / %@
+フレームを評価しています…	Grading the frames…
+動画（SER・AVI）か、連写した画像を開いてください	Open a video (SER, AVI) or a burst of images
+月・太陽の表面	Moon / Sun surface
+評価しました	Graded
+評価しました（壊れた %@ 枚を除外）	Graded (%@ damaged frames left out)
+重ね合わせています…	Stacking…

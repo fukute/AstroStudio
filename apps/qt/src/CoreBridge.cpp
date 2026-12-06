@@ -121,6 +121,21 @@ ImageHandle::ImageHandle(CoreImage image, int colorMode, int stretchMode, int ov
     width_ = info.width;
     height_ = info.height;
     as_image_display_stretch(image_.get(), colorMode_, stretchMode, &stretch_);
+    makeOverview(overviewMax);
+}
+
+ImageHandle::ImageHandle(CoreImage image, int colorMode, const ASDisplayStretch& stretch, int overviewMax,
+                         QObject* parent)
+    : QObject(parent), image_(std::move(image)), colorMode_(colorMode), stretch_(stretch) {
+    if (!image_) return;
+    ASImageInfo info{};
+    as_image_get_info(image_.get(), &info);
+    width_ = info.width;
+    height_ = info.height;
+    makeOverview(overviewMax);
+}
+
+void ImageHandle::makeOverview(int overviewMax) {
     const double k = std::min(1.0, double(overviewMax) / std::max(1, std::max(width_, height_)));
     overview_ = renderRegion(0, 0, width_, height_, std::max(1, int(std::lround(width_ * k))),
                              std::max(1, int(std::lround(height_ * k))));

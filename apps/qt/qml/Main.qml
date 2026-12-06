@@ -181,7 +181,7 @@ ApplicationWindow {
                             verticalAlignment: Text.AlignVCenter
                             wrapMode: Text.WordWrap
                             font.bold: window.page === index
-                            opacity: index <= 1 || window.page === index ? 1 : 0.7
+                            opacity: index <= 2 || window.page === index ? 1 : 0.7
                         }
                         Rectangle {
                             visible: window.page === index
@@ -213,11 +213,12 @@ ApplicationWindow {
             currentIndex: window.page
             ProcessingPage {}
             AdjustPage {}
+            PlanetaryPage {}
             Repeater {
-                model: window.pages.length - 2
+                model: window.pages.length - 3
                 delegate: ComingSoon {
-                    title: window.pages[index + 2].title
-                    summary: window.pages[index + 2].summary
+                    title: window.pages[index + 3].title
+                    summary: window.pages[index + 3].summary
                 }
             }
         }

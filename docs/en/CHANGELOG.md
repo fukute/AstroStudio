@@ -12,6 +12,10 @@
   are kept within a memory budget: changing a late process does not recompute the early ones). Export (TIFF 16 / 32
   bit, FITS, PNG, JPEG) and "Add to the Sequence". A RAW gets debayering first. Drawing mask shapes on the image,
   layers, the crop frame and AstroStudio files will follow
+* New: **Moon & Planets** in the Windows and Linux versions. Opens SER, uncompressed AVI and bursts of images, grades
+  every frame (a quality graph; click to show a frame), stacks the best frames aligned at alignment points, and
+  finishes with the RGB shift correction and wavelets (before / after / compare; display as is, brighter or
+  stretched). Saves TIFF and FITS, "Open in Image Adjustment". MP4 and MOV cannot be opened on Windows / Linux yet
 
 ## 2026-12-06
 

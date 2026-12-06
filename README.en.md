@@ -47,8 +47,8 @@ rebuild the tables with `python3 tools/i18n_core.py table`, `python3 tools/i18n_
 * Linux (Qt 6.4 or later; tested on Ubuntu 24.04)
 
 The Windows and Linux versions are being ported: the Image Processing screen (the processing flow of
-calibration, alignment, stacking, color development and finishing) and Image Adjustment work now, and the other
-screens follow.
+calibration, alignment, stacking, color development and finishing), Image Adjustment and Moon & Planets work now,
+and the other screens follow.
 
 ## Building (macOS)
 

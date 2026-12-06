@@ -634,7 +634,9 @@ bool renderTimelapse(Device& d, const Image& source, const std::vector<tl::Step>
     }
     const bool useGrid = o.gridCols > 0 && o.gridRows > 0 && int(o.grid.size()) == o.gridCols * o.gridRows;
     if (o.ev != 0.0 || useGrid) {
-        std::vector<float> grid(o.grid.begin(), o.grid.end());
+        std::vector<float> grid;  // EV of each tile (double → float for the GPU)
+        grid.reserve(o.grid.size());
+        for (const double v : o.grid) grid.push_back(float(v));
         if (grid.empty()) grid.push_back(0.0f);
         Buffer g = uploadVector(d, grid);
         KP p = kp(r.f.w, r.f.h);

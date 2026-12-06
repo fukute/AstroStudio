@@ -6,9 +6,10 @@
 #   cmake --build build --config Release
 #   ctest --test-dir build -C Release --output-on-failure
 #
-# Windows (Visual Studio 2022): open this folder in Visual Studio ("Open a local folder"), or
-#   cmake --preset windows          (CMakePresets.json; LibRaw and zlib from vcpkg.json, Qt from QTDIR)
-#   then build/windows/AstroStudio.sln
+# Windows:
+#   Visual Studio "Open a local folder" → configuration "windows" (Ninja, any Visual Studio version), or
+#   cmake --preset windows-vs2026 / windows-vs2022 → build/windows-vs20xx/AstroStudio.sln
+#   (CMakePresets.json; LibRaw and zlib from vcpkg.json, Qt from QTDIR)
 # The Qt app (Windows, Linux …) is in apps/qt (ASTRO_BUILD_APP, on when Qt 6 is found).
 cmake_minimum_required(VERSION 3.16)
 project(AstroStudio LANGUAGES CXX)

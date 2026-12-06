@@ -43,7 +43,7 @@ Qt 6（`apps/qt`、今は「画像処理」の画面まで）で、iPhone・iPad
 ## 動作環境
 
 * macOS 13 以降、Apple silicon と Intel の Mac（ビルドに Xcode 15 以降）
-* Windows 10・11（64 ビット）（ビルドに Visual Studio 2022 以降、Qt 6.8、vcpkg）
+* Windows 10・11（64 ビット）（ビルドに Visual Studio 2022 または 2026、Qt 6.8 以降、vcpkg）
 * Linux（Qt 6.4 以降。Ubuntu 24.04 で確認）
 
 Windows・Linux 版は移植の途中で、今は「画像処理」（キャリブレーション・位置合わせ・スタック・カラー現像・
@@ -96,25 +96,35 @@ Xcode で両対応にするときは、`tools/build_libraw.sh` のあと `Config
 
 Visual Studio のプロジェクトとして開けます（CMake のプロジェクトです）。用意するもの：
 
-* Visual Studio 2022 以降（「C++ によるデスクトップ開発」。vcpkg と CMake も一緒に入ります）
-* Qt 6.8（[Qt のインストーラー](https://www.qt.io/download-qt-installer-oss) で「MSVC 2022 64-bit」）。
-  環境変数 `QTDIR` を Qt のフォルダ（例 `C:\Qt\6.8.3\msvc2022_64`）にします
+* Visual Studio 2022 または 2026（「C++ によるデスクトップ開発」。vcpkg と CMake も一緒に入ります）
+* Qt 6.8 以降（[Qt のインストーラー](https://www.qt.io/download-qt-installer-oss) で「MSVC 2022 64-bit」）。
+  環境変数 `QTDIR` を Qt のフォルダ（例 `C:\Qt\6.12.1\msvc2022_64`）にし、Visual Studio を開き直します
 * LibRaw と zlib は `vcpkg.json` から自動で入ります（初回の構成で数分）
 
-**Visual Studio で開く**：「フォルダーを開く」でこのフォルダを開き、構成で **windows-ninja**（または windows）を選んで、
-スタートアップ項目 **AstroStudio.exe** を実行します。
+**Visual Studio で開く（おすすめ）**：「ローカル フォルダーを開く」でこのフォルダを開き、上の構成で **windows** を選んで
+（Visual Studio 2022・2026 のどちらでも使えます）、スタートアップ項目 **AstroStudio.exe** を実行します。
+最初の構成で vcpkg が LibRaw をビルドするので数分かかります。
 
-**ソリューション（.sln）を作る**：「x64 Native Tools Command Prompt for VS 2022」で
+**ソリューション（.sln）を作る**：「x64 Native Tools Command Prompt」で
 
 ```bat
-cmake --preset windows
-start build\windows\AstroStudio.sln
+cmake --preset windows-vs2026
+start build\windows-vs2026\AstroStudio.sln
 ```
 
-（スタートアップ プロジェクトは AstroStudioQt になっています。構成を Release にして F5。VS 2026 は `cmake --preset windows-vs2026`。）
-コマンドだけでビルドするときは `cmake --build --preset windows`、テストは `ctest --preset windows`。
+（Visual Studio 2022 は `windows-vs2022`。スタートアップ プロジェクトは AstroStudioQt になっています。構成を Release にして F5。）
+コマンドだけでビルドするときは `cmake --build --preset windows-vs2026`、テストは `ctest --preset windows-vs2026`。
 
-配布用のフォルダは `windeployqt --release --qmldir apps\qt\qml build\windows\apps\qt\Release\AstroStudio.exe` で作ります。
+うまくいかないとき：
+
+* `MSB8020`（Visual Studio 2022 (v143) のビルド ツールが見つからない）：Visual Studio のバージョンと違う構成を選んでいます。
+  「フォルダーを開く」では **windows**、.sln では入っている Visual Studio の版の構成を使ってください
+* `vcpkg install failed`：`build\<構成>\vcpkg-manifest-install.log` に理由があります
+* 構成を変えたあとに「generator … does not match」と出たら、`build\<構成>` フォルダを消すか、メニュー
+  「プロジェクト → キャッシュを削除して再構成」
+
+ビルドすると `AstroStudio.exe`（例 `build\windows\apps\qt\AstroStudio.exe`）の隣に Qt の DLL がコピーされるので、ダブルクリックでも起動できます。
+配布用のフォルダは、空のフォルダに exe をコピーして `windeployqt --release --qmldir apps\qt\qml <そのフォルダ>\AstroStudio.exe` で作ります。
 GitHub Actions でも毎回ビルドしていて、各実行の Artifacts の **AstroStudio-windows-x64** をそのまま使えます。
 
 ## ビルド（Linux）

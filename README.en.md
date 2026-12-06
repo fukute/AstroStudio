@@ -43,7 +43,7 @@ rebuild the tables with `python3 tools/i18n_core.py table`, `python3 tools/i18n_
 ## Requirements
 
 * macOS 13 or later on Apple silicon or Intel Macs (Xcode 15 or later to build)
-* Windows 10 / 11, 64-bit (Visual Studio 2022 or later, Qt 6.8 and vcpkg to build)
+* Windows 10 / 11, 64-bit (Visual Studio 2022 or 2026, Qt 6.8 or later and vcpkg to build)
 * Linux (Qt 6.4 or later; tested on Ubuntu 24.04)
 
 The Windows and Linux versions are being ported: the Image Processing screen (the processing flow of
@@ -96,27 +96,38 @@ To build for both CPUs in Xcode, run `tools/build_libraw.sh` and set `ASTRO_ARCH
 
 The repository opens in Visual Studio as a project (it is a CMake project). You need:
 
-* Visual Studio 2022 or later ("Desktop development with C++"; vcpkg and CMake come with it)
-* Qt 6.8 ("MSVC 2022 64-bit" in the [Qt installer](https://www.qt.io/download-qt-installer-oss)). Set the
-  environment variable `QTDIR` to the Qt folder (for example `C:\Qt\6.8.3\msvc2022_64`)
+* Visual Studio 2022 or 2026 ("Desktop development with C++"; vcpkg and CMake come with it)
+* Qt 6.8 or later ("MSVC 2022 64-bit" in the [Qt installer](https://www.qt.io/download-qt-installer-oss)). Set the
+  environment variable `QTDIR` to the Qt folder (for example `C:\Qt\6.12.1\msvc2022_64`) and restart Visual Studio
 * LibRaw and zlib are installed automatically from `vcpkg.json` (a few minutes at the first configure)
 
-**Open in Visual Studio**: open this folder with "Open a local folder", choose the configuration **windows-ninja**
-(or windows) and run the startup item **AstroStudio.exe**.
+**Open in Visual Studio (recommended)**: open this folder with "Open a local folder", choose the configuration
+**windows** at the top (it works with Visual Studio 2022 and 2026) and run the startup item **AstroStudio.exe**. The
+first configure takes a few minutes while vcpkg builds LibRaw.
 
-**Generate a solution (.sln)**: in the "x64 Native Tools Command Prompt for VS 2022", run
+**Generate a solution (.sln)**: in the "x64 Native Tools Command Prompt", run
 
 ```bat
-cmake --preset windows
-start build\windows\AstroStudio.sln
+cmake --preset windows-vs2026
+start build\windows-vs2026\AstroStudio.sln
 ```
 
-(The startup project is already AstroStudioQt: choose Release and press F5. For VS 2026 use
-`cmake --preset windows-vs2026`.) To build from the command line use `cmake --build --preset windows`, and
-`ctest --preset windows` for the tests.
+(For Visual Studio 2022 use `windows-vs2022`. The startup project is already AstroStudioQt: choose Release and press
+F5.) To build from the command line use `cmake --build --preset windows-vs2026`, and
+`ctest --preset windows-vs2026` for the tests.
 
-Make a folder for distribution with
-`windeployqt --release --qmldir apps\qt\qml build\windows\apps\qt\Release\AstroStudio.exe`.
+If it fails:
+
+* `MSB8020` (the build tools for Visual Studio 2022 (v143) cannot be found): the configuration does not match your
+  Visual Studio version. Use **windows** with "Open a local folder", and for a .sln the preset of the Visual Studio
+  version you have
+* `vcpkg install failed`: the reason is in `build\<configuration>\vcpkg-manifest-install.log`
+* "generator … does not match" after switching configurations: delete the folder `build\<configuration>`, or use
+  Project → "Delete Cache and Reconfigure"
+
+Every build copies the Qt DLLs next to `AstroStudio.exe` (e.g. `build\windows\apps\qt\AstroStudio.exe`), so it
+also starts with a double-click. For a distribution folder, copy the exe to an empty folder and run
+`windeployqt --release --qmldir apps\qt\qml <that folder>\AstroStudio.exe`.
 GitHub Actions builds it on every push: the **AstroStudio-windows-x64** artifact of each run is ready to use.
 
 ## Building (Linux)

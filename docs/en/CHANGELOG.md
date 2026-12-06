@@ -4,6 +4,11 @@
 
 ## 2026-12-06
 
+* Fixed: **the build failed with Visual Studio 2026**. The .sln configuration (windows) was tied to Visual Studio
+  2022, so with only VS 2026 installed it stopped with `MSB8020` (no v143 build tools), and the vcpkg that comes with
+  Visual Studio cannot install LibRaw without a version baseline (`builtin-baseline`) in `vcpkg.json`. The
+  configurations are now **windows** ("Open Folder", with VS 2022 or 2026), **windows-vs2026** and **windows-vs2022**
+  (.sln), and the vcpkg baseline is pinned to 2026.10.16
 * New: **English documentation** — `README.en.md` and `docs/en/` (features and usage, developer notes, this
   changelog), with links between the English and Japanese versions
 * New: **Windows and Linux versions (Qt 6)**. `apps/qt` has a Qt Quick interface; the first screen ported is Image
@@ -11,8 +16,7 @@
   same core and the same processing flow files as the macOS app, and switches between English and Japanese the same
   way (menu "Language / 言語"). The other screens (Image Adjustment, Moon & Planets, Time-lapse, Live Stack, Polar
   Alignment) say "not ready yet" and will be ported in turn
-* Visual Studio: `CMakePresets.json` (**windows** generates a .sln, **windows-ninja** for "Open Folder", one for
-  VS 2026) and `vcpkg.json` (LibRaw, zlib). Every build puts the Qt DLLs next to the exe, so the app starts directly
+* Visual Studio: `CMakePresets.json` (configurations that generate a .sln, and one for "Open Folder") and `vcpkg.json` (LibRaw, zlib). Every build puts the Qt DLLs next to the exe, so the app starts directly
   with F5 or a double-click
 * GitHub Actions: on Windows (Visual Studio 2022, Qt 6.8) the core tests run and the app is built, started and
   packaged (AstroStudio-windows-x64). On Linux (Qt 6.4) the app is built too, and English and Japanese screenshots

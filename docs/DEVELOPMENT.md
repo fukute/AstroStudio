@@ -184,7 +184,9 @@ CI（`.github/workflows/ci.yml`）は push のたびにビルドとテストを�
 ### Windows・Linux の画面（Qt 6、`apps/qt`）
 
 * トップの `CMakeLists.txt` が Qt 6（6.4 以降）を見つけると `apps/qt` も作ります。Visual Studio では
-  `CMakePresets.json` の **windows**（.sln）・**windows-ninja**（フォルダーを開く）・**windows-vs2026**、Linux は **linux**
+  `CMakePresets.json` の **windows**（「フォルダーを開く」用の Ninja。VS 2022・2026 のどちらでも）・**windows-vs2026**・
+  **windows-vs2022**（その版の .sln）、Linux は **linux**。vcpkg は `vcpkg.json` の `builtin-baseline`（vcpkg 2026.10.16）の版を使います
+  （Visual Studio に付いている vcpkg はこれがないと動きません）
 * 依存：`vcpkg.json`（LibRaw・zlib、triplet `x64-windows-static-md` で exe に静的にリンク）、Qt は `QTDIR`
   （または `CMAKE_PREFIX_PATH`）。Windows ではビルドのたびに windeployqt で Qt の DLL を exe の隣にコピーします
   （`ASTRO_WINDEPLOYQT`）

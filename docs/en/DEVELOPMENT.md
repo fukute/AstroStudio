@@ -222,8 +222,9 @@ interface made with **Qt 6** (C++).
 ### The Windows and Linux interface (Qt 6, `apps/qt`)
 
 * The top-level `CMakeLists.txt` builds `apps/qt` when it finds Qt 6 (6.4 or later). In Visual Studio use the
-  presets of `CMakePresets.json`: **windows** (.sln), **windows-ninja** ("Open Folder"), **windows-vs2026**; on Linux
-  **linux**
+  presets of `CMakePresets.json`: **windows** (Ninja for "Open Folder", with Visual Studio 2022 or 2026),
+  **windows-vs2026** and **windows-vs2022** (a .sln for that version); on Linux **linux**. vcpkg uses the versions of
+  the `builtin-baseline` in `vcpkg.json` (vcpkg 2026.10.16; the vcpkg that comes with Visual Studio requires it)
 * Dependencies: `vcpkg.json` (LibRaw and zlib, linked statically into the exe with the triplet
   `x64-windows-static-md`); Qt from `QTDIR` (or `CMAKE_PREFIX_PATH`). On Windows every build copies the Qt DLLs next
   to the exe with windeployqt (`ASTRO_WINDEPLOYQT`)

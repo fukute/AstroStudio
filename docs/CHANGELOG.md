@@ -4,13 +4,17 @@
 
 ## 2026-12-06
 
+* 修正：**Visual Studio 2026 でビルドできなかった**こと。.sln の構成（windows）が Visual Studio 2022 用に固定されていて
+  VS 2026 だけの環境では `MSB8020`（v143 のビルド ツールがない）になり、Visual Studio に付いている vcpkg は
+  `vcpkg.json` に版の基準（`builtin-baseline`）がないと LibRaw を入れられませんでした。構成を **windows**（「フォルダーを開く」用、
+  VS 2022・2026 のどちらでも）・**windows-vs2026**・**windows-vs2022**（.sln）にし、vcpkg の版の基準を 2026.10.16 に固定しました
 * 新規：**英語のドキュメント**。`README.en.md` と `docs/en/`（機能と使い方・開発者向けメモ・変更履歴）。英語版と日本語版の
   あいだにリンクを付けました
 * 新規：**Windows・Linux 版（Qt 6）**。`apps/qt` に Qt Quick の画面を作り、まず「画像処理」の画面（処理シーケンス・
   各処理の設定・実行・結果のプレビュー・ログ）を移植しました。macOS 版と同じコアと同じ処理フローのファイルを使い、
   英語・日本語の切り替え（メニュー「Language / 言語」）も同じです。ほかの画面（画像の調整・月と惑星・タイムラプス・
   ライブスタック・極軸合わせ）は「準備中」で、順に移植します
-* Visual Studio：`CMakePresets.json`（.sln を作る **windows**、「フォルダーを開く」用の **windows-ninja**、VS 2026 用）と
+* Visual Studio：`CMakePresets.json`（.sln を作る構成、「フォルダーを開く」用の構成）と
   `vcpkg.json`（LibRaw・zlib）。ビルドのたびに Qt の DLL を exe の隣に置くので、そのまま F5 やダブルクリックで起動できます
 * GitHub Actions：Windows（Visual Studio 2022・Qt 6.8）でコアのテストとアプリのビルド・起動を確認し、配布用のフォルダ
   （AstroStudio-windows-x64）を作ります。Linux（Qt 6.4）でもアプリをビルドし、英語・日本語の画面を撮って確認します

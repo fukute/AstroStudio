@@ -151,6 +151,7 @@ Pane {
                     id: viewer
                     anchors.fill: parent
                     image: Studio.previewImage
+                    fillColor: Theme.imageBackground
                     onHovered: function(px, py) { Studio.hover(px, py) }
                 }
                 ColumnLayout {
@@ -184,7 +185,7 @@ Pane {
             Rectangle {
                 Layout.fillWidth: true
                 implicitHeight: info.implicitHeight + 14
-                color: Qt.darker(pal.window, 1.08)
+                color: Theme.window
                 ColumnLayout {
                     id: info
                     x: 10
@@ -257,12 +258,12 @@ Pane {
                 wrapMode: Text.WrapAnywhere
                 font.pixelSize: 11
                 font.family: "monospace"
-                color: modelData.level === 2 ? "#ff6a60" : (modelData.level === 1 ? "#f0a040" : pal.text)
+                color: modelData.level === 2 ? Theme.failure : (modelData.level === 1 ? Theme.warning : Theme.text)
             }
             Rectangle {
                 z: -1
                 anchors.fill: parent
-                color: pal.base
+                color: Theme.panel
             }
         }
     }

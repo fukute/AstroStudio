@@ -209,8 +209,14 @@ CI（`.github/workflows/ci.yml`）は push のたびにビルドとテストを�
 
 ### GPU
 
-GPU の処理（`Sources/AstroCore/gpu`）は、どの GPU でも同じ計算（`GpuKernels.inc`）を Metal（macOS）で動かしています。
-ほかの OS では CPU で同じ結果になります（`GpuStub.cpp`）。Windows・Linux・Android では、あとで Vulkan か OpenCL を足す予定です。
+GPU の処理（`Sources/AstroCore/gpu`）は、同じ計算の文（`GpuKernels.inc`）を、macOS では Metal（`GpuMetal.mm`）、
+Windows・Linux では OpenCL（`GpuOpenCL.cpp`：NVIDIA・AMD・Intel の GPU）で動かします。文は C の範囲で書き（参照ではなくポインター、
+`(int)x` の形の型変換）、3 つ（Metal・OpenCL C・CPU の C++）でそのまま使えるようにしています。OpenCL はグラフィックのドライバーに
+付いているライブラリ（`OpenCL.dll`・`libOpenCL.so.1`）を実行時に読み込むので、ビルドにも配布にも追加のものは要りません。
+GPU のメモリが別にある OpenCL では、`data()` で CPU に写したバッファーは、次にカーネルが使う前に GPU へ戻します。
+アプリは最初に本物の GPU で検査（`selfTest`）をして、合格したときだけ使います。テスト：`ASTRO_TEST_GPU=1` で検査の合格を必須にし、
+`ASTRO_OPENCL_CPU=1` で GPU のない環境でも OpenCL の CPU 実装（pocl）で OpenCL のプログラム全体を確かめられます（Linux の CI）。
+環境変数：`ASTRO_OPENCL=off`（使わない）、`ASTRO_OPENCL_DEVICE=名前の一部`（GPU を選ぶ）。
 
 Intel Mac では、CPU とメモリを共有する GPU（内蔵 GPU）があればそちらを使います（バッファが共有メモリなので、
 外付けの GPU〔AMD〕ではアクセスのたびにバスを通るため）。外付けの GPU だけの Mac（Mac Pro など）ではそれを使います。

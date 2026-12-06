@@ -1,6 +1,7 @@
 // A tone curve: control points "x,y;x,y;…" (0…1), drawn as the monotone cubic curve of the core
 import QtQuick
 import QtQuick.Controls
+import AstroCore
 
 Item {
     id: root
@@ -12,7 +13,10 @@ Item {
 
     onPointsChanged: { if (dragging < 0) { pts = parse(points); canvas.requestPaint() } }
 
-    SystemPalette { id: pal }
+    Connections {
+        target: Theme
+        function onChanged() { canvas.requestPaint() }
+    }
 
     function parse(text) {
         let out = []
@@ -80,8 +84,8 @@ Item {
 
     Rectangle {
         anchors.fill: parent
-        color: pal.base
-        border.color: Qt.lighter(pal.window, 1.4)
+        color: Theme.panel
+        border.color: Theme.separator
         radius: 3
     }
 
@@ -92,15 +96,15 @@ Item {
             const ctx = getContext("2d")
             ctx.reset()
             const w = width, h = height
-            ctx.strokeStyle = Qt.rgba(1, 1, 1, 0.08)
+            ctx.strokeStyle = Qt.rgba(Theme.text.r, Theme.text.g, Theme.text.b, 0.10)
             ctx.lineWidth = 1
             for (let k = 1; k < 4; ++k) {
                 ctx.beginPath(); ctx.moveTo(w * k / 4, 0); ctx.lineTo(w * k / 4, h); ctx.stroke()
                 ctx.beginPath(); ctx.moveTo(0, h * k / 4); ctx.lineTo(w, h * k / 4); ctx.stroke()
             }
-            ctx.strokeStyle = Qt.rgba(1, 1, 1, 0.2)
+            ctx.strokeStyle = Qt.rgba(Theme.text.r, Theme.text.g, Theme.text.b, 0.22)
             ctx.beginPath(); ctx.moveTo(0, h); ctx.lineTo(w, 0); ctx.stroke()
-            ctx.strokeStyle = pal.highlight
+            ctx.strokeStyle = Theme.accent
             ctx.lineWidth = 2
             ctx.beginPath()
             const steps = Math.max(40, Math.round(w / 2))
@@ -111,7 +115,7 @@ Item {
                 else ctx.lineTo(x * w, (1 - y) * h)
             }
             ctx.stroke()
-            ctx.fillStyle = "white"
+            ctx.fillStyle = Theme.text
             for (const p of root.pts) {
                 ctx.beginPath()
                 ctx.arc(p.x * w, (1 - p.y) * h, 4, 0, 2 * Math.PI)

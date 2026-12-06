@@ -10,7 +10,7 @@ qt_add_executable(AstroStudio WIN32 MACOSX_BUNDLE
     src/I18n.h src/I18n.cpp
     src/CoreBridge.h src/CoreBridge.cpp
     src/ImageView.h src/ImageView.cpp
-    src/ProcessingModel.h src/ProcessingModel.cpp
+    src/ProcessingModel.h src/ProcessingModel.cpp src/Theme.h src/Theme.cpp
 )
 
 qt_add_qml_module(AstroStudio

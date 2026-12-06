@@ -4,6 +4,12 @@
 
 ## 2026-12-06
 
+* New: **the GPU on Windows and Linux (OpenCL)**. On NVIDIA, AMD and Intel GPUs, debayering (RCD), blurs and
+  resampling run on the GPU (the same text of computations as Metal on the Mac). The GPU is checked first and used
+  only when it passes. "Process with the GPU" in the common settings turns it on or off and shows its state
+* Improved: the Windows and Linux versions now have the colors of the Mac version: macOS's light and dark colors,
+  following the system setting (Windows' "app mode"; the "View" menu can fix one). The process boxes are as on the
+  Mac too, with the color stripe and number of each process and the state as color
 * Fixed: **the build failed with Visual Studio 2026**. The .sln configuration (windows) was tied to Visual Studio
   2022, so with only VS 2026 installed it stopped with `MSB8020` (no v143 build tools), and the vcpkg that comes with
   Visual Studio cannot install LibRaw without a version baseline (`builtin-baseline`) in `vcpkg.json`. The

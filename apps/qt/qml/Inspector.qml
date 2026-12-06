@@ -55,7 +55,7 @@ Pane {
                 Label {
                     visible: root.stepInfo !== null && !root.stepInfo.enabled
                     text: "⏸ " + I18n.t("この処理は無効です（実行時にスキップされます）")
-                    color: "#f0a040"
+                    color: Theme.warning
                     wrapMode: Text.WordWrap
                     Layout.fillWidth: true
                 }
@@ -169,6 +169,28 @@ Pane {
                 }
                 Label {
                     text: I18n.t("メモリに入る枚数はメモリ上で処理し、入りきらない分だけ作業フォルダ（_astrostudio_work）の一時ファイルを使います。")
+                    wrapMode: Text.WordWrap
+                    font.pixelSize: 11
+                    opacity: 0.6
+                    Layout.fillWidth: true
+                }
+                RowLayout {
+                    Layout.fillWidth: true
+                    CheckBox {
+                        text: I18n.t("GPU で処理する")
+                        checked: Catalog.gpuEnabled
+                        onToggled: Catalog.gpuEnabled = checked
+                    }
+                    Label {
+                        text: Catalog.gpuStatus
+                        color: Catalog.gpuInUse ? Theme.text : Theme.secondary
+                        font.pixelSize: 11
+                        wrapMode: Text.WordWrap
+                        Layout.fillWidth: true
+                    }
+                }
+                Label {
+                    text: I18n.t("カラー現像（RCD）・ぼかし・縮小を GPU で計算します（検査に合格した GPU だけ。結果は CPU と同じです）")
                     wrapMode: Text.WordWrap
                     font.pixelSize: 11
                     opacity: 0.6

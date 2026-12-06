@@ -1,12 +1,14 @@
-// The GPU kernels, written once and used twice:
+// The GPU kernels, written once and used three times (Metal, OpenCL, and C++ on the CPU):
 //   - GpuMetal.mm turns this text into the Metal program (each kr_ function gets a Metal kernel)
 //   - GpuReference.cpp compiles it as C++: the reference device runs the very same code on the CPU,
 //     so the whole GPU pipeline is tested against the CPU pipeline without a GPU
-// Environment macros (defined by both users): DEV / DEVC (device pointers), THR (references),
+// Environment macros (defined by every user): DEV / DEVC (device pointers), THR (the address space of local variables),
 // KARGS (the uniform kernel arguments: b0..b5 float buffers, q0 q1 int buffers, KP p, gx, gy).
 // KP (the parameters) is in GpuParams.inc.
+// The text is also the OpenCL C program (GpuOpenCL.cpp: Windows, Linux), so it stays C: no references (pointers
+// instead), C casts such as (int)x rather than the C++ form, no overloads.
 // Rules: no preprocessor lines and no string / character literals inside, float literals with f,
-// int indices, only min / max / fabs / sqrt / exp / exp2 / pow / sin.
+// int indices, only min / max / fabs / sqrt / exp / exp2 / pow / sin / floor.
 ASTRO_GPU_SOURCE(
 
 inline int k_color(int x, int y, int c00, int c10, int c01, int c11) {
@@ -36,22 +38,22 @@ inline float k_lin_to_srgb(float v) {
 
 inline float k_luma(float r, float g, float b) { return 0.2126f * r + 0.7152f * g + 0.0722f * b; }
 
-inline void k_limit(THR float& r, THR float& g, THR float& b) {
-    float m = max(r, max(g, b));
-    if (m > 1.0f) { r /= m; g /= m; b /= m; }
+inline void k_limit(THR float* r, THR float* g, THR float* b) {
+    float m = max(*r, max(*g, *b));
+    if (m > 1.0f) { *r /= m; *g /= m; *b /= m; }
 }
 
 inline float k_lut(DEVC float* t, float x) {
     if (!(x > 0.0f)) return t[0];
     if (x >= 1.0f) return t[4096];
     float f = x * 4096.0f;
-    int i = int(f);
+    int i = (int)(f);
     float u = f - i;
     return t[i] + (t[i + 1] - t[i]) * u;
 }
 
 inline float k_cubic(DEVC float* p, int w, int h, float x, float y) {
-    int xi = int(floor(x)), yi = int(floor(y));
+    int xi = (int)(floor(x)), yi = (int)(floor(y));
     float fx = x - xi, fy = y - yi;
     float kx[4], ky[4];
     float t2 = fx * fx, t3 = t2 * fx;
@@ -312,11 +314,11 @@ inline void kr_exposure(KARGS) {
     float e = 0.0f;
     if (p.k2 != 0) {
         int cols = p.k0, rows = p.k1;
-        float fy = min(float(rows - 1), max(0.0f, (y + 0.5f) / H * rows - 0.5f));
-        int y0 = int(fy), y1 = min(rows - 1, y0 + 1);
+        float fy = min((float)(rows - 1), max(0.0f, (y + 0.5f) / H * rows - 0.5f));
+        int y0 = (int)(fy), y1 = min(rows - 1, y0 + 1);
         float ty = fy - y0;
-        float fx = min(float(cols - 1), max(0.0f, (x + 0.5f) / W * cols - 0.5f));
-        int x0 = int(fx), x1 = min(cols - 1, x0 + 1);
+        float fx = min((float)(cols - 1), max(0.0f, (x + 0.5f) / W * cols - 0.5f));
+        int x0 = (int)(fx), x1 = min(cols - 1, x0 + 1);
         float tx = fx - x0;
         e = (1.0f - ty) * ((1.0f - tx) * b1[y0 * cols + x0] + tx * b1[y0 * cols + x1]) +
             ty * ((1.0f - tx) * b1[y1 * cols + x0] + tx * b1[y1 * cols + x1]);
@@ -346,7 +348,7 @@ inline void kr_crop(KARGS) {
     } else {
         float lx = uu + 0.5f - ow / 2.0f, ly = vv + 0.5f - oh / 2.0f;
         float sx = p.a + lx * p.c - ly * p.d, sy = p.b + lx * p.d + ly * p.c;
-        if (sx >= 0.0f && sy >= 0.0f && sx <= float(p.W) && sy <= float(p.H)) val = k_cubic(b0 + c * n, p.W, p.H, sx - 0.5f, sy - 0.5f);
+        if (sx >= 0.0f && sy >= 0.0f && sx <= (float)(p.W) && sy <= (float)(p.H)) val = k_cubic(b0 + c * n, p.W, p.H, sx - 0.5f, sy - 0.5f);
     }
     b1[c * ow * oh + v * ow + u] = val;
 }
@@ -528,7 +530,7 @@ inline void kr_tone_apply(KARGS) {
     float r = L > 1e-7f ? b0[i] * (o / L) : o;
     float g = L > 1e-7f ? b0[n + i] * (o / L) : o;
     float b = L > 1e-7f ? b0[2 * n + i] * (o / L) : o;
-    k_limit(r, g, b);
+    k_limit(&r, &g, &b);
     b0[i] = r; b0[n + i] = g; b0[2 * n + i] = b;
 }
 
@@ -568,7 +570,7 @@ inline void kr_vibrance(KARGS) {
     k *= 1.0f + p.b * (p.b > 0.0f ? (1.0f - s) * (1.0f - s) : 1.0f);
     k = max(0.0f, k);
     r = L + (r - L) * k; g = L + (g - L) * k; b = L + (b - L) * k;
-    k_limit(r, g, b);
+    k_limit(&r, &g, &b);
     b0[i] = max(0.0f, r); b0[n + i] = max(0.0f, g); b0[2 * n + i] = max(0.0f, b);
 }
 

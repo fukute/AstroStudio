@@ -50,8 +50,8 @@ ColumnLayout {
         Layout.fillWidth: true
         Layout.preferredHeight: root.files.length === 0 ? 90 : Math.min(240, 34 + root.files.length * 40)
         radius: 5
-        color: drop.containsDrag ? Qt.rgba(pal.highlight.r, pal.highlight.g, pal.highlight.b, 0.25) : pal.base
-        border.color: drop.containsDrag ? pal.highlight : Qt.lighter(pal.window, 1.4)
+        color: drop.containsDrag ? Qt.rgba(Theme.accent.r, Theme.accent.g, Theme.accent.b, 0.18) : Theme.panel
+        border.color: drop.containsDrag ? Theme.accent : Theme.separator
 
         ListView {
             id: list
@@ -67,8 +67,8 @@ ColumnLayout {
                 implicitHeight: rowContent.implicitHeight + 8
                 readonly property string header: { root.headerRevision; return Studio.header(modelData) }
                 readonly property bool selected: root.selection[modelData] === true
-                color: selected ? Qt.rgba(pal.highlight.r, pal.highlight.g, pal.highlight.b, 0.45)
-                                : (rowHover.hovered ? Qt.lighter(pal.base, 1.4) : "transparent")
+                color: selected ? Theme.accent
+                                : (rowHover.hovered ? Qt.rgba(Theme.accent.r, Theme.accent.g, Theme.accent.b, 0.08) : "transparent")
                 radius: 3
                 HoverHandler { id: rowHover }
                 // click: select this one (and show it); Ctrl/⌘-click: add to / remove from the selection
@@ -98,14 +98,15 @@ ColumnLayout {
                     spacing: 0
                     Label {
                         text: Studio.fileName(modelData)
+                        color: row.selected ? "white" : Theme.text
                         elide: Text.ElideMiddle
                         Layout.fillWidth: true
                     }
                     Label {
                         text: row.header.startsWith("!") ? row.header.substring(1) : row.header
                         visible: text !== ""
-                        color: row.header.startsWith("!") ? "#ff6a60" : pal.text
-                        opacity: row.header.startsWith("!") ? 1 : 0.55
+                        color: row.header.startsWith("!") ? (row.selected ? "white" : Theme.failure)
+                                                          : (row.selected ? "white" : Theme.secondary)
                         font.pixelSize: 11
                         elide: Text.ElideRight
                         Layout.fillWidth: true

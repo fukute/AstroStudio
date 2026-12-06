@@ -1080,3 +1080,10 @@ TIFFの圧縮データを展開できません	Cannot decompress the TIFF data
 星の並びが星表と一致しません（候補 	The star pattern does not match the catalogue (candidates 
  個）。写る範囲（画角）を指定すると見つかりやすくなります	). Giving the field of view makes it easier to find
 天の極の近くの星と一致しません。極の方向を向いているか、写る範囲（画角）が合っているか確認してください	No match with the stars near the celestial pole. Check that the camera points at the pole and that the field of view is right
+OpenCL はオフです（ASTRO_OPENCL=off。CPU で処理します）	OpenCL is off (ASTRO_OPENCL=off; processing on the CPU)
+GPU を使う OpenCL が見つかりません（グラフィックのドライバーと一緒に入ります。CPU で処理します）	OpenCL for the GPU was not found (it comes with the graphics driver; processing on the CPU)
+OpenCL のライブラリが古すぎます（1.2 以降が必要です。CPU で処理します）	The OpenCL library is too old (1.2 or later is needed; processing on the CPU)
+OpenCL の GPU が見つかりません（CPU で処理します）	No OpenCL GPU was found (processing on the CPU)
+GPU を準備できません (OpenCL 	Cannot prepare the GPU (OpenCL 
+GPU のプログラムを作れません (OpenCL 	Cannot build the GPU program (OpenCL 
+GPU の処理に失敗しました (OpenCL 	GPU processing failed (OpenCL 

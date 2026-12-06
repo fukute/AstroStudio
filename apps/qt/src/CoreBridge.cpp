@@ -2,6 +2,9 @@
 
 #include <QDir>
 #include <QFileInfo>
+#include <QPointer>
+#include <QSettings>
+#include <QtConcurrent/QtConcurrent>
 #include <cmath>
 
 #include "I18n.h"
@@ -127,6 +130,8 @@ Catalog& Catalog::instance() {
 }
 
 Catalog::Catalog() {
+    gpuSetting_ = QSettings().value(QStringLiteral("gpuEnabled"), true).toBool();
+    as_gpu_set_enabled(gpuSetting_ ? 1 : 0);
     const int n = as_component_count();
     for (int i = 0; i < n; ++i) {
         const char* idp = as_component_id(i);
@@ -162,6 +167,37 @@ Catalog::Catalog() {
                                    {"transform", as_component_kind(idp) == AS_KIND_TRANSFORM},
                                    {"params", params}};
     }
+}
+
+void Catalog::setGpuEnabled(bool on) {
+    if (on == gpuSetting_) return;
+    gpuSetting_ = on;
+    QSettings().setValue(QStringLiteral("gpuEnabled"), on);
+    as_gpu_set_enabled(on ? 1 : 0);
+    emit gpuChanged();
+    refreshGpu();
+}
+
+void Catalog::refreshGpu() {
+    if (gpuStatus_.isEmpty()) {
+        gpuStatus_ = L("GPU を確認しています…");
+        emit gpuChanged();
+    }
+    // the first call runs the GPU self test (a second or two)
+    (void)QtConcurrent::run([this]() {
+        char* p = as_gpu_status();
+        const QString status = cstr(p);
+        as_string_free(p);
+        const bool inUse = as_gpu_enabled() == 1;
+        QMetaObject::invokeMethod(
+            this,
+            [this, status, inUse]() {
+                gpuStatus_ = status;
+                gpuInUse_ = inUse;
+                emit gpuChanged();
+            },
+            Qt::QueuedConnection);
+    });
 }
 
 QString Catalog::version() const { return cstr(as_version()); }

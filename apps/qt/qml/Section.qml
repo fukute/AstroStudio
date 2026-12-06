@@ -2,6 +2,7 @@
 import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
+import AstroCore
 
 ColumnLayout {
     id: root
@@ -21,8 +22,8 @@ ColumnLayout {
         Layout.fillWidth: true
         implicitHeight: body.implicitHeight + 20
         radius: 6
-        color: Qt.lighter(pal.window, 1.12)
-        border.color: Qt.lighter(pal.window, 1.35)
+        color: Theme.panel
+        border.color: Theme.separator
         ColumnLayout {
             id: body
             x: 10

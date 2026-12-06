@@ -4107,7 +4107,10 @@ void testTimelapse(const fs::path& base) {
             CHECK(m < 2e-5, "GPU blur = CPU (sigma %.1f: %.2e)", sigma, m);
         }
         std::string report;
-        CHECK(!gpu::selfTest(report) || report == "合格", "GPU self test report");
+        const bool passed = gpu::selfTest(report);
+        CHECK(!passed || report == "合格", "GPU self test report");
+        // ASTRO_TEST_GPU=1: the real GPU (Metal, OpenCL) must pass (with ASTRO_OPENCL_CPU=1 also an OpenCL CPU device)
+        if (std::getenv("ASTRO_TEST_GPU")) CHECK(passed, "GPU self test on %s: %s", gpu::deviceName().c_str(), report.c_str());
         std::printf("    GPU: %s\n", gpu::status().c_str());
     }
     // --- the whole time-lapse chain on a device (the reference device: the GPU kernels on the CPU)
@@ -5889,6 +5892,9 @@ int main() {
     fs::remove_all(base, ec);
     fs::create_directories(base);
     std::printf("%s  RAW support: %s\n", as_version(), as_has_raw_support() ? "yes" : "no");
+    // the results below are those of the CPU (the GPU module is checked on its own, with the reference device and,
+    // with ASTRO_TEST_GPU=1, the real GPU): a GPU of the machine would change the last digits
+    as_gpu_set_enabled(0);
 
     testLucky(base);
     testLiveStack(base);

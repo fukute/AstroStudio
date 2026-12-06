@@ -4,6 +4,11 @@
 
 ## 2026-12-06
 
+* 新規：**Windows・Linux で GPU を使います（OpenCL）**。NVIDIA・AMD・Intel の GPU で、カラー現像（RCD）・ぼかし・縮小を GPU で
+  計算します（Mac の Metal と同じ計算の文）。最初に GPU の検査をして、合格したときだけ使います。「共通設定」の「GPU で処理する」で
+  オン・オフと状態を表示します
+* 改善：Windows・Linux 版の色を Mac 版と同じにしました。macOS のライト・ダークの色を使い、OS の設定（Windows の「アプリ モード」）
+  に合わせて切り替わります（メニュー「表示」で固定もできます）。処理の箱も Mac 版と同じく、処理ごとの色の帯と番号、状態の色です
 * 修正：**Visual Studio 2026 でビルドできなかった**こと。.sln の構成（windows）が Visual Studio 2022 用に固定されていて
   VS 2026 だけの環境では `MSB8020`（v143 のビルド ツールがない）になり、Visual Studio に付いている vcpkg は
   `vcpkg.json` に版の基準（`builtin-baseline`）がないと LibRaw を入れられませんでした。構成を **windows**（「フォルダーを開く」用、

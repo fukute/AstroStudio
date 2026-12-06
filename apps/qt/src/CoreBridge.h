@@ -64,6 +64,10 @@ class Catalog : public QObject {
     Q_PROPERTY(int physicalMemoryMB READ physicalMemoryMB CONSTANT)
     Q_PROPERTY(int autoMemoryMB READ autoMemoryMB CONSTANT)
     Q_PROPERTY(QStringList extensions READ supportedExtensions CONSTANT)
+    // GPU (OpenCL on Windows / Linux): the user setting (saved) and the state (the self test runs in the background)
+    Q_PROPERTY(bool gpuEnabled READ gpuEnabled WRITE setGpuEnabled NOTIFY gpuChanged)
+    Q_PROPERTY(QString gpuStatus READ gpuStatus NOTIFY gpuChanged)
+    Q_PROPERTY(bool gpuInUse READ gpuInUse NOTIFY gpuChanged)
 public:
     static Catalog& instance();
     QString version() const;
@@ -80,8 +84,20 @@ public:
     Q_INVOKABLE QString name(const QString& id) const;
     Q_INVOKABLE QString categoryTitle(const QString& category) const;
 
+    bool gpuEnabled() const { return gpuSetting_; }
+    void setGpuEnabled(bool on);
+    QString gpuStatus() const { return gpuStatus_; }
+    bool gpuInUse() const { return gpuInUse_; }
+    void refreshGpu();  // the state again, off the main thread
+
+signals:
+    void gpuChanged();
+
 private:
     Catalog();
     QVariantList components_;
     QHash<QString, int> index_;
+    bool gpuSetting_ = true;
+    QString gpuStatus_;
+    bool gpuInUse_ = false;
 };

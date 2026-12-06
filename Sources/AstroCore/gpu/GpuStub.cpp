@@ -1,5 +1,5 @@
-// Platforms without a GPU implementation: everything runs on the CPU.
-#if !defined(ASTRO_HAVE_METAL)
+// Platforms without a GPU implementation (no Metal, built without OpenCL): everything runs on the CPU.
+#if !defined(ASTRO_HAVE_METAL) && !defined(ASTRO_HAVE_OPENCL)
 
 #include "gpu/GpuPlatform.hpp"
 #include "i18n/I18n.hpp"

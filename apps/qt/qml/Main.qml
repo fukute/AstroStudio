@@ -29,8 +29,9 @@ ApplicationWindow {
     ]
 
     SystemPalette { id: pal }
+    SystemPalette { id: palOff; colorGroup: SystemPalette.Disabled }
 
-    // the colors of the controls: the app's palette (dark, set in main.cpp)
+    // the controls take the app's palette (set by Theme: the colors of macOS, light or dark)
     palette.window: pal.window
     palette.windowText: pal.windowText
     palette.base: pal.base
@@ -45,14 +46,14 @@ ApplicationWindow {
     palette.mid: pal.mid
     palette.dark: pal.dark
     palette.shadow: pal.shadow
-    palette.toolTipBase: "#343438"
-    palette.toolTipText: pal.text
-    palette.placeholderText: "#8c8c92"
+    palette.toolTipBase: pal.toolTipBase
+    palette.toolTipText: pal.toolTipText
+    palette.placeholderText: Theme.secondary
     palette.brightText: "white"
-    palette.disabled.windowText: "#8c8c92"
-    palette.disabled.text: "#8c8c92"
-    palette.disabled.buttonText: "#8c8c92"
-    palette.disabled.button: "#2e2e32"
+    palette.disabled.windowText: palOff.windowText
+    palette.disabled.text: palOff.text
+    palette.disabled.buttonText: palOff.buttonText
+    palette.disabled.button: palOff.button
 
     menuBar: MenuBar {
         Menu {
@@ -127,6 +128,25 @@ ApplicationWindow {
             }
         }
         Menu {
+            id: appearanceMenu
+            title: I18n.t("表示")
+            Instantiator {
+                model: [
+                    { id: "system", title: I18n.t("外観: システムに合わせる") },
+                    { id: "light", title: I18n.t("外観: ライト") },
+                    { id: "dark", title: I18n.t("外観: ダーク") }
+                ]
+                delegate: MenuItem {
+                    text: modelData.title
+                    checkable: true
+                    checked: Theme.appearance === modelData.id
+                    onTriggered: Theme.appearance = modelData.id
+                }
+                onObjectAdded: function(index, object) { appearanceMenu.insertItem(index, object) }
+                onObjectRemoved: function(index, object) { appearanceMenu.removeItem(object) }
+            }
+        }
+        Menu {
             title: I18n.t("ヘルプ")
             Action {
                 text: I18n.t("AstroStudio について")
@@ -143,7 +163,7 @@ ApplicationWindow {
         Rectangle {
             Layout.fillHeight: true
             Layout.preferredWidth: 124
-            color: Qt.darker(pal.window, 1.25)
+            color: Theme.sidebar
             Column {
                 anchors.fill: parent
                 anchors.topMargin: 8
@@ -170,7 +190,7 @@ ApplicationWindow {
                             anchors.left: parent.left
                             anchors.verticalCenter: parent.verticalCenter
                             radius: 1.5
-                            color: pal.highlight
+                            color: Theme.accent
                         }
                     }
                 }
@@ -262,7 +282,7 @@ ApplicationWindow {
             }
             Label {
                 text: "https://github.com/fukute/AstroStudio" // i18n: key
-                color: "#6ea0ff"
+                color: Theme.accent
                 MouseArea {
                     anchors.fill: parent
                     cursorShape: Qt.PointingHandCursor

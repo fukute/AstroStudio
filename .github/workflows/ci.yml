@@ -13,7 +13,8 @@ jobs:
       - name: Dependencies
         run: |
           sudo apt-get update
-          sudo apt-get install -y libraw-dev zlib1g-dev pkg-config ninja-build libgl-dev \
+          sudo apt-get install -y libraw-dev zlib1g-dev pkg-config ninja-build libgl-dev opencl-headers \
+            pocl-opencl-icd ocl-icd-libopencl1 \
             qt6-base-dev qt6-declarative-dev qml6-module-qtquick qml6-module-qtquick-controls \
             qml6-module-qtquick-layouts qml6-module-qtquick-dialogs qml6-module-qtquick-templates \
             qml6-module-qtquick-window qml6-module-qtqml-workerscript qml6-module-qtcore
@@ -28,6 +29,8 @@ jobs:
           cmake --build --preset linux
       - name: Test
         run: ctest --preset linux
+      - name: GPU program (OpenCL, on the CPU with pocl)
+        run: ASTRO_OPENCL_CPU=1 ASTRO_TEST_GPU=1 build/linux/core_tests
       - name: App starts (English and Japanese)
         run: |
           export QT_QPA_PLATFORM=offscreen

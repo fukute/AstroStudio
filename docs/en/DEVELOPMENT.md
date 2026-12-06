@@ -250,9 +250,15 @@ interface made with **Qt 6** (C++).
 
 ### GPU
 
-The GPU processing (`Sources/AstroCore/gpu`) runs the same computations (`GpuKernels.inc`) on any GPU through Metal
-(macOS). On other systems the CPU gives the same results (`GpuStub.cpp`). Vulkan or OpenCL will be added later for
-Windows, Linux and Android.
+The GPU processing (`Sources/AstroCore/gpu`) runs the same text of computations (`GpuKernels.inc`) through Metal on
+macOS (`GpuMetal.mm`) and through OpenCL on Windows and Linux (`GpuOpenCL.cpp`: NVIDIA, AMD and Intel GPUs). The text
+stays within C (pointers instead of references, casts of the form `(int)x`) so that all three (Metal, OpenCL C and C++
+on the CPU) use it as it is. OpenCL is the library that comes with the graphics driver (`OpenCL.dll`,
+`libOpenCL.so.1`), loaded at run time, so nothing is added to the build or the package. With OpenCL's separate GPU
+memory, a buffer copied to the CPU by `data()` goes back to the GPU before a kernel uses it again. The app first checks
+the real GPU (`selfTest`) and uses it only when it passes. Tests: `ASTRO_TEST_GPU=1` requires the check to pass, and
+`ASTRO_OPENCL_CPU=1` runs the whole OpenCL program on a CPU implementation of OpenCL (pocl) without a GPU (Linux CI).
+Environment: `ASTRO_OPENCL=off` (not used), `ASTRO_OPENCL_DEVICE=part of the name` (choose the GPU).
 
 On Intel Macs, a GPU that shares memory with the CPU (integrated GPU) is preferred when there is one (the buffers
 are in shared memory, so with a discrete GPU [AMD] every access crosses the bus). Macs with only discrete GPUs (Mac

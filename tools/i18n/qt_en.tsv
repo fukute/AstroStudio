@@ -17,3 +17,9 @@ AstroStudio について	About AstroStudio
 検索	Search
 無効（FITSのみ）	Off (FITS only)
 連続写真に処理を揃えてかけ、明るさのちらつきを抑えた動画にします。	Processes a sequence of photos the same way and makes a video with the brightness flicker smoothed out.
+GPU で処理する	Process with the GPU
+GPU を確認しています…	Checking the GPU…
+カラー現像（RCD）・ぼかし・縮小を GPU で計算します（検査に合格した GPU だけ。結果は CPU と同じです）	Debayering (RCD), blurs and resampling run on the GPU (only a GPU that passed the check; the results are the same as on the CPU)
+外観: システムに合わせる	Appearance: Like the System
+外観: ダーク	Appearance: Dark
+外観: ライト	Appearance: Light

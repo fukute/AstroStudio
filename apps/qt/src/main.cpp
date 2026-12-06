@@ -1,7 +1,6 @@
 // AstroStudio (Qt): Windows / Linux (later Android, iPhone, iPad). The same core as the macOS app.
 #include <QGuiApplication>
 #include <QIcon>
-#include <QPalette>
 #include <QQmlApplicationEngine>
 #include <QQmlContext>
 #include <QQmlExpression>
@@ -14,53 +13,22 @@
 #include "I18n.h"
 #include "ImageView.h"
 #include "ProcessingModel.h"
-
-namespace {
-
-// a dark palette (photos of the night sky are judged on a dark background)
-QPalette darkPalette() {
-    QPalette p;
-    const QColor window(38, 38, 41), base(28, 28, 30), text(228, 228, 232), dim(140, 140, 146);
-    const QColor accent(64, 128, 232);
-    p.setColor(QPalette::Window, window);
-    p.setColor(QPalette::WindowText, text);
-    p.setColor(QPalette::Base, base);
-    p.setColor(QPalette::AlternateBase, QColor(44, 44, 47));
-    p.setColor(QPalette::ToolTipBase, QColor(52, 52, 56));
-    p.setColor(QPalette::ToolTipText, text);
-    p.setColor(QPalette::PlaceholderText, dim);
-    p.setColor(QPalette::Text, text);
-    p.setColor(QPalette::Button, QColor(54, 54, 58));
-    p.setColor(QPalette::ButtonText, text);
-    p.setColor(QPalette::BrightText, Qt::white);
-    p.setColor(QPalette::Light, QColor(70, 70, 75));
-    p.setColor(QPalette::Midlight, QColor(60, 60, 64));
-    p.setColor(QPalette::Mid, QColor(48, 48, 52));
-    p.setColor(QPalette::Dark, QColor(24, 24, 26));
-    p.setColor(QPalette::Shadow, Qt::black);
-    p.setColor(QPalette::Highlight, accent);
-    p.setColor(QPalette::HighlightedText, Qt::white);
-    p.setColor(QPalette::Link, QColor(110, 160, 255));
-    for (auto role : {QPalette::WindowText, QPalette::Text, QPalette::ButtonText})
-        p.setColor(QPalette::Disabled, role, dim);
-    p.setColor(QPalette::Disabled, QPalette::Button, QColor(46, 46, 50));
-    return p;
-}
-
-}  // namespace
+#include "Theme.h"
 
 int main(int argc, char* argv[]) {
     QCoreApplication::setOrganizationName(QStringLiteral("AstroStudio"));
     QCoreApplication::setApplicationName(QStringLiteral("AstroStudio"));
     QGuiApplication app(argc, argv);
-    QGuiApplication::setPalette(darkPalette());
     QQuickStyle::setStyle(QStringLiteral("Fusion"));
+    Theme::instance().start();  // the colors of macOS, light or dark like the system
 
     // the language before anything of the core is read (names of the processes …)
     I18n::start();
 
     qmlRegisterSingletonInstance("AstroCore", 1, 0, "I18n", &I18n::instance());
+    qmlRegisterSingletonInstance("AstroCore", 1, 0, "Theme", &Theme::instance());
     qmlRegisterSingletonInstance("AstroCore", 1, 0, "Catalog", &Catalog::instance());
+    Catalog::instance().refreshGpu();
     auto* studio = new ProcessingModel(&app);
     qmlRegisterSingletonInstance("AstroCore", 1, 0, "Studio", studio);
     qmlRegisterType<ImageView>("AstroCore", 1, 0, "AstroImageView");

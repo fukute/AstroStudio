@@ -26,7 +26,7 @@ Pane {
             Rectangle {
                 visible: Studio.running
                 radius: 4
-                color: pal.highlight
+                color: Theme.accent
                 implicitWidth: runningLabel.implicitWidth + 10
                 implicitHeight: runningLabel.implicitHeight + 4
                 Label {
@@ -93,7 +93,8 @@ Pane {
                     radius: height / 2
                     width: startLabel.implicitWidth + 24
                     height: 24
-                    color: Qt.lighter(pal.window, 1.2)
+                    color: Theme.panel
+                    border.color: Theme.separator
                     Label {
                         id: startLabel
                         anchors.centerIn: parent
@@ -110,44 +111,82 @@ Pane {
                     id: box
                     width: parent.width - 20
                     x: 10
-                    padding: 8
-                    highlighted: Studio.selected === index
+                    padding: 0
+                    readonly property color tint: Theme.stepColor(modelData.componentId)
+                    readonly property bool selected: Studio.selected === index
+                    readonly property int status: modelData.status
+                    function tinted(a) { return Qt.rgba(box.tint.r, box.tint.g, box.tint.b, a) }
                     onClicked: Studio.selected = index
                     onPressAndHold: stepMenu.popup()
+                    // the boxes of the macOS app: a stripe and a number in the color of the process, the state as fill
                     background: Rectangle {
-                        radius: 6
-                        color: box.highlighted ? Qt.rgba(pal.highlight.r, pal.highlight.g, pal.highlight.b, 0.35)
-                                               : (box.hovered ? Qt.lighter(pal.window, 1.25) : Qt.lighter(pal.window, 1.12))
-                        border.color: box.highlighted ? pal.highlight : Qt.lighter(pal.window, 1.4)
+                        radius: 7
+                        color: Theme.panel
+                        border.width: box.selected ? 2 : 1
+                        border.color: box.selected ? Theme.accent
+                                                   : (box.status === 1 ? box.tint : box.tinted(modelData.enabled ? 0.55 : 0.25))
+                        Rectangle {
+                            anchors.fill: parent
+                            radius: 7
+                            color: box.status === 1 ? box.tinted(0.22)
+                                 : box.status === 2 ? box.tinted(0.07)
+                                 : box.status === 4 ? Qt.rgba(Theme.failure.r, Theme.failure.g, Theme.failure.b, 0.15)
+                                 : (box.hovered ? box.tinted(0.05) : "transparent")
+                        }
                     }
                     TapHandler {
                         acceptedButtons: Qt.RightButton
                         onTapped: stepMenu.popup()
                     }
                     contentItem: RowLayout {
-                        spacing: 8
-                        StatusIcon { status: modelData.status }
+                        spacing: 7
+                        Rectangle {
+                            Layout.fillHeight: true
+                            Layout.topMargin: 2
+                            Layout.bottomMargin: 2
+                            Layout.leftMargin: 2
+                            implicitWidth: 4
+                            radius: 2
+                            color: box.tinted(modelData.enabled ? 0.9 : 0.35)
+                        }
+                        Rectangle {
+                            implicitWidth: 18
+                            implicitHeight: 18
+                            radius: 9
+                            color: modelData.enabled ? box.tinted(0.9) : Qt.rgba(0.5, 0.5, 0.5, 0.4)
+                            Label {
+                                anchors.centerIn: parent
+                                text: index + 1
+                                color: "white"
+                                font.pixelSize: 10
+                                font.bold: true
+                            }
+                        }
                         ColumnLayout {
                             Layout.fillWidth: true
+                            Layout.topMargin: 6
+                            Layout.bottomMargin: 6
                             spacing: 1
                             Label {
                                 text: modelData.name
-                                font.bold: true
+                                font.pixelSize: 12
+                                font.weight: Font.DemiBold
                                 elide: Text.ElideRight
-                                opacity: modelData.enabled ? 1 : 0.45
                                 font.strikeout: !modelData.enabled
+                                opacity: modelData.enabled ? 1 : 0.6
                                 Layout.fillWidth: true
                             }
                             Label {
-                                text: modelData.summary
-                                visible: text !== ""
+                                text: modelData.summary !== "" ? modelData.summary : modelData.categoryTitle
+                                color: Theme.secondary
                                 font.pixelSize: 11
-                                opacity: 0.6
                                 elide: Text.ElideRight
                                 Layout.fillWidth: true
                             }
                         }
+                        StatusIcon { status: box.status }
                         CheckBox {
+                            Layout.rightMargin: 2
                             checked: modelData.enabled
                             onToggled: Studio.setEnabled(index, checked)
                             ToolTip.visible: hovered
@@ -197,7 +236,7 @@ Pane {
         Rectangle {
             Layout.fillWidth: true
             implicitHeight: runPanel.implicitHeight + 20
-            color: Qt.darker(pal.window, 1.12)
+            color: Theme.sidebar
             ColumnLayout {
                 id: runPanel
                 x: 10
@@ -266,9 +305,8 @@ Pane {
             width: 2
             height: parent.height
             anchors.horizontalCenter: parent.horizontalCenter
-            color: Qt.lighter(connectorPal.window, 1.5)
+            color: Theme.separator
         }
-        SystemPalette { id: connectorPal }
         RoundButton {
             anchors.centerIn: parent
             width: 20
@@ -287,7 +325,6 @@ Pane {
     component StatusIcon: Item {
         id: statusIcon
         property int status: 0
-        SystemPalette { id: statusPal }
         implicitWidth: 18
         implicitHeight: 18
         BusyIndicator {
@@ -295,12 +332,23 @@ Pane {
             running: status === 1
             visible: running
         }
-        Label {
+        // done: a green disc with ✓, skipped: a ring with –, failed: a red disc with ✕ (the SF Symbols of macOS)
+        Rectangle {
             anchors.centerIn: parent
             visible: status >= 2
-            text: status === 2 ? "✓" : (status === 3 ? "–" : "✕")
-            color: status === 2 ? "#4cd964" : (status === 3 ? statusPal.text : "#ff5a50")
-            font.bold: true
+            width: 16
+            height: 16
+            radius: 8
+            color: status === 2 ? Theme.success : (status === 3 ? "transparent" : Theme.failure)
+            border.width: status === 3 ? 1.5 : 0
+            border.color: Theme.secondary
+            Label {
+                anchors.centerIn: parent
+                text: status === 2 ? "✓" : (status === 3 ? "–" : "✕")
+                color: status === 3 ? Theme.secondary : "white"
+                font.pixelSize: 10
+                font.bold: true
+            }
             ToolTip.visible: statusHover.hovered
             ToolTip.text: status === 2 ? I18n.t("完了") : (status === 3 ? I18n.t("スキップ") : I18n.t("エラー"))
             HoverHandler { id: statusHover }

@@ -97,8 +97,9 @@ Xcode で両対応にするときは、`tools/build_libraw.sh` のあと `Config
 Visual Studio のプロジェクトとして開けます（CMake のプロジェクトです）。用意するもの：
 
 * Visual Studio 2022 または 2026（「C++ によるデスクトップ開発」。vcpkg と CMake も一緒に入ります）
-* Qt 6.8 以降（[Qt のインストーラー](https://www.qt.io/download-qt-installer-oss) で「MSVC 2022 64-bit」）。
-  環境変数 `QTDIR` を Qt のフォルダ（例 `C:\Qt\6.12.1\msvc2022_64`）にし、Visual Studio を開き直します
+* Qt 6.8 以降の **MSVC 版**（[Qt のインストーラー](https://www.qt.io/download-qt-installer-oss) で「MSVC 2022 64-bit」。
+  **MinGW 版は Visual Studio では使えません**）。`C:\Qt` に入れれば自動で見つかります。ほかの場所なら環境変数 `QTDIR` を
+  そのフォルダ（例 `C:\Qt\6.12.1\msvc2022_64`）にし、Visual Studio を開き直します
 * LibRaw と zlib は `vcpkg.json` から自動で入ります（初回の構成で数分）
 
 **Visual Studio で開く（おすすめ）**：「ローカル フォルダーを開く」でこのフォルダを開き、上の構成で **windows** を選んで
@@ -118,7 +119,8 @@ start build\windows-vs2026\AstroStudio.sln
 うまくいかないとき：
 
 * **「Qt 6 … was not found, so AstroStudio.exe cannot be built」で構成が止まる**：Qt が見つかっていません。メッセージに
-  探した場所と理由が出ます。Qt のインストーラーで「MSVC 2022 64-bit」を入れるか、環境変数 `QTDIR` をそのフォルダ
+  探した場所と理由が出ます。「QTDIR is Qt for MinGW」なら、入っているのは MinGW 版で、Visual Studio では使えません。
+  Qt のメンテナンス ツールで同じ版に「MSVC 2022 64-bit」を足すか、環境変数 `QTDIR` をそのフォルダ
   （`bin\windeployqt.exe` があるフォルダ）にして Visual Studio を開き直し、「プロジェクト → キャッシュを削除して再構成」。
   `C:\Qt` に入れた Qt は `QTDIR` がなくても自動で探します（いちばん新しい版）。コアとテストだけをビルドするときは
   `-DASTRO_BUILD_APP=OFF`

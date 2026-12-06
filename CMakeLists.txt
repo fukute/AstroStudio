@@ -129,15 +129,39 @@ endif()
 # the app (Qt 6): Windows, Linux …
 if(ASTRO_BUILD_APP)
     set(_astro_qt_components Quick QuickControls2 Concurrent)
+    set(_astro_qt_note "")
+    # QTDIR: the folder of Qt for this compiler ("…\bin" is accepted too). With Visual Studio, Qt for MinGW cannot be
+    # used (another C++ ABI): it is skipped with a note instead of failing later at link time
+    if(DEFINED ENV{QTDIR} AND NOT "$ENV{QTDIR}" STREQUAL "")
+        file(TO_CMAKE_PATH "$ENV{QTDIR}" _astro_qtdir)
+        string(REGEX REPLACE "/+$" "" _astro_qtdir "${_astro_qtdir}")
+        if(_astro_qtdir MATCHES "/[Bb][Ii][Nn]$")
+            get_filename_component(_astro_qtdir "${_astro_qtdir}" DIRECTORY)
+        endif()
+        string(TOLOWER "${_astro_qtdir}" _astro_qtdir_lower)
+        if(MSVC AND _astro_qtdir_lower MATCHES "mingw")
+            set(_astro_qt_note "QTDIR is Qt for MinGW (${_astro_qtdir}): Visual Studio (MSVC) cannot use it.\n")
+        else()
+            list(PREPEND CMAKE_PREFIX_PATH "${_astro_qtdir}")
+        endif()
+    endif()
     find_package(Qt6 6.4 QUIET COMPONENTS ${_astro_qt_components})
     set(_astro_qt_reason "${Qt6_NOT_FOUND_MESSAGE}")
     set(_astro_qt_looked "")
-    # Windows: without QTDIR / CMAKE_PREFIX_PATH, take the newest Qt of the Qt installer (C:\Qt\6.x.y\msvc20xx_64)
+    # Windows: otherwise the newest Qt for MSVC of the Qt installer (C:\Qt\6.x.y\msvc20xx_64)
     if(NOT Qt6_FOUND AND WIN32 AND CMAKE_SIZEOF_VOID_P EQUAL 8)
-        file(GLOB _astro_qt_dirs LIST_DIRECTORIES true "C:/Qt/6.*/msvc20*_64" "$ENV{USERPROFILE}/Qt/6.*/msvc20*_64")
+        file(GLOB _astro_qt_dirs LIST_DIRECTORIES true "C:/Qt/6.*/*" "$ENV{USERPROFILE}/Qt/6.*/*")
         list(SORT _astro_qt_dirs COMPARE NATURAL ORDER DESCENDING)
         foreach(_astro_qt_dir IN LISTS _astro_qt_dirs)
-            if(EXISTS "${_astro_qt_dir}/lib/cmake/Qt6/Qt6Config.cmake")
+            get_filename_component(_astro_qt_kit "${_astro_qt_dir}" NAME)
+            string(TOLOWER "${_astro_qt_kit}" _astro_qt_kit)
+            if(NOT IS_DIRECTORY "${_astro_qt_dir}")
+                continue()
+            elseif(_astro_qt_kit MATCHES "mingw")
+                list(APPEND _astro_qt_looked "  ${_astro_qt_dir}: Qt for MinGW, not usable with Visual Studio")
+            elseif(NOT _astro_qt_kit MATCHES "^msvc20[0-9][0-9]_64$")
+                continue()  # ARM64, Android, WebAssembly, sources …
+            elseif(EXISTS "${_astro_qt_dir}/lib/cmake/Qt6/Qt6Config.cmake")
                 unset(Qt6_NOT_FOUND_MESSAGE)
                 set(Qt6_DIR "${_astro_qt_dir}/lib/cmake/Qt6" CACHE PATH "Qt 6 (found in the Qt installer's folder)" FORCE)
                 find_package(Qt6 6.4 QUIET COMPONENTS ${_astro_qt_components})
@@ -165,15 +189,16 @@ if(ASTRO_BUILD_APP)
         endif()
         string(REPLACE ";" "\n" _astro_qt_looked "${_astro_qt_looked}")
         message(FATAL_ERROR
-            "Qt 6 (6.4 or later, MSVC 64-bit) was not found, so AstroStudio.exe cannot be built.\n"
+            "Qt 6 for MSVC (6.4 or later, 64-bit) was not found, so AstroStudio.exe cannot be built.\n"
+            "${_astro_qt_note}"
             "  QTDIR = $ENV{QTDIR}\n"
             "  CMAKE_PREFIX_PATH = ${CMAKE_PREFIX_PATH}\n"
             "  reason: ${_astro_qt_reason}\n"
             "Qt in the Qt installer's folders:\n${_astro_qt_looked}\n"
-            "Install Qt for \"MSVC 2022 64-bit\" with the Qt installer, or set the environment variable QTDIR to that "
-            "folder (the one with bin/windeployqt.exe, e.g. C:/Qt/6.12.1/msvc2022_64), restart Visual Studio and use "
-            "Project > Delete Cache and Reconfigure. To build only the core and the tests, configure with "
-            "-DASTRO_BUILD_APP=OFF.")
+            "Add \"MSVC 2022 64-bit\" to your Qt version with the Qt Maintenance Tool (Qt for MinGW does not work with "
+            "Visual Studio), set the environment variable QTDIR to that folder (e.g. C:/Qt/6.12.1/msvc2022_64) or remove "
+            "QTDIR, restart Visual Studio and use Project > Delete Cache and Reconfigure. To build only the core and the "
+            "tests, configure with -DASTRO_BUILD_APP=OFF.")
     else()
         message(STATUS "Qt app: not built (Qt 6 not found; set CMAKE_PREFIX_PATH to the Qt folder)")
     endif()

@@ -7,8 +7,7 @@
       "hidden": true,
       "toolchainFile": "$env{VCPKG_ROOT}/scripts/buildsystems/vcpkg.cmake",
       "cacheVariables": {
-        "VCPKG_TARGET_TRIPLET": "x64-windows-static-md",
-        "CMAKE_PREFIX_PATH": "$env{QTDIR}"
+        "VCPKG_TARGET_TRIPLET": "x64-windows-static-md"
       },
       "condition": { "type": "equals", "lhs": "${hostSystemName}", "rhs": "Windows" }
     },
@@ -16,7 +15,7 @@
       "name": "windows",
       "inherits": "windows-base",
       "displayName": "Windows x64 — Visual Studio \"Open Folder\" (Ninja, any Visual Studio version)",
-      "description": "For Visual Studio 2022 / 2026 \"Open a local folder\" (or a Developer Command Prompt). LibRaw and zlib from vcpkg (VCPKG_ROOT, set by Visual Studio), Qt 6 from QTDIR (e.g. C:/Qt/6.12.1/msvc2022_64).",
+      "description": "For Visual Studio 2022 / 2026 \"Open a local folder\" (or a Developer Command Prompt). LibRaw and zlib from vcpkg (VCPKG_ROOT, set by Visual Studio), Qt 6 for MSVC from QTDIR (e.g. C:/Qt/6.12.1/msvc2022_64) or found in C:/Qt.",
       "generator": "Ninja",
       "architecture": { "value": "x64", "strategy": "external" },
       "toolset": { "value": "host=x64", "strategy": "external" },

@@ -11,7 +11,8 @@
   (.sln), and the vcpkg baseline is pinned to 2026.10.16
 * Improved: on Windows, when Qt was not found, only the core and the tests were built, silently, without the app
   (AstroStudio.exe). Configuring now stops with where it looked and why (`-DASTRO_BUILD_APP=OFF` builds only the core
-  and the tests), and Qt in `C:\Qt` (the newest version) is used automatically when `QTDIR` is not set. In the
+  and the tests), and Qt for MSVC in `C:\Qt` (the newest version) is used automatically when `QTDIR` is not set.
+  `QTDIR` may point to `…\bin`, and Qt for MinGW, which Visual Studio cannot use, is reported as such. In the
   solution the app's project is now "AstroStudio" and the tests are in a "Tests" folder
 * New: **English documentation** — `README.en.md` and `docs/en/` (features and usage, developer notes, this
   changelog), with links between the English and Japanese versions

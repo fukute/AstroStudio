@@ -97,8 +97,9 @@ To build for both CPUs in Xcode, run `tools/build_libraw.sh` and set `ASTRO_ARCH
 The repository opens in Visual Studio as a project (it is a CMake project). You need:
 
 * Visual Studio 2022 or 2026 ("Desktop development with C++"; vcpkg and CMake come with it)
-* Qt 6.8 or later ("MSVC 2022 64-bit" in the [Qt installer](https://www.qt.io/download-qt-installer-oss)). Set the
-  environment variable `QTDIR` to the Qt folder (for example `C:\Qt\6.12.1\msvc2022_64`) and restart Visual Studio
+* Qt 6.8 or later, **for MSVC** ("MSVC 2022 64-bit" in the [Qt installer](https://www.qt.io/download-qt-installer-oss);
+  **Qt for MinGW does not work with Visual Studio**). Installed in `C:\Qt` it is found automatically; elsewhere, set
+  the environment variable `QTDIR` to its folder (for example `C:\Qt\6.12.1\msvc2022_64`) and restart Visual Studio
 * LibRaw and zlib are installed automatically from `vcpkg.json` (a few minutes at the first configure)
 
 **Open in Visual Studio (recommended)**: open this folder with "Open a local folder", choose the configuration
@@ -119,7 +120,8 @@ F5.) To build from the command line use `cmake --build --preset windows-vs2026`,
 If it fails:
 
 * **Configuring stops with "Qt 6 … was not found, so AstroStudio.exe cannot be built"**: Qt was not found; the
-  message lists where it looked and why. Install "MSVC 2022 64-bit" with the Qt installer, or set the environment
+  message lists where it looked and why. "QTDIR is Qt for MinGW" means the installed Qt is the MinGW build, which
+  Visual Studio cannot use: add "MSVC 2022 64-bit" to that version with the Qt Maintenance Tool, or set the environment
   variable `QTDIR` to that folder (the one with `bin\windeployqt.exe`), restart Visual Studio and use Project → "Delete
   Cache and Reconfigure". Qt installed in `C:\Qt` is found without `QTDIR` too (the newest version). To build only the
   core and the tests, use `-DASTRO_BUILD_APP=OFF`

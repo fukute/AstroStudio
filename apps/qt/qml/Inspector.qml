@@ -64,8 +64,15 @@ Pane {
             Section {
                 visible: root.comp !== null
                 Layout.fillWidth: true
+                // levels: the editor of the macOS app (triangles on the histogram) instead of 12 numbers
+                LevelsEditor {
+                    visible: root.comp !== null && root.comp.id === "tone.levels"
+                    Layout.fillWidth: true
+                    target: Studio
+                    step: root.step
+                }
                 Repeater {
-                    model: root.comp ? root.comp.params : []
+                    model: root.comp && root.comp.id !== "tone.levels" ? root.comp.params : []
                     delegate: ParamEditor {
                         spec: modelData
                         step: root.step

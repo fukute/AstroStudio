@@ -24,12 +24,58 @@ double ImageView::dpr() const { return window() ? window()->effectiveDevicePixel
 void ImageView::setImage(ImageHandle* image) {
     if (image_ == image) return;
     const bool sameSize = image_ && image && image_->width() == image->width() && image_->height() == image->height();
+    // the same picture at another size (the preview replaced by the full image): the view stays where it is
+    const bool scaled = image_ && image && !sameSize && image_->width() > 0 && image_->height() > 0 &&
+                        std::abs(double(image->width()) / image_->width() - double(image->height()) / image_->height()) <
+                            0.01 * double(image->width()) / image_->width();
+    const double ratio = scaled ? double(image->width()) / image_->width() : 1.0;
     image_ = image;
     detail_ = QImage();
     ++generation_;
-    if (!sameSize || fitting_) fit();  // a new image of the same size keeps the view (another stretch …)
-    else viewMoved();
+    if (fitting_ || (!sameSize && !scaled)) {
+        fit();  // a new image of the same size keeps the view (another stretch …)
+    } else {
+        if (scaled) {
+            origin_ *= ratio;
+            scale_ /= ratio;
+            clampOffset();
+        }
+        viewMoved();
+    }
     emit imageChanged();
+}
+
+void ImageView::setOverlay(ImageHandle* mask) {
+    if (overlay_ == mask) return;
+    overlay_ = mask;
+    overlayImage_ = QImage();
+    if (mask && !mask->overview().isNull()) {
+        // red where the mask is (the macOS app: 赤い部分 = the process applies there)
+        const QImage g = mask->overview().convertToFormat(QImage::Format_ARGB32);
+        overlayImage_ = QImage(g.size(), QImage::Format_ARGB32_Premultiplied);
+        for (int y = 0; y < g.height(); ++y) {
+            const QRgb* in = reinterpret_cast<const QRgb*>(g.constScanLine(y));
+            QRgb* out = reinterpret_cast<QRgb*>(overlayImage_.scanLine(y));
+            for (int x = 0; x < g.width(); ++x) {
+                const int a = qGray(in[x]) * 115 / 255;  // at most 45 %
+                out[x] = qRgba(255 * a / 255, 30 * a / 255, 30 * a / 255, a);
+            }
+        }
+    }
+    update();
+    emit overlayChanged();
+}
+
+QPointF ImageView::fractionToItem(double fx, double fy) const {
+    if (!image_) return QPointF();
+    const double d = dpr();
+    return QPointF((fx * image_->width() - origin_.x()) * scale_ / d, (fy * image_->height() - origin_.y()) * scale_ / d);
+}
+
+QPointF ImageView::itemToFraction(double x, double y) const {
+    if (!image_ || image_->width() <= 0 || image_->height() <= 0) return QPointF();
+    const QPointF ip = toImage(QPointF(x, y));
+    return QPointF(ip.x() / image_->width(), ip.y() / image_->height());
 }
 
 void ImageView::setCompareImage(ImageHandle* image) {
@@ -102,6 +148,7 @@ void ImageView::clampOffset() {
 
 void ImageView::viewMoved() {
     update();
+    ++viewRevision_;
     emit viewChanged();
     // more detail than the overview has: render the visible part from the full image
     if (image_ && !image_->overview().isNull()) {
@@ -181,6 +228,10 @@ void ImageView::paint(QPainter* p) {
         p->setBrush(QColor(255, 255, 255, 230));
         p->drawEllipse(QPointF(lineX, height() * d / 2), 7 * d, 7 * d);
     }
+    if (!overlayImage_.isNull()) {
+        p->setRenderHint(QPainter::SmoothPixmapTransform, true);
+        p->drawImage(target(whole), overlayImage_, QRectF(0, 0, overlayImage_.width(), overlayImage_.height()));
+    }
     p->restore();
 }
 
@@ -213,6 +264,8 @@ void ImageView::mousePressEvent(QMouseEvent* e) {
         return;
     }
     dragging_ = true;
+    moved_ = false;
+    pressPos_ = e->position();
     dragStart_ = e->position();
     originStart_ = origin_;
     setCursor(Qt::ClosedHandCursor);
@@ -225,6 +278,8 @@ void ImageView::mouseMoveEvent(QMouseEvent* e) {
         return;
     }
     if (!dragging_ || !image_) return;
+    if ((e->position() - pressPos_).manhattanLength() > 3) moved_ = true;
+    if (!moved_) return;
     const double d = dpr();
     const QPointF delta = e->position() - dragStart_;
     origin_ = originStart_ - QPointF(delta.x() * d / scale_, delta.y() * d / scale_);
@@ -233,10 +288,16 @@ void ImageView::mouseMoveEvent(QMouseEvent* e) {
     viewMoved();
 }
 
-void ImageView::mouseReleaseEvent(QMouseEvent*) {
+void ImageView::mouseReleaseEvent(QMouseEvent* e) {
+    const bool click = dragging_ && !moved_;
     draggingSplit_ = false;
     dragging_ = false;
     unsetCursor();
+    if (click && image_) {
+        const QPointF ip = toImage(e->position());
+        const int x = int(std::floor(ip.x())), y = int(std::floor(ip.y()));
+        if (x >= 0 && y >= 0 && x < image_->width() && y < image_->height()) emit clicked(x, y);
+    }
 }
 
 void ImageView::mouseDoubleClickEvent(QMouseEvent* e) {

@@ -4,14 +4,34 @@
 
 ## 2026-12-07
 
+* Changed: **Image Adjustment in the Windows and Linux versions is now the same screen as on macOS**. The icons on
+  the left (effects, library, crop, masks, layers, the categories of processes, channel combination, multi-file
+  composites) open their list; choosing a process shows its settings with Cancel, Defaults and Apply (until it is
+  applied it is checked before / after / compared; double-click a history item to readjust it). Above: Open, Save,
+  Export, Combine multiple files, Channel combination, the display (automatic, stretched, as is; camera colors; mask
+  display) and the zoom; on the right the histogram (with peaks) and the history (the processes of a mask listed
+  under it, drag the left end of a row to reorder, ＋ to add to that mask). The **tone curve** (one frame switching
+  RGB / R / G / B, with the histogram of the input, points added and removed) and **levels** (drag the triangles
+  under the histogram, automatic keeping or balancing colors) work as on macOS, and pinpoint stretch, digital
+  development etc. show their transfer curves. **Masks** (ellipse, radial gradient, rectangle, linear gradient,
+  brush, star mask, brightness range) are drawn on the image (move, size, rotate; paint or erase with the brush) and
+  shown in red. **Crop** is a frame on the image (move, corners for the size, rotate; aspect ratio, 90° left /
+  right, flips; the result shown at the bottom right). **Effects** (Vivid, Warm …), the **library** (process sets
+  saved, applied, exported to and imported from files; the macOS format), **AstroStudio files** (.astrostudio, the
+  same format as on macOS: they open in either version), **multi-file composites** and **channel combination** are
+  there too. The tone curve and levels of the processing sequence use the same editors. Layers will follow
+* Changed: Moon & Planets in the Windows and Linux versions has the macOS layout (the settings on the left under
+  headings and separators; frames / result, display and comparison above; the frame scrubber (better / worse frame,
+  best) and the quality graph below; the wavelets with the gain and the noise of each layer on two lines)
+* Fixed: AstroStudio files (.astrostudio) recorded the size of the zip directory 12 bytes too large, so other zip
+  tools warned about them (the app still opens the older files)
 * New: **Image Adjustment** in the Windows and Linux versions. Processes are applied to an image (a file, a dropped
   file or the result of Image Processing) and checked before / after / compared (drag the white line). The settings
   of the selected process are on the left; the histogram (R, G, B, luminance, log) and the history (on / off,
   reorder, delete; processes inside a selection mask are indented) on the right. The preview is computed on a
   reduced image at once and then replaced by the whole image, so zooming in shows real pixels (intermediate results
   are kept within a memory budget: changing a late process does not recompute the early ones). Export (TIFF 16 / 32
-  bit, FITS, PNG, JPEG) and "Add to the Sequence". A RAW gets debayering first. Drawing mask shapes on the image,
-  layers, the crop frame and AstroStudio files will follow
+  bit, FITS, PNG, JPEG) and "Add to the Sequence". A RAW gets debayering first
 * New: **Moon & Planets** in the Windows and Linux versions. Opens SER, uncompressed AVI and bursts of images, grades
   every frame (a quality graph; click to show a frame), stacks the best frames aligned at alignment points, and
   finishes with the RGB shift correction and wavelets (before / after / compare; display as is, brighter or

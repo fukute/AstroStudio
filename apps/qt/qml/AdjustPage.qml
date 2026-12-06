@@ -1,5 +1,6 @@
-// Image adjustment: the settings of the selected process (left), the image (middle: before / after /
-// compare), the histogram and the history (right). The same layout as the macOS app.
+// Image Adjustment, laid out like the macOS app (WorkspaceView): the icon rail, the function panel of the
+// chosen tool, the image (open / save / export above it, the view settings, the status below) and on
+// the right the histogram and the history.
 import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
@@ -9,200 +10,296 @@ import AstroCore
 Item {
     id: page
 
-    readonly property int step: Adjust.selected
-    readonly property var stepInfo: step >= 0 && step < Adjust.steps.length ? Adjust.steps[step] : null
-    readonly property var comp: stepInfo ? Catalog.component(stepInfo.componentId) : null
+    property string panel: ""                 // the tool chosen on the rail
+    property real rightWidth: 300
+    property bool cropResultShown: true
+    readonly property var groups: Catalog.workspaceGroups()
+    readonly property bool panelOpen: panel !== "" || Adjust.activeId !== ""
+    readonly property bool geometry: Adjust.activeId === "geometry.crop"
+    readonly property bool maskProcess: Adjust.activeId === "mask.shape" || Adjust.activeId === "mask.create"
+    readonly property string viewerMode: geometry || maskProcess ? "before" : (Adjust.activeId === "" ? "after" : Adjust.compare)
 
-    SplitView {
+    RowLayout {
         anchors.fill: parent
-        orientation: Qt.Horizontal
+        spacing: 0
 
-        // ---- the settings of the selected process
-        Pane {
-            SplitView.preferredWidth: 360
-            SplitView.minimumWidth: 280
-            padding: 0
-            ScrollView {
-                id: settingsScroll
-                anchors.fill: parent
-                contentWidth: availableWidth
-                clip: true
-                ColumnLayout {
-                    x: 14
-                    width: settingsScroll.availableWidth - 28
-                    spacing: 12
-                    Item { implicitHeight: 2 }
-                    Label {
-                        visible: page.comp === null
-                        text: Adjust.hasImage ? I18n.t("右の「処理を追加」で処理を足すと、ここで設定を変えられます")
-                                              : I18n.t("画像を開いてください")
-                        color: Theme.secondary
-                        wrapMode: Text.WordWrap
-                        Layout.fillWidth: true
-                        Layout.topMargin: 30
-                    }
-                    ColumnLayout {
-                        visible: page.comp !== null
-                        Layout.fillWidth: true
-                        spacing: 4
-                        Label { text: page.comp ? page.comp.categoryTitle : ""; color: Theme.secondary; font.pixelSize: 12 }
-                        Label {
-                            text: page.comp ? page.comp.name : ""
-                            font.pixelSize: 18
-                            font.bold: true
-                            wrapMode: Text.WordWrap
-                            Layout.fillWidth: true
-                        }
-                        Label {
-                            text: page.comp ? page.comp.description : ""
-                            visible: text !== ""
-                            wrapMode: Text.WordWrap
-                            color: Theme.secondary
-                            Layout.fillWidth: true
-                        }
-                    }
-                    Section {
-                        visible: page.comp !== null && page.comp.params.length > 0
-                        Layout.fillWidth: true
-                        Repeater {
-                            model: page.comp ? page.comp.params : []
-                            delegate: ParamEditor {
-                                spec: modelData
-                                step: page.step
-                                target: Adjust
-                                Layout.fillWidth: true
-                            }
-                        }
-                    }
-                    RowLayout {
-                        visible: page.comp !== null
-                        Layout.fillWidth: true
-                        Button {
-                            text: I18n.t("初期値に戻す")
-                            enabled: page.comp !== null && page.comp.params.length > 0
-                            onClicked: Adjust.resetParams(page.step)
-                        }
-                        Item { Layout.fillWidth: true }
-                        Button {
-                            text: I18n.t("削除")
-                            onClicked: Adjust.removeStep(page.step)
-                        }
-                    }
-                    Label {
-                        visible: Adjust.messages !== ""
-                        text: Adjust.messages
-                        color: Theme.warning
-                        wrapMode: Text.WordWrap
-                        font.pixelSize: 11
-                        Layout.fillWidth: true
-                    }
-                    Item { implicitHeight: 8 }
-                }
-            }
+        ToolRail {
+            Layout.fillHeight: true
+            panel: page.panel
+            groups: page.groups
+            onPanelChosen: function(p) { page.panel = p }
+            onChannelsRequested: channelDialog.open()
+            onCompositeRequested: compositeDialog.open()
         }
+        Rectangle { Layout.fillHeight: true; implicitWidth: 1; color: Theme.separator }
 
-        // ---- the image
+        FunctionPanel {
+            Layout.fillHeight: true
+            Layout.preferredWidth: page.panelOpen ? 340 : 0
+            visible: Layout.preferredWidth > 0
+            clip: true
+            panel: page.panel
+            groups: page.groups
+            onCloseRequested: page.panel = ""
+            onSaveSetRequested: saveSetDialog.open()
+            Behavior on Layout.preferredWidth { NumberAnimation { duration: 160; easing.type: Easing.OutCubic } }
+        }
+        Rectangle { visible: page.panelOpen; Layout.fillHeight: true; implicitWidth: 1; color: Theme.separator }
+
+        // ---------------------------------------------------------------- the image
         ColumnLayout {
-            SplitView.fillWidth: true
-            SplitView.minimumWidth: 360
+            Layout.fillWidth: true
+            Layout.fillHeight: true
+            Layout.minimumWidth: 420
             spacing: 0
-            ToolBar {
+
+            // open / save / export / composites (cut off at the right in a narrow window)
+            Item {
                 Layout.fillWidth: true
-                contentHeight: bar.implicitHeight
-                Flow {
-                    id: bar
-                    width: parent.width
-                    leftPadding: 6
-                    rightPadding: 6
-                    topPadding: 3
-                    bottomPadding: 3
-                    spacing: 6
-                    ToolButton { text: I18n.t("開く…"); onClicked: openDialog.open() }
-                    ToolButton {
-                        text: I18n.t("処理結果を開く")
-                        enabled: Studio.previewImage !== null
-                        onClicked: Adjust.openImage(Studio.previewImage, Studio.previewTitle)
-                        ToolTip.visible: hovered
-                        ToolTip.text: I18n.t("「画像処理」でプレビューしている画像を開きます")
-                    }
-                    ToolButton { text: I18n.t("書き出し…"); enabled: Adjust.hasImage; onClicked: exportDialog.open() }
-                    ToolButton {
-                        text: I18n.t("シーケンスに追加")
-                        enabled: Adjust.steps.length > 0
-                        onClicked: page.addToSequence()
-                        ToolTip.visible: hovered
-                        ToolTip.text: I18n.t("有効な処理をシーケンスの最後に追加")
-                    }
-                    Row {
-                        spacing: 0
-                        Repeater {
-                            model: [{ id: "before", t: I18n.t("調整前") }, { id: "after", t: I18n.t("調整後") },
-                                    { id: "compare", t: I18n.t("比較") }]
-                            delegate: Button {
-                                text: modelData.t
-                                checkable: true
-                                checked: Adjust.view === modelData.id
-                                onClicked: Adjust.view = modelData.id
-                                flat: !checked
-                                enabled: Adjust.hasImage
-                            }
+                Layout.topMargin: 6
+                implicitHeight: topBar.implicitHeight
+                clip: true
+            RowLayout {
+                id: topBar
+                x: 10
+                width: Math.max(implicitWidth, parent.width - 20)
+                spacing: 4
+                IconButton {
+                    iconName: "folder"
+                    text: I18n.t("開く") + " ▾"
+                    tint: Theme.accent
+                    onClicked: openMenu.popup()
+                    Menu {
+                        id: openMenu
+                        MenuItem { text: I18n.t("ファイルを開く…（画像・AstroStudio）"); onTriggered: openDialog.open() }
+                        MenuItem {
+                            text: I18n.t("プレビュー中の画像（結果画像など）を開く")
+                            enabled: Studio.previewImage !== null
+                            onTriggered: Adjust.openImage(Studio.previewImage, Studio.previewTitle)
                         }
-                    }
-                    Row {
-                        spacing: 6
-                        Label {
-                            text: I18n.t("表示")
-                            color: Theme.secondary
-                            height: stretchBox.height
-                            verticalAlignment: Text.AlignVCenter
-                        }
-                        ComboBox {
-                            id: stretchBox
-                            width: 200
-                            model: Studio.stretchModes
-                            textRole: "title"
-                            valueRole: "id"
-                            currentIndex: {
-                                for (let i = 0; i < Studio.stretchModes.length; ++i)
-                                    if (Studio.stretchModes[i].id === Adjust.stretchMode) return i
-                                return 0
-                            }
-                            onActivated: Adjust.stretchMode = currentValue
-                        }
-                    }
-                    Row {
-                        spacing: 2
-                        ToolButton { text: "−"; enabled: Adjust.hasImage; onClicked: viewer.zoomBy(1 / 1.5) }
-                        Label {
-                            text: Math.round(viewer.zoom * 100) + "%"
-                            width: 46
-                            height: stretchBox.height
-                            horizontalAlignment: Text.AlignHCenter
-                            verticalAlignment: Text.AlignVCenter
-                            color: Theme.secondary
-                        }
-                        ToolButton { text: "+"; enabled: Adjust.hasImage; onClicked: viewer.zoomBy(1.5) }
-                        ToolButton {
-                            text: I18n.t("全体")
-                            enabled: Adjust.hasImage
-                            checked: viewer.fitting
-                            onClicked: viewer.fit()
-                        }
-                        ToolButton { text: "1:1"; enabled: Adjust.hasImage; onClicked: viewer.actualSize() }
                     }
                 }
+                IconButton {
+                    iconName: "save"
+                    text: I18n.t("保存") + " ▾"
+                    tint: Theme.accent
+                    enabled: Adjust.hasImage
+                    tip: I18n.t("元の画像と調整（処理・マスク・切り抜き）をまとめて保存します。開くと再調整できます")
+                    onClicked: saveMenu.popup()
+                    Menu {
+                        id: saveMenu
+                        MenuItem { text: I18n.t("保存（AstroStudio 形式）"); onTriggered: page.save(false) }
+                        MenuItem { text: I18n.t("別名で保存（AstroStudio 形式）…"); onTriggered: page.save(true) }
+                    }
+                }
+                IconButton {
+                    iconName: "export"
+                    text: I18n.t("書き出し")
+                    tint: Theme.accent
+                    enabled: Adjust.hasImage
+                    tip: I18n.t("JPEG・PNG・TIFF・BMP・FITS で書き出します")
+                    onClicked: exportDialog.open()
+                }
+                Rectangle { implicitWidth: 1; implicitHeight: 18; color: Theme.separator; Layout.leftMargin: 4; Layout.rightMargin: 4 }
+                IconButton {
+                    iconName: "layers"
+                    text: I18n.t("複数ファイルの合成")
+                    tint: Theme.accent
+                    onClicked: compositeDialog.open()
+                }
+                IconButton {
+                    iconName: "palette"
+                    text: I18n.t("チャンネル合成")
+                    tint: Theme.accent
+                    tip: I18n.t("RGB・LRGB・ナローバンド（SAO・HOO など）のモノクロ画像からカラー画像を作ります")
+                    onClicked: channelDialog.open()
+                }
+                Item { Layout.fillWidth: true }
             }
+            }
+
+            // what is shown
+            RowLayout {
+                Layout.fillWidth: true
+                Layout.leftMargin: 10
+                Layout.rightMargin: 10
+                Layout.preferredHeight: 34
+                Layout.fillHeight: false
+                spacing: 8
+                Item {  // the view settings (cut off in a narrow window; the zoom bar stays)
+                    Layout.fillWidth: true
+                    Layout.fillHeight: true
+                    clip: true
+                RowLayout {
+                    anchors.verticalCenter: parent.verticalCenter
+                    width: Math.max(implicitWidth, parent.width)
+                    spacing: 8
+                Segmented {
+                    visible: Adjust.activeId !== "" && !page.geometry && !page.maskProcess
+                    model: [{ value: "split", text: I18n.t("比較") }, { value: "after", text: I18n.t("調整後") },
+                            { value: "before", text: I18n.t("調整前") }]
+                    current: Adjust.compare
+                    onActivated: function(v) { Adjust.compare = v }
+                }
+                Label { text: I18n.t("表示") }
+                ComboBox {
+                    model: [{ value: "automatic", text: I18n.t("自動") }, { value: "stretch", text: I18n.t("引き伸ばす") },
+                            { value: "asIs", text: I18n.t("そのまま") }]
+                    textRole: "text"
+                    valueRole: "value"
+                    implicitContentWidthPolicy: ComboBox.WidestTextWhenCompleted
+                    currentIndex: Adjust.display === "stretch" ? 1 : (Adjust.display === "asIs" ? 2 : 0)
+                    onActivated: Adjust.display = currentValue
+                }
+                CheckBox {
+                    text: I18n.t("撮影時の色")
+                    checked: Adjust.cameraColors
+                    onToggled: Adjust.cameraColors = checked
+                    ToolTip.visible: hovered
+                    ToolTip.delay: 600
+                    ToolTip.text: I18n.t("現像前の RAW を、カメラの色（撮影時のホワイトバランスとカメラのカラーマトリクス）で表示します。表示だけで、データには「ホワイトバランス」「カラーマトリクス」の処理で適用します。オフ：センサーの色のまま")
+                }
+                CheckBox {
+                    visible: Adjust.maskImage !== null && !page.geometry
+                    text: I18n.t("マスク表示")
+                    checked: Adjust.showMask
+                    onToggled: Adjust.showMask = checked
+                    ToolTip.visible: hovered
+                    ToolTip.delay: 600
+                    ToolTip.text: I18n.t("マスクの部分を赤く表示します。表示だけで、結果には影響しません")
+                }
+                CheckBox {
+                    visible: page.geometry
+                    text: I18n.t("仕上がりを右下に表示")
+                    checked: page.cropResultShown
+                    onToggled: page.cropResultShown = checked
+                }
+                BusyIndicator {
+                    implicitWidth: 20
+                    implicitHeight: 20
+                    running: Adjust.busy
+                    opacity: running ? 1 : 0
+                }
+                Item { Layout.fillWidth: true }
+                }
+                }
+                // the zoom bar
+                IconButton { iconName: "zoomOut"; tint: Theme.text; enabled: Adjust.hasImage; onClicked: viewer.zoomBy(1 / 1.5); tip: I18n.t("縮小") }
+                Label {
+                    text: Math.round(viewer.zoom * 100) + "%"
+                    color: Theme.secondary
+                    horizontalAlignment: Text.AlignHCenter
+                    Layout.preferredWidth: 44
+                }
+                IconButton { iconName: "zoomIn"; tint: Theme.text; enabled: Adjust.hasImage; onClicked: viewer.zoomBy(1.5); tip: I18n.t("拡大") }
+                IconButton {
+                    iconName: "fit"
+                    tint: Theme.text
+                    enabled: Adjust.hasImage
+                    on: viewer.fitting
+                    onClicked: viewer.fit()
+                    tip: I18n.t("全体を表示")
+                }
+                Button {
+                    text: "100%"
+                    flat: true
+                    enabled: Adjust.hasImage
+                    onClicked: viewer.actualSize()
+                }
+            }
+            Rectangle { Layout.fillWidth: true; implicitHeight: 1; color: Theme.separator }
+
             Item {
                 Layout.fillWidth: true
                 Layout.fillHeight: true
+                clip: true
+                Rectangle { anchors.fill: parent; color: Theme.imageBackground }
                 AstroImageView {
                     id: viewer
                     anchors.fill: parent
+                    visible: Adjust.hasImage
                     fillColor: Theme.imageBackground
-                    image: Adjust.view === "before" ? Adjust.beforeImage : Adjust.afterImage
-                    compareImage: Adjust.view === "compare" ? Adjust.beforeImage : null
-                    split: Adjust.view === "compare" ? 0.5 : -1
+                    image: page.viewerMode === "before" ? Adjust.beforeImage : Adjust.afterImage
+                    compareImage: page.viewerMode === "split" ? Adjust.beforeImage : null
+                    split: page.viewerMode === "split" ? 0.5 : -1
+                    overlay: Adjust.showMask && !page.geometry ? Adjust.maskImage : null
                     onHovered: function(px, py) { Adjust.hover(px, py) }
+                    onClicked: function(px, py) { Adjust.pick(px, py, imageWidth, imageHeight) }
+                }
+                ImageOverlays {
+                    anchors.fill: parent
+                    viewer: viewer
+                    visible: Adjust.hasImage
+                }
+                // what the two sides are
+                RowLayout {
+                    visible: Adjust.activeId !== "" && Adjust.hasImage
+                    anchors.left: parent.left
+                    anchors.right: parent.right
+                    anchors.top: parent.top
+                    anchors.margins: 6
+                    anchors.rightMargin: 16
+                    readonly property string beforeText: Adjust.editing ? I18n.t("この処理の直前") : I18n.t("調整前")
+                    readonly property string afterText: Adjust.editing ? I18n.t("この処理の調整後（後の処理は適用時に再計算）") : I18n.t("調整後")
+                    Badge {
+                        text: page.geometry ? I18n.t("切り抜き・回転：枠をドラッグして範囲を指定")
+                              : page.maskProcess ? I18n.t("マスク：赤い部分に効果がかかります")
+                              : Adjust.compare === "after" ? parent.afterText : parent.beforeText
+                    }
+                    Item { Layout.fillWidth: true }
+                    Badge {
+                        visible: !page.geometry && !page.maskProcess && Adjust.compare === "split"
+                        text: parent.afterText
+                    }
+                }
+                // the result of the crop, small
+                Rectangle {
+                    visible: page.geometry && page.cropResultShown && Adjust.afterImage !== null
+                    anchors.right: parent.right
+                    anchors.bottom: parent.bottom
+                    anchors.margins: 12
+                    width: 330
+                    height: 260
+                    radius: 8
+                    color: Qt.rgba(Theme.window.r, Theme.window.g, Theme.window.b, 0.85)
+                    border.color: Theme.separator
+                    ColumnLayout {
+                        anchors.fill: parent
+                        anchors.margins: 8
+                        spacing: 4
+                        Label { text: I18n.t("仕上がり（回転・切り抜き後）"); font.pixelSize: 11; color: Theme.secondary }
+                        AstroImageView {
+                            Layout.fillWidth: true
+                            Layout.fillHeight: true
+                            fillColor: Theme.imageBackground
+                            image: page.geometry ? Adjust.afterImage : null
+                            enabled: false
+                        }
+                    }
+                }
+                ColumnLayout {
+                    anchors.centerIn: parent
+                    width: Math.min(parent.width - 60, 560)
+                    visible: !Adjust.hasImage
+                    spacing: 12
+                    Icon { name: "wand"; color: Theme.secondary; implicitWidth: 44; implicitHeight: 44; Layout.alignment: Qt.AlignHCenter }
+                    Label {
+                        text: I18n.t("「開く」から画像（FITS・TIFF・RAW）や AstroStudio ファイルを選ぶか、メインウインドウのプレビュー中の画像を開いてください")
+                        color: Theme.secondary
+                        wrapMode: Text.WordWrap
+                        horizontalAlignment: Text.AlignHCenter
+                        Layout.fillWidth: true
+                    }
+                    RowLayout {
+                        Layout.alignment: Qt.AlignHCenter
+                        Button { text: I18n.t("ファイルを開く…"); onClicked: openDialog.open() }
+                        Button {
+                            text: I18n.t("プレビュー中の画像を開く")
+                            enabled: Studio.previewImage !== null
+                            onClicked: Adjust.openImage(Studio.previewImage, Studio.previewTitle)
+                        }
+                        Button { text: I18n.t("複数ファイルの合成…"); onClicked: compositeDialog.open() }
+                    }
                 }
                 DropArea {
                     anchors.fill: parent
@@ -212,215 +309,165 @@ Item {
                         d.acceptProposedAction()
                     }
                 }
-                ColumnLayout {
-                    anchors.centerIn: parent
-                    visible: !Adjust.hasImage
-                    spacing: 10
-                    Label {
-                        text: I18n.t("画像の調整")
-                        font.pixelSize: 22
-                        font.bold: true
-                        Layout.alignment: Qt.AlignHCenter
-                    }
-                    Label {
-                        text: I18n.t("FITS・TIFF・RAW をドロップするか、「開く…」または「処理結果を開く」")
-                        color: Theme.secondary
-                        Layout.alignment: Qt.AlignHCenter
-                    }
-                }
-                BusyIndicator {
-                    anchors.right: parent.right
-                    anchors.top: parent.top
-                    anchors.margins: 10
-                    width: 28
-                    height: 28
-                    running: Adjust.busy
-                    visible: running
-                }
             }
-            Rectangle {
-                Layout.fillWidth: true
-                implicitHeight: infoCol.implicitHeight + 12
-                color: Theme.window
-                ColumnLayout {
-                    id: infoCol
-                    x: 10
-                    y: 6
-                    width: parent.width - 20
-                    spacing: 2
-                    Label {
-                        text: Adjust.hasImage ? Adjust.title + "   " + Adjust.imageInfo : ""
-                        elide: Text.ElideRight
-                        Layout.fillWidth: true
-                    }
-                    Label {
-                        text: Adjust.hoverText !== "" ? Adjust.hoverText : Adjust.statusText
-                        color: Adjust.hoverText !== "" ? Theme.text : Theme.secondary
-                        font.pixelSize: 11
-                        font.family: Adjust.hoverText !== "" ? "monospace" : ""
-                        elide: Text.ElideRight
-                        Layout.fillWidth: true
-                    }
-                }
-            }
-        }
+            Rectangle { Layout.fillWidth: true; implicitHeight: 1; color: Theme.separator }
 
-        // ---- histogram and history
-        Pane {
-            SplitView.preferredWidth: 300
-            SplitView.minimumWidth: 240
-            padding: 10
+            // the status: the image, the display, then two lines of messages (always the same height)
             ColumnLayout {
-                anchors.fill: parent
-                spacing: 8
-                Label { text: I18n.t("ヒストグラム"); font.bold: true }
-                Histogram {
-                    Layout.fillWidth: true
-                    Layout.fillHeight: false
-                    Layout.preferredHeight: 150
-                    bins: Adjust.histogram
-                }
-                Label { text: I18n.t("履歴"); font.bold: true; Layout.topMargin: 6 }
-                Rectangle {
-                    Layout.fillWidth: true
-                    Layout.fillHeight: true
-                    color: Theme.panel
-                    border.color: Theme.separator
-                    radius: 5
-                    ListView {
-                        id: history
-                        anchors.fill: parent
-                        anchors.margins: 2
-                        clip: true
-                        model: Adjust.steps
-                        boundsBehavior: Flickable.StopAtBounds
-                        ScrollBar.vertical: ScrollBar {}
-                        delegate: Rectangle {
-                            id: row
-                            width: ListView.view.width
-                            implicitHeight: rowCol.implicitHeight + 10
-                            readonly property bool selected: Adjust.selected === index
-                            readonly property color tint: Theme.stepColor(modelData.componentId)
-                            color: selected ? Theme.accent : (rowHover.hovered ? Qt.rgba(tint.r, tint.g, tint.b, 0.08) : "transparent")
-                            radius: 4
-                            HoverHandler { id: rowHover }
-                            TapHandler { onTapped: Adjust.selected = index }
-                            TapHandler { acceptedButtons: Qt.RightButton; onTapped: rowMenu.popup() }
-                            RowLayout {
-                                id: rowCol
-                                x: modelData.indented ? 20 : 6
-                                y: 5
-                                width: parent.width - x - 6
-                                spacing: 6
-                                Rectangle {
-                                    implicitWidth: 4
-                                    Layout.fillHeight: true
-                                    radius: 2
-                                    color: Qt.rgba(row.tint.r, row.tint.g, row.tint.b, modelData.enabled ? 0.9 : 0.35)
-                                }
-                                ColumnLayout {
-                                    Layout.fillWidth: true
-                                    spacing: 0
-                                    Label {
-                                        text: (modelData.maskOperation ? "◐ " : "") + modelData.name
-                                        color: row.selected ? "white" : Theme.text
-                                        font.strikeout: !modelData.enabled
-                                        elide: Text.ElideRight
-                                        Layout.fillWidth: true
-                                    }
-                                    Label {
-                                        text: modelData.summary !== "" ? modelData.summary : modelData.categoryTitle
-                                        color: row.selected ? "white" : Theme.secondary
-                                        font.pixelSize: 11
-                                        elide: Text.ElideRight
-                                        Layout.fillWidth: true
-                                    }
-                                }
-                                CheckBox {
-                                    checked: modelData.enabled
-                                    onToggled: Adjust.setEnabled(index, checked)
-                                }
-                            }
-                            Menu {
-                                id: rowMenu
-                                MenuItem {
-                                    text: modelData.enabled ? I18n.t("無効にする") : I18n.t("有効にする")
-                                    onTriggered: Adjust.setEnabled(index, !modelData.enabled)
-                                }
-                                MenuItem { text: I18n.t("上へ移動"); enabled: index > 0; onTriggered: Adjust.moveStep(index, index - 1) }
-                                MenuItem {
-                                    text: I18n.t("下へ移動")
-                                    enabled: index < Adjust.steps.length - 1
-                                    onTriggered: Adjust.moveStep(index, index + 1)
-                                }
-                                MenuSeparator {}
-                                MenuItem { text: I18n.t("削除"); onTriggered: Adjust.removeStep(index) }
-                            }
-                        }
-                    }
-                    Label {
-                        anchors.centerIn: parent
-                        visible: Adjust.steps.length === 0
-                        text: I18n.t("処理はまだありません")
-                        color: Theme.secondary
-                    }
-                }
+                Layout.fillWidth: true
+                Layout.leftMargin: 10
+                Layout.rightMargin: 10
+                Layout.topMargin: 5
+                Layout.bottomMargin: 5
+                spacing: 2
                 RowLayout {
                     Layout.fillWidth: true
-                    Button {
-                        text: "+ " + I18n.t("処理を追加")
-                        enabled: Adjust.hasImage
-                        highlighted: true
+                    Label {
+                        text: Adjust.hoverText !== "" ? Adjust.hoverText : Adjust.imageInfo
+                        font.family: Adjust.hoverText !== "" ? "monospace" : ""
+                        color: Theme.secondary
+                        font.pixelSize: 11
+                        elide: Text.ElideRight
                         Layout.fillWidth: true
-                        onClicked: picker.openAt(0)
                     }
-                    Button {
-                        text: "↑"
-                        implicitWidth: 36
-                        enabled: Adjust.selected > 0
-                        onClicked: Adjust.moveStep(Adjust.selected, Adjust.selected - 1)
+                    Label {
+                        visible: Adjust.documentPath !== ""
+                        text: Adjust.documentPath.split(/[\\/]/).pop()
+                        color: Theme.secondary
+                        font.pixelSize: 11
                     }
-                    Button {
-                        text: "↓"
-                        implicitWidth: 36
-                        enabled: Adjust.selected >= 0 && Adjust.selected < Adjust.steps.length - 1
-                        onClicked: Adjust.moveStep(Adjust.selected, Adjust.selected + 1)
+                    Label {
+                        text: Adjust.hasImage ? Adjust.displayNote : ""
+                        color: Theme.secondary
+                        font.pixelSize: 11
+                        elide: Text.ElideRight
+                        Layout.maximumWidth: 260
                     }
                 }
-                Button {
-                    text: I18n.t("すべて削除")
-                    enabled: Adjust.steps.length > 0
-                    flat: true
-                    onClicked: Adjust.removeAll()
+                Item {
+                    Layout.fillWidth: true
+                    implicitHeight: 30
+                    ColumnLayout {
+                        anchors.fill: parent
+                        spacing: 1
+                        Label {
+                            visible: Adjust.statusText !== ""
+                            text: Adjust.statusText
+                            font.pixelSize: 11
+                            elide: Text.ElideRight
+                            Layout.fillWidth: true
+                        }
+                        Label {
+                            visible: Adjust.message !== ""
+                            text: Adjust.message
+                            color: Theme.warning
+                            font.pixelSize: 11
+                            elide: Text.ElideRight
+                            maximumLineCount: Adjust.statusText === "" ? 2 : 1
+                            wrapMode: Text.WordWrap
+                            Layout.fillWidth: true
+                            ToolTip.visible: messageHover.hovered
+                            ToolTip.text: Adjust.message
+                            HoverHandler { id: messageHover }
+                        }
+                        Item { Layout.fillHeight: true }
+                    }
                 }
+            }
+        }
+
+        // ---------------------------------------------------------------- the right column
+        Rectangle {  // drag to change the width of the right column
+            Layout.fillHeight: true
+            implicitWidth: 1
+            color: Theme.separator
+            MouseArea {
+                anchors.fill: parent
+                anchors.leftMargin: -4
+                anchors.rightMargin: -4
+                cursorShape: Qt.SplitHCursor
+                property real startX
+                property real startWidth
+                onPressed: function(m) { startX = mapToItem(page, m.x, 0).x; startWidth = page.rightWidth }
+                onPositionChanged: function(m) {
+                    const x = mapToItem(page, m.x, 0).x
+                    page.rightWidth = Math.max(260, Math.min(560, startWidth - (x - startX)))
+                }
+            }
+        }
+        ColumnLayout {
+            Layout.fillHeight: true
+            Layout.preferredWidth: page.rightWidth
+            Layout.maximumWidth: page.rightWidth
+            spacing: 0
+            Histogram {
+                Layout.fillWidth: true
+                Layout.margins: 10
+                bins: Adjust.histogram
+                title: Adjust.activeId !== "" ? I18n.t("（%@ の結果）", [Adjust.activeTitle]) : ""
+            }
+            Rectangle { Layout.fillWidth: true; implicitHeight: 1; color: Theme.separator }
+            HistoryPanel {
+                Layout.fillWidth: true
+                Layout.fillHeight: true
+                Layout.margins: 10
+                onSaveSetRequested: saveSetDialog.open()
+                onDeleteAllRequested: deleteAllDialog.open()
             }
         }
     }
 
-    function addToSequence() {
-        for (const s of Adjust.enabledSteps()) {
-            Studio.insertStep(s.componentId, Studio.steps.length)
-            const index = Studio.steps.length - 1
-            for (const key in s.params) Studio.setValue(index, key, s.params[key])
-        }
+    component Badge: Label {
+        font.pixelSize: 10
+        font.bold: true
+        color: "white"
+        leftPadding: 6
+        rightPadding: 6
+        topPadding: 2
+        bottomPadding: 2
+        background: Rectangle { radius: height / 2; color: Qt.rgba(0, 0, 0, 0.55) }
     }
 
-    ComponentPicker {
-        id: picker
-        transformsOnly: true
-        onPicked: function(componentId) { Adjust.addStep(componentId) }
+    Shortcut {
+        sequences: [StandardKey.Delete, "Backspace"]
+        enabled: page.visible && Adjust.selection !== "" && Adjust.activeId === ""
+        onActivated: Adjust.remove(Adjust.selection)
+    }
+    Shortcut {
+        sequence: "Return"
+        enabled: page.visible && Adjust.activeId !== ""
+        onActivated: Adjust.apply()
+    }
+    Shortcut {
+        sequence: "Escape"
+        enabled: page.visible && Adjust.activeId !== ""
+        onActivated: Adjust.cancel()
+    }
+
+    function save(saveAs) {
+        if (!saveAs && Adjust.documentPath !== "") Adjust.saveDocument("")
+        else saveDocDialog.open()
     }
 
     FileDialog {
         id: openDialog
-        title: I18n.t("開く…")
+        title: I18n.t("ファイルを開く…")
         fileMode: FileDialog.OpenFile
         nameFilters: {
-            const exts = Catalog.extensions
-            return [I18n.t("画像ファイル") + " (" + exts.map(e => "*." + e).concat(exts.map(e => "*." + e.toUpperCase())).join(" ") + ")",
+            const exts = Catalog.extensions.concat(["astrostudio"])
+            return [I18n.t("画像・AstroStudio ファイル") + " (" + exts.map(e => "*." + e).concat(exts.map(e => "*." + e.toUpperCase())).join(" ") + ")",
                     I18n.t("すべてのファイル") + " (*)"]
         }
         onAccepted: Adjust.openFile(selectedFile)
+    }
+    FileDialog {
+        id: saveDocDialog
+        title: I18n.t("別名で保存（AstroStudio 形式）…")
+        fileMode: FileDialog.SaveFile
+        defaultSuffix: "astrostudio"
+        currentFile: Adjust.suggestedName("astrostudio")
+        nameFilters: [I18n.t("AstroStudio ファイル") + " (*.astrostudio)"]
+        onAccepted: Adjust.saveDocument(selectedFile)
     }
 
     // export: the format, then the file
@@ -431,9 +478,9 @@ Item {
         title: I18n.t("書き出し")
         standardButtons: Dialog.Ok | Dialog.Cancel
         readonly property var formats: [
+            { id: "jpg", t: "JPEG", ext: "jpg" }, { id: "png", t: "PNG 8 bit", ext: "png" },
             { id: "tiff16", t: "TIFF 16 bit", ext: "tif" }, { id: "tiff32", t: "TIFF 32 bit float", ext: "tif" },
-            { id: "fits", t: "FITS 32 bit float", ext: "fits" }, { id: "png", t: "PNG 8 bit", ext: "png" },
-            { id: "jpg", t: "JPEG", ext: "jpg" }
+            { id: "bmp", t: "BMP", ext: "bmp" }, { id: "fits", t: "FITS 32 bit float", ext: "fits" }
         ]
         ColumnLayout {
             spacing: 8
@@ -448,7 +495,7 @@ Item {
             }
             ComboBox {
                 id: valuesBox
-                visible: formatBox.currentIndex <= 2
+                visible: ["tiff16", "tiff32", "fits"].indexOf(exportDialog.formats[formatBox.currentIndex].id) >= 0
                 implicitWidth: 380
                 model: [I18n.t("表示どおり（リニア画像は自動で引き伸ばす）"), I18n.t("値のまま（リニアのデータ・後処理用）")]
             }
@@ -461,7 +508,49 @@ Item {
         fileMode: FileDialog.SaveFile
         readonly property var format: exportDialog.formats[formatBox.currentIndex]
         defaultSuffix: format.ext
+        currentFile: Adjust.suggestedName(format.ext)
         nameFilters: [format.t + " (*." + format.ext + ")"]
         onAccepted: Adjust.exportImage(selectedFile, format.id, valuesBox.currentIndex === 0)
     }
+
+    // ライブラリに保存
+    Dialog {
+        id: saveSetDialog
+        anchors.centerIn: parent
+        modal: true
+        title: I18n.t("ライブラリに保存")
+        standardButtons: Dialog.Save | Dialog.Cancel
+        onOpened: { setName.text = ""; setNote.text = ""; setName.forceActiveFocus() }
+        ColumnLayout {
+            spacing: 8
+            Label {
+                text: I18n.t("調整に使った処理（マスクを含む）に名前をつけて保存します。保存したセットはどの画像にも適用できます。")
+                wrapMode: Text.WordWrap
+                color: Theme.secondary
+                Layout.preferredWidth: 380
+            }
+            TextField { id: setName; placeholderText: I18n.t("名前"); Layout.fillWidth: true }
+            TextField { id: setNote; placeholderText: I18n.t("メモ（任意）"); Layout.fillWidth: true }
+            CheckBox {
+                id: onlySelected
+                text: I18n.t("選択した処理だけを保存する")
+                enabled: Adjust.selection !== ""
+                checked: false
+            }
+        }
+        onAccepted: Adjust.saveToLibrary(setName.text, setNote.text, onlySelected.checked)
+    }
+
+    Dialog {
+        id: deleteAllDialog
+        anchors.centerIn: parent
+        modal: true
+        title: I18n.t("すべて削除")
+        standardButtons: Dialog.Yes | Dialog.Cancel
+        Label { text: I18n.t("履歴の処理をすべて削除して、開いたときの画像に戻しますか？") }
+        onAccepted: Adjust.removeAll()
+    }
+
+    CompositeDialog { id: compositeDialog; anchors.centerIn: parent }
+    ChannelDialog { id: channelDialog; anchors.centerIn: parent }
 }

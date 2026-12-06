@@ -43,3 +43,31 @@ SER・無圧縮の AVI、または連写した画像（FITS・TIFF・RAW など�
 評価しました	Graded
 評価しました（壊れた %@ 枚を除外）	Graded (%@ damaged frames left out)
 重ね合わせています…	Stacking…
+%@ 件の処理	%@ processes
+AstroStudio ファイル	AstroStudio file
+RAW のため、先に「%@」を追加しました	The image is a RAW: “%@” was added first
+「%@」を変更しました	Changed “%@”
+「%@」を適用しました	Applied “%@”
+「%@」を開きました	Opened “%@”
+ダブルクリックで再調整、チェックで有効／無効、行の左端をドラッグして順番を変更（マスクの中へも移動できます）。	Double-click to readjust, check box to turn on / off, drag the left end of a row to change the order (also into a mask).
+マウスで塗った部分（Alt で消す）	The parts painted with the mouse (Alt erases)
+マスクは白黒の画像ファイルで指定します（白 = 合成する範囲）	The mask is a black-and-white image file (white = the area to combine)
+メモ（任意）	Note (optional)
+レイヤーは Windows / Linux 版ではまだ使えません	Layers are not available yet in the Windows / Linux version
+レイヤーは Windows / Linux 版ではまだ使えません（次の更新で対応します）。重ねる合成は「複数ファイルの合成」でできます。	Layers are not available yet in the Windows / Linux version (coming with the next update). Blending images is possible with “Combine multiple files”.
+レイヤーは Windows / Linux 版ではまだ使えません（計算から外して表示しています）	Layers are not available yet in the Windows / Linux version (they are left out of the result shown)
+中をドラッグで移動、四方の点で大きさ（Shift で正円）、上の ○ で回転（Shift で 15° 単位）	Drag inside to move, the four points to resize (Shift: circle), the ○ above to rotate (Shift: 15° steps)
+中をドラッグで移動、四辺の点で大きさ（Shift で正方形）、上の ○ で回転（Shift で 15° 単位）	Drag inside to move, the points on the sides to resize (Shift: square), the ○ above to rotate (Shift: 15° steps)
+全体を表示	Show all
+全体を計算中…	Computing the full image…
+処理セット	Process set
+効果「%@」を適用しました	Applied the effect “%@”
+画像の上で枠をドラッグ：中で移動、角で大きさ、上の ○ で回転（Shift で 5° 単位）	Drag the frame on the image: inside to move, corners to resize, the ○ above to rotate (Shift: 5° steps)
+画像の上をドラッグして塗ります（Alt を押しながらで反対の操作）。大きさ・ぼかしは下で変えられます	Drag over the image to paint (hold Alt for the opposite). Size and softness are set below
+画像・AstroStudio ファイル	Images and AstroStudio files
+画像全体	Whole image
+結果は「画像の調整」で開きます	The result opens in Image Adjustment
+調整に使った処理（マスクを含む）に名前をつけて保存します。保存したセットはどの画像にも適用できます。	Saves the processes of the adjustment (masks included) under a name. A saved set can be applied to any image.
+選択した処理だけを保存する	Save only the selected process
+● 始点（効果 100%）と ○ 終点（効果 0%）をドラッグ。中央の点で全体を移動します	Drag ● the start (effect 100%) and ○ the end (effect 0%). The middle point moves the whole
+月・惑星の動画（SER・AVI）か、連写した画像を開いてください	Open a video of the Moon or a planet (SER, AVI) or a burst of images

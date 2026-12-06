@@ -10,10 +10,12 @@ Item {
     property var spec
     property int step: -1
     property var target: Studio   // the model of the settings: Studio (processing) or Adjust (image adjustment)
+    property var histogram: []     // the input of the process (behind the tone curve)
     readonly property string value: { root.target.revision; return root.target.value(step, spec.key) }
     readonly property bool bounded: spec.max > spec.min
 
-    implicitHeight: loader.implicitHeight
+    implicitHeight: spec.type === 8 && spec.key !== "curve" ? 0 : loader.implicitHeight
+    visible: !(spec.type === 8 && spec.key !== "curve")
     implicitWidth: 240  // (not from the content: the width comes from the panel)
 
     function set(v) { root.target.setValue(step, spec.key, v) }
@@ -220,21 +222,13 @@ Item {
 
     Component {
         id: curveEditor
-        ColumnLayout {
-            Label { text: root.spec.label }
-            CurveEditor {
-                Layout.preferredWidth: Math.min(root.width, 200)
-                Layout.preferredHeight: Layout.preferredWidth
-                points: root.value
-                onEdited: function(text) { root.set(text) }
-            }
-            Label {
-                text: I18n.t("クリックで点を追加・ドラッグで移動・ダブルクリックで削除")
-                font.pixelSize: 11
-                opacity: 0.6
-                wrapMode: Text.WordWrap
-                Layout.fillWidth: true
-            }
+        // the tone curve: one editor with RGB / R / G / B for "curve" (the macOS app); curveR/G/B are its channels
+        CurvesEditor {
+            visible: root.spec.key === "curve"
+            height: visible ? implicitHeight : 0
+            target: root.target
+            step: root.step
+            histogram: root.histogram
         }
     }
 }

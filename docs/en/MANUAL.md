@@ -644,5 +644,5 @@ contains the locations and names of files).
 
 * Fujifilm X-Trans, Foveon and four-color CFAs are not supported
 * Automatic optimization of the dark scale and bad column correction are not implemented
-* The Windows and Linux versions currently have the Image Processing screen only (see the
-  [porting plan](DEVELOPMENT.md#porting-plan))
+* The Windows and Linux versions currently have the Image Processing, Image Adjustment (without layers) and Moon &
+  Planets screens (see the [porting plan](DEVELOPMENT.md#porting-plan))

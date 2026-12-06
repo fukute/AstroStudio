@@ -11,6 +11,7 @@ qt_add_executable(AstroStudio WIN32 MACOSX_BUNDLE
     src/CoreBridge.h src/CoreBridge.cpp
     src/ImageView.h src/ImageView.cpp
     src/ProcessingModel.h src/ProcessingModel.cpp src/Theme.h src/Theme.cpp src/AdjustModel.h src/AdjustModel.cpp src/PlanetaryModel.h src/PlanetaryModel.cpp
+    src/Icon.h src/Icon.cpp src/ParamStore.h src/ParamStore.cpp
 )
 
 qt_add_qml_module(AstroStudio
@@ -19,8 +20,11 @@ qt_add_qml_module(AstroStudio
     RESOURCE_PREFIX /qt/qml
     NO_RESOURCE_TARGET_PATH
     QML_FILES qml/Main.qml qml/ProcessingPage.qml qml/StepList.qml qml/ComponentPicker.qml qml/Inspector.qml
-              qml/ParamEditor.qml qml/FileListEditor.qml qml/CurveEditor.qml qml/PreviewPane.qml qml/FlowDialogs.qml
+              qml/ParamEditor.qml qml/FileListEditor.qml qml/CurvesEditor.qml qml/PreviewPane.qml qml/FlowDialogs.qml
               qml/ComingSoon.qml qml/Section.qml qml/AdjustPage.qml qml/Histogram.qml qml/PlanetaryPage.qml qml/QualityGraph.qml
+              qml/Segmented.qml qml/IconButton.qml qml/CurveDraw.js qml/LevelsEditor.qml qml/TransferCurve.qml
+              qml/HistoryPanel.qml qml/FunctionPanel.qml qml/ToolRail.qml qml/ImageOverlays.qml
+              qml/CompositeDialog.qml qml/ChannelDialog.qml
 )
 
 target_include_directories(AstroStudio PRIVATE src ${CMAKE_SOURCE_DIR}/Sources/AstroCore/include)

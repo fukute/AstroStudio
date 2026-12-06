@@ -84,6 +84,14 @@ public:
 
     // [{category, title, items: [{id, name, description}]}] in the order of the core
     Q_INVOKABLE QVariantList groups() const;
+    // the processes offered one by one in the Image Adjustment (WorkspaceCatalog.processGroups of the
+    // macOS app): 基本補正 (with the tone curve) and レンズ補正 first; masks and crop have their own tools
+    Q_INVOKABLE QVariantList workspaceGroups() const;
+    Q_INVOKABLE QVariantList composites() const;  // 複数ファイルの合成 (compose.*)
+    Q_INVOKABLE QString componentIcon(const QString& id) const;
+    Q_INVOKABLE QString categoryIcon(const QString& category) const;
+    // transfer function of a tone process (channel 0 = RGB, 1…3 = R, G, B) without an input image
+    Q_INVOKABLE QVariantList transferCurve(const QString& id, const QVariantMap& params, int channel, int n) const;
     // {id, name, category, categoryTitle, description, transform, params: [{key, label, description, type,
     //  defaultValue, min, max, bounded, options: [{value, label}]}]}
     Q_INVOKABLE QVariantMap component(const QString& id) const;

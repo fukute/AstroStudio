@@ -11,7 +11,9 @@
 
 #include "CoreBridge.h"
 #include "I18n.h"
+#include "Icon.h"
 #include "ImageView.h"
+#include "ParamStore.h"
 #include "AdjustModel.h"
 #include "PlanetaryModel.h"
 #include "ProcessingModel.h"
@@ -38,6 +40,8 @@ int main(int argc, char* argv[]) {
     auto* planetary = new PlanetaryModel(&app);
     qmlRegisterSingletonInstance("AstroCore", 1, 0, "Planetary", planetary);
     qmlRegisterType<ImageView>("AstroCore", 1, 0, "AstroImageView");
+    qmlRegisterType<Icon>("AstroCore", 1, 0, "Icon");
+    qmlRegisterType<ParamStore>("AstroCore", 1, 0, "ParamStore");
     qmlRegisterAnonymousType<ImageHandle>("AstroCore", 1);
 
     QQmlApplicationEngine engine;

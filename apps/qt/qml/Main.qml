@@ -14,6 +14,7 @@ ApplicationWindow {
     title: "AstroStudio"
 
     property int page: 0
+    readonly property var adjustPage: adjustPageItem
     readonly property var pages: [
         { title: I18n.t("画像処理"), summary: "" },
         { title: I18n.t("画像の調整"),
@@ -212,7 +213,7 @@ ApplicationWindow {
             Layout.fillHeight: true
             currentIndex: window.page
             ProcessingPage {}
-            AdjustPage {}
+            AdjustPage { id: adjustPageItem }
             PlanetaryPage {}
             Repeater {
                 model: window.pages.length - 3

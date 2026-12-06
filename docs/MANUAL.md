@@ -516,4 +516,4 @@ ZWO はカメラがない環境で作ったので、ASICamera2.h のとおりの
 
 * 富士フイルム X-Trans、Foveon、4色CFA は未対応
 * ダーク係数の自動最適化、バッドカラム補正は未実装
-* Windows・Linux 版は今は「画像処理」の画面だけです（[移植の計画](DEVELOPMENT.md#移植の計画)）
+* Windows・Linux 版は今は「画像処理」「画像の調整」（レイヤーを除く）「月・惑星」の画面です（[移植の計画](DEVELOPMENT.md#移植の計画)）

@@ -178,7 +178,7 @@ CI（`.github/workflows/ci.yml`）は push のたびにビルドとテストを�
 | 1 | Intel Mac | LibRaw をソースから両対応で作る（`tools/build_libraw.sh`）、両対応のアプリ（`tools/build_mac_app.sh`）、Intel Mac の GPU の選び方 | 済（2026-12-05） |
 | 2 | Windows（Visual Studio） | コアを MSVC でビルド（カメラの通信は Winsock、ZWO の SDK は LoadLibrary、パスは UTF-8 → `_wfopen`）、vcpkg で LibRaw・zlib、Qt 6 の画面（`apps/qt`） | 進行中：画像処理の画面まで（2026-12-06） |
 | 3 | Linux | Windows と同じ Qt 6 の画面。CI（Ubuntu 24.04、Qt 6.4）でビルドと起動を確認 | 進行中：Windows と同時 |
-| 4 | Windows・Linux の残りの画面 | 画像の調整 → 月・惑星 → タイムラプス（動画の書き出し：Media Foundation／ffmpeg）→ ライブスタック・極軸合わせ（ZWO の Windows 用 SDK、INDI） | 予定 |
+| 4 | Windows・Linux の残りの画面 | 画像の調整 → 月・惑星 → タイムラプス（動画の書き出し：Media Foundation／ffmpeg）→ ライブスタック・極軸合わせ（ZWO の Windows 用 SDK、INDI） | 進行中：画像の調整（レイヤーを除く）・月・惑星まで（2026-12-07） |
 | 5 | iPhone・iPad・Android | Qt 6 の画面を小さい画面・タッチ向けに。載せる機能を選ぶ（例：極軸合わせ・ライブスタック・月と惑星） | 予定 |
 
 ### Windows・Linux の画面（Qt 6、`apps/qt`）
@@ -197,8 +197,15 @@ CI（`.github/workflows/ci.yml`）は push のたびにビルドとテストを�
   * `src/ImageView` … 拡大縮小できる画像の表示（縮小画像をすぐ描き、拡大したら見えている部分だけを
     `as_image_render_region` で別スレッドで描いて重ねる）。QML からは `AstroImageView`
   * `src/I18n` … 言語（macOS 版と同じく日本語の文字列がキー。英語は `Localization_en.inc`）。QML では `I18n.t("…")`、C++ では `L("…")`
-  * `qml/` … 画面（Fusion スタイル、暗い配色）。`Main`（左に画面の切り替え）、`ProcessingPage`（処理シーケンス・
-    設定・プレビューの 3 列）、`ParamEditor`（パラメーターの種類ごとの入力：数値・選択・チェック・パス・ファイル一覧・トーンカーブ）
+  * `src/AdjustModel` … 画像の調整（macOS の `WorkspaceModel` と同じ動き：履歴はマスクが中の処理を持つ木、処理を選ぶと
+    「設定中の処理」になり適用・キャンセル・再調整。書類と処理セットは macOS 版と同じ JSON）。QML からは `Adjust`
+  * `src/Icon` … 線のアイコン（24 単位の SVG のパスの文字列を自前で読んで QPainter で描く。色を自由に付けられ、追加の Qt モジュールは不要）。
+    処理ごとのアイコンは macOS 版の `componentIcon` と同じ選び方
+  * `src/ParamStore` … 履歴の外の設定（合成・チャンネル合成のダイアログ）。`ParamEditor` がそのまま使えます
+  * `qml/` … 画面（Fusion スタイル、macOS 版の配色）。`Main`（左に画面の切り替え）、`ProcessingPage`（処理シーケンス・
+    設定・プレビューの 3 列）、`AdjustPage`（`ToolRail`・`FunctionPanel`・`ImageOverlays`（切り抜き枠・マスクの形・ブラシ）・
+    `HistoryPanel`）、`PlanetaryPage`、`ParamEditor`（パラメーターの種類ごとの入力：数値・選択・チェック・パス・ファイル一覧・
+    トーンカーブ）、`CurvesEditor`・`LevelsEditor`・`TransferCurve`（macOS 版と同じ編集）
 * 文字列：`python3 tools/i18n_qt.py check` で英語の漏れを検査、`table` で `Localization_en.inc` を作り直します。
   macOS 版と同じ文字列は `app_en.tsv` の英語をそのまま使い、Qt 版だけのものは `tools/i18n/qt_en.tsv` に書きます
 * 確認用の環境変数：`ASTRO_SCREENSHOT=ファイル.png[:ミリ秒]`（その時点の画面を保存して終了）、`ASTRO_AUTORUN=1`

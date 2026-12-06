@@ -1,5 +1,6 @@
-// Moon and planets: open a video or a burst (left), grade the frames, stack the best, finish with the RGB
-// shift correction and wavelets; the frames and the result in the middle. Like the macOS app's window.
+// Moon and planets, laid out like the macOS app (PlanetaryView): the settings on the left (video, grading,
+// stacking, finishing, result), the frames or the result in the middle with the frame scrubber and the
+// quality of every frame below, the status across the bottom.
 import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
@@ -8,341 +9,522 @@ import AstroCore
 
 Item {
     id: page
+    property string viewMode: "frame"     // frame / result
+    property string resultShow: "compare"  // compare / after / before
+    readonly property var wavelet: Catalog.component("planetary.wavelet")
 
-    SplitView {
+    Connections {
+        target: Planetary
+        function onResultChanged() { if (Planetary.hasResult) page.viewMode = "result" }
+        function onOpenedChanged() { page.viewMode = "frame" }
+    }
+    onViewModeChanged: Planetary.show = viewMode === "frame" ? "frame" : resultShow
+    onResultShowChanged: if (viewMode === "result") Planetary.show = resultShow
+
+    // the frames from the best to the worst
+    readonly property var ranking: {
+        const q = Planetary.quality
+        let idx = []
+        for (let i = 0; i < q.length; ++i) if (q[i] > 0) idx.push(i)
+        idx.sort((a, b) => q[b] - q[a])
+        return idx
+    }
+    function stepRank(d) {
+        const r = ranking
+        if (r.length === 0) return
+        let k = r.indexOf(Planetary.frameIndex)
+        k = k < 0 ? 0 : Math.max(0, Math.min(r.length - 1, k + d))
+        Planetary.frameIndex = r[k]
+    }
+
+    component Header: RowLayout {
+        property string title
+        property string icon
+        spacing: 7
+        Icon { name: parent.icon; color: Theme.text; implicitWidth: 17; implicitHeight: 17 }
+        Label { text: parent.title; font.bold: true; font.pixelSize: 14 }
+    }
+    component Divider: Rectangle { Layout.fillWidth: true; implicitHeight: 1; color: Theme.separator }
+    component Note: Label {
+        color: Theme.secondary
+        font.pixelSize: 11
+        wrapMode: Text.WordWrap
+        Layout.fillWidth: true
+    }
+
+    ColumnLayout {
         anchors.fill: parent
-        orientation: Qt.Horizontal
+        spacing: 0
 
-        Pane {
-            SplitView.preferredWidth: 370
-            SplitView.minimumWidth: 300
-            padding: 0
-            ScrollView {
-                id: scroll
-                anchors.fill: parent
-                contentWidth: availableWidth
-                clip: true
-                ColumnLayout {
-                    x: 14
-                    width: scroll.availableWidth - 28
-                    spacing: 12
-                    Item { implicitHeight: 2 }
+        SplitView {
+            Layout.fillWidth: true
+            Layout.fillHeight: true
+            orientation: Qt.Horizontal
 
-                    Section {
-                        title: I18n.t("動画・画像")
-                        Layout.fillWidth: true
+            // ---------------------------------------------------------------- the settings
+            Rectangle {
+                SplitView.preferredWidth: 330
+                SplitView.minimumWidth: 300
+                SplitView.maximumWidth: 440
+                color: Theme.window
+                ScrollView {
+                    id: scroll
+                    anchors.fill: parent
+                    contentWidth: availableWidth
+                    clip: true
+                    ColumnLayout {
+                        x: 14
+                        width: scroll.availableWidth - 28
+                        spacing: 14
+                        Item { implicitHeight: 0 }
+
+                        // 動画・画像
+                        ColumnLayout {
+                            Layout.fillWidth: true
+                            spacing: 6
+                            RowLayout {
+                                Layout.fillWidth: true
+                                Header { title: I18n.t("動画・画像"); icon: "film" }
+                                Item { Layout.fillWidth: true }
+                                Button { text: I18n.t("開く…"); enabled: !Planetary.running; onClicked: openDialog.open() }
+                            }
+                            Label {
+                                visible: Planetary.opened
+                                text: Planetary.description
+                                wrapMode: Text.WordWrap
+                                Layout.fillWidth: true
+                            }
+                            RowLayout {
+                                visible: Planetary.opened && Planetary.mono
+                                Label { text: I18n.t("カメラのモザイク"); Layout.fillWidth: true }
+                                ComboBox {
+                                    model: [I18n.t("なし（モノクロ）"), "RGGB", "BGGR", "GRBG", "GBRG"]
+                                    currentIndex: Planetary.bayer
+                                    enabled: !Planetary.running
+                                    onActivated: function(i) { Planetary.bayer = i }
+                                    ToolTip.visible: hovered
+                                    ToolTip.delay: 600
+                                    ToolTip.text: I18n.t("カラーカメラで「モノクロ（RAW）」として撮った動画は、ここでモザイクを指定するとカラーになります")
+                                }
+                            }
+                            Note {
+                                visible: !Planetary.opened
+                                text: I18n.t("SER・無圧縮の AVI、または連写した画像（FITS・TIFF・RAW など、複数選択）")
+                            }
+                        }
+                        Divider {}
+
+                        // 評価
+                        ColumnLayout {
+                            Layout.fillWidth: true
+                            spacing: 6
+                            enabled: Planetary.opened
+                            Header { title: I18n.t("評価"); icon: "histogram" }
+                            RowLayout {
+                                Label { text: I18n.t("写っているもの"); Layout.fillWidth: true }
+                                ComboBox {
+                                    model: [I18n.t("惑星"), I18n.t("月・太陽の表面")]
+                                    currentIndex: Planetary.target === "planet" ? 0 : 1
+                                    onActivated: function(i) { Planetary.target = i === 0 ? "planet" : "surface" }
+                                }
+                            }
+                            RowLayout {
+                                Layout.fillWidth: true
+                                Button {
+                                    text: Planetary.analyzed ? I18n.t("評価し直す") : I18n.t("評価")
+                                    enabled: !Planetary.running
+                                    highlighted: !Planetary.analyzed
+                                    onClicked: Planetary.analyze()
+                                }
+                                Label {
+                                    visible: Planetary.analyzed
+                                    text: I18n.t("使えるフレーム %@ / %@ 枚", [page.ranking.length, Planetary.frameCount])
+                                          + (Planetary.damaged > 0 ? I18n.t("（壊れた %@ 枚を除外）", [Planetary.damaged]) : "")
+                                    color: Theme.secondary
+                                    font.pixelSize: 11
+                                    wrapMode: Text.WordWrap
+                                    Layout.fillWidth: true
+                                }
+                            }
+                        }
+                        Divider {}
+
+                        // 重ね合わせ
+                        ColumnLayout {
+                            Layout.fillWidth: true
+                            spacing: 8
+                            enabled: Planetary.analyzed
+                            Header { title: I18n.t("重ね合わせ"); icon: "layers" }
+                            ColumnLayout {
+                                spacing: 2
+                                Layout.fillWidth: true
+                                Label {
+                                    text: I18n.t("良いフレームの上位 %@%", [Math.round(Planetary.keepPercent)])
+                                          + (Planetary.analyzed ? I18n.t("（%@ 枚）", [Planetary.keepCount]) : "")
+                                }
+                                Slider {
+                                    Layout.fillWidth: true
+                                    from: 1
+                                    to: 100
+                                    stepSize: 1
+                                    value: Planetary.keepPercent
+                                    onMoved: Planetary.keepPercent = value
+                                }
+                            }
+                            RowLayout {
+                                Label { text: I18n.t("合わせる点の大きさ"); Layout.fillWidth: true }
+                                ComboBox {
+                                    readonly property var sizes: [0, 24, 32, 48, 64, 96, 128, 192]
+                                    model: sizes.map(v => v === 0 ? I18n.t("使わない（全体だけ）") : v + " px")
+                                    currentIndex: Math.max(0, sizes.indexOf(Planetary.apSize))
+                                    onActivated: function(i) { Planetary.apSize = sizes[i] }
+                                    ToolTip.visible: hovered
+                                    ToolTip.delay: 600
+                                    ToolTip.text: I18n.t("大気のゆらぎで場所ごとにずれる像を、この大きさの枠ごとに合わせます。小さいほど細かく合わせますが、模様の少ない所は合いにくくなります")
+                                }
+                            }
+                            CheckBox {
+                                text: I18n.t("点ごとに良いフレームを選ぶ")
+                                checked: Planetary.localSelection
+                                enabled: Planetary.apSize > 0
+                                onToggled: Planetary.localSelection = checked
+                                ToolTip.visible: hovered
+                                ToolTip.delay: 600
+                                ToolTip.text: I18n.t("場所ごとに、そこがシャープなフレームを選んで重ねます（候補は上位の 2 倍の枚数）")
+                            }
+                            RowLayout {
+                                Label { text: I18n.t("大きさ"); Layout.fillWidth: true }
+                                ComboBox {
+                                    readonly property var scales: [1, 1.5, 2]
+                                    model: [I18n.t("そのまま"), I18n.t("1.5 倍"), I18n.t("2 倍")]
+                                    currentIndex: Math.max(0, scales.indexOf(Planetary.scale))
+                                    onActivated: function(i) { Planetary.scale = scales[i] }
+                                    ToolTip.visible: hovered
+                                    ToolTip.delay: 600
+                                    ToolTip.text: I18n.t("細かくずれた多くのフレームから、元より細かい格子に重ねます（ドリズルと同じ考え方。枚数が多いときに）")
+                                }
+                            }
+                            CheckBox {
+                                text: I18n.t("明るさをそろえる（薄雲・かすみ）")
+                                checked: Planetary.normalize
+                                onToggled: Planetary.normalize = checked
+                            }
+                            Button {
+                                Layout.fillWidth: true
+                                enabled: !Planetary.running
+                                highlighted: Planetary.analyzed && !Planetary.hasResult
+                                onClicked: Planetary.stack()
+                                contentItem: RowLayout {
+                                    spacing: 6
+                                    Item { Layout.fillWidth: true }
+                                    Icon { name: "layers"; color: Theme.text; implicitWidth: 15; implicitHeight: 15 }
+                                    Label { text: I18n.t("重ねる") }
+                                    Item { Layout.fillWidth: true }
+                                }
+                            }
+                        }
+                        Divider {}
+
+                        // 仕上げ
+                        ColumnLayout {
+                            Layout.fillWidth: true
+                            spacing: 8
+                            enabled: Planetary.hasResult
+                            RowLayout {
+                                Layout.fillWidth: true
+                                Header { title: I18n.t("仕上げ"); icon: "wand" }
+                                Item { Layout.fillWidth: true }
+                                Button {
+                                    text: I18n.t("初期値")
+                                    font.pixelSize: 11
+                                    onClicked: { for (const p of page.wavelet.params) Planetary.setValue(0, p.key, p.defaultValue) }
+                                }
+                            }
+                            CheckBox {
+                                text: I18n.t("RGB のずれ補正（大気の分散）")
+                                checked: Planetary.rgbAlign
+                                onToggled: Planetary.rgbAlign = checked
+                                ToolTip.visible: hovered
+                                ToolTip.delay: 600
+                                ToolTip.text: I18n.t("低い空で赤と青がずれて写った（縁が赤・青になる）のを直します")
+                            }
+                            CheckBox {
+                                text: I18n.t("ウェーブレット")
+                                checked: Planetary.waveletOn
+                                onToggled: Planetary.waveletOn = checked
+                            }
+                            // each layer: the gain, and below it the noise removed first (the macOS layout)
+                            Repeater {
+                                model: ["1", "2", "4", "8", "16", "32"]
+                                delegate: ColumnLayout {
+                                    Layout.fillWidth: true
+                                    spacing: 0
+                                    enabled: Planetary.waveletOn
+                                    readonly property string gainKey: "gain" + (index + 1)
+                                    readonly property string noiseKey: "denoise" + (index + 1)
+                                    function num(key, d) { Planetary.revision; const v = parseFloat(Planetary.value(0, key)); return isNaN(v) ? d : v }
+                                    RowLayout {
+                                        Layout.fillWidth: true
+                                        Label { text: modelData + " px"; font.pixelSize: 11; Layout.preferredWidth: 40 }
+                                        Slider {
+                                            Layout.fillWidth: true
+                                            from: 0
+                                            to: 10
+                                            value: parent.parent.num(parent.parent.gainKey, 1)
+                                            onMoved: Planetary.setValue(0, parent.parent.gainKey, value.toFixed(2))
+                                        }
+                                        Label {
+                                            text: parent.parent.num(parent.parent.gainKey, 1).toFixed(1)
+                                            font.pixelSize: 11
+                                            horizontalAlignment: Text.AlignRight
+                                            Layout.preferredWidth: 30
+                                        }
+                                    }
+                                    RowLayout {
+                                        Layout.fillWidth: true
+                                        Label { text: I18n.t("ノイズ"); color: Theme.secondary; font.pixelSize: 10; Layout.preferredWidth: 40 }
+                                        Slider {
+                                            Layout.fillWidth: true
+                                            implicitHeight: 18
+                                            from: 0
+                                            to: 1
+                                            value: parent.parent.num(parent.parent.noiseKey, 0)
+                                            onMoved: Planetary.setValue(0, parent.parent.noiseKey, value.toFixed(3))
+                                        }
+                                        Label {
+                                            text: parent.parent.num(parent.parent.noiseKey, 0).toFixed(2)
+                                            color: Theme.secondary
+                                            font.pixelSize: 10
+                                            horizontalAlignment: Text.AlignRight
+                                            Layout.preferredWidth: 30
+                                        }
+                                    }
+                                }
+                            }
+                            Note { text: I18n.t("倍率 1 で元のまま。細かい層（1・2 px）を上げるとノイズも増えるので、ノイズで小さな粒を先に取り除きます") }
+                        }
+                        Divider {}
+
+                        // 結果
+                        ColumnLayout {
+                            Layout.fillWidth: true
+                            spacing: 6
+                            enabled: Planetary.hasResult
+                            Header { title: I18n.t("結果"); icon: "save" }
+                            RowLayout {
+                                Button { text: I18n.t("保存…"); onClicked: saveDialog.open() }
+                                Button {
+                                    text: I18n.t("画像の調整で開く")
+                                    onClicked: Adjust.openImage(Planetary.finishedImage(), I18n.t("月・惑星"))
+                                    ToolTip.visible: hovered
+                                    ToolTip.delay: 600
+                                    ToolTip.text: I18n.t("さらに処理（トーン・ノイズ低減・デコンボリューション・レイヤー…）を続けます")
+                                }
+                            }
+                            Note { visible: Planetary.resultMessage !== ""; text: Planetary.resultMessage }
+                        }
+                        Item { implicitHeight: 8 }
+                    }
+                }
+            }
+
+            // ---------------------------------------------------------------- the frames and the result
+            ColumnLayout {
+                SplitView.fillWidth: true
+                SplitView.minimumWidth: 520
+                spacing: 0
+                RowLayout {
+                    Layout.fillWidth: true
+                    Layout.leftMargin: 10
+                    Layout.rightMargin: 10
+                    Layout.preferredHeight: 34
+                    Layout.fillHeight: false
+                    spacing: 8
+                    Segmented {
+                        enabled: Planetary.opened
+                        model: [{ value: "frame", text: I18n.t("フレーム") }, { value: "result", text: I18n.t("結果") }]
+                        current: page.viewMode
+                        onActivated: function(v) { if (v === "frame" || Planetary.hasResult) page.viewMode = v }
+                    }
+                    ComboBox {
+                        enabled: Planetary.opened
+                        readonly property var modes: ["asIs", "brighten", "stretch"]
+                        model: [I18n.t("そのまま"), I18n.t("明るく"), I18n.t("引き伸ばす")]
+                        currentIndex: Math.max(0, modes.indexOf(Planetary.display))
+                        implicitContentWidthPolicy: ComboBox.WidestTextWhenCompleted
+                        onActivated: function(i) { Planetary.display = modes[i] }
+                    }
+                    Segmented {
+                        visible: page.viewMode === "result" && Planetary.hasResult
+                        model: [{ value: "compare", text: I18n.t("比較") }, { value: "after", text: I18n.t("仕上げ後") },
+                                { value: "before", text: I18n.t("仕上げ前") }]
+                        current: page.resultShow
+                        onActivated: function(v) { page.resultShow = v }
+                    }
+                    Item { Layout.fillWidth: true }
+                    IconButton { iconName: "zoomOut"; tint: Theme.text; enabled: Planetary.opened; onClicked: viewer.zoomBy(1 / 1.5); tip: I18n.t("縮小") }
+                    Label {
+                        text: Math.round(viewer.zoom * 100) + "%"
+                        color: Theme.secondary
+                        horizontalAlignment: Text.AlignHCenter
+                        Layout.preferredWidth: 44
+                    }
+                    IconButton { iconName: "zoomIn"; tint: Theme.text; enabled: Planetary.opened; onClicked: viewer.zoomBy(1.5); tip: I18n.t("拡大") }
+                    IconButton {
+                        iconName: "fit"
+                        tint: Theme.text
+                        enabled: Planetary.opened
+                        on: viewer.fitting
+                        onClicked: viewer.fit()
+                        tip: I18n.t("全体を表示")
+                    }
+                    Button { text: "100%"; flat: true; enabled: Planetary.opened; onClicked: viewer.actualSize() }
+                }
+                Rectangle { Layout.fillWidth: true; implicitHeight: 1; color: Theme.separator }
+                Item {
+                    Layout.fillWidth: true
+                    Layout.fillHeight: true
+                    Rectangle { anchors.fill: parent; color: "black" }
+                    AstroImageView {
+                        id: viewer
+                        anchors.fill: parent
+                        visible: Planetary.opened
+                        fillColor: "black"
+                        image: Planetary.image
+                        compareImage: Planetary.show === "compare" ? Planetary.compareImage : null
+                        split: Planetary.show === "compare" ? 0.5 : -1
+                        onHovered: function(px, py) { Planetary.hover(px, py) }
+                    }
+                    DropArea {
+                        anchors.fill: parent
+                        keys: ["text/uri-list"]
+                        onDropped: function(d) {
+                            if (d.hasUrls) Planetary.open(d.urls)
+                            d.acceptProposedAction()
+                        }
+                    }
+                    ColumnLayout {
+                        anchors.centerIn: parent
+                        visible: !Planetary.opened
+                        width: Math.min(parent.width - 60, 520)
+                        spacing: 12
+                        Icon { name: "moon"; color: "#8e8e93"; implicitWidth: 44; implicitHeight: 44; Layout.alignment: Qt.AlignHCenter }
+                        Label {
+                            text: I18n.t("月・惑星の動画（SER・AVI）か、連写した画像を開いてください")
+                            color: "#a0a0a5"
+                            wrapMode: Text.WordWrap
+                            horizontalAlignment: Text.AlignHCenter
+                            Layout.fillWidth: true
+                        }
+                        Label {
+                            text: I18n.t("すべてのフレームを評価し、良いフレームだけを位置を合わせて重ね、ウェーブレットで細部を引き出します")
+                            color: "#8e8e93"
+                            font.pixelSize: 11
+                            wrapMode: Text.WordWrap
+                            horizontalAlignment: Text.AlignHCenter
+                            Layout.fillWidth: true
+                        }
                         Button {
                             text: I18n.t("開く…")
                             enabled: !Planetary.running
+                            Layout.alignment: Qt.AlignHCenter
                             onClicked: openDialog.open()
                         }
-                        Label {
-                            text: Planetary.opened ? Planetary.description
-                                                   : I18n.t("SER・無圧縮の AVI、または連写した画像（FITS・TIFF・RAW など、複数選択）")
-                            color: Planetary.opened ? Theme.text : Theme.secondary
-                            wrapMode: Text.WordWrap
-                            Layout.fillWidth: true
-                        }
-                        RowLayout {
-                            visible: Planetary.opened && Planetary.mono
-                            Label { text: I18n.t("カメラのモザイク") }
-                            ComboBox {
-                                model: [I18n.t("なし（モノクロ）"), "RGGB", "BGGR", "GRBG", "GBRG"]
-                                currentIndex: Planetary.bayer
-                                enabled: !Planetary.running
-                                onActivated: function(i) { Planetary.bayer = i }
-                            }
-                        }
                     }
-
-                    Section {
-                        title: I18n.t("評価")
+                }
+                // the frame scrubber
+                Rectangle { visible: scrubber.visible; Layout.fillWidth: true; implicitHeight: 1; color: Theme.separator }
+                RowLayout {
+                    id: scrubber
+                    Layout.fillWidth: true
+                    Layout.leftMargin: 10
+                    Layout.rightMargin: 10
+                    Layout.topMargin: 3
+                    Layout.bottomMargin: 3
+                    visible: page.viewMode === "frame" && Planetary.opened
+                    spacing: 6
+                    IconButton { iconName: "chevronLeft"; tint: Theme.text; iconSize: 13; onClicked: Planetary.frameIndex = Planetary.frameIndex - 1; tip: I18n.t("前のフレーム") }
+                    IconButton { iconName: "chevronRight"; tint: Theme.text; iconSize: 13; onClicked: Planetary.frameIndex = Planetary.frameIndex + 1; tip: I18n.t("次のフレーム") }
+                    Rectangle { implicitWidth: 1; implicitHeight: 16; color: Theme.separator }
+                    IconButton { iconName: "arrowUp"; tint: Theme.text; iconSize: 14; enabled: page.ranking.length > 0; onClicked: page.stepRank(-1); tip: I18n.t("ひとつ良いフレーム") }
+                    IconButton { iconName: "arrowDown"; tint: Theme.text; iconSize: 14; enabled: page.ranking.length > 0; onClicked: page.stepRank(1); tip: I18n.t("ひとつ悪いフレーム") }
+                    Button {
+                        text: I18n.t("最良")
+                        flat: true
+                        enabled: page.ranking.length > 0
+                        onClicked: Planetary.frameIndex = page.ranking[0]
+                    }
+                    Slider {
                         Layout.fillWidth: true
-                        enabled: Planetary.opened
-                        RowLayout {
-                            Label { text: I18n.t("写っているもの") }
-                            ComboBox {
-                                model: [I18n.t("惑星"), I18n.t("月・太陽の表面")]
-                                currentIndex: Planetary.target === "planet" ? 0 : 1
-                                onActivated: function(i) { Planetary.target = i === 0 ? "planet" : "surface" }
-                                Layout.fillWidth: true
-                            }
-                        }
-                        Button {
-                            text: Planetary.analyzed ? I18n.t("評価し直す") : I18n.t("評価")
-                            enabled: !Planetary.running
-                            highlighted: !Planetary.analyzed
-                            onClicked: Planetary.analyze()
-                        }
-                        Label {
-                            visible: Planetary.damaged > 0
-                            text: I18n.t("（壊れた %@ 枚を除外）", [Planetary.damaged])
-                            color: Theme.warning
-                        }
+                        from: 0
+                        to: Math.max(1, Planetary.frameCount - 1)
+                        stepSize: 1
+                        value: Planetary.frameIndex
+                        onMoved: Planetary.frameIndex = Math.round(value)
                     }
-
-                    Section {
-                        title: I18n.t("重ね合わせ")
+                    Label {
+                        text: Planetary.frameNote
+                        font.pixelSize: 11
+                        Layout.minimumWidth: 210
+                        elide: Text.ElideRight
+                    }
+                }
+                Rectangle { Layout.fillWidth: true; implicitHeight: 1; color: Theme.separator }
+                // the quality of every frame (click: show it)
+                ColumnLayout {
+                    Layout.fillWidth: true
+                    Layout.preferredHeight: 118
+                    Layout.fillHeight: false
+                    spacing: 3
+                    RowLayout {
+                        Layout.leftMargin: 10
+                        Layout.topMargin: 4
+                        spacing: 10
+                        Label { text: I18n.t("フレームの良さ"); font.pixelSize: 11; font.weight: Font.DemiBold }
+                        Label { text: I18n.t("■ 重ねるフレーム（上位 %@ 枚）", [Planetary.keepCount]); font.pixelSize: 10; color: "#ff9500" }
+                        Label { text: I18n.t("■ ほか"); font.pixelSize: 10; color: Theme.secondary }
+                        Label { text: I18n.t("クリックでそのフレームを表示"); font.pixelSize: 10; color: Theme.secondary }
+                    }
+                    QualityGraph {
                         Layout.fillWidth: true
-                        enabled: Planetary.analyzed
-                        Label {
-                            text: I18n.t("良いフレームの上位 %@%", [Math.round(Planetary.keepPercent)])
-                                  + (Planetary.analyzed ? I18n.t("（%@ 枚）", [Planetary.keepCount]) : "")
-                        }
-                        Slider {
-                            Layout.fillWidth: true
-                            from: 1
-                            to: 100
-                            stepSize: 1
-                            value: Planetary.keepPercent
-                            onMoved: Planetary.keepPercent = value
-                        }
-                        RowLayout {
-                            Label { text: I18n.t("合わせる点の大きさ"); Layout.fillWidth: true }
-                            ComboBox {
-                                readonly property var sizes: [0, 24, 32, 48, 64, 96, 128, 192]
-                                model: sizes.map(v => v === 0 ? I18n.t("使わない（全体だけ）") : v + " px")
-                                currentIndex: Math.max(0, sizes.indexOf(Planetary.apSize))
-                                onActivated: function(i) { Planetary.apSize = sizes[i] }
-                            }
-                        }
-                        CheckBox {
-                            text: I18n.t("点ごとに良いフレームを選ぶ")
-                            checked: Planetary.localSelection
-                            enabled: Planetary.apSize > 0
-                            onToggled: Planetary.localSelection = checked
-                        }
-                        RowLayout {
-                            Label { text: I18n.t("大きさ"); Layout.fillWidth: true }
-                            ComboBox {
-                                readonly property var scales: [1, 1.5, 2]
-                                model: [I18n.t("そのまま"), I18n.t("1.5 倍"), I18n.t("2 倍")]
-                                currentIndex: Math.max(0, scales.indexOf(Planetary.scale))
-                                onActivated: function(i) { Planetary.scale = scales[i] }
-                            }
-                        }
-                        CheckBox {
-                            text: I18n.t("明るさをそろえる（薄雲・かすみ）")
-                            checked: Planetary.normalize
-                            onToggled: Planetary.normalize = checked
-                        }
-                        Button {
-                            text: I18n.t("重ねる")
-                            enabled: !Planetary.running
-                            highlighted: Planetary.analyzed && !Planetary.hasResult
-                            onClicked: Planetary.stack()
-                        }
+                        Layout.fillHeight: true
+                        Layout.leftMargin: 8
+                        Layout.rightMargin: 8
+                        Layout.bottomMargin: 6
                     }
-
-                    Section {
-                        title: I18n.t("仕上げ")
-                        Layout.fillWidth: true
-                        enabled: Planetary.hasResult
-                        CheckBox {
-                            text: I18n.t("RGB のずれ補正（大気の分散）")
-                            checked: Planetary.rgbAlign
-                            onToggled: Planetary.rgbAlign = checked
-                        }
-                        CheckBox {
-                            text: I18n.t("ウェーブレット")
-                            checked: Planetary.waveletOn
-                            onToggled: Planetary.waveletOn = checked
-                        }
-                        Repeater {
-                            model: Planetary.waveletOn ? Catalog.component("planetary.wavelet").params : []
-                            delegate: ParamEditor {
-                                spec: modelData
-                                step: 0
-                                target: Planetary
-                                Layout.fillWidth: true
-                            }
-                        }
-                    }
-
-                    Section {
-                        title: I18n.t("結果")
-                        Layout.fillWidth: true
-                        enabled: Planetary.hasResult
-                        Label {
-                            text: Planetary.resultMessage
-                            visible: text !== ""
-                            wrapMode: Text.WordWrap
-                            color: Theme.secondary
-                            font.pixelSize: 11
-                            Layout.fillWidth: true
-                        }
-                        RowLayout {
-                            Button { text: I18n.t("保存…"); onClicked: saveDialog.open() }
-                            Button {
-                                text: I18n.t("画像の調整で開く")
-                                onClicked: Adjust.openImage(Planetary.finishedImage(), I18n.t("月・惑星"))
-                            }
-                        }
-                    }
-                    Item { implicitHeight: 8 }
                 }
             }
         }
 
-        ColumnLayout {
-            SplitView.fillWidth: true
-            spacing: 0
-            ToolBar {
-                Layout.fillWidth: true
-                contentHeight: bar.implicitHeight
-                Flow {
-                    id: bar
-                    width: parent.width
-                    leftPadding: 6
-                    rightPadding: 6
-                    topPadding: 3
-                    bottomPadding: 3
-                    spacing: 6
-                    Row {
-                        Repeater {
-                            model: [{ id: "frame", t: I18n.t("フレーム") }, { id: "before", t: I18n.t("仕上げ前") },
-                                    { id: "after", t: I18n.t("仕上げ後") }, { id: "compare", t: I18n.t("比較") }]
-                            delegate: Button {
-                                text: modelData.t
-                                checkable: true
-                                checked: Planetary.show === modelData.id
-                                flat: !checked
-                                enabled: modelData.id === "frame" ? Planetary.opened : Planetary.hasResult
-                                onClicked: Planetary.show = modelData.id
-                            }
-                        }
-                    }
-                    Row {
-                        spacing: 6
-                        Label {
-                            text: I18n.t("表示")
-                            color: Theme.secondary
-                            height: displayBox.height
-                            verticalAlignment: Text.AlignVCenter
-                        }
-                        ComboBox {
-                            id: displayBox
-                            readonly property var modes: ["asIs", "brighten", "stretch"]
-                            model: [I18n.t("そのまま"), I18n.t("明るく"), I18n.t("引き伸ばす")]
-                            currentIndex: Math.max(0, modes.indexOf(Planetary.display))
-                            onActivated: function(i) { Planetary.display = modes[i] }
-                        }
-                    }
-                    Row {
-                        spacing: 2
-                        ToolButton { text: "−"; onClicked: viewer.zoomBy(1 / 1.5) }
-                        Label {
-                            text: Math.round(viewer.zoom * 100) + "%"
-                            width: 46
-                            height: displayBox.height
-                            horizontalAlignment: Text.AlignHCenter
-                            verticalAlignment: Text.AlignVCenter
-                            color: Theme.secondary
-                        }
-                        ToolButton { text: "+"; onClicked: viewer.zoomBy(1.5) }
-                        ToolButton { text: I18n.t("全体"); checked: viewer.fitting; onClicked: viewer.fit() }
-                        ToolButton { text: "1:1"; onClicked: viewer.actualSize() }
-                    }
-                }
+        // the status across the bottom (a fixed height: the picture above must not move)
+        Rectangle { Layout.fillWidth: true; implicitHeight: 1; color: Theme.separator }
+        RowLayout {
+            Layout.fillWidth: true
+            Layout.preferredHeight: 34
+            Layout.fillHeight: false
+            Layout.leftMargin: 12
+            Layout.rightMargin: 12
+            spacing: 10
+            ProgressBar {
+                visible: Planetary.running
+                value: Planetary.progress
+                Layout.preferredWidth: 180
             }
-            Item {
-                Layout.fillWidth: true
-                Layout.fillHeight: true
-                AstroImageView {
-                    id: viewer
-                    anchors.fill: parent
-                    fillColor: Theme.imageBackground
-                    image: Planetary.image
-                    compareImage: Planetary.show === "compare" ? Planetary.compareImage : null
-                    split: Planetary.show === "compare" ? 0.5 : -1
-                    onHovered: function(px, py) { Planetary.hover(px, py) }
-                }
-                DropArea {
-                    anchors.fill: parent
-                    keys: ["text/uri-list"]
-                    onDropped: function(d) {
-                        if (d.hasUrls) Planetary.open(d.urls)
-                        d.acceptProposedAction()
-                    }
-                }
-                ColumnLayout {
-                    anchors.centerIn: parent
-                    visible: !Planetary.opened
-                    spacing: 10
-                    Label {
-                        text: I18n.t("月・惑星")
-                        font.pixelSize: 22
-                        font.bold: true
-                        Layout.alignment: Qt.AlignHCenter
-                    }
-                    Label {
-                        text: I18n.t("すべてのフレームを評価し、良いフレームだけを位置を合わせて重ね、ウェーブレットで細部を引き出します")
-                        color: Theme.secondary
-                        wrapMode: Text.WordWrap
-                        horizontalAlignment: Text.AlignHCenter
-                        Layout.maximumWidth: 460
-                        Layout.alignment: Qt.AlignHCenter
-                    }
-                }
+            Button {
+                visible: Planetary.running
+                text: I18n.t("中止")
+                font.pixelSize: 11
+                onClicked: Planetary.cancel()
             }
-            // the quality of every frame (click: show it) and the frame slider
-            QualityGraph {
+            Label {
+                text: Planetary.hoverText !== "" ? Planetary.hoverText : Planetary.statusText
+                font.family: Planetary.hoverText !== "" ? "monospace" : ""
+                color: Theme.secondary
+                font.pixelSize: 11
+                elide: Text.ElideRight
+                maximumLineCount: 2
+                wrapMode: Text.WordWrap
                 Layout.fillWidth: true
-                Layout.preferredHeight: 70
-                visible: Planetary.analyzed
-            }
-            RowLayout {
-                Layout.fillWidth: true
-                Layout.leftMargin: 8
-                Layout.rightMargin: 8
-                visible: Planetary.opened
-                ToolButton { text: "◀"; onClicked: Planetary.frameIndex = Planetary.frameIndex - 1 }
-                Slider {
-                    Layout.fillWidth: true
-                    from: 0
-                    to: Math.max(1, Planetary.frameCount - 1)
-                    stepSize: 1
-                    value: Planetary.frameIndex
-                    onMoved: Planetary.frameIndex = Math.round(value)
-                }
-                ToolButton { text: "▶"; onClicked: Planetary.frameIndex = Planetary.frameIndex + 1 }
-            }
-            Rectangle {
-                Layout.fillWidth: true
-                implicitHeight: info.implicitHeight + 12
-                color: Theme.window
-                ColumnLayout {
-                    id: info
-                    x: 10
-                    y: 6
-                    width: parent.width - 20
-                    spacing: 3
-                    RowLayout {
-                        Layout.fillWidth: true
-                        Label {
-                            text: Planetary.statusText
-                            elide: Text.ElideRight
-                            Layout.fillWidth: true
-                        }
-                        ProgressBar {
-                            visible: Planetary.running
-                            value: Planetary.progress
-                            Layout.preferredWidth: 200
-                        }
-                        Button {
-                            visible: Planetary.running
-                            text: I18n.t("中止")
-                            onClicked: Planetary.cancel()
-                        }
-                    }
-                    Label {
-                        text: Planetary.hoverText !== "" ? Planetary.hoverText : Planetary.frameNote
-                        color: Theme.secondary
-                        font.pixelSize: 11
-                        elide: Text.ElideRight
-                        Layout.fillWidth: true
-                    }
-                }
             }
         }
     }

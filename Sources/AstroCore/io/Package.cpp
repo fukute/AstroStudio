@@ -126,9 +126,10 @@ bool writeStoredZip(const std::string& path, const std::vector<ZipItem>& items, 
         le32(cd, 0); le32(cd, d.offset);
         cd.insert(cd.end(), d.name.begin(), d.name.end());
     }
+    const uint32_t cdSize = static_cast<uint32_t>(cd.size());  // the directory alone (before the end record)
     le32(cd, 0x06054b50); le16(cd, 0); le16(cd, 0);
     le16(cd, static_cast<uint32_t>(done.size())); le16(cd, static_cast<uint32_t>(done.size()));
-    le32(cd, static_cast<uint32_t>(cd.size())); le32(cd, static_cast<uint32_t>(cdStart)); le16(cd, 0);
+    le32(cd, cdSize); le32(cd, static_cast<uint32_t>(cdStart)); le16(cd, 0);
     if (std::fwrite(cd.data(), 1, cd.size(), f.get()) != cd.size()) { error = tr("書き込みエラー"); return false; }
     return true;
 }

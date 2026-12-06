@@ -1,11 +1,14 @@
-// Image adjustment (QML singleton "Adjust"): one image, a history of processes applied in order (each can be
-// turned off, changed, moved, removed), shown before / after / compared. The same processes as the macOS
-// app's Image Adjustment (as_component_apply); a selection mask ("選択マスク", "範囲マスク") limits the
-// processes after it until "マスク解除".
+// Image adjustment (QML singleton "Adjust"), the counterpart of the macOS app's Image Adjustment
+// (WorkspaceModel): one image and a history of applied processes. A process is chosen from the tool
+// rail, set up while its result is shown (before / after / compared) and then applied ("適用") or
+// cancelled; a history item can be set up again ("再調整"), switched off, moved or deleted. Masks are
+// history items that hold the processes applied inside them (the mask is made from the image at its
+// place in the history). Documents (.astrostudio) are the same files as on the Mac.
 //
-// The preview is computed on a reduced copy (1600 px) at once; the full image is computed after it in the
-// background (the intermediate results are kept within a memory budget, so changing a late process does
-// not compute the early ones again) and replaces the preview, so zooming in shows real pixels.
+// The preview is computed on a reduced copy (1600 px) at once; the full image follows in the background
+// when the settings rest (the intermediate results are kept within a memory budget, so changing a late
+// process does not compute the early ones again) and replaces the preview, so zooming in shows real
+// pixels.
 #pragma once
 
 #include <QHash>
@@ -13,6 +16,7 @@
 #include <QPointer>
 #include <QStringList>
 #include <QUrl>
+#include <QUuid>
 #include <QVariantList>
 #include <atomic>
 #include <memory>
@@ -22,22 +26,46 @@
 
 class AdjustModel : public QObject {
     Q_OBJECT
+    // the image
     Q_PROPERTY(bool hasImage READ hasImage NOTIFY imageChanged)
     Q_PROPERTY(QString title READ title NOTIFY imageChanged)
     Q_PROPERTY(QString imageInfo READ imageInfo NOTIFY imageChanged)
-    Q_PROPERTY(QVariantList steps READ steps NOTIFY stepsChanged)
-    Q_PROPERTY(int selected READ selected WRITE setSelected NOTIFY selectedChanged)
+    Q_PROPERTY(QString documentPath READ documentPath NOTIFY imageChanged)  // .astrostudio ("": not saved)
+    // the history: rows for the list (the processes of a mask follow it with depth 1)
+    Q_PROPERTY(QVariantList rows READ rows NOTIFY itemsChanged)
+    Q_PROPERTY(bool hasItems READ hasItems NOTIFY itemsChanged)
+    Q_PROPERTY(QString selection READ selection WRITE setSelection NOTIFY selectionChanged)
+    Q_PROPERTY(QString target READ target NOTIFY itemsChanged)            // mask that new processes go into
+    Q_PROPERTY(QString targetTitle READ targetTitle NOTIFY itemsChanged)
+    // the process being set up (a new one or 再調整 of a history item)
+    Q_PROPERTY(QString activeId READ activeId NOTIFY activeChanged)       // component id, "": none
+    Q_PROPERTY(bool editing READ editing NOTIFY activeChanged)
+    Q_PROPERTY(QString editingId READ editingId NOTIFY activeChanged)
+    Q_PROPERTY(bool activeInMask READ activeInMask NOTIFY activeChanged)  // limited to a mask (red)
+    Q_PROPERTY(QString activeTitle READ activeTitle NOTIFY revisionChanged)
+    Q_PROPERTY(QString maskTool READ maskTool WRITE setMaskTool NOTIFY maskToolChanged)  // shape / paint / erase
     Q_PROPERTY(int revision READ revision NOTIFY revisionChanged)
-    Q_PROPERTY(QString view READ view WRITE setView NOTIFY displayChanged)  // after / before / compare
-    Q_PROPERTY(int stretchMode READ stretchMode WRITE setStretchMode NOTIFY displayChanged)
+    // what is shown
+    Q_PROPERTY(QString compare READ compare WRITE setCompare NOTIFY displayChanged)  // split / after / before
+    Q_PROPERTY(QString display READ display WRITE setDisplay NOTIFY displayChanged)  // automatic / stretch / asIs
+    Q_PROPERTY(bool cameraColors READ cameraColors WRITE setCameraColors NOTIFY displayChanged)
+    Q_PROPERTY(bool showMask READ showMask WRITE setShowMask NOTIFY displayChanged)
     Q_PROPERTY(ImageHandle* afterImage READ afterImage NOTIFY resultChanged)
     Q_PROPERTY(ImageHandle* beforeImage READ beforeImage NOTIFY resultChanged)
-    Q_PROPERTY(bool fullResolution READ fullResolution NOTIFY resultChanged)  // the shown result is the full image
+    Q_PROPERTY(ImageHandle* maskImage READ maskImage NOTIFY resultChanged)   // the mask of the active process
+    Q_PROPERTY(bool fullResolution READ fullResolution NOTIFY resultChanged)
+    Q_PROPERTY(QVariantList histogram READ histogram NOTIFY resultChanged)          // [R, G, B, L] 0…1
+    Q_PROPERTY(QVariantList inputHistogram READ inputHistogram NOTIFY resultChanged) // of the active process' input
+    Q_PROPERTY(QVariantList curves READ curves NOTIFY resultChanged)  // transfer curves [RGB, R, G, B] ([]: none)
+    Q_PROPERTY(QString displayNote READ displayNote NOTIFY resultChanged)
     Q_PROPERTY(bool busy READ busy NOTIFY busyChanged)
-    Q_PROPERTY(QString messages READ messages NOTIFY resultChanged)  // notes and errors of the processes
-    Q_PROPERTY(QVariantList histogram READ histogram NOTIFY resultChanged)  // [R[], G[], B[], L[]] 0..1
+    Q_PROPERTY(QString message READ message NOTIFY messageChanged)  // notes and errors (orange)
     Q_PROPERTY(QString hoverText READ hoverText NOTIFY hoverTextChanged)
     Q_PROPERTY(QString statusText READ statusText NOTIFY statusTextChanged)
+    // 効果, ライブラリ, masks
+    Q_PROPERTY(QVariantList effects READ effects CONSTANT)
+    Q_PROPERTY(QVariantList maskKinds READ maskKinds CONSTANT)
+    Q_PROPERTY(QVariantList library READ library NOTIFY libraryChanged)
 
 public:
     explicit AdjustModel(QObject* parent = nullptr);
@@ -46,41 +74,90 @@ public:
     bool hasImage() const { return bool(original_); }
     QString title() const { return title_; }
     QString imageInfo() const { return imageInfo_; }
-    QVariantList steps() const;
-    int selected() const { return selected_; }
-    void setSelected(int i);
+    QString documentPath() const { return documentPath_; }
+    QVariantList rows() const;
+    bool hasItems() const { return !items_.empty(); }
+    QString selection() const { return selection_; }
+    void setSelection(const QString& uid);
+    QString target() const { return target_; }
+    QString targetTitle() const;
+    QString activeId() const { return activeId_; }
+    bool editing() const { return !editingId_.isEmpty(); }
+    QString editingId() const { return editingId_; }
+    bool activeInMask() const;
+    QString activeTitle() const;
+    QString maskTool() const { return maskTool_; }
+    void setMaskTool(const QString& t);
     int revision() const { return revision_; }
-    QString view() const { return view_; }
-    void setView(const QString& v);
-    int stretchMode() const { return stretchMode_; }
-    void setStretchMode(int m);
+    QString compare() const { return compare_; }
+    void setCompare(const QString& c);
+    QString display() const { return display_; }
+    void setDisplay(const QString& d);
+    bool cameraColors() const { return cameraColors_; }
+    void setCameraColors(bool on);
+    bool showMask() const { return showMask_; }
+    void setShowMask(bool on);
     ImageHandle* afterImage() const { return after_; }
     ImageHandle* beforeImage() const { return before_; }
+    ImageHandle* maskImage() const { return mask_; }
     bool fullResolution() const { return afterIsFull_; }
-    bool busy() const { return busy_; }
-    QString messages() const { return messages_; }
     QVariantList histogram() const { return histogram_; }
+    QVariantList inputHistogram() const { return inputHistogram_; }
+    QVariantList curves() const { return curves_; }
+    QString displayNote() const { return displayNote_; }
+    bool busy() const { return busy_; }
+    QString message() const { return message_; }
     QString hoverText() const { return hoverText_; }
     QString statusText() const { return status_; }
+    QVariantList effects() const;
+    QVariantList maskKinds() const;
+    QVariantList library() const;
 
-    // the image
-    Q_INVOKABLE void openFile(const QUrl& url);
+    // the image and documents
+    Q_INVOKABLE void openFile(const QUrl& url);  // an image or an AstroStudio document
     Q_INVOKABLE void openImage(ImageHandle* image, const QString& title);  // e.g. the result of the processing
+    Q_INVOKABLE void saveDocument(const QUrl& url);  // empty: the current document file
     Q_INVOKABLE bool exportImage(const QUrl& url, const QString& format, bool asShown);
-    Q_INVOKABLE QVariantList enabledSteps() const;  // [{componentId, params: {key: value}}] for the sequence
+    Q_INVOKABLE QVariantList enabledSteps() const;  // [{componentId, params}] for the sequence
+    Q_INVOKABLE QString suggestedName(const QString& extension) const;
+
+    // choosing and setting up a process
+    Q_INVOKABLE void select(const QString& componentId);  // from a list (masks and crop have their own tools)
+    Q_INVOKABLE void selectMask(const QString& kindId);
+    Q_INVOKABLE void selectCrop();
+    Q_INVOKABLE void edit(const QString& uid);            // 再調整
+    Q_INVOKABLE void apply();
+    Q_INVOKABLE void cancel();
+    Q_INVOKABLE void leaveActive();  // another tool chosen: changed settings are applied, unchanged ones dropped
+    Q_INVOKABLE void autoLevels(bool linked);
+    Q_INVOKABLE void pick(int x, int y, int shownWidth, int shownHeight);  // a click on the image
+    Q_INVOKABLE void addStroke(const QString& stroke);    // brush of a mask ("+r,feather,flow:x y;…")
+    Q_INVOKABLE void undoStroke();
 
     // the history
-    Q_INVOKABLE void addStep(const QString& componentId);  // after the selected one
-    Q_INVOKABLE void removeStep(int index);
+    Q_INVOKABLE void toggle(const QString& uid);
+    Q_INVOKABLE void remove(const QString& uid);
     Q_INVOKABLE void removeAll();
-    Q_INVOKABLE void moveStep(int from, int to);
-    Q_INVOKABLE void setEnabled(int index, bool on);
-    Q_INVOKABLE QString componentId(int index) const;
+    Q_INVOKABLE void moveRow(int from, int to);  // rows: to = the row it is put before (rows.length: the end)
+    Q_INVOKABLE void setTarget(const QString& uid);  // "": the whole image
 
-    // settings (the same functions as Studio for ParamEditor / FileListEditor)
+    // 効果 and ライブラリ
+    Q_INVOKABLE void applyEffect(int index);
+    Q_INVOKABLE void applyLibrary(int index);
+    Q_INVOKABLE bool saveToLibrary(const QString& name, const QString& note, bool onlySelected);
+    Q_INVOKABLE void deleteFromLibrary(int index);
+    Q_INVOKABLE bool exportLibrary(int index, const QUrl& url);
+    Q_INVOKABLE bool importLibrary(const QUrl& url);
+
+    // multi-file composites and channel combination (a new image)
+    Q_INVOKABLE void composite(const QStringList& files, const QString& componentId, const QVariantMap& params);
+    Q_INVOKABLE void cancelComposite();
+
+    // settings of the active process (the same functions as Studio for ParamEditor / FileListEditor;
+    // the step argument is not used)
     Q_INVOKABLE QString value(int step, const QString& key) const;
     Q_INVOKABLE void setValue(int step, const QString& key, const QString& value);
-    Q_INVOKABLE void resetParams(int step);
+    Q_INVOKABLE void resetParams(int step = -1);
     Q_INVOKABLE QStringList files(int step, const QString& key) const;
     Q_INVOKABLE void addFiles(int step, const QString& key, const QVariantList& urls);
     Q_INVOKABLE void removeFiles(int step, const QString& key, const QStringList& paths);
@@ -90,22 +167,37 @@ public:
 
 signals:
     void imageChanged();
-    void stepsChanged();
-    void selectedChanged();
+    void itemsChanged();
+    void selectionChanged();
+    void activeChanged();
+    void maskToolChanged();
     void revisionChanged();
     void displayChanged();
     void resultChanged();
     void busyChanged();
+    void messageChanged();
     void hoverTextChanged();
     void statusTextChanged();
+    void libraryChanged();
 
-private:
+public:
+    // a history entry (the same fields as HistoryItem of the macOS app)
+    struct Item {
+        QString uid;
+        QString componentId, title;
+        QHash<QString, QString> params;
+        bool enabled = true;
+        bool failed = false;
+        std::vector<Item> children;  // a mask: the processes inside it
+    };
+    // one process of the computed chain
     struct Step {
         QString id;
         QHash<QString, QString> params;
         bool enabled = true;
     };
-    // a computed chain: the image after each step (null: dropped for memory) and the mask in force after it
+
+private:
     struct Stage {
         QString signature;
         CoreImage image;
@@ -114,48 +206,74 @@ private:
     struct Chain {
         std::vector<Stage> stages;
     };
-
-    void start(CoreImage image, const QString& title);
-    void changed();         // a step or a setting changed: compute again
-    void schedule();
-    void compute();
-    void setBusy(bool b);
-    void setStatus(const QString& s);
-    QString signature(size_t upTo) const;
-    QString summary(const Step& s) const;
-    static QString json(const QHash<QString, QString>& params);
-    // runs the steps on `source`, reusing the stages of `chain` whose signatures still match; generation:
-    // stops when a newer computation started. Returns the result (null when stopped) and the notes.
-    static CoreImage run(const std::vector<Step>& steps, const CoreImage& source, Chain& chain, size_t budgetBytes,
-                         const std::atomic<int>& generation, int myGeneration, QStringList& notes);
-    // what is shown, prepared off the main thread (stretch, overview, histogram)
     struct Shown {
-        CoreImage after;
+        CoreImage after, before, mask;
         bool full = false;
         QStringList notes;
         ImageHandle* afterHandle = nullptr;
         ImageHandle* beforeHandle = nullptr;
-        QVariantList histogram;  // empty: keep the one shown
+        ImageHandle* maskHandle = nullptr;
+        QVariantList histogram, inputHistogram, curves;  // empty: keep the ones shown
+        QString note;
     };
-    static Shown prepare(CoreImage after, CoreImage before, bool full, int stretch, const QStringList& notes);
+    enum class Mode { Result, Process, Mask, Geometry };
+
+    void start(CoreImage image, const QString& title, std::vector<Item> items, const QString& document);
+    void begin(const QString& componentId, const QHash<QString, QString>& preset, const QString& title);
+    void endActive();
+    void changed();  // the settings of the active process changed
+    void historyChanged();
+    void schedule();
+    void compute();
+    void setBusy(bool b);
+    void setStatus(const QString& s);
+    void setMessage(const QString& s);
+    Mode mode() const;
+    std::vector<Step> buildChain(int* activeIndex) const;
+    bool developFirst(const QString& componentId);  // a RAW: カラー現像 added before a process that needs colours
+    Item* find(const QString& uid, Item** parent = nullptr);
+    const Item* find(const QString& uid) const;
+    QHash<QString, QString> defaults(const QString& componentId) const;
+    QString summary(const Item& it) const;
+    void addItems(std::vector<Item> list);
+    void loadLibrary();
+    void saveLibrary();
+    static QString json(const QHash<QString, QString>& params);
+    static CoreImage run(const std::vector<Step>& steps, const CoreImage& source, Chain& chain, size_t budgetBytes,
+                         const std::atomic<int>& generation, int myGeneration, QStringList& notes);
+    static Shown prepare(const Chain& chain, const CoreImage& source, int active, Mode mode, bool full,
+                         const QString& display, const QString& activeId, const QHash<QString, QString>& params,
+                         const QStringList& notes);
     void publish(const Shown& s);
-    void redisplay();  // the same result with another display stretch
+    void redisplay();
 
     CoreImage original_, originalPreview_;
-    QString title_, imageInfo_;
-    std::vector<Step> steps_;
-    int selected_ = -1;
+    QString title_, imageInfo_, source_, documentPath_;
+    std::vector<Item> items_;
+    QString selection_, target_;
+    // the active process
+    QString activeId_, editingId_, activeTitle_;
+    QHash<QString, QString> params_;
+    QString maskTool_ = QStringLiteral("shape");
     int revision_ = 0;
-    QString view_ = QStringLiteral("after");
-    int stretchMode_ = AS_STRETCH_AUTOMATIC;
-    QPointer<ImageHandle> after_, before_;
-    CoreImage afterImage_;  // the image of after_ (preview or full)
+    // display
+    QString compare_ = QStringLiteral("split");
+    QString display_ = QStringLiteral("automatic");
+    bool cameraColors_ = true;
+    bool showMask_ = true;
+    QPointer<ImageHandle> after_, before_, mask_;
+    CoreImage afterImage_, beforeImage_, maskData_;
+    CoreImage inputPreview_;  // input of the active process (preview size): 自動 of the levels
     bool afterIsFull_ = false;
+    QVariantList histogram_, inputHistogram_, curves_;
+    QString displayNote_;
     bool busy_ = false;
-    QString messages_, hoverText_, status_;
-    QVariantList histogram_;
+    QString message_, hoverText_, status_;
+    // ライブラリ (ProcessLibrary.json, the same format as the macOS app)
+    QVariantList library_;
 
     std::shared_ptr<Chain> previewChain_, fullChain_;
+    std::shared_ptr<std::atomic<bool>> compositeCancel_;
     std::atomic<int> generation_{0};
     class QTimer* timer_;
 };

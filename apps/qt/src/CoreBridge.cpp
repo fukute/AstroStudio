@@ -1,5 +1,10 @@
 #include "CoreBridge.h"
 
+#include <QJsonDocument>
+#include <QJsonObject>
+
+#include "Icon.h"
+
 #include <QDir>
 #include <QUrl>
 #include <QFileInfo>
@@ -263,6 +268,75 @@ QVariantList Catalog::groups() const {
         g.insert("items", items);
         out[at.value(cat)] = g;
     }
+    return out;
+}
+
+QVariantList Catalog::workspaceGroups() const {
+    QVariantList list;
+    const QString basic = QStringLiteral("基本補正"), lens = QStringLiteral("レンズ補正");  // i18n: key
+    const QString masks = QStringLiteral("マスク"), geometry = QStringLiteral("変形");      // i18n: key
+    auto item = [this](const QString& id) {
+        const QVariantMap c = component(id);
+        return QVariantMap{{"id", id}, {"name", c.value("name")}, {"description", c.value("description")},
+                           {"icon", Icon::componentIcon(id)}};
+    };
+    for (const QVariant& gv : groups()) {
+        QVariantMap g = gv.toMap();
+        const QString cat = g.value("category").toString();
+        if (cat == masks || cat == geometry) continue;
+        QVariantList items;
+        for (const QVariant& iv : g.value("items").toList()) {
+            const QVariantMap c = iv.toMap();
+            const QString id = c.value("id").toString();
+            if (!c.value("transform").toBool() || id.startsWith(QLatin1String("calib."))) continue;
+            items << item(id);
+        }
+        if (cat == basic && index_.contains(QStringLiteral("tone.curves"))) {
+            // 露出・コントラスト → ハイライト・シャドウ → カーブ
+            int at = int(items.size());
+            for (int k = 0; k < items.size(); ++k)
+                if (items[k].toMap().value("id").toString() == QLatin1String("adjust.tone")) at = k + 1;
+            items.insert(at, item(QStringLiteral("tone.curves")));
+        }
+        if (items.isEmpty()) continue;
+        g.insert("items", items);
+        g.insert("icon", Icon::categoryIcon(cat));
+        g.insert("tintId", items.first().toMap().value("id"));
+        list << g;
+    }
+    QVariantList head, rest;
+    for (const QString& c : {basic, lens})
+        for (const QVariant& g : list)
+            if (g.toMap().value("category").toString() == c) head << g;
+    for (const QVariant& g : list) {
+        const QString c = g.toMap().value("category").toString();
+        if (c != basic && c != lens) rest << g;
+    }
+    return head + rest;
+}
+
+QVariantList Catalog::composites() const {
+    QVariantList out;
+    for (const QVariant& v : components_) {
+        const QVariantMap c = v.toMap();
+        if (c.value("id").toString().startsWith(QLatin1String("compose.")))
+            out << QVariantMap{{"id", c.value("id")}, {"name", c.value("name")}, {"description", c.value("description")}};
+    }
+    return out;
+}
+
+QString Catalog::componentIcon(const QString& id) const { return Icon::componentIcon(id); }
+
+QString Catalog::categoryIcon(const QString& category) const { return Icon::categoryIcon(category); }
+
+QVariantList Catalog::transferCurve(const QString& id, const QVariantMap& params, int channel, int n) const {
+    QJsonObject o;
+    for (auto it = params.constBegin(); it != params.constEnd(); ++it) o.insert(it.key(), it.value().toString());
+    const QByteArray js = QJsonDocument(o).toJson(QJsonDocument::Compact);
+    std::vector<float> c(size_t(std::max(2, n)));
+    QVariantList out;
+    if (as_component_transfer_curve(id.toUtf8().constData(), js.constData(), nullptr, channel, int(c.size()), c.data()) == 1)
+        for (float v : c) out << double(v);
     return out;
 }
 

@@ -216,7 +216,7 @@ interface made with **Qt 6** (C++).
 | 1 | Intel Mac | LibRaw built from source for both CPUs (`tools/build_libraw.sh`), an app for both CPUs (`tools/build_mac_app.sh`), GPU choice on Intel Macs | Done (2026-12-05) |
 | 2 | Windows (Visual Studio) | The core built with MSVC (camera networking with Winsock, the ZWO SDK through LoadLibrary, UTF-8 paths → `_wfopen`), LibRaw and zlib from vcpkg, the Qt 6 interface (`apps/qt`) | In progress: up to the Image Processing screen (2026-12-06) |
 | 3 | Linux | The same Qt 6 interface as Windows; build and start checked in CI (Ubuntu 24.04, Qt 6.4) | In progress, together with Windows |
-| 4 | The other screens on Windows and Linux | Image Adjustment → Moon & Planets → Time-lapse (video export: Media Foundation / ffmpeg) → Live Stack and Polar Alignment (ZWO's Windows SDK, INDI) | Planned |
+| 4 | The other screens on Windows and Linux | Image Adjustment → Moon & Planets → Time-lapse (video export: Media Foundation / ffmpeg) → Live Stack and Polar Alignment (ZWO's Windows SDK, INDI) | In progress: Image Adjustment (without layers) and Moon & Planets (2026-12-07) |
 | 5 | iPhone, iPad, Android | The Qt 6 interface adapted to small screens and touch, with a chosen set of features (e.g. polar alignment, live stacking, Moon and planets) | Planned |
 
 ### The Windows and Linux interface (Qt 6, `apps/qt`)
@@ -237,9 +237,17 @@ interface made with **Qt 6** (C++).
     visible part with `as_image_render_region` in another thread and draws it on top). `AstroImageView` in QML
   * `src/I18n` … the language (Japanese texts are the keys, as in the macOS app; English in `Localization_en.inc`).
     `I18n.t("…")` in QML, `L("…")` in C++
-  * `qml/` … the screens (Fusion style, dark colors). `Main` (screen switcher on the left), `ProcessingPage`
-    (sequence, settings and preview in three columns), `ParamEditor` (inputs per parameter type: number, choice,
-    check box, path, file list, tone curve)
+  * `src/AdjustModel` … Image Adjustment (behaves like `WorkspaceModel` on macOS: the history is a tree in which a
+    mask holds its processes; a chosen process becomes the "active process" that is applied, cancelled or readjusted;
+    documents and process sets are the same JSON as on macOS). `Adjust` in QML
+  * `src/Icon` … line icons (24-unit SVG path strings read by its own parser and drawn with QPainter, in any color,
+    without extra Qt modules). The icon of each process is chosen as by `componentIcon` on macOS
+  * `src/ParamStore` … settings outside the history (the composite and channel dialogs); `ParamEditor` works with it
+  * `qml/` … the screens (Fusion style, the macOS colors). `Main` (screen switcher on the left), `ProcessingPage`
+    (sequence, settings and preview in three columns), `AdjustPage` (`ToolRail`, `FunctionPanel`, `ImageOverlays`
+    (crop frame, mask shapes, brush), `HistoryPanel`), `PlanetaryPage`, `ParamEditor` (inputs per parameter type:
+    number, choice, check box, path, file list, tone curve), `CurvesEditor`, `LevelsEditor`, `TransferCurve` (the
+    editors of the macOS app)
 * Texts: `python3 tools/i18n_qt.py check` finds missing English, `table` rebuilds `Localization_en.inc`. Texts shared
   with the macOS app take their English from `app_en.tsv`; texts of the Qt app only go to `tools/i18n/qt_en.tsv`
 * Environment variables for checks: `ASTRO_SCREENSHOT=file.png[:milliseconds]` (saves the window at that time and

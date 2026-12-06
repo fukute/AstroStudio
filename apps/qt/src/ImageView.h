@@ -20,6 +20,12 @@ class ImageView : public QQuickPaintedItem {
     // comparison: the image before, shown left of the line at `split` (0..1 of the width; < 0: no comparison)
     Q_PROPERTY(ImageHandle* compareImage READ compareImage WRITE setCompareImage NOTIFY compareChanged)
     Q_PROPERTY(double split READ split WRITE setSplit NOTIFY compareChanged)
+    // a mask shown in red over the image (1 plane, 0…1; null: none)
+    Q_PROPERTY(ImageHandle* overlay READ overlay WRITE setOverlay NOTIFY overlayChanged)
+    // changes whenever the view moves or zooms (bindings of overlays drawn in QML)
+    Q_PROPERTY(int viewRevision READ viewRevision NOTIFY viewChanged)
+    Q_PROPERTY(int imageWidth READ imageWidth NOTIFY imageChanged)
+    Q_PROPERTY(int imageHeight READ imageHeight NOTIFY imageChanged)
 public:
     explicit ImageView(QQuickItem* parent = nullptr);
     ~ImageView() override;
@@ -33,6 +39,16 @@ public:
     double zoom() const { return scale_ / std::max(1.0, dpr()); }
     bool fitting() const { return fitting_; }
     bool detailShown() const { return !detail_.isNull(); }
+    ImageHandle* overlay() const { return overlay_; }
+    void setOverlay(ImageHandle* mask);
+    int viewRevision() const { return viewRevision_; }
+    int imageWidth() const { return image_ ? image_->width() : 0; }
+    int imageHeight() const { return image_ ? image_->height() : 0; }
+
+    // fractions of the image (0…1 of width / height) to item coordinates and back
+    Q_INVOKABLE QPointF fractionToItem(double fx, double fy) const;
+    Q_INVOKABLE QPointF itemToFraction(double x, double y) const;
+    Q_INVOKABLE double itemScale() const { return scale_ / std::max(1.0, dpr()); }  // item px per image px
 
     Q_INVOKABLE void fit();
     Q_INVOKABLE void actualSize();               // 1 image pixel = 1 screen pixel
@@ -44,8 +60,11 @@ signals:
     void imageChanged();
     void viewChanged();
     void compareChanged();
+    void overlayChanged();
     // image pixel under the pointer (-1, -1: outside)
     void hovered(int x, int y);
+    // a click without moving (image pixels)
+    void clicked(int x, int y);
 
 protected:
     void geometryChange(const QRectF& newGeometry, const QRectF& oldGeometry) override;
@@ -66,7 +85,11 @@ private:
     void viewMoved();
     void requestDetail();
 
-    QPointer<ImageHandle> image_, compare_;
+    QPointer<ImageHandle> image_, compare_, overlay_;
+    QImage overlayImage_;  // the mask as red with alpha
+    int viewRevision_ = 0;
+    QPointF pressPos_;
+    bool moved_ = false;
     double split_ = -1;
     bool draggingSplit_ = false;
     double scale_ = 1;      // device pixels per image pixel

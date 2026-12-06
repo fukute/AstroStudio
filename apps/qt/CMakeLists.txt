@@ -5,16 +5,15 @@ cmake_minimum_required(VERSION 3.21)
 find_package(Qt6 6.4 REQUIRED COMPONENTS Core Gui Qml Quick QuickControls2 Concurrent)
 qt_standard_project_setup()
 
-qt_add_executable(AstroStudioQt WIN32 MACOSX_BUNDLE
+qt_add_executable(AstroStudio WIN32 MACOSX_BUNDLE
     src/main.cpp
     src/I18n.h src/I18n.cpp
     src/CoreBridge.h src/CoreBridge.cpp
     src/ImageView.h src/ImageView.cpp
     src/ProcessingModel.h src/ProcessingModel.cpp
 )
-set_target_properties(AstroStudioQt PROPERTIES OUTPUT_NAME AstroStudio)
 
-qt_add_qml_module(AstroStudioQt
+qt_add_qml_module(AstroStudio
     URI AstroStudioApp
     VERSION 1.0
     RESOURCE_PREFIX /qt/qml
@@ -24,13 +23,13 @@ qt_add_qml_module(AstroStudioQt
               qml/ComingSoon.qml qml/Section.qml
 )
 
-target_include_directories(AstroStudioQt PRIVATE src ${CMAKE_SOURCE_DIR}/Sources/AstroCore/include)
-target_link_libraries(AstroStudioQt PRIVATE AstroCore Qt6::Core Qt6::Gui Qt6::Qml Qt6::Quick Qt6::QuickControls2
+target_include_directories(AstroStudio PRIVATE src ${CMAKE_SOURCE_DIR}/Sources/AstroCore/include)
+target_link_libraries(AstroStudio PRIVATE AstroCore Qt6::Core Qt6::Gui Qt6::Qml Qt6::Quick Qt6::QuickControls2
                       Qt6::Concurrent)
 if(MSVC)
-    target_compile_options(AstroStudioQt PRIVATE /utf-8 /MP)
+    target_compile_options(AstroStudio PRIVATE /utf-8 /MP)
 else()
-    target_compile_options(AstroStudioQt PRIVATE -Wall -Wextra)
+    target_compile_options(AstroStudio PRIVATE -Wall -Wextra)
 endif()
 
 # Windows: the Qt DLLs and QML modules next to AstroStudio.exe after each build (windeployqt), so the app
@@ -41,13 +40,13 @@ if(WIN32)
     get_filename_component(_astro_qt_bin "${_astro_qmake}" DIRECTORY)
     find_program(ASTRO_WINDEPLOYQT_EXE windeployqt HINTS "${_astro_qt_bin}")
     if(ASTRO_WINDEPLOYQT AND ASTRO_WINDEPLOYQT_EXE)
-        add_custom_command(TARGET AstroStudioQt POST_BUILD
+        add_custom_command(TARGET AstroStudio POST_BUILD
             COMMAND "${ASTRO_WINDEPLOYQT_EXE}" $<IF:$<CONFIG:Debug>,--debug,--release> --qmldir
                     "${CMAKE_CURRENT_SOURCE_DIR}/qml" --no-translations --no-system-d3d-compiler --no-opengl-sw
-                    --verbose 0 "$<TARGET_FILE:AstroStudioQt>"
+                    --verbose 0 "$<TARGET_FILE:AstroStudio>"
             COMMENT "windeployqt: Qt files next to AstroStudio.exe")
     endif()
-    set_property(DIRECTORY ${CMAKE_SOURCE_DIR} PROPERTY VS_STARTUP_PROJECT AstroStudioQt)
+    set_property(DIRECTORY ${CMAKE_SOURCE_DIR} PROPERTY VS_STARTUP_PROJECT AstroStudio)
 endif()
 
-install(TARGETS AstroStudioQt RUNTIME DESTINATION . BUNDLE DESTINATION .)
+install(TARGETS AstroStudio RUNTIME DESTINATION . BUNDLE DESTINATION .)

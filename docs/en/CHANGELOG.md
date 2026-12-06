@@ -10,8 +10,9 @@
   configurations are now **windows** ("Open Folder", with VS 2022 or 2026), **windows-vs2026** and **windows-vs2022**
   (.sln), and the vcpkg baseline is pinned to 2026.10.16
 * Improved: on Windows, when Qt was not found, only the core and the tests were built, silently, without the app
-  (AstroStudio.exe). There is now a warning, and Qt in `C:\Qt` (the newest version) is used automatically when
-  `QTDIR` is not set
+  (AstroStudio.exe). Configuring now stops with where it looked and why (`-DASTRO_BUILD_APP=OFF` builds only the core
+  and the tests), and Qt in `C:\Qt` (the newest version) is used automatically when `QTDIR` is not set. In the
+  solution the app's project is now "AstroStudio" and the tests are in a "Tests" folder
 * New: **English documentation** — `README.en.md` and `docs/en/` (features and usage, developer notes, this
   changelog), with links between the English and Japanese versions
 * New: **Windows and Linux versions (Qt 6)**. `apps/qt` has a Qt Quick interface; the first screen ported is Image

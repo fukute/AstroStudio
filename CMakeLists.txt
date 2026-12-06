@@ -10,7 +10,8 @@
 #   Visual Studio "Open a local folder" → configuration "windows" (Ninja, any Visual Studio version), or
 #   cmake --preset windows-vs2026 / windows-vs2022 → build/windows-vs20xx/AstroStudio.sln
 #   (CMakePresets.json; LibRaw and zlib from vcpkg.json, Qt from QTDIR)
-# The Qt app (Windows, Linux …) is in apps/qt (ASTRO_BUILD_APP, on when Qt 6 is found).
+# The Qt app (Windows, Linux …) is in apps/qt (ASTRO_BUILD_APP; on Windows Qt 6 is required, -DASTRO_BUILD_APP=OFF
+# builds only the core and the tests).
 cmake_minimum_required(VERSION 3.21)
 project(AstroStudio LANGUAGES CXX)
 
@@ -19,7 +20,12 @@ set(CMAKE_CXX_STANDARD_REQUIRED ON)
 
 option(ASTRO_WITH_LIBRAW "Enable camera RAW / DNG support via LibRaw" ON)
 option(ASTRO_BUILD_TESTS "Build unit tests" ON)
-option(ASTRO_BUILD_APP "Build the Qt app (apps/qt) when Qt 6 is found" ON)
+option(ASTRO_BUILD_APP "Build the Qt app (apps/qt): required on Windows, when Qt 6 is found elsewhere" ON)
+
+# Visual Studio: the tests and the generated helper targets in folders of the solution
+set_property(GLOBAL PROPERTY USE_FOLDERS ON)
+set_property(GLOBAL PROPERTY AUTOGEN_TARGETS_FOLDER "QtInternalTargets")
+set(QT_TARGETS_FOLDER "QtInternalTargets")
 
 file(GLOB_RECURSE ASTRO_CORE_SOURCES CONFIGURE_DEPENDS
      ${CMAKE_CURRENT_SOURCE_DIR}/Sources/AstroCore/*.cpp)
@@ -115,6 +121,7 @@ if(ASTRO_BUILD_TESTS)
     if(MSVC)
         target_compile_options(consistency_check PRIVATE /utf-8)
     endif()
+    set_target_properties(core_tests stack_stress consistency_check PROPERTIES FOLDER "Tests")
     add_test(NAME stack_stress_small COMMAND stack_stress 40 640 480)
     add_test(NAME stack_align_small COMMAND stack_stress stack 30 800 600)
 endif()
@@ -123,28 +130,50 @@ endif()
 if(ASTRO_BUILD_APP)
     set(_astro_qt_components Quick QuickControls2 Concurrent)
     find_package(Qt6 6.4 QUIET COMPONENTS ${_astro_qt_components})
+    set(_astro_qt_reason "${Qt6_NOT_FOUND_MESSAGE}")
+    set(_astro_qt_looked "")
     # Windows: without QTDIR / CMAKE_PREFIX_PATH, take the newest Qt of the Qt installer (C:\Qt\6.x.y\msvc20xx_64)
     if(NOT Qt6_FOUND AND WIN32 AND CMAKE_SIZEOF_VOID_P EQUAL 8)
         file(GLOB _astro_qt_dirs LIST_DIRECTORIES true "C:/Qt/6.*/msvc20*_64" "$ENV{USERPROFILE}/Qt/6.*/msvc20*_64")
         list(SORT _astro_qt_dirs COMPARE NATURAL ORDER DESCENDING)
         foreach(_astro_qt_dir IN LISTS _astro_qt_dirs)
             if(EXISTS "${_astro_qt_dir}/lib/cmake/Qt6/Qt6Config.cmake")
+                unset(Qt6_NOT_FOUND_MESSAGE)
                 set(Qt6_DIR "${_astro_qt_dir}/lib/cmake/Qt6" CACHE PATH "Qt 6 (found in the Qt installer's folder)" FORCE)
                 find_package(Qt6 6.4 QUIET COMPONENTS ${_astro_qt_components})
                 if(Qt6_FOUND)
                     message(STATUS "Qt app: using ${_astro_qt_dir} (set QTDIR to use another Qt)")
                     break()
                 endif()
+                list(APPEND _astro_qt_looked "  ${_astro_qt_dir}: ${Qt6_NOT_FOUND_MESSAGE}")
+            else()
+                list(APPEND _astro_qt_looked "  ${_astro_qt_dir}: no lib/cmake/Qt6/Qt6Config.cmake")
             endif()
         endforeach()
     endif()
     if(Qt6_FOUND)
         add_subdirectory(apps/qt)
-        message(STATUS "Qt app: Qt ${Qt6_VERSION}")
+        message(STATUS "Qt app: Qt ${Qt6_VERSION} (${Qt6_DIR})")
     elseif(WIN32)
-        message(WARNING "Qt 6 was not found, so the app (AstroStudio.exe) is not built: only the core and the tests.\n"
-            "Set the environment variable QTDIR to the Qt folder (e.g. C:/Qt/6.12.1/msvc2022_64, the folder with "
-            "bin/windeployqt.exe), restart Visual Studio and reconfigure (Project > Delete Cache and Reconfigure).")
+        # On Windows the app is what Visual Studio is opened for: stop with the reason instead of quietly building
+        # only the core and the tests
+        if(_astro_qt_reason STREQUAL "")
+            set(_astro_qt_reason "no Qt6Config.cmake in QTDIR / CMAKE_PREFIX_PATH")
+        endif()
+        if(_astro_qt_looked STREQUAL "")
+            set(_astro_qt_looked "  (no C:/Qt/6.*/msvc20*_64 folder)")
+        endif()
+        string(REPLACE ";" "\n" _astro_qt_looked "${_astro_qt_looked}")
+        message(FATAL_ERROR
+            "Qt 6 (6.4 or later, MSVC 64-bit) was not found, so AstroStudio.exe cannot be built.\n"
+            "  QTDIR = $ENV{QTDIR}\n"
+            "  CMAKE_PREFIX_PATH = ${CMAKE_PREFIX_PATH}\n"
+            "  reason: ${_astro_qt_reason}\n"
+            "Qt in the Qt installer's folders:\n${_astro_qt_looked}\n"
+            "Install Qt for \"MSVC 2022 64-bit\" with the Qt installer, or set the environment variable QTDIR to that "
+            "folder (the one with bin/windeployqt.exe, e.g. C:/Qt/6.12.1/msvc2022_64), restart Visual Studio and use "
+            "Project > Delete Cache and Reconfigure. To build only the core and the tests, configure with "
+            "-DASTRO_BUILD_APP=OFF.")
     else()
         message(STATUS "Qt app: not built (Qt 6 not found; set CMAKE_PREFIX_PATH to the Qt folder)")
     endif()

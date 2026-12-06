@@ -112,15 +112,16 @@ cmake --preset windows-vs2026
 start build\windows-vs2026\AstroStudio.sln
 ```
 
-（Visual Studio 2022 は `windows-vs2022`。スタートアップ プロジェクトは AstroStudioQt になっています。構成を Release にして F5。）
+（Visual Studio 2022 は `windows-vs2022`。スタートアップ プロジェクトは AstroStudio になっています。構成を Release にして F5。）
 コマンドだけでビルドするときは `cmake --build --preset windows-vs2026`、テストは `ctest --preset windows-vs2026`。
 
 うまくいかないとき：
 
-* **AstroStudio.exe ができない**（ビルドされるのがコアとテストだけで、AstroStudioQt のプロジェクトがない）：構成のときに Qt が
-  見つかっていません（出力に「Qt 6 was not found」の警告）。環境変数 `QTDIR` を Qt のフォルダ（`bin\windeployqt.exe` がある
-  フォルダ）にして Visual Studio を開き直し、「プロジェクト → キャッシュを削除して再構成」。`C:\Qt` に入れた Qt は `QTDIR` が
-  なくても自動で探します（いちばん新しい版）
+* **「Qt 6 … was not found, so AstroStudio.exe cannot be built」で構成が止まる**：Qt が見つかっていません。メッセージに
+  探した場所と理由が出ます。Qt のインストーラーで「MSVC 2022 64-bit」を入れるか、環境変数 `QTDIR` をそのフォルダ
+  （`bin\windeployqt.exe` があるフォルダ）にして Visual Studio を開き直し、「プロジェクト → キャッシュを削除して再構成」。
+  `C:\Qt` に入れた Qt は `QTDIR` がなくても自動で探します（いちばん新しい版）。コアとテストだけをビルドするときは
+  `-DASTRO_BUILD_APP=OFF`
 * `MSB8020`（Visual Studio 2022 (v143) のビルド ツールが見つからない）：Visual Studio のバージョンと違う構成を選んでいます。
   「フォルダーを開く」では **windows**、.sln では入っている Visual Studio の版の構成を使ってください
 * `vcpkg install failed`：`build\<構成>\vcpkg-manifest-install.log` に理由があります

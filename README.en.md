@@ -112,16 +112,17 @@ cmake --preset windows-vs2026
 start build\windows-vs2026\AstroStudio.sln
 ```
 
-(For Visual Studio 2022 use `windows-vs2022`. The startup project is already AstroStudioQt: choose Release and press
+(For Visual Studio 2022 use `windows-vs2022`. The startup project is already AstroStudio: choose Release and press
 F5.) To build from the command line use `cmake --build --preset windows-vs2026`, and
 `ctest --preset windows-vs2026` for the tests.
 
 If it fails:
 
-* **No AstroStudio.exe** (only the core and the tests are built; there is no AstroStudioQt project): Qt was not found
-  at configure time (the output warns "Qt 6 was not found"). Set the environment variable `QTDIR` to the Qt folder (the
-  one with `bin\windeployqt.exe`), restart Visual Studio and use Project → "Delete Cache and Reconfigure". Qt installed
-  in `C:\Qt` is found without `QTDIR` too (the newest version)
+* **Configuring stops with "Qt 6 … was not found, so AstroStudio.exe cannot be built"**: Qt was not found; the
+  message lists where it looked and why. Install "MSVC 2022 64-bit" with the Qt installer, or set the environment
+  variable `QTDIR` to that folder (the one with `bin\windeployqt.exe`), restart Visual Studio and use Project → "Delete
+  Cache and Reconfigure". Qt installed in `C:\Qt` is found without `QTDIR` too (the newest version). To build only the
+  core and the tests, use `-DASTRO_BUILD_APP=OFF`
 * `MSB8020` (the build tools for Visual Studio 2022 (v143) cannot be found): the configuration does not match your
   Visual Studio version. Use **windows** with "Open a local folder", and for a .sln the preset of the Visual Studio
   version you have

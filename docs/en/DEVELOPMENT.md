@@ -216,7 +216,7 @@ interface made with **Qt 6** (C++).
 | 1 | Intel Mac | LibRaw built from source for both CPUs (`tools/build_libraw.sh`), an app for both CPUs (`tools/build_mac_app.sh`), GPU choice on Intel Macs | Done (2026-12-05) |
 | 2 | Windows (Visual Studio) | The core built with MSVC (camera networking with Winsock, the ZWO SDK through LoadLibrary, UTF-8 paths → `_wfopen`), LibRaw and zlib from vcpkg, the Qt 6 interface (`apps/qt`) | In progress: up to the Image Processing screen (2026-12-06) |
 | 3 | Linux | The same Qt 6 interface as Windows; build and start checked in CI (Ubuntu 24.04, Qt 6.4) | In progress, together with Windows |
-| 4 | The other screens on Windows and Linux | Image Adjustment → Moon & Planets → Time-lapse (video export: Media Foundation / ffmpeg) → Live Stack and Polar Alignment (ZWO's Windows SDK, INDI) | In progress: Image Adjustment (without layers) and Moon & Planets (2026-12-07) |
+| 4 | The other screens on Windows and Linux | Image Adjustment → Moon & Planets → Time-lapse (video export: Media Foundation / ffmpeg) → Live Stack and Polar Alignment (ZWO's Windows SDK, INDI) | In progress: Image Adjustment (without layers), Moon & Planets and Time-lapse (2026-12-11) |
 | 5 | iPhone, iPad, Android | The Qt 6 interface adapted to small screens and touch, with a chosen set of features (e.g. polar alignment, live stacking, Moon and planets) | Planned |
 
 ### The Windows and Linux interface (Qt 6, `apps/qt`)
@@ -243,9 +243,16 @@ interface made with **Qt 6** (C++).
   * `src/Icon` … line icons (24-unit SVG path strings read by its own parser and drawn with QPainter, in any color,
     without extra Qt modules). The icon of each process is chosen as by `componentIcon` on macOS
   * `src/ParamStore` … settings outside the history (the composite and channel dialogs); `ParamEditor` works with it
+  * `src/TimelapseCore` … the time-lapse project (a port of `TimelapseProject.swift` on macOS: the .astrotl JSON,
+    interpolation between keyframes, the brightness computations (Holy Grail, Auto Transition, deflicker), the size and
+    length of the video). `src/TimelapseModel` holds the screen's state (measuring, previews, the video preview and the
+    export run on other threads; the smoothing of adjustments ports `TimelapseAdaptive.swift`). QML: `Timelapse`
+  * `src/VideoWriter` … video export: Media Foundation on Windows (`IMFSinkWriter`, H.264, HEVC, HEVC 10 bit as P010),
+    ffmpeg for MOV / ProRes and on Linux (raw pixels on its standard input), 16-bit TIFF, PNG and JPEG sequences.
+    `src/Exif` … the capture data of photos (exposure, time)
   * `qml/` … the screens (Fusion style, the macOS colors). `Main` (screen switcher on the left), `ProcessingPage`
     (sequence, settings and preview in three columns), `AdjustPage` (`ToolRail`, `FunctionPanel`, `ImageOverlays`
-    (crop frame, mask shapes, brush), `HistoryPanel`), `PlanetaryPage`, `ParamEditor` (inputs per parameter type:
+    (crop frame, mask shapes, brush), `HistoryPanel`), `PlanetaryPage`, `TimelapsePage` (`TLFrameTable`, `TLGraph`, `TLPreview` and a `TL…Panel` per tab), `ParamEditor` (inputs per parameter type:
     number, choice, check box, path, file list, tone curve), `CurvesEditor`, `LevelsEditor`, `TransferCurve` (the
     editors of the macOS app)
 * Texts: `python3 tools/i18n_qt.py check` finds missing English, `table` rebuilds `Localization_en.inc`. Texts shared

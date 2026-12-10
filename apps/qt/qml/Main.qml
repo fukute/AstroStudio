@@ -15,6 +15,7 @@ ApplicationWindow {
 
     property int page: 0
     readonly property var adjustPage: adjustPageItem
+    readonly property var timelapsePage: timelapsePageItem
     readonly property var pages: [
         { title: I18n.t("画像処理"), summary: "" },
         { title: I18n.t("画像の調整"),
@@ -215,11 +216,12 @@ ApplicationWindow {
             ProcessingPage {}
             AdjustPage { id: adjustPageItem }
             PlanetaryPage {}
+            TimelapsePage { id: timelapsePageItem }
             Repeater {
-                model: window.pages.length - 3
+                model: window.pages.length - 4
                 delegate: ComingSoon {
-                    title: window.pages[index + 3].title
-                    summary: window.pages[index + 3].summary
+                    title: window.pages[index + 4].title
+                    summary: window.pages[index + 4].summary
                 }
             }
         }

@@ -71,3 +71,58 @@ RAW のため、先に「%@」を追加しました	The image is a RAW: “%@”
 選択した処理だけを保存する	Save only the selected process
 ● 始点（効果 100%）と ○ 終点（効果 0%）をドラッグ。中央の点で全体を移動します	Drag ● the start (effect 100%) and ○ the end (effect 0%). The middle point moves the whole
 月・惑星の動画（SER・AVI）か、連写した画像を開いてください	Open a video of the Moon or a planet (SER, AVI) or a burst of images
+%@ 個の設定を %@ 個のキーフレームへ	%@ settings to %@ keyframes
+0 にすると画質から決めます（約 %@ Mbps）	0 derives it from the quality (about %@ Mbps)
+1 枚を表示するフレーム数	Video frames per photo
+10 bit：薄明・夕焼けのなだらかな空に段（バンディング）が出にくくなります。HEVC 10 bit は対応する PC（グラフィックカード）で作れます	10 bit: smooth twilight and sunset skies show less banding. HEVC 10 bit needs a PC (graphics card) that supports it
+GPU で処理する（OpenCL）	Process on the GPU (OpenCL)
+HEVC の動画を作れません（Windows の「HEVC ビデオ拡張機能」か、HEVC に対応したグラフィックカードが必要です）	Cannot make HEVC video (needs the Windows "HEVC Video Extensions" or a graphics card with HEVC support)
+Media Foundation を使えません	Media Foundation is not available
+ffmpeg が止まりました: 	ffmpeg stopped: 
+ffmpeg のエラー: 	ffmpeg error: 
+ffmpeg を起動できません: 	Cannot start ffmpeg: 
+この PC では HEVC 10 bit の動画を作れません。HEVC（8 bit）か連番 TIFF を選んでください	This PC cannot make HEVC 10-bit video. Choose HEVC (8 bit) or a TIFF sequence
+このフレームをキーフレームにする	Make this frame a keyframe
+この大きさの動画は作れません	Cannot make a video of this size
+この形式には ffmpeg が必要です（ffmpeg.exe を PATH の通った場所か AstroStudio.exe と同じフォルダに置いてください）。MP4（H.264・HEVC）は Windows の機能で作れます	This format needs ffmpeg (put ffmpeg.exe in a folder on the PATH or next to AstroStudio.exe). MP4 (H.264, HEVC) is made with Windows itself
+なめらかにする幅（フレーム）	Smoothing width (frames)
+なめらかにする幅（枚）	Smoothing width (photos)
+まだ測っていないフレームの明るさを測ります（明るさタブで測り直せます）	Measures the frames not measured yet (measure again in the Brightness tab)
+キーフレームで仕上げた調整は、間のフレームで補間されます。夕暮れ・夜明けなど明るさや色が変わる撮影では、変化の大きい所にキーフレームを置きます	Adjustments made at keyframes are interpolated in between. For dusk or dawn, where brightness and colour change, put keyframes where the change is largest
+キーフレームの数	Number of keyframes
+キーフレームを作る	Make keyframes
+キーフレームを外す	Remove the keyframe
+コピー…	Copy…
+コピーする設定	Settings to copy
+コピー先	Copy to
+コピー先のキーフレームがありません	No keyframes to copy to
+タイムラプスのプロジェクト	Time-lapse project
+ビットレート（Mbps）	Bit rate (Mbps)
+プロジェクトを開く	Open Project
+マスクで範囲を指定する	Limit to a mask
+今のキーフレーム（%@ 個）は置き換えられます。各フレームの調整は、その位置の補間された値になります	The current keyframes (%@) are replaced. Each frame keeps the interpolated values at its position
+仕上がりの細かさは同じで、数倍速くなります。	The detail of the result is the same, and it is several times faster.
+作る	Make
+光跡のマスク	Light Trail Mask
+写真のフォルダを開く	Open a Folder of Photos
+動画の入力の形式を設定できません	Cannot set the input format of the video
+動画の書き出しには ffmpeg が必要です（例：sudo apt install ffmpeg）。連番画像はそのまま書き出せます	Video export needs ffmpeg (e.g. sudo apt install ffmpeg). Image sequences are written without it
+動画を書き出す	Export Video
+動画ファイルを作れません	Cannot create the video file
+右に 90° 回転	Rotate 90° right
+地上の景色に軌跡を付けない時に使います	Use it to keep the trails off the landscape
+夕暮れ・夜明けで露出を変えた撮影（Holy Grail）や、キーフレームで調整を変えていく仕上げもできます	It also handles exposure changed during dusk or dawn (Holy Grail) and adjustments that change over keyframes
+左に 90° 回転	Rotate 90° left
+撮影間隔 %@ 秒	Interval %@ s
+明るさに合わせるには、先に「明るさを測定」を実行してください	To follow the brightness, run "Measure Brightness" first
+明るさの変化に合わせて置く	Where the brightness changes
+最初の写真	First photo
+最後の写真（0 = 最後まで）	Last photo (0 = to the end)
+等間隔に置く	Evenly spaced
+繰り返し（回）	Passes
+調整をキーフレームへコピー	Copy Adjustments to Keyframes
+赤い部分に軌跡が付きます（空）。地上の景色を外すと、建物や木が軌跡でにじみません	Trails are made in the red area (the sky). Leaving out the landscape keeps buildings and trees from smearing
+軌跡の長さ（フレーム）	Trail length (frames)
+連番画像を書き出す（ファイル名_00001 …）	Export an Image Sequence (name_00001 …)
+連続して撮った写真（RAW・JPEG・TIFF・FITS）のフォルダを開くと、すべてに同じ調整をかけ、明るさのちらつきを除いて動画にします。	Open a folder of photos shot in a sequence (RAW, JPEG, TIFF, FITS): the same adjustments are applied to all, the flicker is removed and a video is made.
+（今の設定では高速現像になります）	(the current settings use fast development)

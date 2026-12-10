@@ -10,6 +10,7 @@ ColumnLayout {
     property var bins: []
     property string title: ""        // what it shows ("（カーブ の結果）")
     property bool header: true
+    property bool options: true      // the channel / log / peak switches below
     property int plotHeight: 110
     property bool logScale: false
     property bool peaks: false
@@ -94,6 +95,7 @@ ColumnLayout {
         }
     }
     Flow {
+        visible: root.options
         Layout.fillWidth: true
         spacing: 0
         Repeater {

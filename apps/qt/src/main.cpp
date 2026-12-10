@@ -16,6 +16,7 @@
 #include "ParamStore.h"
 #include "AdjustModel.h"
 #include "PlanetaryModel.h"
+#include "TimelapseModel.h"
 #include "ProcessingModel.h"
 #include "Theme.h"
 
@@ -39,12 +40,15 @@ int main(int argc, char* argv[]) {
     qmlRegisterSingletonInstance("AstroCore", 1, 0, "Adjust", adjust);
     auto* planetary = new PlanetaryModel(&app);
     qmlRegisterSingletonInstance("AstroCore", 1, 0, "Planetary", planetary);
+    auto* timelapse = new TimelapseModel(&app);
+    qmlRegisterSingletonInstance("AstroCore", 1, 0, "Timelapse", timelapse);
     qmlRegisterType<ImageView>("AstroCore", 1, 0, "AstroImageView");
     qmlRegisterType<Icon>("AstroCore", 1, 0, "Icon");
     qmlRegisterType<ParamStore>("AstroCore", 1, 0, "ParamStore");
     qmlRegisterAnonymousType<ImageHandle>("AstroCore", 1);
 
     QQmlApplicationEngine engine;
+    engine.addImageProvider(QStringLiteral("tlvideo"), timelapse->imageProvider());  // (the engine owns it)
     QObject::connect(
         &engine, &QQmlApplicationEngine::objectCreated, &app,
         [](QObject* obj, const QUrl&) {
@@ -61,11 +65,12 @@ int main(int argc, char* argv[]) {
     const QString eval = qEnvironmentVariable("ASTRO_EVAL");
     if (!eval.isEmpty() && !engine.rootObjects().isEmpty()) {
         QObject* root = engine.rootObjects().first();
-        QTimer::singleShot(600, root, [&engine, root, studio, adjust, planetary, eval]() {
+        QTimer::singleShot(600, root, [&engine, root, studio, adjust, planetary, timelapse, eval]() {
             auto* context = new QQmlContext(engine.rootContext(), root);
             context->setContextProperty(QStringLiteral("Studio"), studio);
             context->setContextProperty(QStringLiteral("Adjust"), adjust);
             context->setContextProperty(QStringLiteral("Planetary"), planetary);
+            context->setContextProperty(QStringLiteral("Timelapse"), timelapse);
             QQmlExpression expr(context, root, eval);
             expr.evaluate();
             if (expr.hasError()) qWarning("ASTRO_EVAL: %s", qPrintable(expr.error().toString()));

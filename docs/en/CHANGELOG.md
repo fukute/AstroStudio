@@ -2,6 +2,21 @@
 
 **English** | [日本語](../CHANGELOG.md)
 
+## 2026-12-11
+
+* New: the **Time-lapse** screen in the Windows and Linux versions, laid out like the macOS app. Open a folder of photos
+  (RAW, JPEG, TIFF, FITS …): on the left the list of photos (keyframe, time, exposure, measured brightness, Holy Grail,
+  transition, deflicker and the result in EV) and the brightness graph; in the middle the preview (after, split, before;
+  the corrections shown; the "Video area" frame for crop and tilt) and the **video preview** (all frames made small and
+  played; before, after, split, side by side); on the right four tabs: Adjust (the recipe, development, values at
+  keyframes, adding processes), Brightness (measuring, Holy Grail, Auto Transition, deflicker with areas, smoothing of
+  adjustments that measure every photo, visual deflicker, the apply buttons), Light trails (growing, fixed length,
+  fading; limited by a mask) and Output. Make keyframes (where the brightness changes or evenly), copy adjustments to
+  keyframes, projects (.astrotl, the same format as on macOS). Export: MP4 (H.264, HEVC, HEVC 10 bit) through Media
+  Foundation (the graphics card) on Windows, MOV / ProRes and video on Linux through ffmpeg, and 16-bit TIFF, PNG and
+  JPEG sequences directly
+* Improved: long check box texts in the settings of the Windows and Linux versions wrap instead of running past the panel
+
 ## 2026-12-07
 
 * Changed: **Image Adjustment in the Windows and Linux versions is now the same screen as on macOS**. The icons on

@@ -12,11 +12,18 @@ ColumnLayout {
 
     SystemPalette { id: pal }
 
-    Label {
-        text: root.title
-        font.bold: true
+    property color swatch: "transparent"  // a colour square before the title (the time-lapse: the colours of the graph)
+    RowLayout {
         visible: root.title !== ""
         Layout.fillWidth: true
+        spacing: 6
+        Rectangle { visible: root.swatch.a > 0; implicitWidth: 10; implicitHeight: 10; radius: 2; color: root.swatch }
+        Label {
+            text: root.title
+            font.bold: true
+            Layout.fillWidth: true
+            wrapMode: Text.WordWrap
+        }
     }
     Rectangle {
         Layout.fillWidth: true

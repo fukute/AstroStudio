@@ -8,23 +8,29 @@ import AstroCore
 Item {
     id: root
     property var viewer          // the AstroImageView below
-    readonly property string cid: Adjust.activeId
-    readonly property bool crop: cid === "geometry.crop"
-    readonly property bool maskShape: cid === "mask.shape"
-    readonly property int rev: Adjust.revision
+    // the settings edited: value(-1, key) / setValue(-1, key, value) / revision (Adjust, Timelapse, a ParamStore)
+    property var target: Adjust
+    property bool crop: Adjust.activeId === "geometry.crop"
+    property bool maskShape: Adjust.activeId === "mask.shape"
+    property string maskTool: Adjust.maskTool
+    readonly property int rev: target.revision
     readonly property int vrev: viewer ? viewer.viewRevision : 0
     readonly property real imgW: viewer ? Math.max(1, viewer.imageWidth) : 1
     readonly property real imgH: viewer ? Math.max(1, viewer.imageHeight) : 1
     readonly property real scale: { vrev; return viewer ? viewer.itemScale() : 1 }
-    readonly property string shape: { rev; return maskShape ? Adjust.value(-1, "shape") : "" }
-    readonly property bool brushing: maskShape && (shape === "brush" || Adjust.maskTool !== "shape")
+    readonly property string shape: { rev; return maskShape ? root.target.value(-1, "shape") : "" }
+    readonly property bool brushing: maskShape && (shape === "brush" || maskTool !== "shape")
 
-    function num(key, d) { rev; const v = parseFloat(Adjust.value(-1, key)); return isNaN(v) ? d : v }
+    function num(key, d) { rev; const v = parseFloat(root.target.value(-1, key)); return isNaN(v) ? d : v }
     function fmt(d) { const t = Number(d).toFixed(5).replace(/0+$/, "").replace(/\.$/, ""); return t === "-0" ? "0" : t }
     // image pixels <-> overlay coordinates
     function toItem(px, py) { vrev; return viewer.fractionToItem(px / imgW, py / imgH) }
     function toImage(x, y) { const f = viewer.itemToFraction(x, y); return Qt.point(f.x * imgW, f.y * imgH) }
-    function set(values) { for (const k in values) Adjust.setValue(-1, k, fmt(values[k])) }
+    function set(values) { for (const k in values) root.target.setValue(-1, k, fmt(values[k])) }
+    function addStroke(t) {
+        const old = root.target.value(-1, "strokes")
+        root.target.setValue(-1, "strokes", old ? old + "|" + t : t)
+    }
 
     // ================================================================ crop frame
     Item {
@@ -170,9 +176,9 @@ Item {
         }
         // the ratio of the frame in pixels (0: free)
         function ratio() {
-            const a = Adjust.value(-1, "aspect")
+            const a = root.target.value(-1, "aspect")
             if (a === "original") return root.imgW / root.imgH
-            const m = /^(\d+):(\d+)$/.exec(a)
+            const m = /^([\d.]+):([\d.]+)$/.exec(a)
             return m ? parseFloat(m[1]) / parseFloat(m[2]) : 0
         }
     }
@@ -402,7 +408,7 @@ Item {
             enabled: root.brushing
             onPressed: function(m) {
                 const alt = (m.modifiers & Qt.AltModifier) !== 0
-                brushTool.erase = (Adjust.maskTool === "erase") !== alt
+                brushTool.erase = (root.maskTool === "erase") !== alt
                 brushTool.points = [Qt.point(m.x, m.y)]
                 strokeCanvas.requestPaint()
             }
@@ -426,7 +432,7 @@ Item {
                         const f = root.viewer.itemToFraction(p.x, p.y)
                         return root.fmt(f.x) + " " + root.fmt(f.y)
                     }).join(";")
-                    Adjust.addStroke(text)
+                    root.addStroke(text)
                 }
                 brushTool.points = []
                 strokeCanvas.requestPaint()

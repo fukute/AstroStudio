@@ -12,6 +12,8 @@ qt_add_executable(AstroStudio WIN32 MACOSX_BUNDLE
     src/ImageView.h src/ImageView.cpp
     src/ProcessingModel.h src/ProcessingModel.cpp src/Theme.h src/Theme.cpp src/AdjustModel.h src/AdjustModel.cpp src/PlanetaryModel.h src/PlanetaryModel.cpp
     src/Icon.h src/Icon.cpp src/ParamStore.h src/ParamStore.cpp
+    src/Exif.h src/Exif.cpp src/TimelapseCore.h src/TimelapseCore.cpp src/TimelapseModel.h src/TimelapseModel.cpp
+    src/VideoWriter.h src/VideoWriter.cpp
 )
 
 qt_add_qml_module(AstroStudio
@@ -25,11 +27,18 @@ qt_add_qml_module(AstroStudio
               qml/Segmented.qml qml/IconButton.qml qml/CurveDraw.js qml/LevelsEditor.qml qml/TransferCurve.qml
               qml/HistoryPanel.qml qml/FunctionPanel.qml qml/ToolRail.qml qml/ImageOverlays.qml
               qml/CompositeDialog.qml qml/ChannelDialog.qml
+              qml/TimelapsePage.qml qml/TLFrameTable.qml qml/TLGraph.qml qml/TLPreview.qml qml/TLRecipePanel.qml
+              qml/TLDeflickerPanel.qml qml/TLTrailsPanel.qml qml/TLOutputPanel.qml qml/TLKeyframeDialog.qml
+              qml/TLCopyDialog.qml qml/TLMaskDialog.qml qml/LabeledSlider.qml qml/WrapCheckBox.qml
 )
 
 target_include_directories(AstroStudio PRIVATE src ${CMAKE_SOURCE_DIR}/Sources/AstroCore/include)
 target_link_libraries(AstroStudio PRIVATE AstroCore Qt6::Core Qt6::Gui Qt6::Qml Qt6::Quick Qt6::QuickControls2
                       Qt6::Concurrent)
+if(WIN32)
+    # time-lapse videos: Media Foundation (H.264 / HEVC encoders of Windows and the graphics card)
+    target_link_libraries(AstroStudio PRIVATE mfplat mfreadwrite mfuuid ole32)
+endif()
 if(MSVC)
     target_compile_options(AstroStudio PRIVATE /utf-8 /MP)
 else()

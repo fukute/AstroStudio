@@ -24,6 +24,8 @@ public:
     bool english() const { return english_; }
     QString code() const { return english_ ? QStringLiteral("en") : QStringLiteral("ja"); }
     // chosen in the menu: takes effect at the next start
+    // sentences translated one by one, joined (Japanese: as they are; English: with a space between)
+    Q_INVOKABLE QString join(const QStringList& translated) const;
     Q_INVOKABLE void choose(const QString& choice);
     Q_INVOKABLE void restart();
 

@@ -108,3 +108,15 @@ QString coreText(const QString& s) {
     const QByteArray u = s.toUtf8();
     return QString::fromUtf8(as_translate(u.constData()));
 }
+
+QString I18n::join(const QStringList& translated) const {
+    if (!english()) return translated.join(QString());
+    QString out;
+    for (const QString& part : translated) {
+        const QString t = part.trimmed();
+        if (t.isEmpty()) continue;
+        if (!out.isEmpty() && !part.startsWith(QLatin1Char('\n'))) out += QLatin1Char(' ');
+        out += part.startsWith(QLatin1Char('\n')) ? QStringLiteral("\n") + t : t;
+    }
+    return out;
+}

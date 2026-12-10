@@ -141,7 +141,7 @@ QByteArray jpegOf(const CoreImage& img) {
 }
 
 // how many photos at the same time: one per core (RAW decoding is single threaded), as far as the memory allows
-int concurrency(double perItemMB) {
+int parallelJobs(double perItemMB) {
     const int cores = std::max(1, QThread::idealThreadCount());
     const double budget = Catalog::instance().physicalMemoryMB() * 0.35;
     const int byMemory = int(budget / std::max(30.0, perItemMB));
@@ -390,7 +390,7 @@ QHash<QString, TLAdaptive> measure(const TimelapseModel::Plan& plan, const QVect
         progress(k + 1, int(photos.size()));
         return true;
     };
-    orderedParallel<QJsonObject>(int(photos.size()), concurrency(photo * 12 / 1048576 + 20), cancel, produce, consume, error);
+    orderedParallel<QJsonObject>(int(photos.size()), parallelJobs(photo * 12 / 1048576 + 20), cancel, produce, consume, error);
     return out;
 }
 
@@ -1511,7 +1511,7 @@ void TimelapseModel::analyze(bool all) {
     const bool measureAdjust = project_.deflicker.smoothAdjust && !Adaptive::measuringSteps(project_).isEmpty();
     const QString shared = Adaptive::shared(p.project, p.crop);
     const double photo = frames_.isEmpty() ? 24e6 : double(std::max(1, frames_[0].width * frames_[0].height));
-    const int limit = concurrency(photo * 12 / 1048576 + 20);
+    const int limit = parallelJobs(photo * 12 / 1048576 + 20);
     QPointer<TimelapseModel> self(this);
     (void)QtConcurrent::run([=]() {
         struct Out {
@@ -2085,7 +2085,7 @@ void TimelapseModel::buildVideoPreview() {
     emit positionChanged();
     setStatus(L("動画プレビューを作成中…"));
     const double trim = project_.deflicker.trim / 100;
-    const int limit = concurrency(frameMB(base, maxSide_));
+    const int limit = parallelJobs(frameMB(base, maxSide_));
     const qint64 started = QDateTime::currentMSecsSinceEpoch();
     QPointer<TimelapseModel> self(this);
     (void)QtConcurrent::run([=]() mutable {
@@ -2238,7 +2238,7 @@ void TimelapseModel::exportTo(const QUrl& url) {
         std::map<int, CoreImage> ready;
         int v = 0;
         const int total = timing.videoFrames;
-        const int threads = concurrency(frameMB(base));
+        const int threads = parallelJobs(frameMB(base));
         Times times;
         const qint64 started = QDateTime::currentMSecsSinceEpoch();
         struct Rendered {

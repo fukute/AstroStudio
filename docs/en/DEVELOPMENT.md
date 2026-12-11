@@ -216,7 +216,7 @@ interface made with **Qt 6** (C++).
 | 1 | Intel Mac | LibRaw built from source for both CPUs (`tools/build_libraw.sh`), an app for both CPUs (`tools/build_mac_app.sh`), GPU choice on Intel Macs | Done (2026-12-05) |
 | 2 | Windows (Visual Studio) | The core built with MSVC (camera networking with Winsock, the ZWO SDK through LoadLibrary, UTF-8 paths → `_wfopen`), LibRaw and zlib from vcpkg, the Qt 6 interface (`apps/qt`) | In progress: up to the Image Processing screen (2026-12-06) |
 | 3 | Linux | The same Qt 6 interface as Windows; build and start checked in CI (Ubuntu 24.04, Qt 6.4) | In progress, together with Windows |
-| 4 | The other screens on Windows and Linux | Image Adjustment → Moon & Planets → Time-lapse (video export: Media Foundation / ffmpeg) → Live Stack and Polar Alignment (ZWO's Windows SDK, INDI) | In progress: Image Adjustment (without layers), Moon & Planets and Time-lapse (2026-12-11) |
+| 4 | The other screens on Windows and Linux | Image Adjustment → Moon & Planets → Time-lapse (video export: Media Foundation / ffmpeg) → Live Stack and Polar Alignment (ZWO's Windows SDK, INDI) | All screens (2026-12-12). Left: layers in Image Adjustment, the map of observing sites |
 | 5 | iPhone, iPad, Android | The Qt 6 interface adapted to small screens and touch, with a chosen set of features (e.g. polar alignment, live stacking, Moon and planets) | Planned |
 
 ### The Windows and Linux interface (Qt 6, `apps/qt`)
@@ -250,9 +250,12 @@ interface made with **Qt 6** (C++).
   * `src/VideoWriter` … video export: Media Foundation on Windows (`IMFSinkWriter`, H.264, HEVC, HEVC 10 bit as P010),
     ffmpeg for MOV / ProRes and on Linux (raw pixels on its standard input), 16-bit TIFF, PNG and JPEG sequences.
     `src/Exif` … the capture data of photos (exposure, time)
+  * `src/Camera` … cameras (the core's ZWO, INDI and simulator: listing, connecting, settings, exposures), used by
+    `src/LiveStackModel` (QML: `Live`) and `src/PolarAlignModel` (`Polar`, the picture as `image://polar/…`).
+    `src/Sites` … observing sites (`Sites`, kept in the settings)
   * `qml/` … the screens (Fusion style, the macOS colors). `Main` (screen switcher on the left), `ProcessingPage`
     (sequence, settings and preview in three columns), `AdjustPage` (`ToolRail`, `FunctionPanel`, `ImageOverlays`
-    (crop frame, mask shapes, brush), `HistoryPanel`), `PlanetaryPage`, `TimelapsePage` (`TLFrameTable`, `TLGraph`, `TLPreview` and a `TL…Panel` per tab), `ParamEditor` (inputs per parameter type:
+    (crop frame, mask shapes, brush), `HistoryPanel`), `PlanetaryPage`, `TimelapsePage` (`TLFrameTable`, `TLGraph`, `TLPreview` and a `TL…Panel` per tab), `LivePage` (`LiveSettingsPanel`, `LiveCameraPanel`, `LiveResultsPanel`, `LiveDisplayPanel`), `PolarPage` (`PolarImageArea` and a `Polar…Panel` per method), `ParamEditor` (inputs per parameter type:
     number, choice, check box, path, file list, tone curve), `CurvesEditor`, `LevelsEditor`, `TransferCurve` (the
     editors of the macOS app)
 * Texts: `python3 tools/i18n_qt.py check` finds missing English, `table` rebuilds `Localization_en.inc`. Texts shared

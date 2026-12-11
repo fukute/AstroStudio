@@ -239,6 +239,20 @@ const QHash<QString, QString>& table() {
         h["crossDots"] = "f:" + circle(12, 5.5, 2.3) + "|f:" + circle(12, 18.5, 2.3) + "|f:" + circle(5.5, 12, 2.3) + "|f:" +
                          circle(18.5, 12, 2.3) + "|s:" + circle(12, 12, 2.3);
         h["aperture"] = "s:" + circle(12, 12, 9) + "|s:M12 3l3 7.5M21 12l-7.5 3M12 21l-3-7.5M3 12l7.5-3";
+        // the live stack and polar alignment
+        h["play"] = QStringLiteral("f:M7 4.5l12 7.5-12 7.5z");
+        h["stop"] = QStringLiteral("f:M6 6h12v12H6z");
+        h["pause"] = QStringLiteral("f:M6.5 5h4v14h-4z|f:M13.5 5h4v14h-4z");
+        h["record"] = "s:" + circle(12, 12, 9) + "|f:" + circle(12, 12, 5);
+        h["reset"] = QStringLiteral("s:M4.5 12.5A7.5 7.5 0 1 0 7 6.4|s:M4 3v5h5");
+        h["refresh"] = QStringLiteral("s:M19.5 12.5A7.5 7.5 0 1 1 17 6.4|s:M20 3v5h-5");
+        h["plug"] = QStringLiteral("s:M8 3v5M16 3v5|s:M5.5 8h13v3a6.5 6.5 0 0 1-13 0z|s:M12 17.5V21");
+        h["unplug"] = QStringLiteral("s:M8 3v5M16 3v5|s:M5.5 8h13v3a6.5 6.5 0 0 1-13 0z|s:M12 17.5V21|s:M3 3l18 18");
+        h["stackUp"] = QStringLiteral("s:M12 3l9 4.5-9 4.5-9-4.5z|s:M3 12l9 4.5 9-4.5|s:M3 16.5l9 4.5 9-4.5|s:M12 12v9");
+        h["funnel"] = QStringLiteral("s:M3 5h18l-7 8v6l-4 2v-8z");
+        h["pin"] = QStringLiteral("s:M12 21s-6.5-6.2-6.5-11a6.5 6.5 0 0 1 13 0c0 4.8-6.5 11-6.5 11z|s:") + circle(12, 10, 2.3);
+        h["target"] = "s:" + circle(12, 12, 9) + "|s:" + circle(12, 12, 5) + "|f:" + circle(12, 12, 1.5);
+        h["star"] = QStringLiteral("f:M12 2.5l2.8 6.2 6.7.7-5 4.5 1.4 6.6L12 17.2l-5.9 3.3 1.4-6.6-5-4.5 6.7-.7z");
         h["camera"] = QStringLiteral("s:M3 7.5h4l1.6-2.5h6.8L17 7.5h4V19H3z|s:") + circle(12, 13, 3.6);
         h["histogram"] = QStringLiteral("s:M3 20.5h18|f:M4 20V15h2.5v5zM7.5 20V9h2.5v11zM11 20V5h2.5v15zM14.5 20v-8H17v8zM18 20v-4h2.5v4z");
         h["arrowUp"] = QStringLiteral("s:M12 20V5M6 11l6-6 6 6");

@@ -23,10 +23,12 @@ ColumnLayout {
         Label { text: Number(root.value).toFixed(root.decimals) + root.suffix; color: Theme.secondary }
     }
     Slider {
+        id: slider
         Layout.fillWidth: true
         from: root.from
         to: root.to
-        value: root.value
+        // (a Binding: moving the slider would end a plain binding, and a reset must move it back)
+        Binding on value { value: root.value; when: !slider.pressed; restoreMode: Binding.RestoreNone }
         onMoved: root.moved(value)
     }
 }

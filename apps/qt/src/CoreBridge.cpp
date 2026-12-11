@@ -140,6 +140,17 @@ ImageHandle::ImageHandle(CoreImage image, int colorMode, const ASDisplayStretch&
     makeOverview(overviewMax);
 }
 
+ImageHandle::ImageHandle(CoreImage image, int colorMode, const ASDisplayStretch& stretch,
+                         std::shared_ptr<const ToneTable> table, int overviewMax, QObject* parent)
+    : QObject(parent), image_(std::move(image)), table_(std::move(table)), colorMode_(colorMode), stretch_(stretch) {
+    if (!image_) return;
+    ASImageInfo info{};
+    as_image_get_info(image_.get(), &info);
+    width_ = info.width;
+    height_ = info.height;
+    makeOverview(overviewMax);
+}
+
 void ImageHandle::makeOverview(int overviewMax) {
     const double k = std::min(1.0, double(overviewMax) / std::max(1, std::max(width_, height_)));
     overview_ = renderRegion(0, 0, width_, height_, std::max(1, int(std::lround(width_ * k))),
@@ -147,7 +158,19 @@ void ImageHandle::makeOverview(int overviewMax) {
 }
 
 QImage ImageHandle::renderRegion(double x, double y, double w, double h, int outW, int outH) const {
-    return renderRegion(image_, colorMode_, stretch_, x, y, w, h, outW, outH);
+    QImage out = renderRegion(image_, colorMode_, stretch_, x, y, w, h, outW, outH);
+    if (table_ && !out.isNull()) {
+        const ToneTable& t = *table_;
+        for (int yy = 0; yy < out.height(); ++yy) {
+            uint8_t* p = out.scanLine(yy);
+            for (int xx = 0; xx < out.width(); ++xx, p += 4) {
+                p[0] = t[p[0]];
+                p[1] = t[256 + p[1]];
+                p[2] = t[512 + p[2]];
+            }
+        }
+    }
+    return out;
 }
 
 QImage ImageHandle::renderRegion(const CoreImage& image, int colorMode, const ASDisplayStretch& stretch, double x,

@@ -196,6 +196,7 @@ final class LiveStackModel: ObservableObject, @unchecked Sendable {
     private var controlTimer: Timer?
     private var timer: Timer?
     private var scanning = false
+    private var autoSavePending = false  // saved once the frames still waiting are stacked
     private var sizes: [String: (size: Int64, date: Date, since: Date)] = [:]  // files not yet stable
     private var seen = Set<String>()
     private var waiting: [Int] = []  // entry ids
@@ -300,7 +301,17 @@ final class LiveStackModel: ObservableObject, @unchecked Sendable {
         timer = nil
         watching = false
         status = L("止めました（%@ 枚を重ねた像はそのままです）", stacked)
-        if autoSave, stacked > 0 { autoSaveStack() }
+        if autoSave { autoSaveWhenDone() }
+    }
+
+    /// the auto save after the frames still waiting are stacked
+    private func autoSaveWhenDone() {
+        if working || !waiting.isEmpty {
+            autoSavePending = true
+            return
+        }
+        autoSavePending = false
+        if stacked > 0 { autoSaveStack() }
     }
 
     /// the stack cleared; the next good frame becomes the new reference (and changed settings apply)
@@ -313,6 +324,7 @@ final class LiveStackModel: ObservableObject, @unchecked Sendable {
             work.async { s?.reset() }  // after the frame in progress (which the core drops)
         }
         generation += 1
+        autoSavePending = false
         stackImage = nil
         frameImage = nil
         content = nil
@@ -458,6 +470,7 @@ final class LiveStackModel: ObservableObject, @unchecked Sendable {
                 if let frame { self.frameImage = frame }
                 self.refreshContent()
                 self.pump()
+                if self.autoSavePending, !self.working, self.waiting.isEmpty { self.autoSaveWhenDone() }
             }
         }
     }
@@ -872,7 +885,7 @@ final class LiveStackModel: ObservableObject, @unchecked Sendable {
                 self.exposureProgress = 0
                 self.captureNote = ""
                 self.status = message ?? L("撮影を止めました（%@ 枚）", n)
-                if self.autoSave, self.stacked > 0, self.sessionFolder != nil { self.autoSaveStack() }
+                if self.autoSave, self.sessionFolder != nil { self.autoSaveWhenDone() }
             }
         }
     }

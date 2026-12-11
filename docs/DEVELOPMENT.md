@@ -178,7 +178,7 @@ CI（`.github/workflows/ci.yml`）は push のたびにビルドとテストを�
 | 1 | Intel Mac | LibRaw をソースから両対応で作る（`tools/build_libraw.sh`）、両対応のアプリ（`tools/build_mac_app.sh`）、Intel Mac の GPU の選び方 | 済（2026-12-05） |
 | 2 | Windows（Visual Studio） | コアを MSVC でビルド（カメラの通信は Winsock、ZWO の SDK は LoadLibrary、パスは UTF-8 → `_wfopen`）、vcpkg で LibRaw・zlib、Qt 6 の画面（`apps/qt`） | 進行中：画像処理の画面まで（2026-12-06） |
 | 3 | Linux | Windows と同じ Qt 6 の画面。CI（Ubuntu 24.04、Qt 6.4）でビルドと起動を確認 | 進行中：Windows と同時 |
-| 4 | Windows・Linux の残りの画面 | 画像の調整 → 月・惑星 → タイムラプス（動画の書き出し：Media Foundation／ffmpeg）→ ライブスタック・極軸合わせ（ZWO の Windows 用 SDK、INDI） | 進行中：画像の調整（レイヤーを除く）・月・惑星・タイムラプスまで（2026-12-11） |
+| 4 | Windows・Linux の残りの画面 | 画像の調整 → 月・惑星 → タイムラプス（動画の書き出し：Media Foundation／ffmpeg）→ ライブスタック・極軸合わせ（ZWO の Windows 用 SDK、INDI） | すべての画面（2026-12-12）。残り：画像の調整のレイヤー、撮影場所の地図 |
 | 5 | iPhone・iPad・Android | Qt 6 の画面を小さい画面・タッチ向けに。載せる機能を選ぶ（例：極軸合わせ・ライブスタック・月と惑星） | 予定 |
 
 ### Windows・Linux の画面（Qt 6、`apps/qt`）
@@ -207,9 +207,11 @@ CI（`.github/workflows/ci.yml`）は push のたびにビルドとテストを�
     （測定・プレビュー・動画プレビュー・書き出しは別スレッド、調整のちらつき防止は `TimelapseAdaptive.swift` の移植）。QML からは `Timelapse`
   * `src/VideoWriter` … 動画の書き出し：Windows は Media Foundation（`IMFSinkWriter`、H.264・HEVC、HEVC 10 bit は P010）、
     MOV・ProRes と Linux は ffmpeg（標準入力に生の画素を送る）、連番 TIFF 16 bit・PNG・JPEG。`src/Exif` … 写真の撮影データ（露出・時刻）
+  * `src/Camera` … カメラ（コアの ZWO・INDI・シミュレーター：一覧・接続・設定・露出）。`src/LiveStackModel`（QML の `Live`）・
+    `src/PolarAlignModel`（`Polar`、画像は `image://polar/…`）が使います。`src/Sites` … 撮影場所（`Sites`、設定に保存）
   * `qml/` … 画面（Fusion スタイル、macOS 版の配色）。`Main`（左に画面の切り替え）、`ProcessingPage`（処理シーケンス・
     設定・プレビューの 3 列）、`AdjustPage`（`ToolRail`・`FunctionPanel`・`ImageOverlays`（切り抜き枠・マスクの形・ブラシ）・
-    `HistoryPanel`）、`PlanetaryPage`、`TimelapsePage`（`TLFrameTable`・`TLGraph`・`TLPreview`・タブごとの `TL…Panel`）、`ParamEditor`（パラメーターの種類ごとの入力：数値・選択・チェック・パス・ファイル一覧・
+    `HistoryPanel`）、`PlanetaryPage`、`TimelapsePage`（`TLFrameTable`・`TLGraph`・`TLPreview`・タブごとの `TL…Panel`）、`LivePage`（`LiveSettingsPanel`・`LiveCameraPanel`・`LiveResultsPanel`・`LiveDisplayPanel`）、`PolarPage`（`PolarImageArea`・方法ごとの `Polar…Panel`）、`ParamEditor`（パラメーターの種類ごとの入力：数値・選択・チェック・パス・ファイル一覧・
     トーンカーブ）、`CurvesEditor`・`LevelsEditor`・`TransferCurve`（macOS 版と同じ編集）
 * 文字列：`python3 tools/i18n_qt.py check` で英語の漏れを検査、`table` で `Localization_en.inc` を作り直します。
   macOS 版と同じ文字列は `app_en.tsv` の英語をそのまま使い、Qt 版だけのものは `tools/i18n/qt_en.tsv` に書きます

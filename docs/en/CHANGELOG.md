@@ -2,6 +2,25 @@
 
 **English** | [日本語](../CHANGELOG.md)
 
+## 2026-12-12
+
+* New: the **Live Stack** screen in the Windows and Linux versions, laid out like the macOS app. Frames taken with a
+  camera (ZWO ASI, INDI, the simulator) or saved into a folder by a capture program are aligned on the stars and
+  stacked. On the left: camera or folder, the camera list and connecting, exposure, gain and the other settings, the
+  simulator, capturing (saved as 16-bit FITS), alignment, frames left out, stacking, calibration (masters taken with
+  the camera: dark, flat with automatic exposure, bias) and the stack (auto save, save, open in Image Adjustment). In
+  the middle the stack (or the last frame); on the right the counts, total exposure and elapsed time, the histogram,
+  FWHM and stars of every frame, the frame list and the display adjustments (black, mid, white, each of R, G, B, tone
+  curve). Files and folders can be dropped
+* New: the **Polar Alignment** screen in the Windows and Linux versions, laid out like the macOS app. Observing sites
+  (list and editing; no map), the camera, plate solving (field of view, refraction). Rotation (record a position →
+  turn the RA axis → the altitude / azimuth error as numbers, a target plot and its history; a saved axis), polar
+  scope (the pole star's hour angle and its place on the reticle) and drift (measure the directions → the drift in
+  declination → altitude / azimuth, results kept and combined). Practice with the simulator
+* Improved: on Windows ZWO's SDK (`ASICamera2.dll`) is loaded from next to `AstroStudio.exe`; unzip the SDK into
+  `ThirdParty/ZWO` and each build copies it there. The message when it is missing now fits Windows and Linux
+* Fixed: the live stack's auto save happened before the frames still waiting were stacked (macOS too)
+
 ## 2026-12-11
 
 * New: the **Time-lapse** screen in the Windows and Linux versions, laid out like the macOS app. Open a folder of photos

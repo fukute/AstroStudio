@@ -644,7 +644,7 @@ contains the locations and names of files).
 
 * Fujifilm X-Trans, Foveon and four-color CFAs are not supported
 * Automatic optimization of the dark scale and bad column correction are not implemented
-* The Windows and Linux versions currently have the Image Processing, Image Adjustment (without layers), Moon &
-  Planets and Time-lapse screens (see the [porting plan](DEVELOPMENT.md#porting-plan)). Time-lapse video: on Windows MP4
+* The Windows and Linux versions do not have layers in Image Adjustment yet, nor the map and place search of the
+  observing sites (see the [porting plan](DEVELOPMENT.md#porting-plan)). Time-lapse video: on Windows MP4
   (H.264, HEVC) is made with Windows itself; MOV and ProRes need ffmpeg (`ffmpeg.exe` on the PATH or next to
   AstroStudio.exe). On Linux video is made with ffmpeg (image sequences need nothing). The GPU is used through OpenCL

@@ -126,3 +126,32 @@ ffmpeg を起動できません: 	Cannot start ffmpeg:
 連番画像を書き出す（ファイル名_00001 …）	Export an Image Sequence (name_00001 …)
 連続して撮った写真（RAW・JPEG・TIFF・FITS）のフォルダを開くと、すべてに同じ調整をかけ、明るさのちらつきを除いて動画にします。	Open a folder of photos shot in a sequence (RAW, JPEG, TIFF, FITS): the same adjustments are applied to all, the flicker is removed and a video is made.
 （今の設定では高速現像になります）	(the current settings use fast development)
+  標高 %@ m	  elevation %@ m
+%@ 分	%@ min
+%@ 分 %@ 秒	%@ min %@ s
+%@ 分測りました。長く測るほど正確です（ねじを回したら「測り直す」）	Measured %@ min. The longer, the more accurate (after turning a screw, "Measure again")
+%@ 時間 %@ 分 %@ 秒	%@ h %@ min %@ s
+%@° 回しました	Turned %@°
+ZWO ASI SDK（ASICamera2.dll）	ZWO ASI SDK (ASICamera2.dll)
+ZWO ASI SDK（libASICamera2）	ZWO ASI SDK (libASICamera2)
+ZWO の SDK の lib/x64（Raspberry Pi などは armv8）の libASICamera2.so を /usr/local/lib に入れると自動で使います（libusb も必要です）。設定を変えたら ↻ で探し直します	Put libASICamera2.so from the SDK's lib/x64 (armv8 for a Raspberry Pi and the like) in /usr/local/lib and it is used automatically (libusb is needed too). After changing the settings, press ↻ to look again
+ZWO の SDK の lib\x64\ASICamera2.dll を AstroStudio.exe の隣に置くと自動で使います（ThirdParty/ZWO に SDK を展開するとビルドのたびにコピー）。カメラには ZWO の ASI カメラドライバーも必要です。設定を変えたら ↻ で探し直します	Put the SDK's lib\x64\ASICamera2.dll next to AstroStudio.exe and it is used automatically (unzip the SDK into ThirdParty/ZWO and each build copies it). The camera also needs ZWO's ASI camera driver. After changing the settings, press ↻ to look again
+フラットの露出を合わせています：%@ 秒で %@%	Adjusting the flat exposure: %@ s gives %@%
+今の場所の位置で新しい場所を追加	Add a new site at the position of the current one
+向きがわかりました（%@″/px）。追尾をして、星を真ん中に戻してから「測り始める」	Direction found (%@″/px). Turn the tracking on, bring the star back to the centre, then "Start measuring"
+回転の中心（%@°）	Centre of rotation (%@°)
+大気差 %@′ を補正した、本当の極へのずれです	Error to the true pole, corrected for %@′ of refraction
+大気差 %@′：北極星は本当の位置より少し高く見えます（目で合わせる精度ではほぼ影響しません）	Refraction %@′: Polaris looks a little higher than its true position (hardly matters for visual alignment)
+大気差による見かけのずれ %@″/分 を差し引いています（低い星ほど大きい）	The apparent drift from refraction, %@″/min, is taken off (larger for lower stars)
+星 %@  FWHM %@ px  ずれ %@, %@  回転 %@°  %@ 秒	Stars %@  FWHM %@ px  shift %@, %@  rotation %@°  %@ s
+星 %@ 個  %@°  %@″/px  %@ ms	%@ stars  %@°  %@″/px  %@ ms
+星 %@ 個で位置がわかりました（画角 %@°・%@″/px%@）	Solved with %@ stars (field %@°, %@″/px%@)
+時角 %@°	Hour angle %@°
+時角 %@°・赤緯 %@°：%@″/分（%@ 分）	Hour angle %@°, dec %@°: %@″/min (%@ min)
+極の高さで大気差 %@′（場所の緯度から）	Refraction at the pole's altitude: %@′ (from the site's latitude)
+測った画素の角度 %@″/px	Measured pixel scale %@″/px
+自動（/usr/local/lib など）	Automatic (/usr/local/lib …)
+自動（AstroStudio.exe の隣・PATH）	Automatic (next to AstroStudio.exe, the PATH)
+解析できました：星 %@ 個・画角 %@°	Solved: %@ stars, field %@°
+赤緯のずれ %@″/分（%@）	Drift in declination %@″/min (%@)
+赤緯（北＋）±%@″	Dec (north +) ±%@″

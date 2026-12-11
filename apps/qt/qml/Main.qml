@@ -16,6 +16,8 @@ ApplicationWindow {
     property int page: 0
     readonly property var adjustPage: adjustPageItem
     readonly property var timelapsePage: timelapsePageItem
+    readonly property var livePage: livePageItem
+    readonly property var polarPage: polarPageItem
     readonly property var pages: [
         { title: I18n.t("画像処理"), summary: "" },
         { title: I18n.t("画像の調整"),
@@ -183,7 +185,6 @@ ApplicationWindow {
                             verticalAlignment: Text.AlignVCenter
                             wrapMode: Text.WordWrap
                             font.bold: window.page === index
-                            opacity: index <= 2 || window.page === index ? 1 : 0.7
                         }
                         Rectangle {
                             visible: window.page === index
@@ -217,13 +218,8 @@ ApplicationWindow {
             AdjustPage { id: adjustPageItem }
             PlanetaryPage {}
             TimelapsePage { id: timelapsePageItem }
-            Repeater {
-                model: window.pages.length - 4
-                delegate: ComingSoon {
-                    title: window.pages[index + 4].title
-                    summary: window.pages[index + 4].summary
-                }
-            }
+            LivePage { id: livePageItem }
+            PolarPage { id: polarPageItem }
         }
     }
 

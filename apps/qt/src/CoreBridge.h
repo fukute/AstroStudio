@@ -1,6 +1,8 @@
 // The core (C API) for the Qt app: the catalog of the processes, images.
 #pragma once
 
+#include <array>
+
 #include <QImage>
 #include <QObject>
 #include <QString>
@@ -41,6 +43,10 @@ public:
     ImageHandle(CoreImage image, int colorMode, int stretchMode, int overviewMax = 2400, QObject* parent = nullptr);
     ImageHandle(CoreImage image, int colorMode, const ASDisplayStretch& stretch, int overviewMax = 2400,
                 QObject* parent = nullptr);
+    // an 8-bit table after the display stretch (R, G, B × 256: a tone curve only for the eyes, the live stack)
+    using ToneTable = std::array<uint8_t, 768>;
+    ImageHandle(CoreImage image, int colorMode, const ASDisplayStretch& stretch, std::shared_ptr<const ToneTable> table,
+                int overviewMax = 2400, QObject* parent = nullptr);
     int width() const { return width_; }
     int height() const { return height_; }
     const CoreImage& image() const { return image_; }
@@ -56,6 +62,7 @@ public:
 private:
     void makeOverview(int overviewMax);
     CoreImage image_;
+    std::shared_ptr<const ToneTable> table_;
     int colorMode_;
     ASDisplayStretch stretch_{};
     QImage overview_;

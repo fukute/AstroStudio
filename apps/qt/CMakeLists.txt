@@ -14,6 +14,8 @@ qt_add_executable(AstroStudio WIN32 MACOSX_BUNDLE
     src/Icon.h src/Icon.cpp src/ParamStore.h src/ParamStore.cpp
     src/Exif.h src/Exif.cpp src/TimelapseCore.h src/TimelapseCore.cpp src/TimelapseModel.h src/TimelapseModel.cpp
     src/VideoWriter.h src/VideoWriter.cpp
+    src/Sites.h src/Sites.cpp src/Camera.h src/Camera.cpp src/LiveStackModel.h src/LiveStackModel.cpp
+    src/PolarAlignModel.h src/PolarAlignModel.cpp
 )
 
 qt_add_qml_module(AstroStudio
@@ -30,6 +32,10 @@ qt_add_qml_module(AstroStudio
               qml/TimelapsePage.qml qml/TLFrameTable.qml qml/TLGraph.qml qml/TLPreview.qml qml/TLRecipePanel.qml
               qml/TLDeflickerPanel.qml qml/TLTrailsPanel.qml qml/TLOutputPanel.qml qml/TLKeyframeDialog.qml
               qml/TLCopyDialog.qml qml/TLMaskDialog.qml qml/LabeledSlider.qml qml/WrapCheckBox.qml
+              qml/LivePage.qml qml/LiveSettingsPanel.qml qml/LiveCameraPanel.qml qml/LiveMasterCapture.qml
+              qml/LiveResultsPanel.qml qml/LiveDisplayPanel.qml qml/CameraControlRow.qml
+              qml/PolarPage.qml qml/PolarImageArea.qml qml/PolarStepRow.qml qml/PolarRotatePanel.qml
+              qml/PolarReticlePanel.qml qml/PolarDriftPanel.qml qml/SitePicker.qml qml/SitesDialog.qml
 )
 
 target_include_directories(AstroStudio PRIVATE src ${CMAKE_SOURCE_DIR}/Sources/AstroCore/include)

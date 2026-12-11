@@ -15,3 +15,6 @@ ThirdParty/LibRaw/lib/*
 ThirdParty/LibRaw/include/*
 !ThirdParty/LibRaw/lib/.gitkeep
 !ThirdParty/LibRaw/include/.gitkeep
+# ZWO's ASI Camera SDK for Windows, unzipped by the user (apps/qt/CMakeLists.txt copies its DLL next to the exe)
+ThirdParty/ZWO/*
+!ThirdParty/ZWO/README.md

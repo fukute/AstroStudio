@@ -60,6 +60,21 @@ if(WIN32)
             COMMENT "windeployqt: Qt files next to AstroStudio.exe")
     endif()
     set_property(DIRECTORY ${CMAKE_SOURCE_DIR} PROPERTY VS_STARTUP_PROJECT AstroStudio)
+
+    # ZWO's ASI Camera SDK for Windows, unzipped into ThirdParty/ZWO (not in git): its 64-bit ASICamera2.dll is
+    # copied next to AstroStudio.exe after each build, where the app loads it (the SDK is not needed to build)
+    set(ASTRO_ZWO_SDK_DIR "${PROJECT_SOURCE_DIR}/ThirdParty/ZWO" CACHE PATH "ZWO ASI Camera SDK for Windows (unzipped)")
+    file(GLOB_RECURSE _astro_asi_dlls CONFIGURE_DEPENDS "${ASTRO_ZWO_SDK_DIR}/ASICamera2.dll")
+    list(FILTER _astro_asi_dlls INCLUDE REGEX "[/\\\\]x64[/\\\\]ASICamera2\\.dll$")
+    if(_astro_asi_dlls)
+        list(GET _astro_asi_dlls 0 _astro_asi_dll)
+        message(STATUS "ZWO ASI SDK: ${_astro_asi_dll} (copied next to AstroStudio.exe)")
+        add_custom_command(TARGET AstroStudio POST_BUILD
+            COMMAND ${CMAKE_COMMAND} -E copy_if_different "${_astro_asi_dll}" "$<TARGET_FILE_DIR:AstroStudio>"
+            COMMENT "ZWO ASI SDK: ASICamera2.dll next to AstroStudio.exe")
+    else()
+        message(STATUS "ZWO ASI SDK: not in ${ASTRO_ZWO_SDK_DIR} (ZWO cameras need ASICamera2.dll next to AstroStudio.exe)")
+    endif()
 endif()
 
 install(TARGETS AstroStudio RUNTIME DESTINATION . BUNDLE DESTINATION .)

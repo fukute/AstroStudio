@@ -1087,3 +1087,6 @@ OpenCL の GPU が見つかりません（CPU で処理します）	No OpenCL GP
 GPU を準備できません (OpenCL 	Cannot prepare the GPU (OpenCL 
 GPU のプログラムを作れません (OpenCL 	Cannot build the GPU program (OpenCL 
 GPU の処理に失敗しました (OpenCL 	GPU processing failed (OpenCL 
+ZWO の SDK（ASICamera2.dll）が見つかりません。SDK の lib\x64\ASICamera2.dll を AstroStudio.exe と同じフォルダに置くか、設定でライブラリの場所を指定してください	ZWO's SDK (ASICamera2.dll) was not found. Put the SDK's lib\x64\ASICamera2.dll next to AstroStudio.exe or give the library's location in the settings
+ZWO の SDK（libASICamera2.so）が見つかりません。SDK の lib/x64（Raspberry Pi などは armv8）の libASICamera2.so を /usr/local/lib に入れるか、設定でライブラリの場所を指定してください	ZWO's SDK (libASICamera2.so) was not found. Put libASICamera2.so from the SDK's lib/x64 (armv8 for a Raspberry Pi and the like) in /usr/local/lib or give the library's location in the settings
+）は 32 bit 用です。SDK の lib\x64 の ASICamera2.dll を使ってください	) is the 32-bit library. Use ASICamera2.dll from the SDK's lib\x64

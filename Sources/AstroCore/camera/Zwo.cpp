@@ -97,8 +97,15 @@ std::mutex& sdkLock() {
 // why: the reason the system gives when the file is there but cannot be loaded
 void* loadLibrary(const std::string& path, std::string* why = nullptr) {
 #ifdef _WIN32
-    (void)why;
-    return reinterpret_cast<void*>(LoadLibraryA(path.c_str()));
+    // (UTF-8 paths: folders with Japanese names)
+    std::wstring wide(MultiByteToWideChar(CP_UTF8, 0, path.c_str(), -1, nullptr, 0), L'\0');
+    MultiByteToWideChar(CP_UTF8, 0, path.c_str(), -1, wide.data(), int(wide.size()));
+    HMODULE lib = LoadLibraryW(wide.c_str());
+    if (!lib && why) {
+        const DWORD code = GetLastError();
+        *why = code == ERROR_BAD_EXE_FORMAT ? "32-bit" : code == ERROR_MOD_NOT_FOUND ? "not found" : "error " + std::to_string(code);
+    }
+    return reinterpret_cast<void*>(lib);
 #else
     void* lib = dlopen(path.c_str(), RTLD_NOW | RTLD_LOCAL);
     if (!lib && why) {
@@ -110,7 +117,7 @@ void* loadLibrary(const std::string& path, std::string* why = nullptr) {
 }
 
 bool fileExists(const std::string& path) {
-    if (path.empty() || path.find('/') == std::string::npos) return false;
+    if (path.empty() || path.find_first_of("/\\") == std::string::npos) return false;
     if (FILE* f = std::fopen(path.c_str(), "rb")) {
         std::fclose(f);
         return true;
@@ -135,6 +142,20 @@ Sdk& sdk() {
         paths = settings().zwoLibraries;
     }
 #ifdef _WIN32
+    // next to AstroStudio.exe (the build copies it from ThirdParty/ZWO), then the folders of the PATH
+    {
+        wchar_t exe[MAX_PATH];
+        const DWORD n = GetModuleFileNameW(nullptr, exe, MAX_PATH);
+        if (n > 0 && n < MAX_PATH) {
+            std::wstring dir(exe, n);
+            dir.erase(dir.find_last_of(L"\\/") + 1);
+            dir += L"ASICamera2.dll";
+            std::string utf8(WideCharToMultiByte(CP_UTF8, 0, dir.c_str(), -1, nullptr, 0, nullptr, nullptr), '\0');
+            WideCharToMultiByte(CP_UTF8, 0, dir.c_str(), -1, utf8.data(), int(utf8.size()), nullptr, nullptr);
+            utf8.resize(std::strlen(utf8.c_str()));
+            paths.push_back(utf8);
+        }
+    }
     paths.push_back("ASICamera2.dll");
 #elif defined(__APPLE__)
     // tools/install_zwo_sdk.sh puts it in Application Support
@@ -161,7 +182,15 @@ Sdk& sdk() {
     }
     if (!lib) {
         if (failedPath.empty()) {
+#ifdef _WIN32
+            s.error = tr("ZWO の SDK（ASICamera2.dll）が見つかりません。SDK の lib\\x64\\ASICamera2.dll を AstroStudio.exe と同じフォルダに置くか、設定でライブラリの場所を指定してください");
+#elif defined(__APPLE__)
             s.error = tr("ZWO の SDK（libASICamera2）が見つかりません。tools/install_zwo_sdk.sh で入れるか、設定でライブラリの場所を指定してください");
+#else
+            s.error = tr("ZWO の SDK（libASICamera2.so）が見つかりません。SDK の lib/x64（Raspberry Pi などは armv8）の libASICamera2.so を /usr/local/lib に入れるか、設定でライブラリの場所を指定してください");
+#endif
+        } else if (why == "32-bit") {
+            s.error = tr("ZWO の SDK（") + failedPath + tr("）は 32 bit 用です。SDK の lib\\x64 の ASICamera2.dll を使ってください");
         } else if (why.find("incompatible architecture") != std::string::npos || why.find("wrong architecture") != std::string::npos) {
             s.error = tr("ZWO の SDK（") + failedPath + tr("）は、この Mac の CPU 用ではありません（Intel 用のライブラリを Apple silicon で使うなど）。"
                       "tools/install_zwo_sdk.sh で両対応のものを入れてください");

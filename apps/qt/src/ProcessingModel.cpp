@@ -414,6 +414,12 @@ void ProcessingModel::startRun() {
     progress_ = 0;
     log_.clear();
     std::fill(stepStatus_.begin(), stepStatus_.end(), 0);
+    // the shown image of the last run (up to a full RGB frame) is let go: the run needs the memory
+    if (previewImage_ && !previewKey_.startsWith(QLatin1String("file:"))) {
+        previewImage_->deleteLater();
+        previewImage_ = nullptr;
+        emit previewChanged();
+    }
     emit runningChanged();
     emit progressChanged();
     emit logChanged();

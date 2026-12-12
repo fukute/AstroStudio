@@ -20,6 +20,10 @@
 * Improved: on Windows ZWO's SDK (`ASICamera2.dll`) is loaded from next to `AstroStudio.exe`; unzip the SDK into
   `ThirdParty/ZWO` and each build copies it there. The message when it is missing now fits Windows and Linux
 * Fixed: the live stack's auto save happened before the frames still waiting were stacked (macOS too)
+* Fixed: on Windows stacking large RAW files (NEF and others) could stop with "bad allocation". The number of
+  frames read at the same time now follows the memory free at the moment, and the memory used for frames stays within
+  what is free (the rest goes to temporary files). The previous preview is let go when processing starts. If memory
+  still runs out, the message says in which process, how much was free and what to do
 
 ## 2026-12-11
 

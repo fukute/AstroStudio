@@ -6,10 +6,12 @@
 #include <cstdio>
 #include <mutex>
 #include <new>
+#include <sstream>
 #include <thread>
 
 #include "core/FileUtil.hpp"
 #include "core/Parallel.hpp"
+#include "core/SystemInfo.hpp"
 #include "algo/FrameStack.hpp"
 #include "io/ImageIO.hpp"
 #include "pipeline/Component.hpp"
@@ -196,7 +198,29 @@ int ProcessContext::loadFramesParallel(std::vector<FrameRef>& list,
             }
         }
     };
-    const int threads = std::min(n, decodeThreads());
+    int threads = std::min(n, decodeThreads());
+    // every frame being read holds several copies of itself at once (the RAW decoder's buffers, the frame,
+    // its development, the aligned copy): no more at the same time than the memory free now allows
+    {
+        const ImageHeader& h = list[idx[0]].header;
+        // about 32 bytes a pixel for a Bayer / mono frame, more for colour (3 planes in every copy)
+        const uint64_t bytesPerPixel = 20 + 12 * uint64_t(std::max(1, h.channels));
+        const uint64_t perFrame = uint64_t(std::max(0, h.width)) * uint64_t(std::max(0, h.height)) * bytesPerPixel;
+        const uint64_t avail = availableMemoryBytes();
+        if (perFrame > 0 && avail > 0 && threads > 1) {
+            const uint64_t gb = uint64_t(1) << 30;
+            const uint64_t usable = avail > 2 * gb ? avail - gb : avail / 2;
+            const int fit = static_cast<int>(std::max<uint64_t>(1, usable / perFrame));
+            if (fit < threads) {
+                threads = fit;
+                std::ostringstream os;
+                os.precision(1);
+                os << std::fixed << tr("  メモリの空き（") << double(avail) / gb << tr(" GB）に合わせて、同時に読み込むのは ")
+                   << threads << tr(" 枚にします");
+                info(os.str());
+            }
+        }
+    }
     std::vector<std::thread> pool;
     for (int t = 1; t < threads; ++t) pool.emplace_back(worker);
     worker();

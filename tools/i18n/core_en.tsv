@@ -1097,3 +1097,6 @@ ZWO の SDK（libASICamera2.so）が見つかりません。SDK の lib/x64（Ra
 。フレームに使うメモリ 	. Memory for frames 
 ・今の空き 	, free now 
 。設定の「メモリ」を「手動」にして小さくすると、入りきらないフレームは出力フォルダの _astrostudio_work の一時ファイルで処理します（結果は同じです）。ほかのアプリを閉じても空きが増えます	. Set "Memory" to manual and make it smaller: frames that do not fit are then processed through temporary files in _astrostudio_work in the output folder (same result). Closing other apps also frees memory
+  メモリの空き（	  Free memory (
+ GB）に合わせて、同時に読み込むのは 	 GB): reading 
+ 枚にします	 frames at a time

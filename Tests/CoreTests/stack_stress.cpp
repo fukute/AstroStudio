@@ -17,6 +17,7 @@
 #include <vector>
 
 #include "AstroCore.h"
+#include "core/FileUtil.hpp"
 #include "core/Image.hpp"
 #include "core/Parallel.hpp"
 #include "io/FitsIO.hpp"
@@ -197,8 +198,9 @@ int stackMode(int N, int W, int H, fs::path base) {
         as_pipeline_set_param(p, s, "reference", "first");
         s = as_pipeline_add_step(p, "stack.integrate", -1);
         as_pipeline_set_param(p, s, "crop", "none");
-        const fs::path out = base / (budget ? "out_disk" : "out_mem");
-        as_pipeline_set_output_dir(p, out.string().c_str());
+        // (the temporary files go to a folder with a Japanese name and a space: Windows paths in UTF-8)
+        const fs::path out = base / fs::u8path(budget ? "作業 フォルダ_disk" : "out_mem");
+        as_pipeline_set_output_dir(p, pathToUtf8(out).c_str());
         as_pipeline_set_output_mode(p, "overwrite");  // fixed names checked below
         as_pipeline_set_memory_budget(p, budget);
         LogState ls;

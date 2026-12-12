@@ -5,6 +5,7 @@
 #include <cstdio>
 #include <deque>
 #include <future>
+#include <new>
 #include <filesystem>
 #include <sstream>
 
@@ -251,8 +252,22 @@ void Pipeline::run(Progress& progress, int stopBefore) {
         ctx.numberOutputs = mode != "overwrite";
         ctx.runNumber = ctx.numberOutputs ? nextRunNumber() : 0;
     }
-    // 0 = automatic (share of physical RAM)
+    // 0 = automatic (share of physical RAM, but no more than is free now: other apps, the last results)
     ctx.memoryBudget = memoryBudgetMB > 0 ? static_cast<size_t>(memoryBudgetMB) << 20 : autoMemoryBudget();
+    if (memoryBudgetMB <= 0) {
+        const uint64_t gb = uint64_t(1) << 30;
+        const uint64_t avail = availableMemoryBytes();
+        // room for the decode buffers, the result and the app itself
+        const uint64_t usable = avail > 3 * gb ? avail - 2 * gb : avail / 3;
+        if (avail > 0 && usable < ctx.memoryBudget) {
+            ctx.memoryBudget = static_cast<size_t>(std::max<uint64_t>(usable, uint64_t(512) << 20));
+            std::ostringstream os;
+            os.precision(1);
+            os << std::fixed << tr("メモリの空きが少ないため、フレームに使うメモリを ") << double(ctx.memoryBudget) / gb
+               << tr(" GB にします（空き ") << double(avail) / gb << tr(" GB。入りきらない分は一時ファイルを使います）");
+            progress.info(os.str());
+        }
+    }
     {
         std::filesystem::path base = outputDir.empty() ? std::filesystem::temp_directory_path() : u8path(outputDir);
         ctx.workDir = pathToUtf8(base / "_astrostudio_work");
@@ -303,6 +318,22 @@ void Pipeline::run(Progress& progress, int stopBefore) {
         for (int i = 0; i < statusCount_; ++i)
             if (stepStatus(i) == StepStatus::Running) setStatus(i, StepStatus::None);
         throw;
+    } catch (const std::bad_alloc&) {
+        // out of memory: which step, how much was used and what to do (instead of "bad allocation")
+        std::string name;
+        for (int i = 0; i < statusCount_; ++i)
+            if (stepStatus(i) == StepStatus::Running) {
+                if (name.empty() && steps[i].component) name = steps[i].component->info().name;
+                setStatus(i, StepStatus::Failed);
+            }
+        const double gb = double(uint64_t(1) << 30);
+        std::ostringstream os;
+        os.precision(1);
+        os << std::fixed << tr("メモリが足りません") << (name.empty() ? std::string() : tr("（「") + name + tr("」）"))
+           << tr("。フレームに使うメモリ ") << double(ctx.memoryBudget) / gb << " GB";
+        if (const uint64_t avail = availableMemoryBytes()) os << tr("・今の空き ") << double(avail) / gb << " GB";
+        os << tr("。設定の「メモリ」を「手動」にして小さくすると、入りきらないフレームは出力フォルダの _astrostudio_work の一時ファイルで処理します（結果は同じです）。ほかのアプリを閉じても空きが増えます");
+        throw ProcessError(os.str());
     } catch (...) {
         for (int i = 0; i < statusCount_; ++i)
             if (stepStatus(i) == StepStatus::Running) setStatus(i, StepStatus::Failed);

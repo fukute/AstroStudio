@@ -5,6 +5,7 @@
 #include <cmath>
 #include <cstdio>
 #include <mutex>
+#include <new>
 #include <thread>
 
 #include "core/FileUtil.hpp"
@@ -172,7 +173,7 @@ int ProcessContext::loadFramesParallel(std::vector<FrameRef>& list,
     std::atomic<int> next{0}, done{0};
     std::mutex errMutex;
     std::string error;
-    std::atomic<bool> failed{false};
+    std::atomic<bool> failed{false}, noMemory{false};
     auto worker = [&]() {
         for (;;) {
             if (failed.load() || (progress && progress->isCancelled())) return;
@@ -185,6 +186,9 @@ int ProcessContext::loadFramesParallel(std::vector<FrameRef>& list,
                 const int d = ++done;
                 if (progress)
                     progress->report(double(d) / n, label + tr(" 読み込み ") + std::to_string(d) + "/" + std::to_string(n));
+            } catch (const std::bad_alloc&) {
+                noMemory.store(true);
+                failed.store(true);
             } catch (const std::exception& e) {
                 std::lock_guard<std::mutex> lock(errMutex);
                 if (error.empty()) error = e.what();
@@ -197,6 +201,7 @@ int ProcessContext::loadFramesParallel(std::vector<FrameRef>& list,
     for (int t = 1; t < threads; ++t) pool.emplace_back(worker);
     worker();
     for (auto& th : pool) th.join();
+    if (noMemory.load()) throw std::bad_alloc();
     if (!error.empty()) throw ProcessError(error);
     if (progress) progress->throwIfCancelled();
     return n;

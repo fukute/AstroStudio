@@ -12,6 +12,9 @@
 #include <windows.h>
 #else
 #include <unistd.h>
+
+#include <cstdio>
+#include <cstring>
 #endif
 
 namespace astro {
@@ -31,6 +34,31 @@ uint64_t physicalMemoryBytes() {
     long pages = sysconf(_SC_PHYS_PAGES), page = sysconf(_SC_PAGE_SIZE);
     if (pages > 0 && page > 0) return uint64_t(pages) * uint64_t(page);
     return uint64_t(8) << 30;
+#endif
+}
+
+uint64_t availableMemoryBytes() {
+#if defined(__APPLE__)
+    return 0;
+#elif defined(_WIN32)
+    MEMORYSTATUSEX st;
+    st.dwLength = sizeof(st);
+    if (!GlobalMemoryStatusEx(&st)) return 0;
+    return std::min<uint64_t>(st.ullAvailPhys, st.ullAvailPageFile);
+#else
+    uint64_t kb = 0;
+    if (FILE* f = std::fopen("/proc/meminfo", "r")) {
+        char line[256];
+        while (std::fgets(line, sizeof line, f)) {
+            unsigned long long v = 0;
+            if (std::sscanf(line, "MemAvailable: %llu kB", &v) == 1) {
+                kb = v;
+                break;
+            }
+        }
+        std::fclose(f);
+    }
+    return kb << 10;
 #endif
 }
 

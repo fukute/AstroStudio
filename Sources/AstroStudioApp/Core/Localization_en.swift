@@ -2,6 +2,7 @@
 
 let kEnglishTexts: [String: String] = [
     "\n\n連番を付けると、今回の出力はすべて「_%@」付きの名前で保存されます。": "\n\nWith a number, all output of this run is saved with \"_%@\" in the name.",
+    "\nGPU で処理できず CPU で処理した %@ 枚：%@": "\nDone on the CPU because the GPU could not (%@ images): %@",
     "\n…ほか %@ 件": "\n… and %@ more",
     "\n内訳（秒・1 枚あたり）：": "\nBreakdown (s per image): ",
     "\n分割用の明るさがありません。「すべて測り直す」を実行してください": "\nNo brightness per area. Run \"Measure all again\"",

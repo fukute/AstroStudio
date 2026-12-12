@@ -209,7 +209,7 @@ struct TLRenderPlan {
         let img = try AstroImage.timelapseRender(path: src.path, input: src.image, stepsJSON: project.stepsJSON(at: i),
                                                  optionsJSON: options(i, width: Int(videoSize.width), height: Int(videoSize.height)))
         var t = TLTimes(AstroImage.lastTimelapseTimings(), steps: AstroImage.lastTimelapseSteps(),
-                        gpu: AstroImage.lastTimelapseOnGPU)
+                        gpu: AstroImage.lastTimelapseOnGPU, gpuProblem: AstroImage.lastTimelapseGPUProblem)
         t.load += decode
         return (img, t)
     }
@@ -557,13 +557,16 @@ struct TLTimes {
     var quick = 0
     var frames = 0
     var gpuFrames = 0
+    /// frames the GPU (on) could not do, and why (the last one)
+    var gpuMissed = 0
+    var gpuProblem = ""
     /// each part (id): seconds summed over the frames, frames that had it, of them on the GPU; in order
     var parts: [String: (seconds: Double, count: Int, gpu: Int, amount: Double)] = [:]
     var order: [String] = []
 
     init() {}
 
-    init(_ core: [Double], steps: [TLStepTime] = [], gpu: Bool = false) {
+    init(_ core: [Double], steps: [TLStepTime] = [], gpu: Bool = false, gpuProblem: String = "") {
         if core.count >= 5 {
             load = core[0]
             develop = core[1]
@@ -573,6 +576,8 @@ struct TLTimes {
         }
         frames = 1
         gpuFrames = gpu ? 1 : 0
+        self.gpuProblem = gpuProblem
+        gpuMissed = gpuProblem.isEmpty ? 0 : 1
         for s in steps { addPart(s.id, seconds: s.seconds, count: 1, gpu: s.gpu ? 1 : 0, amount: s.amount) }
     }
 
@@ -594,6 +599,8 @@ struct TLTimes {
         quick += o.quick
         frames += o.frames
         gpuFrames += o.gpuFrames
+        gpuMissed += o.gpuMissed
+        if !o.gpuProblem.isEmpty { gpuProblem = o.gpuProblem }
         for id in o.order {
             if let p = o.parts[id] { addPart(id, seconds: p.seconds, count: p.count, gpu: p.gpu, amount: p.amount) }
         }
@@ -649,6 +656,7 @@ struct TLTimes {
             }
             s += L("\n内訳（秒・1 枚あたり）：") + items.joined(separator: L("・"))
         }
+        if gpuMissed > 0 { s += L("\nGPU で処理できず CPU で処理した %@ 枚：%@", gpuMissed, gpuProblem) }
         return s
     }
 }

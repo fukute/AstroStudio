@@ -85,6 +85,7 @@ struct Timings {
     double finish = 0;   // resize to the video, display rendering
     bool quick = false;  // developed with super pixels
     bool gpu = false;    // rendered on the GPU
+    std::string gpuProblem;  // the GPU is on but could not do this frame (the CPU did): why
     std::vector<StepTime> steps;  // each part, in order
 };
 Timings& lastTimings();

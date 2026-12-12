@@ -820,6 +820,13 @@ char* as_tl_last_steps(void) {
 
 int as_tl_last_on_gpu(void) { return tl::lastTimings().gpu ? 1 : 0; }
 
+char* as_tl_last_gpu_problem(void) {
+    const std::string& s = tl::lastTimings().gpuProblem;
+    char* out = static_cast<char*>(std::malloc(s.size() + 1));
+    if (out) std::memcpy(out, s.c_str(), s.size() + 1);
+    return out;
+}
+
 void as_tl_luminance_grid(const ASImage* image, double trim, int cols, int rows, double* out) {
     if (!image || !out || cols <= 0 || rows <= 0) return;
     tl::luminanceGrid(*image->img, trim, cols, rows, out);

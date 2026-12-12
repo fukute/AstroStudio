@@ -458,16 +458,23 @@ ImagePtr render(const Image& source, const std::vector<Step>& steps, const Rende
     t.quick = quickDevelopment(source, o);
     FrameSession fs(o);
     // on the GPU when it is on: the whole chain, the photo stays on the GPU until the video frame
+    std::string problem;
     if (gpu::enabled()) {
-        ImagePtr out;
-        if (gpu::renderTimelapse(source, steps, o, out, t)) return out;
-        t = Timings();  // the GPU could not: the CPU does it all
-        t.quick = quickDevelopment(source, o);
-        fs.session.recorded.clear();
-        fs.session.used.clear();
-        fs.session.unsmoothable = 0;
+        for (int attempt = 0; attempt < 2; ++attempt) {
+            ImagePtr out;
+            if (gpu::renderTimelapse(source, steps, o, out, t, attempt > 0)) return out;
+            t = Timings();  // the GPU could not: again alone (its memory ran out next to other frames) or the CPU
+            t.quick = quickDevelopment(source, o);
+            fs.session.recorded.clear();
+            fs.session.used.clear();
+            fs.session.unsmoothable = 0;
+            if (!gpu::lastRefusal().tryAlone) break;
+        }
+        problem = gpu::lastRefusal().reason;
     }
-    return renderCPU(source, steps, o, t);
+    ImagePtr img = renderCPU(source, steps, o, t);
+    t.gpuProblem = problem;
+    return img;
 }
 
 void applyExposure(Image& img, double ev, int cols, int rows, const std::vector<double>& grid) {

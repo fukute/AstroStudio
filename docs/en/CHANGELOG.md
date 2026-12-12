@@ -24,6 +24,11 @@
   frames read at the same time now follows the memory free at the moment, and the memory used for frames stays within
   what is free (the rest goes to temporary files). The previous preview is let go when processing starts. If memory
   still runs out, the message says in which process, how much was free and what to do
+* Fixed: in the time-lapse, with little GPU memory (e.g. GeForce GT 650M) the photos on the GPU at the same time ran
+  out of memory and most photos were quietly done on the CPU. The number of photos on the GPU at once now follows its
+  memory (what one needs is measured on the first photo), and a photo that runs out is done again alone. When photos
+  were done on the CPU, the export report gives how many and why, and the GPU status is updated. The GPU name shows
+  its memory (OpenCL)
 
 ## 2026-12-11
 

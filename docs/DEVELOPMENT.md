@@ -230,7 +230,7 @@ Windows・Linux では OpenCL（`GpuOpenCL.cpp`：NVIDIA・AMD・Intel の GPU�
 GPU のメモリが別にある OpenCL では、`data()` で CPU に写したバッファーは、次にカーネルが使う前に GPU へ戻します。
 アプリは最初に本物の GPU で検査（`selfTest`）をして、合格したときだけ使います。テスト：`ASTRO_TEST_GPU=1` で検査の合格を必須にし、
 `ASTRO_OPENCL_CPU=1` で GPU のない環境でも OpenCL の CPU 実装（pocl）で OpenCL のプログラム全体を確かめられます（Linux の CI）。
-環境変数：`ASTRO_OPENCL=off`（使わない）、`ASTRO_OPENCL_DEVICE=名前の一部`（GPU を選ぶ）。
+環境変数：`ASTRO_OPENCL=off`（使わない）、`ASTRO_OPENCL_DEVICE=名前の一部`（GPU を選ぶ）、`ASTRO_OPENCL_MEMORY=MB`（そのメモリしかない GPU のように振る舞う：小さな GPU のテスト。`ASTRO_OPENCL_CPU=1` と一緒に）。
 
 Intel Mac では、CPU とメモリを共有する GPU（内蔵 GPU）があればそちらを使います（バッファが共有メモリなので、
 外付けの GPU〔AMD〕ではアクセスのたびにバスを通るため）。外付けの GPU だけの Mac（Mac Pro など）ではそれを使います。

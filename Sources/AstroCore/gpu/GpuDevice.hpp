@@ -56,6 +56,10 @@ inline KP kp(int W = 0, int H = 0) {
 struct Failure : std::runtime_error {
     using std::runtime_error::runtime_error;
 };
+// the GPU's memory ran out (with fewer frames on it at the same time it may fit)
+struct OutOfMemory : Failure {
+    using Failure::Failure;
+};
 
 class Device {
 public:

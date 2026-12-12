@@ -1148,6 +1148,7 @@ final class TimelapseModel: ObservableObject, CropHost {
                                      job.newAdaptive.isEmpty ? "" : String(format: L("（書き出しの前に %d 枚を測定、%.0f 秒）"), job.newAdaptive.count, job.adaptiveSeconds))
                             : "")
                     self.status = L("書き出しました: ") + url.lastPathComponent + String(format: L("（%.0f 秒）"), job.seconds)
+                    if job.times.gpuMissed > 0 { self.refreshGPUStatus() }  // the problem shows in the GPU status
                     NSWorkspace.shared.activateFileViewerSelecting([url])
                 case .cancelled: self.status = L("書き出しを中止しました")
                 case .failed(let m): self.status = L("書き出せません: ") + m

@@ -959,6 +959,13 @@ extension AstroImage {
     /// the last timelapseRender on this thread ran on the GPU
     static var lastTimelapseOnGPU: Bool { as_tl_last_on_gpu() == 1 }
 
+    /// the GPU is on but the last timelapseRender on this thread was done on the CPU: why ("" otherwise)
+    static var lastTimelapseGPUProblem: String {
+        guard let p = as_tl_last_gpu_problem() else { return "" }
+        defer { as_string_free(p) }
+        return String(cString: p)
+    }
+
     /// the whole-frame measurements of the steps in the last timelapseRender on this thread ("<step>#<n>":
     /// numbers), how many given values were used, how many could not be recorded
     static func lastTimelapseMeasures() -> (values: [String: [Double]], given: Int, unsmoothable: Int) {

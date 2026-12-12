@@ -411,6 +411,9 @@ AS_API void as_tl_last_timings(double* out5);
 AS_API char* as_tl_last_steps(void);
 /* 1 when the last as_tl_render on the calling thread ran on the GPU */
 AS_API int as_tl_last_on_gpu(void);
+/* when the GPU is on but the last as_tl_render on the calling thread was done on the CPU: why (e.g. its memory
+   ran out); empty otherwise. Free with as_string_free */
+AS_API char* as_tl_last_gpu_problem(void);
 /* the same for cols x rows areas of the image (row by row) -> out[cols * rows] */
 AS_API void as_tl_luminance_grid(const ASImage* image, double trim, int cols, int rows, double* out);
 /* light trails: mode 1 = from the first frame, 2 = the last `length` frames, 3 = fading (decay per frame) */

@@ -421,6 +421,8 @@ QHash<QString, TLAdaptive> prepare(TimelapseModel::Plan& plan, const QVector<int
 struct Times {
     double load = 0, develop = 0, adjust = 0, finish = 0, write = 0;
     int quick = 0, frames = 0, gpuFrames = 0;
+    int gpuMissed = 0;   // frames the GPU (on) could not do
+    QString gpuProblem;  // why (the last one)
     struct Part {
         double seconds = 0;
         int count = 0, gpu = 0;
@@ -440,6 +442,8 @@ struct Times {
         t.quick = c[4] > 0.5 ? 1 : 0;
         t.frames = 1;
         t.gpuFrames = as_tl_last_on_gpu() == 1 ? 1 : 0;
+        t.gpuProblem = coreString(as_tl_last_gpu_problem());
+        t.gpuMissed = t.gpuProblem.isEmpty() ? 0 : 1;
         for (const QString& line : coreString(as_tl_last_steps()).split(QLatin1Char('\n'), Qt::SkipEmptyParts)) {
             const QStringList f = line.split(QLatin1Char('\t'));
             if (f.size() < 3) continue;
@@ -464,6 +468,8 @@ struct Times {
         quick += o.quick;
         frames += o.frames;
         gpuFrames += o.gpuFrames;
+        gpuMissed += o.gpuMissed;
+        if (!o.gpuProblem.isEmpty()) gpuProblem = o.gpuProblem;
         for (const QString& id : o.order) {
             const Part& p = o.parts[id];
             addPart(id, p.seconds, p.count, p.gpu, p.amount);
@@ -496,6 +502,7 @@ struct Times {
             items << partName(id) + QStringLiteral(" %1 ").arg(p.seconds / n, 0, 'f', 3) + place;
         }
         if (!items.isEmpty()) s += L("\n内訳（秒・1 枚あたり）：") + items.join(L("・"));
+        if (gpuMissed > 0) s += L("\nGPU で処理できず CPU で処理した %@ 枚：%@", gpuMissed, gpuProblem);
         return s;
     }
 };
@@ -2218,6 +2225,7 @@ void TimelapseModel::exportTo(const QUrl& url) {
                 if (!report.isEmpty()) self->lastExportReport_ = report;
                 self->setStatus(status);
                 if (!fresh.isEmpty()) self->changed(Recipe);
+                Catalog::instance().refreshGpu();  // a problem the GPU had shows in its status
             });
         };
         if (timing.videoFrames <= 0) return finishWith(L("書き出せません: ") + L("書き出すフレームがありません"), {}, {});

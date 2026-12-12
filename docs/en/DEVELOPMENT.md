@@ -276,7 +276,8 @@ on the CPU) use it as it is. OpenCL is the library that comes with the graphics 
 memory, a buffer copied to the CPU by `data()` goes back to the GPU before a kernel uses it again. The app first checks
 the real GPU (`selfTest`) and uses it only when it passes. Tests: `ASTRO_TEST_GPU=1` requires the check to pass, and
 `ASTRO_OPENCL_CPU=1` runs the whole OpenCL program on a CPU implementation of OpenCL (pocl) without a GPU (Linux CI).
-Environment: `ASTRO_OPENCL=off` (not used), `ASTRO_OPENCL_DEVICE=part of the name` (choose the GPU).
+Environment: `ASTRO_OPENCL=off` (not used), `ASTRO_OPENCL_DEVICE=part of the name` (choose the GPU),
+`ASTRO_OPENCL_MEMORY=MB` (behave like a GPU with only that much memory: tests of a small GPU, with `ASTRO_OPENCL_CPU=1`).
 
 On Intel Macs, a GPU that shares memory with the CPU (integrated GPU) is preferred when there is one (the buffers
 are in shared memory, so with a discrete GPU [AMD] every access crosses the bus). Macs with only discrete GPUs (Mac

@@ -5,6 +5,8 @@
 #include <chrono>
 #include <cmath>
 #include <condition_variable>
+#include <cstdint>
+#include <map>
 #include <mutex>
 #include <sstream>
 #include <stdexcept>
@@ -66,15 +68,128 @@ private:
     const int max_;
 };
 
-Slots gJobs(2);    // single steps of the CPU code
-Slots gFrames(3);  // time-lapse frames (while one waits for the GPU, another is prepared on the CPU)
+Slots gJobs(2);  // single steps of the CPU code
 
 struct SlotGuard {
     Slots& s;
     explicit SlotGuard(Slots& slots) : s(slots) { s.acquire(); }
     ~SlotGuard() { s.release(); }
 };
+
+// Time-lapse frames on the GPU: as many at the same time as its memory holds (at most 3: while one waits
+// for the GPU, another is prepared on the CPU). What a frame needs is learnt from the first frame of its
+// kind, which runs alone; a frame that runs out of memory next to others is done again alone, and from
+// then on fewer frames share the GPU.
+class FrameGate {
+public:
+    static constexpr int kMaxFrames = 3;
+
+    // bytes: what the frame needs (0: not known); alone: no other frame on the GPU meanwhile
+    void enter(uint64_t bytes, bool alone) {
+        std::unique_lock<std::mutex> l(m_);
+        if (!limitSet_) {
+            limit_ = platform::memoryBytes() / 10 * 7;  // the rest: the screen, other programs
+            limitSet_ = true;
+        }
+        if (alone) ++aloneWaiting_;
+        for (;;) {
+            const bool ok = alone ? count_ == 0
+                                  : !aloneIn_ && aloneWaiting_ == 0 && count_ < kMaxFrames &&
+                                        (count_ == 0 || limit_ == 0 || used_ + bytes <= limit_);
+            if (ok) break;
+            if (activity::cancelled()) {
+                if (alone) --aloneWaiting_;
+                throw std::runtime_error(tr("中止しました"));
+            }
+            cv_.wait_for(l, std::chrono::milliseconds(250));
+        }
+        if (alone) {
+            --aloneWaiting_;
+            aloneIn_ = true;
+        }
+        ++count_;
+        used_ += bytes;
+    }
+    void leave(uint64_t bytes, bool alone) {
+        {
+            std::lock_guard<std::mutex> l(m_);
+            --count_;
+            used_ -= bytes;
+            if (alone) aloneIn_ = false;
+        }
+        cv_.notify_all();
+    }
+    // the memory ran out with other frames on the GPU: from now on less than what they used together
+    void ranOut() {
+        std::lock_guard<std::mutex> l(m_);
+        if (count_ > 1 && used_ > 1 && (limit_ == 0 || used_ - 1 < limit_)) limit_ = used_ - 1;
+    }
+
+private:
+    std::mutex m_;
+    std::condition_variable cv_;
+    int count_ = 0, aloneWaiting_ = 0;
+    bool aloneIn_ = false, limitSet_ = false;
+    uint64_t used_ = 0, limit_ = 0;
+};
+FrameGate gFrames;
+
+// the memory a kind of frame needed (largest seen), and kinds that do not fit on the GPU (why)
+std::mutex gKindsLock;
+std::map<std::string, uint64_t> gNeeds;
+std::map<std::string, std::string> gTooBig;
+
+// (not the crop, which may move from frame to frame: it only makes the frame smaller after the development,
+// where most of the memory is needed)
+std::string frameKind(const Image& source, const tl::RenderOptions& o) {
+    std::ostringstream os;
+    os << source.width << 'x' << source.height << 'x' << source.channels << (source.isCFA() ? 'b' : 'c') << ' '
+       << o.width << 'x' << o.height << ' ' << (tl::quickDevelopment(source, o) ? 'q' : 'f');
+    return os.str();
+}
+
+// a device that adds up the memory of its buffers
+class Counted : public Device {
+public:
+    explicit Counted(Device& d) : d_(d) {}
+    bool isGPU() const override { return d_.isGPU(); }
+    int alloc(size_t floats) override { return note(d_.alloc(floats), uint64_t(std::max<size_t>(floats, 4)) * 4); }
+    int upload(const void* data, size_t bytes) override {
+        return note(d_.upload(data, bytes), uint64_t(std::max<size_t>((bytes + 3) / 4, 4)) * 4);
+    }
+    void release(int b) override {
+        if (b >= 0 && size_t(b) < size_.size()) {
+            now_ -= size_[size_t(b)];
+            size_[size_t(b)] = 0;
+        }
+        d_.release(b);
+    }
+    float* data(int b) override { return d_.data(b); }
+    void run(K k, const Bufs& b, const KP& p, int gx, int gy) override { d_.run(k, b, p, gx, gy); }
+    void finish() override { d_.finish(); }
+    uint64_t peak() const { return peak_; }
+
+private:
+    int note(int id, uint64_t bytes) {
+        if (id < 0) return id;
+        if (size_t(id) >= size_.size()) size_.resize(size_t(id) + 1, 0);
+        now_ += bytes - size_[size_t(id)];
+        size_[size_t(id)] = bytes;
+        peak_ = std::max(peak_, now_);
+        return id;
+    }
+    Device& d_;
+    std::vector<uint64_t> size_;
+    uint64_t now_ = 0, peak_ = 0;
+};
+
+Refusal& refusalSlot() {
+    static thread_local Refusal r;
+    return r;
+}
 }  // namespace
+
+const Refusal& lastRefusal() { return refusalSlot(); }
 
 CPUOnly::CPUOnly() : previous(tlsCPUOnly) { tlsCPUOnly = true; }
 CPUOnly::~CPUOnly() { tlsCPUOnly = previous; }
@@ -150,17 +265,55 @@ bool resample(const float* src, int w, int h, int channels, float* dst, int outW
 }
 
 bool renderTimelapse(const Image& source, const std::vector<tl::Step>& steps, const tl::RenderOptions& o, ImagePtr& out,
-                     tl::Timings& t) {
+                     tl::Timings& t, bool alone) {
+    Refusal& refusal = refusalSlot();
+    refusal = Refusal();
+    const std::string kind = frameKind(source, o);
+    uint64_t need = 0;
+    {
+        std::lock_guard<std::mutex> l(gKindsLock);
+        const auto big = gTooBig.find(kind);
+        if (big != gTooBig.end()) {
+            refusal.reason = big->second;
+            return false;
+        }
+        const auto n = gNeeds.find(kind);
+        if (n != gNeeds.end()) need = n->second + n->second / 10;
+    }
     std::unique_ptr<Device> d = makeDevice();
-    if (!d) return false;
+    if (!d) {
+        refusal.reason = tr("GPU に処理を送れません");
+        return false;
+    }
+    const bool single = alone || need == 0;  // not known yet: the first frame of its kind runs alone
     const auto w0 = std::chrono::steady_clock::now();
     activity::stage("gpu-wait");
-    SlotGuard g(gFrames);
+    gFrames.enter(need, single);
+    struct Leave {
+        uint64_t bytes;
+        bool alone;
+        ~Leave() { gFrames.leave(bytes, alone); }
+    } leave{need, single};
+    {
+        // found too big while this frame waited
+        std::lock_guard<std::mutex> l(gKindsLock);
+        const auto big = gTooBig.find(kind);
+        if (big != gTooBig.end()) {
+            refusal.reason = big->second;
+            return false;
+        }
+    }
     activity::stage("gpu");
     // waiting for the GPU (other frames on it): shown in the report, not part of a stage
     const double waited = std::chrono::duration<double>(std::chrono::steady_clock::now() - w0).count();
+    Counted counted(*d);
     try {
-        if (!renderTimelapse(*d, source, steps, o, out, t)) return false;
+        if (!renderTimelapse(counted, source, steps, o, out, t)) return false;  // a frame the GPU does not do
+        {
+            std::lock_guard<std::mutex> l(gKindsLock);
+            uint64_t& n = gNeeds[kind];
+            n = std::max(n, counted.peak());
+        }
         if (waited > 1e-4) {
             tl::StepTime st;
             st.id = "gpu.wait";
@@ -169,8 +322,20 @@ bool renderTimelapse(const Image& source, const std::vector<tl::Step>& steps, co
             t.steps.insert(t.steps.begin(), st);
         }
         return true;
+    } catch (const OutOfMemory& e) {
+        setError(e.what());
+        refusal.reason = e.what();
+        if (!single) {
+            gFrames.ranOut();
+            refusal.tryAlone = true;  // next to other frames: alone it may fit
+        } else {
+            std::lock_guard<std::mutex> l(gKindsLock);  // alone too: the frames of this kind on the CPU
+            gTooBig[kind] = e.what();
+        }
+        return false;
     } catch (const Failure& e) {
         setError(e.what());
+        refusal.reason = e.what();
         return false;
     }
 }

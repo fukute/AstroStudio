@@ -32,9 +32,17 @@ bool gaussianBlurPlane(const float* src, float* dst, int w, int h, double sigma)
 bool resample(const float* src, int w, int h, int channels, float* dst, int outW, int outH, const ResampleTaps& tx,
               const ResampleTaps& ty);
 
-// tl::render of one frame on the GPU (at most a few frames at the same time: memory)
+// tl::render of one frame on the GPU (as many frames at the same time as the GPU's memory holds; alone: no
+// other frame on the GPU meanwhile). false: the CPU does it; why in lastRefusal()
 bool renderTimelapse(const Image& source, const std::vector<tl::Step>& steps, const tl::RenderOptions& o, ImagePtr& out,
-                     tl::Timings& t);
+                     tl::Timings& t, bool alone = false);
+
+// why the last renderTimelapse on this thread returned false
+struct Refusal {
+    std::string reason;     // empty: a frame the GPU does not do (nothing to report)
+    bool tryAlone = false;  // the memory ran out next to other frames: alone it may fit
+};
+const Refusal& lastRefusal();
 
 // forces the CPU on this thread while it lives (self test, comparisons)
 struct CPUOnly {

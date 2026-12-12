@@ -7,10 +7,12 @@
 // keeps that copy; a kernel that uses the buffer later first sends the copy back (the CPU may have changed it).
 //
 // Environment: ASTRO_OPENCL=off (no OpenCL), ASTRO_OPENCL_DEVICE=<part of the name> (choose a device),
-// ASTRO_OPENCL_CPU=1 (also CPU devices: tests without a GPU).
+// ASTRO_OPENCL_CPU=1 (also CPU devices: tests without a GPU), ASTRO_OPENCL_MEMORY=<MB> (behave like a device
+// with that much memory: tests of a small GPU).
 #if defined(ASTRO_HAVE_OPENCL) && !defined(ASTRO_HAVE_METAL)
 
 #include <algorithm>
+#include <atomic>
 #include <cctype>
 #include <cstdint>
 #include <cstdlib>
@@ -219,6 +221,9 @@ struct Context {
     std::mutex launch;  // clSetKernelArg + clEnqueueNDRangeKernel of a shared kernel object
     std::string name, error;
     size_t maxAlloc = 0;
+    uint64_t memory = 0;  // CL_DEVICE_GLOBAL_MEM_SIZE
+    uint64_t pretend = 0;                   // ASTRO_OPENCL_MEMORY: allocations beyond it fail
+    std::atomic<uint64_t> allocated{0};     // by all the devices (with pretend)
     bool ok = false;
 };
 
@@ -317,12 +322,19 @@ void setUp(Context& c) {
                 c.device = d;
                 c.name = name;
                 c.maxAlloc = size_t(deviceValue<cl_ulong>(a, d, kDeviceMaxMemAllocSize));
+                c.memory = uint64_t(mem);
             }
         }
     }
     if (!c.device) {
         c.error = tr("OpenCL の GPU が見つかりません（CPU で処理します）");
         return;
+    }
+    const long long pretendMB = std::atoll(env("ASTRO_OPENCL_MEMORY").c_str());
+    if (pretendMB > 0) {
+        c.pretend = uint64_t(pretendMB) << 20;
+        c.memory = std::min(c.memory, c.pretend);
+        c.maxAlloc = std::min<size_t>(c.maxAlloc ? c.maxAlloc : SIZE_MAX, size_t(c.pretend / 4));
     }
     cl_int err = 0;
     c.context = a.CreateContext(nullptr, 1, &c.device, nullptr, nullptr, &err);
@@ -357,7 +369,12 @@ void setUp(Context& c) {
     const std::string vendor = deviceString(a, c.device, kDeviceVendor);
     if (!vendor.empty() && lower(c.name).find(lower(vendor).substr(0, 5)) == std::string::npos)
         c.name = vendor + " " + c.name;
-    c.name += " (OpenCL)";
+    {
+        std::ostringstream os;
+        os.precision(1);
+        os << std::fixed << " (OpenCL, " << double(c.memory) / double(1ull << 30) << " GB)";
+        c.name += os.str();
+    }
     c.ok = true;
 }
 
@@ -381,7 +398,10 @@ public:
     ~CLDevice() override {
         if (queue_) a_.Finish(queue_);
         for (Buf& b : bufs_)
-            if (b.mem) a_.ReleaseMemObject(b.mem);
+            if (b.mem) {
+                a_.ReleaseMemObject(b.mem);
+                if (c_.pretend) c_.allocated -= b.bytes;
+            }
         if (dummy_) a_.ReleaseMemObject(dummy_);
         if (queue_) a_.ReleaseCommandQueue(queue_);
     }
@@ -390,10 +410,19 @@ public:
 
     int alloc(size_t floats) override {
         const size_t bytes = std::max<size_t>(floats, 4) * sizeof(float);
-        if (c_.maxAlloc && bytes > c_.maxAlloc) throw Failure(tr("GPU のメモリが足りません"));
+        if (c_.maxAlloc && bytes > c_.maxAlloc)
+            throw OutOfMemory(tr("GPU のメモリが足りません（一度に確保できる ") + std::to_string(c_.maxAlloc >> 20) +
+                              tr(" MB を超えます）"));
+        if (c_.pretend && c_.allocated.fetch_add(bytes) + bytes > c_.pretend) {
+            c_.allocated -= bytes;
+            throw OutOfMemory(std::string(tr("GPU のメモリが足りません (OpenCL ")) + "-4)");
+        }
         cl_int err = 0;
         cl_mem m = a_.CreateBuffer(c_.context, kMemReadWrite, bytes, nullptr, &err);
-        if (!m || err != kSuccess) throw Failure(tr("GPU のメモリが足りません"));
+        if (!m || err != kSuccess) {
+            if (c_.pretend) c_.allocated -= bytes;
+            throw OutOfMemory(tr("GPU のメモリが足りません (OpenCL ") + std::to_string(err) + ")");
+        }
         const float zero = 0.0f;  // the same as the reference device (and new Metal buffers)
         check(a_.EnqueueFillBuffer(queue_, m, &zero, sizeof zero, 0, bytes, 0, nullptr, nullptr));
         Buf b;
@@ -416,6 +445,10 @@ public:
 
     void release(int buf) override {
         if (buf < 0 || size_t(buf) >= bufs_.size() || !bufs_[size_t(buf)].mem) return;
+        if (c_.pretend) {  // the memory is free when the kernels queued so far are done
+            a_.Finish(queue_);
+            c_.allocated -= bufs_[size_t(buf)].bytes;
+        }
         a_.ReleaseMemObject(bufs_[size_t(buf)].mem);
         bufs_[size_t(buf)] = Buf();
     }
@@ -470,8 +503,8 @@ private:
 
     void check(cl_int err) {
         if (err == kSuccess) return;
-        // -4 / -5 / -6: memory or resources
-        if (err == -4 || err == -5 || err == -6) throw Failure(tr("GPU のメモリが足りません"));
+        // -4 / -5 / -6: memory or resources (-5 also when the driver stopped a command that took too long)
+        if (err == -4 || err == -5 || err == -6) throw OutOfMemory(tr("GPU のメモリが足りません (OpenCL ") + std::to_string(err) + ")");
         throw Failure(tr("GPU の処理に失敗しました (OpenCL ") + std::to_string(err) + ")");
     }
 
@@ -492,6 +525,8 @@ std::string error() {
     Context& c = shared();
     return c.ok ? std::string() : c.error;
 }
+
+uint64_t memoryBytes() { return shared().ok ? shared().memory : 0; }
 
 std::unique_ptr<Device> makeDevice() {
     Context& c = shared();

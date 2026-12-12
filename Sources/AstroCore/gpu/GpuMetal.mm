@@ -244,7 +244,7 @@ public:
                 id<MTLBuffer> b = [c_.device newBufferWithLength:len options:MTLResourceStorageModeShared];
                 if (b != nil) kept = AS_KEEP_NEW(b);
             }
-            if (!kept) throw Failure(tr("GPU のメモリが足りません"));
+            if (!kept) throw OutOfMemory(tr("GPU のメモリが足りません"));
         } else {
             have = NSUInteger([AS_OBJ(id<MTLBuffer>, kept) length]);
         }
@@ -368,6 +368,14 @@ std::unique_ptr<Device> makeDevice() {
     Context& c = context();
     if (!c.ok) return nullptr;
     return std::unique_ptr<Device>(new MetalDevice(c));
+}
+
+uint64_t memoryBytes() {
+    Context& c = context();
+    if (!c.ok) return 0;
+    @autoreleasepool {
+        return uint64_t([c.device recommendedMaxWorkingSetSize]);
+    }
 }
 
 }  // namespace platform

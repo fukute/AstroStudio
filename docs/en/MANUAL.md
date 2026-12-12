@@ -483,8 +483,11 @@ Menu "Time-lapse" → "Open the Time-lapse Window" (⌥⌘T). Makes a video from
   exposure correction (including deflicker tiles) → crop and rotation → the recipe → video size → display tone;
   only the final video frame comes back. Adjustments done on the GPU: white balance (temperature),
   exposure / contrast, highlights / shadows / white / black, curves, saturation / vibrance, sharpening (unsharp),
-  clarity, dehaze, display tone. Other adjustments in the recipe run on the CPU from that point on. Up to 3 photos
-  are on the GPU at once (memory)
+  clarity, dehaze, display tone. Other adjustments in the recipe run on the CPU from that point on. As many photos
+  are on the GPU at once as its memory holds (at most 3; what one needs is measured on the first photo of that size,
+  which runs on the GPU alone). A photo that runs out of memory next to others is done again alone, and from then on
+  fewer photos share the GPU. When even one does not fit, it is done on the CPU and the export report gives the
+  number of photos done on the CPU because the GPU could not, and why
 * The GPU computations are written once in gpu/GpuKernels.inc and used both by Metal and by the "reference device"
   (the same code run on the CPU in sequence). Tests check that the whole GPU processing on the reference device
   matches the CPU processing (difference below 3×10⁻⁶); the app first runs the same check on the real GPU (one small

@@ -18,6 +18,26 @@ project(AstroStudio LANGUAGES CXX)
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 
+# Compilers at a time: as many as the memory holds (a source with Qt takes 1-1.5 GB in the compiler; MSVC stops
+# with C1060 "out of heap space" when ten run at once on an 8 GB PC). 2 GB each, at most the logical cores.
+# Ninja: a job pool; Visual Studio solutions: /MP<n>.
+cmake_host_system_information(RESULT ASTRO_MEMORY_MB QUERY TOTAL_PHYSICAL_MEMORY)
+cmake_host_system_information(RESULT ASTRO_CORES QUERY NUMBER_OF_LOGICAL_CORES)
+math(EXPR ASTRO_JOBS_BY_MEMORY "${ASTRO_MEMORY_MB} / 2048")
+if(ASTRO_JOBS_BY_MEMORY LESS 1)
+    set(ASTRO_JOBS_BY_MEMORY 1)
+endif()
+if(ASTRO_CORES GREATER 0 AND ASTRO_JOBS_BY_MEMORY GREATER ASTRO_CORES)
+    set(ASTRO_JOBS_BY_MEMORY ${ASTRO_CORES})
+endif()
+set(ASTRO_COMPILE_JOBS "${ASTRO_JOBS_BY_MEMORY}" CACHE STRING
+    "Compilers at a time (default: one per 2 GB of memory, at most the logical cores)")
+if(CMAKE_GENERATOR MATCHES "Ninja")
+    set_property(GLOBAL APPEND PROPERTY JOB_POOLS astro_compile=${ASTRO_COMPILE_JOBS})
+    set(CMAKE_JOB_POOL_COMPILE astro_compile)
+endif()
+message(STATUS "Compilers at a time: ${ASTRO_COMPILE_JOBS} (memory ${ASTRO_MEMORY_MB} MB, ${ASTRO_CORES} cores)")
+
 option(ASTRO_WITH_LIBRAW "Enable camera RAW / DNG support via LibRaw" ON)
 option(ASTRO_BUILD_TESTS "Build unit tests" ON)
 option(ASTRO_BUILD_APP "Build the Qt app (apps/qt): required on Windows, when Qt 6 is found elsewhere" ON)
@@ -39,8 +59,8 @@ if(MSVC)
     target_compile_options(AstroCore PRIVATE /utf-8 /W3)
     # M_PI …, no min/max macros from windows.h, the C runtime without its "unsafe" warnings
     target_compile_definitions(AstroCore PUBLIC _USE_MATH_DEFINES NOMINMAX PRIVATE _CRT_SECURE_NO_WARNINGS)
-    # parallel compilation in Visual Studio
-    target_compile_options(AstroCore PRIVATE /MP /bigobj)
+    # parallel compilation in Visual Studio (as many as the memory holds; Ninja: the job pool above)
+    target_compile_options(AstroCore PRIVATE /MP${ASTRO_COMPILE_JOBS} /bigobj)
 endif()
 if(WIN32)
     target_link_libraries(AstroCore PUBLIC ws2_32)   # INDI (network cameras)

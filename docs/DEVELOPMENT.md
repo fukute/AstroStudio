@@ -190,6 +190,9 @@ CI（`.github/workflows/ci.yml`）は push のたびにビルドとテストを�
 * 依存：`vcpkg.json`（LibRaw・zlib、triplet `x64-windows-static-md` で exe に静的にリンク）、Qt は `QTDIR`
   （または `CMAKE_PREFIX_PATH`）。Windows ではビルドのたびに windeployqt で Qt の DLL を exe の隣にコピーします
   （`ASTRO_WINDEPLOYQT`）
+* 同時に動かすコンパイラーの数は、メモリ 2 GB に 1 つ（論理コア数まで）にしています（Qt を使うソースは 1 つで 1〜1.5 GB 使い、
+  8 GB の PC で 10 個同時に動くと MSVC は C1060「ヒープの領域を使い果たしました」で止まります）。変えるには
+  `ASTRO_COMPILE_JOBS`（Ninja ではジョブプール、.sln では `/MP<数>`）。構成の時に「Compilers at a time: …」と出ます
 * 構成：
   * `src/CoreBridge` … C API の包み（処理の一覧 `Catalog`、画像 `ImageHandle`：表示用の引き伸ばしと縮小画像）
   * `src/ProcessingModel` … 処理フローの画面の状態（macOS の `StudioModel` と同じ動き。実行は別スレッド、

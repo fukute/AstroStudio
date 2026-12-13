@@ -228,6 +228,9 @@ interface made with **Qt 6** (C++).
 * Dependencies: `vcpkg.json` (LibRaw and zlib, linked statically into the exe with the triplet
   `x64-windows-static-md`); Qt from `QTDIR` (or `CMAKE_PREFIX_PATH`). On Windows every build copies the Qt DLLs next
   to the exe with windeployqt (`ASTRO_WINDEPLOYQT`)
+* Compilers at a time: one per 2 GB of memory (at most the logical cores). A source with Qt takes 1-1.5 GB in the
+  compiler, and ten at once on an 8 GB PC stop MSVC with C1060 "compiler is out of heap space". Change it with
+  `ASTRO_COMPILE_JOBS` (a job pool with Ninja, `/MP<n>` in a .sln); configuring prints "Compilers at a time: …"
 * Structure:
   * `src/CoreBridge` … wrappers of the C API (the list of processes `Catalog`; images `ImageHandle`: display stretch
     and reduced overview)

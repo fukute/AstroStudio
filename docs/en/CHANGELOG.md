@@ -45,6 +45,8 @@
   now also found with a method that keeps shapes larger than stars up to their edges (an opening), and the higher
   one is used. Stars in the open sky are enhanced as before
 * Improved: the minimum and maximum filters (star enhance, the reduction of ringing) are faster (about 2.4x at 4K)
+* Fixed: rebuilding everything on a PC with little memory stopped MSVC with C1060 "compiler is out of heap space".
+  One compiler runs per 2 GB of memory (change it with `ASTRO_COMPILE_JOBS`)
 * Improved: with about 1 GB of GPU memory, 512 MB is left for the screen and the photos go to the GPU one at a time.
   A photo that ran out of memory next to others and was then done alone is not shown as the GPU's last problem
 

@@ -75,6 +75,7 @@ constexpr cl_device_info kDeviceName = 0x102B;
 constexpr cl_device_info kDeviceVendor = 0x102C;
 constexpr cl_device_info kDeviceHostUnifiedMemory = 0x1035;
 constexpr cl_program_build_info kProgramBuildLog = 0x1183;
+constexpr cl_uint kKernelWorkGroupSize = 0x11B0;
 constexpr cl_mem_flags kMemReadWrite = 1 << 0;
 
 #if defined(_WIN32)
@@ -96,6 +97,7 @@ struct Api {
                                     void(ASCL_CALL*)(cl_program, void*), void*);
     cl_int(ASCL_CALL* GetProgramBuildInfo)(cl_program, cl_device_id, cl_program_build_info, size_t, void*, size_t*);
     cl_kernel(ASCL_CALL* CreateKernel)(cl_program, const char*, cl_int*);
+    cl_int(ASCL_CALL* GetKernelWorkGroupInfo)(cl_kernel, cl_device_id, cl_uint, size_t, void*, size_t*);
     cl_int(ASCL_CALL* SetKernelArg)(cl_kernel, cl_uint, size_t, const void*);
     cl_int(ASCL_CALL* EnqueueNDRangeKernel)(cl_command_queue, cl_kernel, cl_uint, const size_t*, const size_t*,
                                             const size_t*, cl_uint, const cl_event*, cl_event*);
@@ -140,6 +142,7 @@ static_assert(ocl::kDeviceName == CL_DEVICE_NAME, "CL_DEVICE_NAME");
 static_assert(ocl::kDeviceVendor == CL_DEVICE_VENDOR, "CL_DEVICE_VENDOR");
 static_assert(ocl::kDeviceHostUnifiedMemory == CL_DEVICE_HOST_UNIFIED_MEMORY, "CL_DEVICE_HOST_UNIFIED_MEMORY");
 static_assert(ocl::kProgramBuildLog == CL_PROGRAM_BUILD_LOG, "CL_PROGRAM_BUILD_LOG");
+static_assert(ocl::kKernelWorkGroupSize == CL_KERNEL_WORK_GROUP_SIZE, "CL_KERNEL_WORK_GROUP_SIZE");
 static_assert(ocl::kMemReadWrite == CL_MEM_READ_WRITE, "CL_MEM_READ_WRITE");
 static_assert(sizeof(ocl::cl_int) == sizeof(cl_int) && sizeof(ocl::cl_ulong) == sizeof(cl_ulong), "types");
 #endif
@@ -167,12 +170,15 @@ const char* kPrefix =
     "#define KARGS __global float* b0, __global float* b1, __global float* b2, __global float* b3, "
     "__global float* b4, __global float* b5, __global int* q0, __global int* q1, KP p, int gx, int gy\n";
 
-// one OpenCL kernel per shared kernel: as_<name>(buffers 0..7, parameters 8)
+// one OpenCL kernel per shared kernel: as_<name>(buffers 0..7, parameters 8, size 9..10). The launch is
+// rounded up to whole work groups (a size like 4234 x 2826 leaves the driver only tiny groups that divide it,
+// many times slower on NVIDIA); the threads past the size do nothing.
 #define ASTRO_GPU_WRAP(n)                                                                                    \
     "__kernel void as_" #n                                                                                   \
     "(__global float* b0, __global float* b1, __global float* b2, __global float* b3, __global float* b4, "  \
-    "__global float* b5, __global int* q0, __global int* q1, KP p) { kr_" #n                                 \
-    "(b0, b1, b2, b3, b4, b5, q0, q1, p, (int)get_global_id(0), (int)get_global_id(1)); }\n"
+    "__global float* b5, __global int* q0, __global int* q1, KP p, int gw, int gh) { "                      \
+    "const int x = (int)get_global_id(0), y = (int)get_global_id(1); if (x < gw && y < gh) kr_" #n          \
+    "(b0, b1, b2, b3, b4, b5, q0, q1, p, x, y); }\n"
 const char* kWrappers = ASTRO_GPU_KERNELS(ASTRO_GPU_WRAP);
 #undef ASTRO_GPU_WRAP
 
@@ -218,6 +224,7 @@ struct Context {
     cl_context context = nullptr;
     cl_program program = nullptr;
     cl_kernel kernels[size_t(K::count)] = {};
+    size_t groupMax[size_t(K::count)] = {};  // CL_KERNEL_WORK_GROUP_SIZE of each kernel
     std::mutex launch;  // clSetKernelArg + clEnqueueNDRangeKernel of a shared kernel object
     std::string name, error;
     size_t maxAlloc = 0;
@@ -281,6 +288,7 @@ void setUp(Context& c) {
         !load(l, "clCreateProgramWithSource", a.CreateProgramWithSource) ||
         !load(l, "clBuildProgram", a.BuildProgram) || !load(l, "clGetProgramBuildInfo", a.GetProgramBuildInfo) ||
         !load(l, "clCreateKernel", a.CreateKernel) || !load(l, "clSetKernelArg", a.SetKernelArg) ||
+        !load(l, "clGetKernelWorkGroupInfo", a.GetKernelWorkGroupInfo) ||
         !load(l, "clEnqueueNDRangeKernel", a.EnqueueNDRangeKernel) || !load(l, "clCreateBuffer", a.CreateBuffer) ||
         !load(l, "clEnqueueWriteBuffer", a.EnqueueWriteBuffer) ||
         !load(l, "clEnqueueReadBuffer", a.EnqueueReadBuffer) ||
@@ -365,6 +373,12 @@ void setUp(Context& c) {
             c.error = tr("GPU のプログラムを作れません (OpenCL ") + std::to_string(err) + ") " + kNames[k];
             return;
         }
+        size_t most = 0;
+        if (a.GetKernelWorkGroupInfo(c.kernels[k], c.device, kKernelWorkGroupSize, sizeof most, &most, nullptr) !=
+                kSuccess ||
+            most == 0)
+            most = 64;
+        c.groupMax[k] = most;
     }
     const std::string vendor = deviceString(a, c.device, kDeviceVendor);
     if (!vendor.empty() && lower(c.name).find(lower(vendor).substr(0, 5)) == std::string::npos)
@@ -482,12 +496,27 @@ public:
             b.hostValid = false;  // the kernel may change it
             args[i] = b.mem;
         }
-        const size_t global[2] = {size_t(gx), size_t(gy)};
+        // work groups of 256 (32 x 8: a row of 32 threads reads neighbouring pixels), fewer when the kernel
+        // allows less; the launch is rounded up to whole groups
+        const size_t most = c_.groupMax[int(k)];
+        size_t local[2];
+        if (gy == 1) {
+            local[0] = std::min<size_t>(256, most);
+            local[1] = 1;
+        } else {
+            local[0] = std::min<size_t>(32, most);
+            local[1] = std::max<size_t>(1, std::min<size_t>(8, most / local[0]));
+        }
+        const size_t global[2] = {(size_t(gx) + local[0] - 1) / local[0] * local[0],
+                                  (size_t(gy) + local[1] - 1) / local[1] * local[1]};
+        const cl_int size[2] = {gx, gy};
         cl_kernel kernel = c_.kernels[int(k)];
         std::lock_guard<std::mutex> l(c_.launch);
         for (cl_uint i = 0; i < 8; ++i) check(a_.SetKernelArg(kernel, i, sizeof(cl_mem), &args[i]));
         check(a_.SetKernelArg(kernel, 8, sizeof(KP), &p));
-        check(a_.EnqueueNDRangeKernel(queue_, kernel, 2, nullptr, global, nullptr, 0, nullptr, nullptr));
+        check(a_.SetKernelArg(kernel, 9, sizeof(cl_int), &size[0]));
+        check(a_.SetKernelArg(kernel, 10, sizeof(cl_int), &size[1]));
+        check(a_.EnqueueNDRangeKernel(queue_, kernel, 2, nullptr, global, local, 0, nullptr, nullptr));
     }
 
     void finish() override { check(a_.Finish(queue_)); }

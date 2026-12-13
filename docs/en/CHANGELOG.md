@@ -29,6 +29,8 @@
   memory (what one needs is measured on the first photo), and a photo that runs out is done again alone. When photos
   were done on the CPU, the export report gives how many and why, and the GPU status is updated. The GPU name shows
   its memory (OpenCL)
+* Fixed: with OpenCL (Windows, Linux) computations over images of uneven sizes, such as the colour interpolation,
+  were very slow on NVIDIA GPUs (e.g. 6.6 s a photo on a GeForce GT 650M). They are now sent in groups of 256
 
 ## 2026-12-11
 

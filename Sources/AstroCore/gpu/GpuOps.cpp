@@ -55,39 +55,55 @@ Frame newFrame(Device& d, int w, int h, int c) {
 }
 
 // bilinear, then RCD (values >= 0: the cfa is shifted by `shift`), into planar RGB minus the shift
-void rcdOnDevice(Device& d, int cfa, int W, int H, const KP& colors, float shift, int out) {
+// RCD of the CFA plane (let go here) into a new planar RGB buffer. Working planes only while they are needed
+// and the result made after they are gone: at most 7 planes on the device at a time (it was 11)
+Buffer rcdOnDevice(Device& d, Buffer& cfaBuf, int W, int H, const KP& colors, float shift) {
     const size_t N = size_t(W) * H;
+    const int cfa = cfaBuf.id();
     Buffer R(d, N), G(d, N), B(d, N);
     KP p = colors;
     p.W = W;
     p.H = H;
     d.run(K::bilinear, {cfa, R.id(), G.id(), B.id()}, p, W, H);
     if (W >= 32 && H >= 32) {
-        Buffer bV(d, N), bH(d, N), VH(d, N), lpf(d, N);
-        fill(d, bV, 0.0f);
-        fill(d, bH, 0.0f);
-        fill(d, VH, 0.5f);
-        fill(d, lpf, 0.0f);
-        d.run(K::rcd_bvh, {cfa, bV.id(), bH.id()}, p, W - 6, H - 6);
-        d.run(K::rcd_vh, {bV.id(), bH.id(), VH.id()}, p, W - 8, H - 8);
-        d.run(K::rcd_lpf, {cfa, lpf.id()}, p, W - 2, H - 2);
-        d.run(K::rcd_green, {cfa, lpf.id(), VH.id(), G.id()}, p, W - 12, H - 12);
-        lpf.reset();
-        fill(d, bV, 0.0f);
-        fill(d, bH, 0.0f);
-        d.run(K::rcd_bpq, {cfa, bV.id(), bH.id()}, p, W - 6, H - 6);
-        Buffer PQ(d, N);
-        fill(d, PQ, 0.5f);
-        d.run(K::rcd_pq, {bV.id(), bH.id(), PQ.id()}, p, W - 8, H - 8);
-        bV.reset();
-        bH.reset();
+        // each working plane only while it is needed: at most 7 planes at a time
+        Buffer VH;
+        {
+            Buffer bV(d, N), bH(d, N);
+            fill(d, bV, 0.0f);
+            fill(d, bH, 0.0f);
+            d.run(K::rcd_bvh, {cfa, bV.id(), bH.id()}, p, W - 6, H - 6);
+            VH = Buffer(d, N);
+            fill(d, VH, 0.5f);
+            d.run(K::rcd_vh, {bV.id(), bH.id(), VH.id()}, p, W - 8, H - 8);
+        }
+        {
+            Buffer lpf(d, N);
+            fill(d, lpf, 0.0f);
+            d.run(K::rcd_lpf, {cfa, lpf.id()}, p, W - 2, H - 2);
+            d.run(K::rcd_green, {cfa, lpf.id(), VH.id(), G.id()}, p, W - 12, H - 12);
+        }
+        Buffer PQ;
+        {
+            Buffer bV(d, N), bH(d, N);
+            fill(d, bV, 0.0f);
+            fill(d, bH, 0.0f);
+            d.run(K::rcd_bpq, {cfa, bV.id(), bH.id()}, p, W - 6, H - 6);
+            cfaBuf.reset();  // the last pass that reads the CFA
+            PQ = Buffer(d, N);
+            fill(d, PQ, 0.5f);
+            d.run(K::rcd_pq, {bV.id(), bH.id(), PQ.id()}, p, W - 8, H - 8);
+        }
         d.run(K::rcd_rb, {PQ.id(), R.id(), G.id(), B.id()}, p, W - 12, H - 12);
         d.run(K::rcd_rbg, {VH.id(), R.id(), G.id(), B.id()}, p, W - 12, H - 12);
     }
+    cfaBuf.reset();
+    Buffer out(d, 3 * N);
     KP u = kp();
     u.n = int(N);
     u.a = shift;
-    d.run(K::unshift, {R.id(), G.id(), B.id(), out}, u, u.n);
+    d.run(K::unshift, {R.id(), G.id(), B.id(), out.id()}, u, u.n);
+    return out;
 }
 
 void addValue(Device& d, int buf, int n, float v) {
@@ -139,6 +155,23 @@ void blurPlane(Device& d, int src, int dst, int w, int h, double sigma) {
     d.run(K::gauss_v, {tmp.id(), kb.id(), dst}, p, w, h);
 }
 
+Buffer resampleInto(Device& d, Buffer& src, int w, int h, int channels, int outW, int outH, const ResampleTaps& tx,
+                    const ResampleTaps& ty) {
+    Buffer xo = uploadVector(d, tx.offset), xi = uploadVector(d, tx.index), xw = uploadVector(d, tx.weight);
+    Buffer yo = uploadVector(d, ty.offset), yi = uploadVector(d, ty.index), yw = uploadVector(d, ty.weight);
+    Buffer tmp(d, size_t(outW) * h * channels);
+    KP p = kp(w, h * channels);
+    p.n = outW;
+    d.run(K::resample_h, Bufs({src.id(), xw.id(), tmp.id()}, xo.id(), xi.id()), p, outW, h * channels);
+    src.reset();
+    Buffer dst(d, size_t(outW) * outH * channels);
+    KP q = kp(outW, h);
+    q.n = outH;
+    q.r = channels;
+    d.run(K::resample_v, Bufs({tmp.id(), yw.id(), dst.id()}, yo.id(), yi.id()), q, outW, outH * channels);
+    return dst;
+}
+
 void resample(Device& d, int src, int w, int h, int channels, int dst, int outW, int outH, const ResampleTaps& tx,
               const ResampleTaps& ty) {
     Buffer xo = uploadVector(d, tx.offset), xi = uploadVector(d, tx.index), xw = uploadVector(d, tx.weight);
@@ -166,8 +199,7 @@ Image demosaicRCD(Device& d, const Image& in) {
     if (shift != 0.0f) addValue(d, cfa.id(), int(N), shift);
     KP colors = kp();
     colorsOf(in.cfa, colors);
-    Buffer out(d, 3 * N);
-    rcdOnDevice(d, cfa.id(), W, H, colors, shift, out.id());
+    Buffer out = rcdOnDevice(d, cfa, W, H, colors, shift);
     d.finish();
     Image o(W, H, 3);
     std::memcpy(o.data.data(), out.data(), 3 * N * sizeof(float));
@@ -230,10 +262,11 @@ struct Run {
         w = std::max(1, w);
         h = std::max(1, h);
         const ResampleTaps tx = resampleTaps(f.w, w), ty = resampleTaps(f.h, h);
-        Frame g = newFrame(d, w, h, f.c);
-        resample(d, f.buf.id(), f.w, f.h, f.c, g.buf.id(), w, h, tx, ty);
+        Buffer g = resampleInto(d, f.buf, f.w, f.h, f.c, w, h, tx, ty);
         tl::detail::resizeMeta(meta, f.w, f.h, w, h);
-        f = std::move(g);
+        f.buf = std::move(g);
+        f.w = w;
+        f.h = h;
     }
 
     // luminance (as it is, or of the balanced colours: black, gains)
@@ -599,8 +632,10 @@ bool renderTimelapse(Device& d, const Image& source, const std::vector<tl::Step>
         } else {
             const float shift = (W >= 32 && H >= 32) ? -L.minimum : 0.0f;
             if (shift != 0.0f) addValue(d, cfa.id(), W * H, shift);
-            r.f = newFrame(d, W, H, 3);
-            rcdOnDevice(d, cfa.id(), W, H, colors, shift, r.f.buf.id());
+            r.f.buf = rcdOnDevice(d, cfa, W, H, colors, shift);
+            r.f.w = W;
+            r.f.h = H;
+            r.f.c = 3;
         }
         r.meta.history.push_back("debayer " + method);
         cfa.reset();

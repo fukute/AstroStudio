@@ -1472,6 +1472,7 @@ let kEnglishTexts: [String: String] = [
     "（%@）": " (%@)",
     "（0：止めるまで）": "(0: until stopped)",
     "（GPU %@ 枚・CPU %@ 枚）": " (GPU %@ images, CPU %@ images)",
+    "（GPU %@・CPU %@）": " (GPU %@, CPU %@)",
     "（HEVC 10 bit に対応していない Mac かもしれません。ProRes 422 なら 10 bit で書き出せます）": " (this Mac may not support HEVC 10 bit; ProRes 422 can export 10 bit)",
     "（RAW のため、先にカラー現像を入れました）": " (it is RAW, so Debayer was added first)",
     "（いまのレイヤーマスクは、設定すると置き換わります。描き直すには下の「編集」）。": " (the current layer mask is replaced when set; to redraw it, \"Edit\" below).",

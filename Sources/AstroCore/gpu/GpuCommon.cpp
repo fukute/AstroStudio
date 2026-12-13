@@ -138,6 +138,14 @@ FrameGate gFrames;
 std::mutex gKindsLock;
 std::map<std::string, uint64_t> gNeeds;
 std::map<std::string, std::string> gTooBig;
+// kinds that fitted before but ran out alone (the screen, other programs use the GPU's memory too): the next
+// frames on the CPU, then the GPU again
+constexpr int kRestFrames = 2;
+struct Rest {
+    int frames = 0;
+    std::string why;
+};
+std::map<std::string, Rest> gRest;
 
 // (not the crop, which may move from frame to frame: it only makes the frame smaller after the development,
 // where most of the memory is needed)
@@ -277,6 +285,12 @@ bool renderTimelapse(const Image& source, const std::vector<tl::Step>& steps, co
             refusal.reason = big->second;
             return false;
         }
+        const auto rest = gRest.find(kind);
+        if (rest != gRest.end() && rest->second.frames > 0) {
+            --rest->second.frames;
+            refusal.reason = rest->second.why;
+            return false;
+        }
         const auto n = gNeeds.find(kind);
         if (n != gNeeds.end()) need = n->second + n->second / 10;
     }
@@ -329,8 +343,11 @@ bool renderTimelapse(const Image& source, const std::vector<tl::Step>& steps, co
             gFrames.ranOut();
             refusal.tryAlone = true;  // next to other frames: alone it may fit
         } else {
-            std::lock_guard<std::mutex> l(gKindsLock);  // alone too: the frames of this kind on the CPU
-            gTooBig[kind] = e.what();
+            std::lock_guard<std::mutex> l(gKindsLock);
+            if (gNeeds.count(kind))
+                gRest[kind] = Rest{kRestFrames, e.what()};  // it fitted before: the memory is in use elsewhere for now
+            else
+                gTooBig[kind] = e.what();  // never fitted, alone too: the frames of this kind on the CPU
         }
         return false;
     } catch (const Failure& e) {

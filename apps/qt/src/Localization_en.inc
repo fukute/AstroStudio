@@ -1112,6 +1112,7 @@
     {"（%@）", " (%@)"},
     {"（0：止めるまで）", "(0: until stopped)"},
     {"（GPU %@ 枚・CPU %@ 枚）", " (GPU %@ images, CPU %@ images)"},
+    {"（GPU %@・CPU %@）", " (GPU %@, CPU %@)"},
     {"（ちらつく場合は外してください）", " (remove them if the video flickers)"},
     {"（オフ）", "(off)"},
     {"（マスター）", " (master)"},

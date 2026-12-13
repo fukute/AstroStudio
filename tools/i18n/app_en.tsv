@@ -394,6 +394,7 @@ RAW の変換	Converting the RAW
 ・同時に %.1f ファイル	, %.1f files at a time
 \n内訳（秒・1 枚あたり）：	\nBreakdown (s per image): 
 \nGPU で処理できず CPU で処理した %@ 枚：%@	\nDone on the CPU because the GPU could not (%@ images): %@
+（GPU %@・CPU %@）	 (GPU %@, CPU %@)
 映像が入っていません（またはこの形式は読めません）	No video in the file (or this format cannot be read)
 映像の大きさが分かりません	Unknown video size
 %d×%d → %d×%d（画素の縦横比 %.3f を正方形に）	%d×%d → %d×%d (pixel aspect ratio %.3f made square)

@@ -561,7 +561,8 @@ struct TLTimes {
     var gpuMissed = 0
     var gpuProblem = ""
     /// each part (id): seconds summed over the frames, frames that had it, of them on the GPU; in order
-    var parts: [String: (seconds: Double, count: Int, gpu: Int, amount: Double)] = [:]
+    /// gpuSeconds: of the frames done on the GPU
+    var parts: [String: (seconds: Double, count: Int, gpu: Int, amount: Double, gpuSeconds: Double)] = [:]
     var order: [String] = []
 
     init() {}
@@ -578,14 +579,16 @@ struct TLTimes {
         gpuFrames = gpu ? 1 : 0
         self.gpuProblem = gpuProblem
         gpuMissed = gpuProblem.isEmpty ? 0 : 1
-        for s in steps { addPart(s.id, seconds: s.seconds, count: 1, gpu: s.gpu ? 1 : 0, amount: s.amount) }
+        for s in steps {
+            addPart(s.id, seconds: s.seconds, count: 1, gpu: s.gpu ? 1 : 0, amount: s.amount, gpuSeconds: s.gpu ? s.seconds : 0)
+        }
     }
 
-    private mutating func addPart(_ id: String, seconds: Double, count: Int, gpu: Int, amount: Double) {
+    private mutating func addPart(_ id: String, seconds: Double, count: Int, gpu: Int, amount: Double, gpuSeconds: Double) {
         if let p = parts[id] {
-            parts[id] = (p.seconds + seconds, p.count + count, p.gpu + gpu, p.amount + amount)
+            parts[id] = (p.seconds + seconds, p.count + count, p.gpu + gpu, p.amount + amount, p.gpuSeconds + gpuSeconds)
         } else {
-            parts[id] = (seconds, count, gpu, amount)
+            parts[id] = (seconds, count, gpu, amount, gpuSeconds)
             order.append(id)
         }
     }
@@ -602,7 +605,9 @@ struct TLTimes {
         gpuMissed += o.gpuMissed
         if !o.gpuProblem.isEmpty { gpuProblem = o.gpuProblem }
         for id in o.order {
-            if let p = o.parts[id] { addPart(id, seconds: p.seconds, count: p.count, gpu: p.gpu, amount: p.amount) }
+            if let p = o.parts[id] {
+                addPart(id, seconds: p.seconds, count: p.count, gpu: p.gpu, amount: p.amount, gpuSeconds: p.gpuSeconds)
+            }
         }
     }
 
@@ -642,6 +647,10 @@ struct TLTimes {
                 guard id != "load.streams", let p = parts[id], p.count > 0 else { return nil }
                 let place = p.gpu == p.count ? "GPU" : (p.gpu == 0 ? "CPU" : "GPU/CPU")
                 var item = String(format: "%@ %.3f", TLTimes.partName(id), p.seconds / n) + " " + place
+                if p.gpu > 0, p.gpu < p.count {  // some frames on each: how long each takes
+                    item += L("（GPU %@・CPU %@）", String(format: "%.3f", p.gpuSeconds / Double(p.gpu)),
+                              String(format: "%.3f", (p.seconds - p.gpuSeconds) / Double(p.count - p.gpu)))
+                }
                 if id == "load.read", p.amount > 0, p.seconds > 0 {
                     // the speed of the disk while it reads (the waiting is not in it)
                     item += String(format: L("（%.0f MB・1 ファイル %.0f MB/秒"), p.amount / Double(p.count) / 1_000_000,

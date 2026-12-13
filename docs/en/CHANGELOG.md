@@ -31,6 +31,12 @@
   its memory (OpenCL)
 * Fixed: with OpenCL (Windows, Linux) computations over images of uneven sizes, such as the colour interpolation,
   were very slow on NVIDIA GPUs (e.g. 6.6 s a photo on a GeForce GT 650M). They are now sent in groups of 256
+* Improved: a time-lapse photo needs about two thirds of the GPU memory it did (12 MP RAW to 4K: 504 MB to 321 MB).
+  The colour interpolation keeps its working planes only while they are needed, and the resize lets the photo go
+  half way
+* Fixed: when a photo of a size that had fitted on the GPU ran out of memory once (the screen or other apps), all
+  the remaining photos were done on the CPU. Now that photo and the next 2 are, then the GPU again. Parts of the
+  report done on the GPU for some photos and on the CPU for others also give the seconds of each
 
 ## 2026-12-11
 

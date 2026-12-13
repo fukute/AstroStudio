@@ -19,6 +19,9 @@ void blurPlane(Device& d, int src, int dst, int w, int h, double sigma);
 // planes (channels x h x w) -> (channels x outH x outW), the taps of algo/Resample
 void resample(Device& d, int src, int w, int h, int channels, int dst, int outW, int outH, const ResampleTaps& tx,
               const ResampleTaps& ty);
+// the same into a new buffer, letting the source go after the first pass (less memory at a time)
+Buffer resampleInto(Device& d, Buffer& src, int w, int h, int channels, int outW, int outH, const ResampleTaps& tx,
+                    const ResampleTaps& ty);
 
 // RCD colour development of a Bayer image (the same as algo/Demosaic rcd())
 Image demosaicRCD(Device& d, const Image& cfa);

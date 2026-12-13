@@ -427,6 +427,7 @@ struct Times {
         double seconds = 0;
         int count = 0, gpu = 0;
         double amount = 0;
+        double gpuSeconds = 0;  // of the frames done on the GPU
     };
     QHash<QString, Part> parts;
     QStringList order;
@@ -447,17 +448,20 @@ struct Times {
         for (const QString& line : coreString(as_tl_last_steps()).split(QLatin1Char('\n'), Qt::SkipEmptyParts)) {
             const QStringList f = line.split(QLatin1Char('\t'));
             if (f.size() < 3) continue;
-            t.addPart(f[0], f[1].toDouble(), 1, f[2] == QLatin1String("1") ? 1 : 0, f.size() > 3 ? f[3].toDouble() : 0);
+            const bool onGpu = f[2] == QLatin1String("1");
+            const double s = f[1].toDouble();
+            t.addPart(f[0], s, 1, onGpu ? 1 : 0, f.size() > 3 ? f[3].toDouble() : 0, onGpu ? s : 0);
         }
         return t;
     }
-    void addPart(const QString& id, double s, int count, int gpu, double amount) {
+    void addPart(const QString& id, double s, int count, int gpu, double amount, double gpuSeconds) {
         if (!parts.contains(id)) order << id;
         Part& p = parts[id];
         p.seconds += s;
         p.count += count;
         p.gpu += gpu;
         p.amount += amount;
+        p.gpuSeconds += gpuSeconds;
     }
     void add(const Times& o) {
         load += o.load;
@@ -472,7 +476,7 @@ struct Times {
         if (!o.gpuProblem.isEmpty()) gpuProblem = o.gpuProblem;
         for (const QString& id : o.order) {
             const Part& p = o.parts[id];
-            addPart(id, p.seconds, p.count, p.gpu, p.amount);
+            addPart(id, p.seconds, p.count, p.gpu, p.amount, p.gpuSeconds);
         }
     }
     static QString partName(const QString& id) {
@@ -499,7 +503,11 @@ struct Times {
             const Part& p = parts[id];
             if (id == QLatin1String("load.streams") || p.count <= 0) continue;
             const QString place = p.gpu == p.count ? "GPU" : (p.gpu == 0 ? "CPU" : "GPU/CPU");
-            items << partName(id) + QStringLiteral(" %1 ").arg(p.seconds / n, 0, 'f', 3) + place;
+            QString item = partName(id) + QStringLiteral(" %1 ").arg(p.seconds / n, 0, 'f', 3) + place;
+            if (p.gpu > 0 && p.gpu < p.count)  // some frames on each: how long each takes
+                item += L("（GPU %@・CPU %@）", QString::number(p.gpuSeconds / p.gpu, 'f', 3),
+                          QString::number((p.seconds - p.gpuSeconds) / (p.count - p.gpu), 'f', 3));
+            items << item;
         }
         if (!items.isEmpty()) s += L("\n内訳（秒・1 枚あたり）：") + items.join(L("・"));
         if (gpuMissed > 0) s += L("\nGPU で処理できず CPU で処理した %@ 枚：%@", gpuMissed, gpuProblem);

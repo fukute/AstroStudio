@@ -88,7 +88,11 @@ public:
     void enter(uint64_t bytes, bool alone) {
         std::unique_lock<std::mutex> l(m_);
         if (!limitSet_) {
-            limit_ = platform::memoryBytes() / 10 * 7;  // the rest: the screen, other programs
+            // the rest for the screen, this app's own display and other programs: 30 %, at least 512 MB
+            // (a 1 GB GPU: one frame at a time)
+            const uint64_t mem = platform::memoryBytes();
+            const uint64_t keep = std::max<uint64_t>(mem / 10 * 3, uint64_t(512) << 20);
+            limit_ = mem == 0 ? 0 : (mem > keep ? mem - keep : 1);
             limitSet_ = true;
         }
         if (alone) ++aloneWaiting_;
@@ -350,12 +354,12 @@ bool renderTimelapse(const Image& source, const std::vector<tl::Step>& steps, co
         }
         return true;
     } catch (const OutOfMemory& e) {
-        setError(e.what());
         refusal.reason = e.what();
         if (!single) {
             gFrames.ranOut();
-            refusal.tryAlone = true;  // next to other frames: alone it may fit
+            refusal.tryAlone = true;  // next to other frames: alone it may fit (not a problem to report yet)
         } else {
+            setError(e.what());
             std::lock_guard<std::mutex> l(gKindsLock);
             if (gNeeds.count(kind))
                 gRest[kind] = Rest{kRestFrames, e.what()};  // it fitted before: the memory is in use elsewhere for now

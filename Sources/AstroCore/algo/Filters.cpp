@@ -138,8 +138,10 @@ std::vector<float> luminancePlane(const Image& img) {
     return L;
 }
 
-// 1D running minimum over [i-r, i+r] (van Herk / Gil-Werman, O(1) per sample)
-static void runningMin(const float* in, float* out, int n, int r, size_t stride, std::vector<float>& g, std::vector<float>& hh) {
+// 1D running minimum (or maximum) over [i-r, i+r] (van Herk / Gil-Werman, O(1) per sample)
+template <class Pick>
+static void runningPick(const float* in, float* out, int n, int r, size_t stride, std::vector<float>& g,
+                        std::vector<float>& hh, Pick pick) {
     const int win = 2 * r + 1;
     const int m = n + 2 * r;
     g.resize(m);
@@ -148,24 +150,67 @@ static void runningMin(const float* in, float* out, int n, int r, size_t stride,
     for (int b = 0; b < m; b += win) {
         const int e = std::min(m, b + win);
         g[b] = val(b);
-        for (int i = b + 1; i < e; ++i) g[i] = std::min(g[i - 1], val(i));
+        for (int i = b + 1; i < e; ++i) g[i] = pick(g[i - 1], val(i));
         hh[e - 1] = val(e - 1);
-        for (int i = e - 2; i >= b; --i) hh[i] = std::min(hh[i + 1], val(i));
+        for (int i = e - 2; i >= b; --i) hh[i] = pick(hh[i + 1], val(i));
     }
-    for (int x = 0; x < n; ++x) out[size_t(x) * stride] = std::min(hh[x], g[x + 2 * r]);
+    for (int x = 0; x < n; ++x) out[size_t(x) * stride] = pick(hh[x], g[x + 2 * r]);
 }
 
-void minFilterPlane(const std::vector<float>& in, std::vector<float>& out, int w, int h, int r) {
+template <class Pick>
+static void squareFilter(const std::vector<float>& in, std::vector<float>& out, int w, int h, int r, Pick pick) {
     std::vector<float> tmp(in.size());
     out.resize(in.size());
     parallelFor(0, h, [&](int y) {
         std::vector<float> g, hh;
-        runningMin(in.data() + size_t(y) * w, tmp.data() + size_t(y) * w, w, r, 1, g, hh);
+        runningPick(in.data() + size_t(y) * w, tmp.data() + size_t(y) * w, w, r, 1, g, hh, pick);
     }, 8);
-    parallelFor(0, w, [&](int x) {
-        std::vector<float> g, hh;
-        runningMin(tmp.data() + x, out.data() + x, h, r, size_t(w), g, hh);
-    }, 8);
+    // columns: strips of 64 at a time, read row by row (one column at a time reads the memory far apart)
+    constexpr int kStrip = 64;
+    const int strips = (w + kStrip - 1) / kStrip;
+    const int win = 2 * r + 1, m = h + 2 * r;
+    parallelFor(0, strips, [&](int sIdx) {
+        const int x0 = sIdx * kStrip, cw = std::min(kStrip, w - x0);
+        std::vector<float> g(size_t(m) * cw), hh(size_t(m) * cw);
+        auto row = [&](int i) { return tmp.data() + size_t(std::min(h - 1, std::max(0, i - r))) * w + x0; };
+        for (int b = 0; b < m; b += win) {
+            const int e = std::min(m, b + win);
+            std::copy(row(b), row(b) + cw, g.data() + size_t(b) * cw);
+            for (int i = b + 1; i < e; ++i) {
+                const float* v = row(i);
+                const float* prev = g.data() + size_t(i - 1) * cw;
+                float* cur = g.data() + size_t(i) * cw;
+                for (int j = 0; j < cw; ++j) cur[j] = pick(prev[j], v[j]);
+            }
+            std::copy(row(e - 1), row(e - 1) + cw, hh.data() + size_t(e - 1) * cw);
+            for (int i = e - 2; i >= b; --i) {
+                const float* v = row(i);
+                const float* next = hh.data() + size_t(i + 1) * cw;
+                float* cur = hh.data() + size_t(i) * cw;
+                for (int j = 0; j < cw; ++j) cur[j] = pick(next[j], v[j]);
+            }
+        }
+        for (int y = 0; y < h; ++y) {
+            const float* a = hh.data() + size_t(y) * cw;
+            const float* b = g.data() + size_t(y + 2 * r) * cw;
+            float* d = out.data() + size_t(y) * w + x0;
+            for (int j = 0; j < cw; ++j) d[j] = pick(a[j], b[j]);
+        }
+    }, 1);
+}
+
+void minFilterPlane(const std::vector<float>& in, std::vector<float>& out, int w, int h, int r) {
+    squareFilter(in, out, w, h, r, [](float a, float b) { return std::min(a, b); });
+}
+
+void maxFilterPlane(const std::vector<float>& in, std::vector<float>& out, int w, int h, int r) {
+    squareFilter(in, out, w, h, r, [](float a, float b) { return std::max(a, b); });
+}
+
+void openingPlane(const std::vector<float>& in, std::vector<float>& out, int w, int h, int r) {
+    std::vector<float> m;
+    minFilterPlane(in, m, w, h, r);
+    maxFilterPlane(m, out, w, h, r);
 }
 
 }  // namespace astro

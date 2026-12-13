@@ -413,16 +413,25 @@ public:
                     t = std::max(t, v);
                 }
         }
-        // star signal = value - local background (wide blur of the star-clipped image)
-        const double bgRadius = std::max(2.0, 3.0 * size * (field.medianFwhm > 0 ? field.medianFwhm : 2.0));
+        // star signal = value - local background. The background is a wide blur of the star-clipped image,
+        // but not below the opening of the (lightly smoothed) image: a blur takes dark ground into the
+        // background of the sky just above a ridge or a tree line, and the sky there was lifted as if it were
+        // star light (a bright band along the ridge). The opening takes the stars away and keeps the sky up to
+        // the edge; in the open sky it is below the blur (the minimum of the noise), so nothing changes there.
+        const double fwhm = field.medianFwhm > 0 ? field.medianFwhm : 2.0;
+        const double bgRadius = std::max(2.0, 3.0 * size * fwhm);
+        const int openR = std::max(3, int(std::ceil(2.0 * size * fwhm)));
         for (int c = 0; c < img.channels; ++c) {
             float* p = img.plane(c);
             std::vector<float> b0(img.planeSize()), clipped(img.planeSize()), bg(img.planeSize());
             gaussianBlurPlane(p, b0.data(), img.width, img.height, bgRadius);
             for (size_t i = 0; i < clipped.size(); ++i) clipped[i] = std::min(p[i], b0[i]);
             gaussianBlurPlane(clipped.data(), bg.data(), img.width, img.height, bgRadius);
+            std::vector<float> smooth(img.planeSize()), open;
+            gaussianBlurPlane(p, smooth.data(), img.width, img.height, 1.0);
+            openingPlane(smooth, open, img.width, img.height, openR);
             for (size_t i = 0; i < clipped.size(); ++i)
-                if (gain[i] > 0) p[i] += gain[i] * std::max(0.0f, p[i] - bg[i]);
+                if (gain[i] > 0) p[i] += gain[i] * std::max(0.0f, p[i] - std::max(bg[i], open[i]));
         }
         if (img.meta.previewScale >= 1.0 && img.meta.fullWidth == 0)
             ctx.info(tr("スターエンハンス: 星 ") + std::to_string(field.stars.size()) + tr(" 個"));

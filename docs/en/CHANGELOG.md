@@ -40,6 +40,13 @@
 * Improved: an adjustment the GPU does not have (star enhance and others) in a time-lapse recipe sent everything
   after it to the CPU, and the photo kept the GPU meanwhile. Now only that adjustment runs on the CPU, the rest goes
   back to the GPU, and other photos use the GPU while it is on the CPU
+* Fixed: star enhance made the sky just above a mountain ridge or a tree line brighter, like a band (the background
+  was blurred together with the dark ground, so the sky above the ridge was taken for star light). The background is
+  now also found with a method that keeps shapes larger than stars up to their edges (an opening), and the higher
+  one is used. Stars in the open sky are enhanced as before
+* Improved: the minimum and maximum filters (star enhance, the reduction of ringing) are faster (about 2.4x at 4K)
+* Improved: with about 1 GB of GPU memory, 512 MB is left for the screen and the photos go to the GPU one at a time.
+  A photo that ran out of memory next to others and was then done alone is not shown as the GPU's last problem
 
 ## 2026-12-11
 

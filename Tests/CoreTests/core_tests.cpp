@@ -47,6 +47,7 @@
 #include "algo/ToneCurve.hpp"
 #include "algo/ColorSpace.hpp"
 #include "timelapse/Timelapse.hpp"
+#include "timelapse/TimelapseDetail.hpp"
 #include "SyntheticSky.hpp"
 #include "core/Activity.hpp"
 #include "core/FrameMeasures.hpp"
@@ -2320,6 +2321,60 @@ void testGroup4(const fs::path& base) {
         std::printf("    star enhance: bright stars x%.2f, faint stars x%.2f\n", gBright, gFaint);
         CHECK(nf > 0 && gFaint > gBright + 0.2, "faint stars enhanced more");
         as_image_free(en);
+    }
+    // star enhance at a ridge: bright sky above dark ground, small bright points on the edge (taken for
+    // faint stars). The sky just above the ridge stays as it is (a blurred background took the dark ground in
+    // and lifted a band along the ridge).
+    {
+        const int W = 320, H = 220;
+        Image img(W, H, 3);
+        std::mt19937 rng(7);
+        std::normal_distribution<float> nz(0.0f, 0.004f);
+        auto ridge = [](int x) { return 140.0 + 6.0 * std::sin(x * 0.05) + 3.0 * std::sin(x * 0.23); };
+        for (int y = 0; y < H; ++y)
+            for (int x = 0; x < W; ++x) {
+                const bool skyPx = y < ridge(x);
+                const float base[3] = {skyPx ? 0.20f : 0.02f, skyPx ? 0.21f : 0.025f, skyPx ? 0.24f : 0.02f};
+                for (int c = 0; c < 3; ++c) img.at(x, y, c) = base[c] + nz(rng);
+            }
+        struct S {
+            double x, y, peak;
+            bool edge;
+        };
+        std::vector<S> stars;
+        std::uniform_real_distribution<double> ux(8, W - 8), uy(8, 110), up(0, 1);
+        for (int k = 0; k < 120; ++k) stars.push_back({ux(rng), uy(rng), 0.02 + 0.6 * std::pow(up(rng), 3), false});
+        for (int x = 10; x < W - 10; x += 9) stars.push_back({double(x), ridge(x) - 2.0, 0.04, true});
+        const double sg = 3.0 / 2.3548;
+        for (const S& s : stars)
+            for (int y = int(s.y) - 6; y <= int(s.y) + 6; ++y)
+                for (int x = int(s.x) - 6; x <= int(s.x) + 6; ++x) {
+                    if (x < 0 || y < 0 || x >= W || y >= H) continue;
+                    const double v = s.peak * std::exp(-((x - s.x) * (x - s.x) + (y - s.y) * (y - s.y)) / (2 * sg * sg));
+                    for (int c = 0; c < 3; ++c) img.at(x, y, c) += float(v);
+                }
+        Image out = img;
+        tl::detail::runStep("filter.star_enhance", {{"amount", "1.5"}}, out);
+        double lift = 0, gain = 0;
+        int n = 0, m = 0;
+        for (int x = 12; x < W - 12; ++x)
+            for (int y = int(ridge(x)) - 12; y <= int(ridge(x)) - 4; ++y) {
+                bool nearStar = false;
+                for (const S& s : stars) nearStar = nearStar || std::hypot(x - s.x, y - s.y) < 4.0;
+                if (nearStar) continue;
+                lift += out.at(x, y, 1) - img.at(x, y, 1);
+                ++n;
+            }
+        for (const S& s : stars)
+            if (!s.edge && s.peak < 0.1 && s.y < 100) {
+                const int x = int(std::lround(s.x)), y = int(std::lround(s.y));
+                gain += (out.at(x, y, 1) - 0.21) / (img.at(x, y, 1) - 0.21);
+                ++m;
+            }
+        lift = n ? lift / n / 0.21 : 1;
+        gain = m ? gain / m : 0;
+        std::printf("    star enhance at a ridge: the sky above it +%.1f %%, faint stars x%.2f\n", 100 * lift, gain);
+        CHECK(lift < 0.03 && gain > 1.5, "star enhance: no band along a ridge, faint stars still enhanced");
     }
     // blue halo: a bright star with a blue ring
     {

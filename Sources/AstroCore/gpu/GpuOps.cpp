@@ -577,7 +577,7 @@ struct Run {
 }  // namespace
 
 bool renderTimelapse(Device& d, const Image& source, const std::vector<tl::Step>& steps, const tl::RenderOptions& o,
-                     ImagePtr& out, tl::Timings& t) {
+                     ImagePtr& out, tl::Timings& t, DeviceTurns* turns) {
     const bool raw = source.isCFA();
     if (raw ? (source.channels != 1 || o.wb == "median") : source.channels != 3) return false;
     if (source.width < 2 || source.height < 2) return false;
@@ -686,46 +686,82 @@ bool renderTimelapse(Device& d, const Image& source, const std::vector<tl::Step>
     }
 
     // the rest on the CPU (a step the device does not have)
-    auto onCPU = [&](bool cropToo, size_t from) {
-        ImagePtr img = r.download();
+    // Steps the device does not have run on the CPU; meanwhile the frame lets its place on the device go
+    // (other frames use it) and comes back for the rest when there is something to do there
+    ImagePtr cpu;  // the frame while it is on the CPU
+    auto toCPU = [&] {
+        cpu = r.download();
         r.ck.mark("gpu.download", &tl::Timings::finish);
-        if (cropToo) {
-            tl::detail::runStep("geometry.crop", o.crop, *img);
-            r.ck.mark("develop.crop", &tl::Timings::develop, false);
+        r.f.buf.reset();
+        if (turns) turns->leave();
+    };
+    auto toDevice = [&] {
+        if (turns) {
+            turns->enter();
+            r.ck.last = tl::detail::StepClock::clock::now();  // the waiting is not part of a step (gpu.wait)
         }
-        for (size_t i = from; i < steps.size(); ++i) {
-            {
-                MeasureSession::Step ms(steps[i].measureKey(i));
-                tl::detail::runStep(steps[i].id, steps[i].params, *img);
-            }
-            r.ck.mark(steps[i].id, &tl::Timings::adjust, false);
-        }
-        if (o.width > 0 && o.height > 0 && (img->width != o.width || img->height != o.height)) {
-            *img = tl::resize(*img, o.width, o.height);
-            r.ck.mark("finish.resize", &tl::Timings::finish, false);
-        }
-        if (!o.keepLinear && !img->meta.displayReferred) {
-            tl::detail::runStep("tone.display", {{"shoulder", "0"}}, *img);
-            r.ck.mark("finish.display", &tl::Timings::finish, false);
-        }
-        out = img;
-        return true;
+        r.f.buf = Buffer::upload(d, cpu->data.data(), cpu->data.size() * sizeof(float));
+        r.f.w = cpu->width;
+        r.f.h = cpu->height;
+        r.f.c = cpu->channels;
+        r.meta = cpu->meta;
+        cpu.reset();
+        r.mark("gpu.upload", &tl::Timings::finish);
+    };
+    // something to do on the device (not off)
+    auto forDevice = [&](const tl::Step& s) {
+        return cpu->channels == 3 && stepOnDevice(s.id) && tl::detail::prepareStep(s.id, s.params) != nullptr;
     };
 
     if (!o.crop.empty()) {
-        if (!r.crop(o.crop)) return onCPU(true, 0);
-        r.mark("develop.crop", &tl::Timings::develop);
+        if (r.crop(o.crop)) {
+            r.mark("develop.crop", &tl::Timings::develop);
+        } else {
+            toCPU();
+            tl::detail::runStep("geometry.crop", o.crop, *cpu);
+            r.ck.mark("develop.crop", &tl::Timings::develop, false);
+        }
     }
 
     // ---- the recipe
     for (size_t i = 0; i < steps.size(); ++i) {
-        bool done;
-        {
-            MeasureSession::Step ms(steps[i].measureKey(i));  // (its measurements: the same keys as on the CPU)
-            done = r.step(steps[i]);
+        if (cpu && forDevice(steps[i])) toDevice();
+        if (!cpu) {
+            bool done;
+            {
+                MeasureSession::Step ms(steps[i].measureKey(i));  // (its measurements: the same keys as on the CPU)
+                done = r.step(steps[i]);
+            }
+            if (done) {
+                r.mark(steps[i].id, &tl::Timings::adjust);
+                continue;
+            }
+            toCPU();
         }
-        if (!done) return onCPU(false, i);
-        r.mark(steps[i].id, &tl::Timings::adjust);
+        {
+            MeasureSession::Step ms(steps[i].measureKey(i));
+            tl::detail::runStep(steps[i].id, steps[i].params, *cpu);
+        }
+        r.ck.mark(steps[i].id, &tl::Timings::adjust, false);
+    }
+
+    if (cpu) {
+        const bool resize = o.width > 0 && o.height > 0 && (cpu->width != o.width || cpu->height != o.height);
+        const bool display = !o.keepLinear && !cpu->meta.displayReferred;
+        if (cpu->channels == 3 && (resize || display)) {
+            toDevice();  // the video frame on the device
+        } else {
+            if (resize) {
+                *cpu = tl::resize(*cpu, o.width, o.height);
+                r.ck.mark("finish.resize", &tl::Timings::finish, false);
+            }
+            if (display) {
+                tl::detail::runStep("tone.display", {{"shoulder", "0"}}, *cpu);
+                r.ck.mark("finish.display", &tl::Timings::finish, false);
+            }
+            out = cpu;
+            return true;
+        }
     }
 
     // ---- the video frame

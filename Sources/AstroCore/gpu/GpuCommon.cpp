@@ -300,14 +300,30 @@ bool renderTimelapse(const Image& source, const std::vector<tl::Step>& steps, co
         return false;
     }
     const bool single = alone || need == 0;  // not known yet: the first frame of its kind runs alone
-    const auto w0 = std::chrono::steady_clock::now();
-    activity::stage("gpu-wait");
-    gFrames.enter(need, single);
-    struct Leave {
+    // the frame's place on the GPU: let go while the chain is on the CPU (steps the GPU does not have)
+    struct Turns : DeviceTurns {
         uint64_t bytes;
-        bool alone;
-        ~Leave() { gFrames.leave(bytes, alone); }
-    } leave{need, single};
+        bool alone, in = false;
+        double waited = 0;  // for the GPU (other frames on it): shown in the report, not part of a stage
+        Turns(uint64_t b, bool a) : bytes(b), alone(a) {}
+        void enter() override {
+            if (in) return;
+            const auto w0 = std::chrono::steady_clock::now();
+            activity::stage("gpu-wait");
+            gFrames.enter(bytes, alone);
+            in = true;
+            activity::stage("gpu");
+            waited += std::chrono::duration<double>(std::chrono::steady_clock::now() - w0).count();
+        }
+        void leave() override {
+            if (!in) return;
+            gFrames.leave(bytes, alone);
+            in = false;
+            activity::stage("develop");  // the steps on the CPU
+        }
+        ~Turns() override { leave(); }
+    } turns(need, single);
+    turns.enter();
     {
         // found too big while this frame waited
         std::lock_guard<std::mutex> l(gKindsLock);
@@ -317,21 +333,18 @@ bool renderTimelapse(const Image& source, const std::vector<tl::Step>& steps, co
             return false;
         }
     }
-    activity::stage("gpu");
-    // waiting for the GPU (other frames on it): shown in the report, not part of a stage
-    const double waited = std::chrono::duration<double>(std::chrono::steady_clock::now() - w0).count();
     Counted counted(*d);
     try {
-        if (!renderTimelapse(counted, source, steps, o, out, t)) return false;  // a frame the GPU does not do
+        if (!renderTimelapse(counted, source, steps, o, out, t, &turns)) return false;  // a frame the GPU does not do
         {
             std::lock_guard<std::mutex> l(gKindsLock);
             uint64_t& n = gNeeds[kind];
             n = std::max(n, counted.peak());
         }
-        if (waited > 1e-4) {
+        if (turns.waited > 1e-4) {
             tl::StepTime st;
             st.id = "gpu.wait";
-            st.seconds = waited;
+            st.seconds = turns.waited;
             st.gpu = true;
             t.steps.insert(t.steps.begin(), st);
         }

@@ -33,11 +33,20 @@ void blurPlaneCopy(Device& d, const float* src, float* dst, int w, int h, double
 void resampleCopy(Device& d, const float* src, int w, int h, int channels, float* dst, int outW, int outH,
                   const ResampleTaps& tx, const ResampleTaps& ty);
 
+// The frame's place on the GPU (shared with other frames): let go while the frame is on the CPU in the middle
+// of the chain, taken again for the rest
+struct DeviceTurns {
+    virtual ~DeviceTurns() = default;
+    virtual void leave() = 0;
+    virtual void enter() = 0;  // may wait for other frames
+};
+
 // tl::render on the device: the frame stays on the device from the RAW to the video frame. Steps
-// the device does not have are done on the CPU (from that step on). false: the source is not for
-// the device (the CPU renders it). Throws Failure when the device fails.
+// the device does not have are done on the CPU, and the frame goes back to the device for the rest
+// (turns: its place there meanwhile). false: the source is not for the device (the CPU renders it).
+// Throws Failure when the device fails.
 bool renderTimelapse(Device& d, const Image& source, const std::vector<tl::Step>& steps, const tl::RenderOptions& o,
-                     ImagePtr& out, tl::Timings& t);
+                     ImagePtr& out, tl::Timings& t, DeviceTurns* turns = nullptr);
 
 // the steps of a recipe the device does itself
 bool stepOnDevice(const std::string& id);

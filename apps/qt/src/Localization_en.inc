@@ -97,6 +97,7 @@
     {"GPU で処理する", "Process with the GPU"},
     {"GPU で処理する（OpenCL）", "Process on the GPU (OpenCL)"},
     {"GPU の順番待ち", "waiting for the GPU"},
+    {"GPU へ送り直し", "Sending back to the GPU"},
     {"GPU を確認しています…", "Checking the GPU…"},
     {"GPU 使用", "GPU used"},
     {"H.264 は 4096 ピクセルまでです。HEVC か ProRes を選んでください", "H.264 is limited to 4096 pixels. Choose HEVC or ProRes"},

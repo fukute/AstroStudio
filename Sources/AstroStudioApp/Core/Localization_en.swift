@@ -127,6 +127,7 @@ let kEnglishTexts: [String: String] = [
     "GPU での処理": "processing on the GPU",
     "GPU にない調整があると、そこから先は CPU で処理します（書き出しの記録の内訳に GPU / CPU が出ます）": "From an adjustment the GPU does not have, the rest runs on the CPU (the export report shows GPU / CPU)",
     "GPU の順番待ち": "waiting for the GPU",
+    "GPU へ送り直し": "Sending back to the GPU",
     "GPU 使用": "GPU used",
     "GPU（Metal）で処理する": "Process with the GPU (Metal)",
     "GPU（Metal）で処理する: ": "Process with the GPU (Metal): ",

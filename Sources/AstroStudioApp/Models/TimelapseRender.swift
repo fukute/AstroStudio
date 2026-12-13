@@ -624,6 +624,7 @@ struct TLTimes {
         case "finish.resize": return L("動画の大きさへ")
         case "finish.display": return L("表示用の階調")
         case "gpu.download": return L("GPU から受け取り")
+        case "gpu.upload": return L("GPU へ送り直し")
         case "gpu.wait": return L("GPU の順番待ち")
         case "load.read", "load.file": return L("ファイルの読み込み")
         case "load.wait": return L("ディスクの順番待ち")

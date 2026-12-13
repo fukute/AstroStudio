@@ -4146,7 +4146,8 @@ void testTimelapse(const fs::path& base) {
             if (expectAllOnDevice) {
                 bool all = true;
                 for (const auto& st : t.steps)
-                    if (st.id != "gpu.download" && st.id.rfind("develop.", 0) != 0 && st.id.rfind("finish.", 0) != 0) {
+                    if (st.id != "gpu.download" && st.id != "gpu.upload" && st.id.rfind("develop.", 0) != 0 &&
+                        st.id.rfind("finish.", 0) != 0) {
                         bool found = false;
                         for (const auto& s2 : steps) found = found || s2.id == st.id;
                         all = all && found;
@@ -4238,10 +4239,17 @@ void testTimelapse(const fs::path& base) {
             tl::Timings t;
             gpu::renderTimelapse(*dev, rgb, s3, r, g, t);
             bool levelsOnCPU = false, vibranceOnDevice = false;
+            std::string ids;
             for (const auto& st : t.steps) {
                 if (st.id == "tone.levels") levelsOnCPU = !st.gpu;
                 if (st.id == "adjust.vibrance") vibranceOnDevice = true;
+                ids += st.id + " ";
             }
+            std::printf("    parts: %s\n", ids.c_str());
+            // only the levels on the CPU: back to the device for the exposure and the video frame
+            CHECK(ids.find("adjust.vibrance gpu.download tone.level") != std::string::npos &&
+                      ids.find("tone.levels gpu.upload adjust.exposure") != std::string::npos,
+                  "after a step on the CPU the frame goes back to the device");
             // the reference device is not a GPU: gpu is false everywhere; the order shows the switch
             CHECK(levelsOnCPU && vibranceOnDevice && !gpu::stepOnDevice("tone.levels") && gpu::stepOnDevice("adjust.tone"),
                   "steps the device does not have run on the CPU");

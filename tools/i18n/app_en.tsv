@@ -382,6 +382,7 @@ GPU での処理	processing on the GPU
 動画の大きさへ	To the video size
 表示用の階調	Display tone
 GPU から受け取り	Receiving from the GPU
+GPU へ送り直し	Sending back to the GPU
 同時に読むファイル	Files read at a time
 RAW の展開（LibRaw）	Unpacking the RAW (LibRaw)
 RAW の変換	Converting the RAW

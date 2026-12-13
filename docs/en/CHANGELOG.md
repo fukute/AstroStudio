@@ -37,6 +37,9 @@
 * Fixed: when a photo of a size that had fitted on the GPU ran out of memory once (the screen or other apps), all
   the remaining photos were done on the CPU. Now that photo and the next 2 are, then the GPU again. Parts of the
   report done on the GPU for some photos and on the CPU for others also give the seconds of each
+* Improved: an adjustment the GPU does not have (star enhance and others) in a time-lapse recipe sent everything
+  after it to the CPU, and the photo kept the GPU meanwhile. Now only that adjustment runs on the CPU, the rest goes
+  back to the GPU, and other photos use the GPU while it is on the CPU
 
 ## 2026-12-11
 

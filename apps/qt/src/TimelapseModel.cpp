@@ -484,7 +484,7 @@ struct Times {
             {"develop.levels", "黒・白レベルとWB"}, {"develop.demosaic", "色の補間"},    {"develop.copy", "画像の準備"},
             {"develop.resize", "縮小"},            {"develop.matrix", "カラーマトリクス"}, {"develop.exposure", "露出補正"},
             {"develop.crop", "切り抜き"},          {"finish.resize", "動画の大きさへ"},   {"finish.display", "表示用の階調"},
-            {"gpu.download", "GPU から受け取り"},  {"gpu.wait", "GPU の順番待ち"},     {"load.read", "ファイルの読み込み"},
+            {"gpu.download", "GPU から受け取り"},  {"gpu.upload", "GPU へ送り直し"},  {"gpu.wait", "GPU の順番待ち"},     {"load.read", "ファイルの読み込み"},
             {"load.file", "ファイルの読み込み"},   {"load.wait", "ディスクの順番待ち"},  {"load.streams", "同時に読むファイル"},
             {"load.unpack", "RAW の展開（LibRaw）"}, {"load.convert", "RAW の変換"}};
         auto it = names.constFind(id);

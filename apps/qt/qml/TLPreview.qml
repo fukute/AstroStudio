@@ -88,7 +88,7 @@ Item {
                 id: viewer
                 anchors.fill: parent
                 fillColor: Qt.rgba(0, 0, 0, 0.9)
-                readonly property string mode: Timelapse.framing ? "after" : Timelapse.compare
+                readonly property string mode: Timelapse.framing || Timelapse.groundEditing ? "after" : Timelapse.compare
                 image: mode === "before" && Timelapse.beforeImage ? Timelapse.beforeImage : Timelapse.afterImage
                 compareImage: mode === "split" ? Timelapse.beforeImage : null
                 split: mode === "split" && Timelapse.beforeImage ? 0.5 : -1
@@ -99,6 +99,24 @@ Item {
                 target: Timelapse
                 crop: Timelapse.framing
                 maskShape: false
+            }
+            TLGroundOverlay {
+                anchors.fill: parent
+                viewer: viewer
+                visible: Timelapse.groundEditing
+                enabled: Timelapse.groundEditing
+            }
+            Label {
+                visible: Timelapse.groundEditing
+                x: 8
+                y: 8
+                width: Math.min(parent.width - 60, 440)
+                wrapMode: Text.WordWrap
+                padding: 6
+                color: "white"
+                font.pixelSize: 11
+                text: I18n.t("稜線をクリックして点を置き、ドラッグで動かします。Alt + クリックで点を消します。オレンジの部分（地上）は、スターエンハンスとカブリ補正が処理しません")
+                background: Rectangle { color: Qt.rgba(0, 0, 0, 0.6); radius: 6 }
             }
             Label {
                 anchors.centerIn: parent
@@ -111,7 +129,7 @@ Item {
             }
             // the corrections of this photo
             ColumnLayout {
-                visible: !Timelapse.framing
+                visible: !Timelapse.framing && !Timelapse.groundEditing
                 x: 8
                 y: 8
                 spacing: 3
@@ -166,6 +184,22 @@ Item {
             IconButton { visible: Timelapse.framing; iconName: "chevronLeft"; text: "90°"; tint: Theme.text; onClicked: Timelapse.cropRotate90(false); tip: I18n.t("左に 90° 回転") }
             IconButton { visible: Timelapse.framing; iconName: "chevronRight"; text: "90°"; tint: Theme.text; onClicked: Timelapse.cropRotate90(true); tip: I18n.t("右に 90° 回転") }
             Button { visible: Timelapse.framing; text: I18n.t("リセット"); flat: true; onClicked: Timelapse.resetCrop() }
+            IconButton {
+                iconName: "mountain"
+                text: Timelapse.ground.length >= 2 ? I18n.t("地上マスク ✓") : I18n.t("地上マスク")
+                tint: Theme.accent
+                on: Timelapse.groundEditing
+                onClicked: Timelapse.groundEditing = !Timelapse.groundEditing
+                tip: I18n.t("写真全体を表示して、山の稜線をなぞって地上の範囲を指定します。スターエンハンスとカブリ補正は地上を処理しません")
+            }
+            Button {
+                visible: Timelapse.groundEditing && Timelapse.ground.length > 0
+                text: I18n.t("消す")
+                flat: true
+                onClicked: Timelapse.clearGround()
+                ToolTip.visible: hovered
+                ToolTip.text: I18n.t("地上マスクを消す")
+            }
             Label {
                 text: Timelapse.selectionText
                 color: Theme.secondary
@@ -196,8 +230,8 @@ Item {
             plotHeight: 64
             header: false
             options: false
-            bins: Timelapse.compare === "before" && !Timelapse.framing ? Timelapse.beforeHistogram : Timelapse.afterHistogram
-            title: Timelapse.compare === "before" && !Timelapse.framing ? I18n.t("（調整前）") : I18n.t("（調整後）")
+            bins: Timelapse.compare === "before" && !Timelapse.framing && !Timelapse.groundEditing ? Timelapse.beforeHistogram : Timelapse.afterHistogram
+            title: Timelapse.compare === "before" && !Timelapse.framing && !Timelapse.groundEditing ? I18n.t("（調整前）") : I18n.t("（調整後）")
         }
 
         // ================================================================ the video preview
@@ -379,7 +413,7 @@ Item {
                 onActivated: function(v) { root.video = v }
             }
             Segmented {
-                visible: !root.video && !Timelapse.framing
+                visible: !root.video && !Timelapse.framing && !Timelapse.groundEditing
                 model: [{ value: "after", text: I18n.t("調整後") }, { value: "split", text: I18n.t("左右で比較") },
                         { value: "before", text: I18n.t("調整前") }]
                 current: Timelapse.compare

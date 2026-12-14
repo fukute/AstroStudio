@@ -4,6 +4,7 @@ import SwiftUI
 // Tools drawn over the image in the workspace:
 //  - MaskShapeTool: ellipse / rectangle (move, size, rotate), linear gradient (start / end), brush
 //  - CropTool: crop frame (move, resize, rotate outside the frame, aspect ratio, keep inside the image)
+//  - GroundTool: the ridge of a landscape (time-lapse 地上マスク): points along it, the ground below shaded
 // Shapes are stored in the parameters as fractions of the image width / height, so the same mask
 // fits the preview, the full image and the zoomed detail tiles.
 
@@ -650,5 +651,116 @@ final class CropTool: CanvasTool {
         let l = r.local(p)
         if abs(l.x) <= r.size.width / 2 && abs(l.y) <= r.size.height / 2 { return NSCursor.openHand }
         return NSCursor.pointingHand  // rotate
+    }
+}
+
+// MARK: - the ground of a landscape (time-lapse 地上マスク)
+
+/// What the ground tool edits: the ridge as points in fractions of the photo
+protocol GroundHost: AnyObject {
+    var groundPoints: [CGPoint] { get set }
+}
+
+/// Click to add a point on the ridge, drag a point to move it, ⌥-click a point to remove it. The line goes on
+/// level from the first and the last point to the edges of the photo; the ground below it is shaded.
+final class GroundTool: CanvasTool {
+    private weak var model: GroundHost?
+    private var dragging: Int?
+
+    init(model: GroundHost) {
+        self.model = model
+    }
+
+    private var W: CGFloat { max(1, imageSize.width) }
+    private var H: CGFloat { max(1, imageSize.height) }
+    private func pixels(_ p: CGPoint) -> CGPoint { CGPoint(x: p.x * W, y: p.y * H) }
+    private func fraction(_ p: CGPoint) -> CGPoint { CGPoint(x: min(1, max(0, p.x / W)), y: min(1, max(0, p.y / H))) }
+
+    /// the ridge in pixels, from the left edge to the right edge
+    private func line(_ pts: [CGPoint]) -> [CGPoint] {
+        guard let first = pts.first, let last = pts.last else { return [] }
+        return [CGPoint(x: 0, y: first.y)] + pts + [CGPoint(x: W, y: last.y)]
+    }
+
+    override func draw(_ ctx: CGContext, scale: CGFloat) {
+        guard let model else { return }
+        let pts = model.groundPoints.map(pixels)
+        if pts.count >= 2 {
+            let ridge = line(pts)
+            // the ground: shaded
+            let ground = CGMutablePath()
+            ground.addLines(between: ridge)
+            ground.addLine(to: CGPoint(x: W, y: H))
+            ground.addLine(to: CGPoint(x: 0, y: H))
+            ground.closeSubpath()
+            ctx.saveGState()
+            ctx.addPath(ground)
+            ctx.setFillColor(NSColor.systemOrange.withAlphaComponent(0.28).cgColor)
+            ctx.fillPath()
+            ctx.restoreGState()
+            let path = CGMutablePath()
+            path.addLines(between: ridge)
+            strokePath(ctx, path, scale: scale, width: 1.8)
+        }
+        for (k, p) in pts.enumerated() { handle(ctx, p, scale: scale, filled: k != dragging, size: 5) }
+    }
+
+    private func hit(_ p: CGPoint, scale: CGFloat) -> Int? {
+        guard let model else { return nil }
+        let pts = model.groundPoints.map(pixels)
+        var best: (Int, CGFloat)?
+        for (k, q) in pts.enumerated() {
+            let d = dist(p, q)
+            if d <= 9 / scale, d < (best?.1 ?? .infinity) { best = (k, d) }
+        }
+        return best?.0
+    }
+
+    override func mouseDown(at p: CGPoint, scale: CGFloat, modifiers: NSEvent.ModifierFlags) -> Bool {
+        guard let model else { return false }
+        var pts = model.groundPoints
+        if let k = hit(p, scale: scale) {
+            if modifiers.contains(.option) {
+                pts.remove(at: k)
+                model.groundPoints = pts
+                redraw?()
+                return true
+            }
+            dragging = k
+            redraw?()
+            return true
+        }
+        // a new point on the ridge (kept in order from left to right)
+        let f = fraction(p)
+        let k = pts.firstIndex { $0.x > f.x } ?? pts.count
+        pts.insert(f, at: k)
+        model.groundPoints = pts
+        dragging = k
+        redraw?()
+        return true
+    }
+
+    override func mouseDragged(to p: CGPoint, scale: CGFloat, modifiers: NSEvent.ModifierFlags) {
+        guard let model, let k = dragging else { return }
+        var pts = model.groundPoints
+        guard k < pts.count else { return }
+        var f = fraction(p)
+        // stays between its neighbours (the order from left to right)
+        let lo = k > 0 ? pts[k - 1].x + 0.0005 : 0, hi = k + 1 < pts.count ? pts[k + 1].x - 0.0005 : 1
+        f.x = min(max(f.x, lo), max(lo, hi))
+        pts[k] = f
+        model.groundPoints = pts
+        redraw?()
+    }
+
+    override func mouseUp(at p: CGPoint, scale: CGFloat) {
+        dragging = nil
+        redraw?()
+    }
+
+    override func hover(at p: CGPoint?, scale: CGFloat, modifiers: NSEvent.ModifierFlags) -> NSCursor? {
+        guard let p else { return nil }
+        if hit(p, scale: scale) != nil { return modifiers.contains(.option) ? .disappearingItem : .openHand }
+        return .crosshair
     }
 }

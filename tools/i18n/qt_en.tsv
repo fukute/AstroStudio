@@ -155,3 +155,4 @@ ZWO の SDK の lib\x64\ASICamera2.dll を AstroStudio.exe の隣に置くと自
 解析できました：星 %@ 個・画角 %@°	Solved: %@ stars, field %@°
 赤緯のずれ %@″/分（%@）	Drift in declination %@″/min (%@)
 赤緯（北＋）±%@″	Dec (north +) ±%@″
+稜線をクリックして点を置き、ドラッグで動かします。Alt + クリックで点を消します。オレンジの部分（地上）は、スターエンハンスとカブリ補正が処理しません	Click on the ridge to place points, drag to move them. Alt + click removes a point. Star enhance and gradient removal leave the orange part (the ground) alone

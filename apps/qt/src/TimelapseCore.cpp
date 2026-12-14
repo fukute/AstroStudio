@@ -168,6 +168,10 @@ TLProject TLProject::fromJson(const QJsonObject& o) {
     out.quality = num(u, "quality", out.quality);
     out.bitrate = num(u, "bitrate", out.bitrate);
     out.crop = paramsFrom(u.value("crop"));
+    for (const QJsonValue& v : o.value("ground").toArray()) {
+        const QJsonArray a = v.toArray();
+        if (a.size() >= 2) p.ground.append(QPointF(a.at(0).toDouble(), a.at(1).toDouble()));
+    }
     p.measured = doubles(o.value("measured"));
     p.measuredGrid = strings(o.value("measuredGrid"));
     p.visual = doubles(o.value("visual"));
@@ -185,6 +189,13 @@ TLProject TLProject::fromJson(const QJsonObject& o) {
         p.adaptive.insert(it.key(), TLAdaptive{e.value("sig").toString(), e.value("ev").toDouble(), e.value("values").toObject()});
     }
     return p;
+}
+
+QJsonObject TLProject::groundOptions() const {
+    if (ground.size() < 2) return {};
+    QJsonArray g;
+    for (const QPointF& q : ground) g.append(QJsonArray{q.x(), q.y()});
+    return QJsonObject{{"ground", g}, {"groundFeather", 0.004}};
 }
 
 QJsonObject TLProject::toJson() const {
@@ -232,6 +243,7 @@ QJsonObject TLProject::toJson() const {
         {"visual", mapJson(visual)},
         {"applied", applied},
         {"adaptive", ad},
+        {"ground", groundOptions().value("ground").toArray()},
     };
 }
 

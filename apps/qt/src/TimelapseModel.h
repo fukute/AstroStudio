@@ -95,6 +95,10 @@ class TimelapseModel : public QObject {
     Q_PROPERTY(bool previewBusy READ previewBusy NOTIFY previewBusyChanged)
     Q_PROPERTY(QString previewMessage READ previewMessage NOTIFY previewChanged)
     Q_PROPERTY(bool framing READ framing WRITE setFraming NOTIFY framingChanged)
+    // tracing the ridge (地上マスク): the whole photo with the ground tool; ground: the ridge (points, fractions of
+    // the photo)
+    Q_PROPERTY(bool groundEditing READ groundEditing WRITE setGroundEditing NOTIFY groundEditingChanged)
+    Q_PROPERTY(QVariantList ground READ ground NOTIFY groundChanged)
     Q_PROPERTY(QString compare READ compare WRITE setCompare NOTIFY compareChanged)  // after / split / before
     // the video
     Q_PROPERTY(QVariantMap video READ video NOTIFY videoInfoChanged)  // width, height, frames, seconds …
@@ -158,6 +162,9 @@ public:
     bool previewBusy() const { return previewBusy_; }
     QString previewMessage() const { return previewMessage_; }
     bool framing() const { return framing_; }
+    bool groundEditing() const { return groundEditing_; }
+    void setGroundEditing(bool on);
+    QVariantList ground() const;
     void setFraming(bool on);
     QString compare() const { return compare_; }
     void setCompare(const QString& c);
@@ -225,6 +232,10 @@ public:
     Q_INVOKABLE void clearDeflicker();
     Q_INVOKABLE void cancel();
 
+    // the ground (地上マスク): the ridge as points (fractions of the photo)
+    Q_INVOKABLE void setGroundPoints(const QVariantList& points);
+    Q_INVOKABLE void clearGround();
+
     // framing (crop)
     Q_INVOKABLE void resetCrop();
     // the mask of the light trails (mask.shape settings as JSON) over the preview of the selected photo (red)
@@ -257,6 +268,8 @@ signals:
     void previewChanged();
     void previewBusyChanged();
     void framingChanged();
+    void groundEditingChanged();
+    void groundChanged();
     void compareChanged();
     void videoInfoChanged();
     void playerChanged();
@@ -326,6 +339,7 @@ private:
     bool previewBusy_ = false;
     QString previewMessage_;
     bool framing_ = false;
+    bool groundEditing_ = false;
     QString compare_ = QStringLiteral("after");
     int previewGeneration_ = 0;
     QTimer* previewTimer_;

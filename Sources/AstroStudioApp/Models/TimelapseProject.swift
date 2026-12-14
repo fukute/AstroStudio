@@ -165,6 +165,14 @@ struct TLProject: Codable, Equatable {
     var applied = TLApplied()
     /// the whole-photo measurements of the adjustments by file name (smoothed over the photos for the video)
     var adaptive: [String: TLAdaptive] = [:]
+    /// the ground of a landscape: the ridge traced on the photo, [x, y] fractions of the photo (by x; fewer than
+    /// 2: none). Star enhance and gradient removal leave the ground below it alone
+    var ground: [[Double]] = []
+
+    /// the ridge as render options of the core
+    var groundOptions: [String: Any] {
+        ground.count >= 2 ? ["ground": ground, "groundFeather": 0.004] : [:]
+    }
 
     static func standard() -> TLProject {
         var p = TLProject()
@@ -202,6 +210,7 @@ extension TLProject {
         visual = try c.decodeIfPresent([String: Double].self, forKey: .visual) ?? d.visual
         applied = try c.decodeIfPresent(TLApplied.self, forKey: .applied) ?? d.applied
         adaptive = try c.decodeIfPresent([String: TLAdaptive].self, forKey: .adaptive) ?? d.adaptive
+        ground = try c.decodeIfPresent([[Double]].self, forKey: .ground) ?? d.ground
     }
 
     /// the settings that change the look of the video (not the measurements), for "the preview is old"

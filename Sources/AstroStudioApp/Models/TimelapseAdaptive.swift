@@ -27,11 +27,12 @@ enum TLAdaptiveMeasures {
         return String(h, radix: 16)
     }
 
-    /// what every photo shares: the development and the framing
+    /// what every photo shares: the development, the framing and the ground (no background samples there)
     static func shared(_ p: TLProject, crop: [String: String]) -> String {
         let d = p.develop
         let c = crop.sorted { $0.key < $1.key }.map { "\($0.key)=\($0.value)" }.joined(separator: ";")
-        return "\(d.debayer)|\(d.wb)|\(d.matrix)|\(d.highlights)|\(d.fast)|\(c)"
+        let g = p.ground.map { $0.map { String(format: "%.4f", $0) }.joined(separator: ",") }.joined(separator: ";")
+        return "\(d.debayer)|\(d.wb)|\(d.matrix)|\(d.highlights)|\(d.fast)|\(c)" + (g.isEmpty ? "" : "|ground " + g)
     }
 
     static func signature(_ p: TLProject, shared: String, at i: Int) -> String {

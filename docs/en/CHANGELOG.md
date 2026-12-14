@@ -49,6 +49,10 @@
   Blurs and other GPU work inside CPU processes (star enhance …) used GPU memory next to the photos on the GPU
   without being counted. They count now, and when they do not fit the CPU does them without waiting. When the first
   photo did not fit even alone, the GPU is tried again 2 photos later (up to 3 times) instead of giving up
+* Added: a **ground mask** for the time-lapse. Trace the ridge of the mountains on the photo, and star enhance and
+  gradient removal leave the ground below the line alone (macOS, Windows, Linux). Saved in the project
+* Fixed: gradient removal (automatic), divide (vignetting), uses one factor for all colours. A factor per colour
+  made the corners and the ground magenta or green where there are no samples
 * Fixed: gradient removal (automatic) on photos with ground (landscapes) took cells of the ground and across the ridge
   as background samples, and the surface fell far on the ground: divide (vignetting) gave very large values and a
   rainbow band, subtract made the ground brighter. Very dark cells (ground), bright cells (trees) and cells with two

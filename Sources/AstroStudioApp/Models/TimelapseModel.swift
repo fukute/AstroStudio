@@ -148,7 +148,7 @@ private final class LatestRequest {
 
 // MARK: - model
 
-final class TimelapseModel: ObservableObject, CropHost {
+final class TimelapseModel: ObservableObject, CropHost, GroundHost {
     @Published var project = TLProject.standard() { didSet { projectChanged(from: oldValue) } }
     @Published private(set) var frames: [TLFrame] = []
     @Published var selection: Int? = nil { didSet { if selection != oldValue { selectionChanged() } } }
@@ -158,7 +158,23 @@ final class TimelapseModel: ObservableObject, CropHost {
     @Published private(set) var pending = TLBrightness()
     @Published private(set) var transitionDirty = false
     @Published private(set) var deflickerDirty = false
-    @Published var framing = false { didSet { if framing != oldValue { schedulePreview(0) } } }
+    @Published var framing = false {
+        didSet {
+            guard framing != oldValue else { return }
+            if framing { groundEditing = false }
+            schedulePreview(0)
+        }
+    }
+    /// tracing the ridge (地上マスク): the whole photo with the ground tool
+    @Published var groundEditing = false {
+        didSet {
+            guard groundEditing != oldValue else { return }
+            if groundEditing { framing = false }
+            schedulePreview(0)
+        }
+    }
+    /// the whole photo is shown (framing or tracing the ridge)
+    var wholePhoto: Bool { framing || groundEditing }
     @Published private(set) var preview = ViewerContent(id: 0, imageSize: .zero, after: nil, before: nil, overlay: nil)
     @Published private(set) var previewBusy = false
     @Published private(set) var previewMessage = ""
@@ -226,6 +242,7 @@ final class TimelapseModel: ObservableObject, CropHost {
     let player = TLVideoPreview()
     var previewToken: CancelToken?
     private(set) lazy var cropTool = CropTool(model: self)
+    private(set) lazy var groundTool = GroundTool(model: self)
     var cropBaseSize: CGSize?
 
     private let previewQueue = DispatchQueue(label: "AstroStudio.timelapse.preview", qos: .userInitiated)
@@ -377,12 +394,13 @@ final class TimelapseModel: ObservableObject, CropHost {
             || old.keyframes != project.keyframes || old.interpolation != project.interpolation {
             updateBrightness()
         }
+        if old.ground != project.ground { groundTool.redraw?() }
         if !player.isEmpty { player.stale = lookSignature() != player.signature }
         refreshAdaptiveSummary()
         if old.steps != project.steps || old.base != project.base || old.keyframes != project.keyframes
             || old.interpolation != project.interpolation || old.adaptive != project.adaptive
             || old.deflicker.smoothAdjust != project.deflicker.smoothAdjust || old.deflicker.smoothWindow != project.deflicker.smoothWindow
-            || old.output.crop != project.output.crop
+            || old.output.crop != project.output.crop || old.ground != project.ground
             || old.output.aspect != project.output.aspect || old.output.resolution != project.output.resolution
             || old.output.customWidth != project.output.customWidth || old.output.customHeight != project.output.customHeight {
             schedulePreview(0.08)
@@ -495,6 +513,22 @@ final class TimelapseModel: ObservableObject, CropHost {
     }
 
     func offset(_ i: Int) -> Double { i < brightness.offset.count ? brightness.offset[i] : 0 }
+
+    // MARK: the ground (地上マスク) — GroundHost
+
+    /// the ridge in fractions of the photo (by x)
+    var groundPoints: [CGPoint] {
+        get { project.ground.compactMap { $0.count >= 2 ? CGPoint(x: $0[0], y: $0[1]) : nil } }
+        set {
+            let pts = newValue.sorted { $0.x < $1.x }.map { [Double(min(1, max(0, $0.x))), Double(min(1, max(0, $0.y)))] }
+            if pts != project.ground { project.ground = pts }
+        }
+    }
+
+    func clearGround() {
+        OpLog.write(L("タイムラプス"), L("地上マスクを消す"))
+        project.ground = []
+    }
 
     // MARK: crop (video framing) — CropHost
 
@@ -627,7 +661,7 @@ final class TimelapseModel: ObservableObject, CropHost {
     private func renderPreview() {
         guard let i = selection, let b = base, b.index == i else { return }
         let steps = project.stepsJSON(at: i)
-        let framing = self.framing
+        let framing = self.wholePhoto
         var width = 0, height = 0
         if !framing {
             let v = videoSize
@@ -641,14 +675,18 @@ final class TimelapseModel: ObservableObject, CropHost {
             plan.measures = Array(repeating: nil, count: frames.count)
             plan.measures[i] = m
         }
-        var after = TLRenderPlan.json(["ev": offset(i)])
+        var wholeOptions: [String: Any] = ["ev": offset(i)]
+        for (k, v) in project.groundOptions { wholeOptions[k] = v }
+        var after = TLRenderPlan.json(wholeOptions)
         var beforeOptions = "{}"
         if !framing {
             after = plan.options(i, width: width, height: height)
             beforeOptions = plan.options(i, width: width, height: height, corrected: false)
         } else if let g = brightness.areaGrid(i) {
-            after = TLRenderPlan.json(["ev": offset(i), "grid": ["cols": brightness.areaDivision, "rows": brightness.areaDivision,
-                                                                   "values": g] as [String: Any]])
+            var o: [String: Any] = ["ev": offset(i), "grid": ["cols": brightness.areaDivision, "rows": brightness.areaDivision,
+                                                             "values": g] as [String: Any]]
+            for (k, v) in project.groundOptions { o[k] = v }
+            after = TLRenderPlan.json(o)
         }
         // 調整前 (developed only) changes only with the photo, the framing and the development
         let beforeKey = "\(i)|\(framing)|\(beforeOptions)"

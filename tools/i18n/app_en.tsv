@@ -1511,3 +1511,8 @@ CPU %@ コア  メモリ %@ GB	CPU %@ cores  memory %@ GB
 順番を変更	Reordered
 履歴: %@ 件の変更	History: %@ changes
 履歴: 	History: 
+地上マスク	Ground mask
+地上マスク ✓	Ground mask ✓
+地上マスクを消す	Remove the ground mask
+写真全体を表示して、山の稜線をなぞって地上の範囲を指定します。スターエンハンスとカブリ補正は地上を処理しません	Shows the whole photo to trace the ridge of the mountains and mark the ground. Star enhance and gradient removal leave the ground alone
+稜線をクリックして点を置き、ドラッグで動かします。⌥ クリックで点を消します。オレンジの部分（地上）は、スターエンハンスとカブリ補正が処理しません	Click on the ridge to place points, drag to move them. ⌥-click removes a point. Star enhance and gradient removal leave the orange part (the ground) alone

@@ -150,6 +150,7 @@ struct TLRenderPlan {
         }
         o["recordMeasures"] = measure
         o["crop"] = crop
+        for (k, v) in project.groundOptions { o[k] = v }
         o["width"] = width
         o["height"] = height
         for (k, v) in extra { o[k] = v }

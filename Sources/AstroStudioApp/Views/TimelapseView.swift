@@ -455,8 +455,8 @@ private struct TLPreview: View {
                 photo
                 photoTools
                 if showHistogram {
-                    HistogramView(histogram: tl.compare == .before && !tl.framing ? tl.beforeHistogram : tl.afterHistogram,
-                                  title: tl.compare == .before && !tl.framing ? L("（調整前）") : L("（調整後）"), height: 64)
+                    HistogramView(histogram: tl.compare == .before && !tl.wholePhoto ? tl.beforeHistogram : tl.afterHistogram,
+                                  title: tl.compare == .before && !tl.wholePhoto ? L("（調整前）") : L("（調整後）"), height: 64)
                 }
             }
             Divider()
@@ -476,7 +476,7 @@ private struct TLPreview: View {
             .fixedSize()
             if video {
                 TLVideoComparePicker(player: tl.player)
-            } else if !tl.framing {
+            } else if !tl.wholePhoto {
                 Picker("", selection: $tl.compare) {
                     Text(L("調整後")).tag(CompareMode.after)
                     Text(L("左右で比較")).tag(CompareMode.split)
@@ -500,14 +500,22 @@ private struct TLPreview: View {
         ZStack {
             Color.black.opacity(0.9)
             if tl.preview.after != nil {
-                ZoomableImageView(content: tl.preview, mode: tl.framing ? .after : tl.compare, controller: tl.controller,
-                                  tool: tl.framing ? tl.cropTool : nil)
+                ZoomableImageView(content: tl.preview, mode: tl.wholePhoto ? .after : tl.compare, controller: tl.controller,
+                                  tool: tl.framing ? (tl.cropTool as CanvasTool) : (tl.groundEditing ? (tl.groundTool as CanvasTool) : nil))
             } else if !tl.previewMessage.isEmpty {
                 Text(tl.previewMessage).foregroundStyle(.secondary).padding()
             }
             VStack {
                 HStack(alignment: .top) {
-                    if !tl.framing { TLCorrectionBadges() }
+                    if !tl.wholePhoto { TLCorrectionBadges() }
+                    if tl.groundEditing {
+                        Text(L("稜線をクリックして点を置き、ドラッグで動かします。⌥ クリックで点を消します。オレンジの部分（地上）は、スターエンハンスとカブリ補正が処理しません"))
+                            .font(.caption)
+                            .padding(6)
+                            .background(.black.opacity(0.6), in: RoundedRectangle(cornerRadius: 6))
+                            .foregroundStyle(.white)
+                            .frame(maxWidth: 420, alignment: .leading)
+                    }
                     Spacer()
                     if tl.previewBusy { ProgressView().controlSize(.small) }
                 }
@@ -526,6 +534,15 @@ private struct TLPreview: View {
                 Button { tl.cropRotate90(clockwise: false) } label: { Image(systemName: "rotate.left") }
                 Button { tl.cropRotate90(clockwise: true) } label: { Image(systemName: "rotate.right") }
                 Button(L("リセット")) { tl.resetCrop() }
+            }
+            Toggle(isOn: $tl.groundEditing) {
+                Label(tl.project.ground.count >= 2 ? L("地上マスク ✓") : L("地上マスク"), systemImage: "mountain.2")
+            }
+            .toggleStyle(.button)
+            .help(L("写真全体を表示して、山の稜線をなぞって地上の範囲を指定します。スターエンハンスとカブリ補正は地上を処理しません"))
+            if tl.groundEditing && !tl.project.ground.isEmpty {
+                Button(L("消す")) { tl.clearGround() }
+                    .help(L("地上マスクを消す"))
             }
             Spacer()
             if let s = tl.selection, s < tl.frames.count {

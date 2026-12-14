@@ -250,8 +250,12 @@ QString shared(const TLProject& p, const TLParams& crop) {
     keys.sort();
     QStringList c;
     for (const QString& k : keys) c << k + QLatin1Char('=') + crop.value(k);
+    // the ground too (no background samples there)
+    QStringList g;
+    for (const QPointF& q : p.ground) g << QString::asprintf("%.4f,%.4f", q.x(), q.y());
     return QStringLiteral("%1|%2|%3|%4|%5|%6")
-        .arg(d.debayer, d.wb, d.matrix ? "true" : "false", d.highlights, d.fast ? "true" : "false", c.join(QLatin1Char(';')));
+               .arg(d.debayer, d.wb, d.matrix ? "true" : "false", d.highlights, d.fast ? "true" : "false", c.join(QLatin1Char(';'))) +
+           (g.isEmpty() ? QString() : QStringLiteral("|ground ") + g.join(QLatin1Char(';')));
 }
 
 QString signature(const TLProject& p, const QString& sh, int i) { return hash(sh + QLatin1Char('|') + p.stepsJson(i)); }
@@ -613,6 +617,8 @@ QString TimelapseModel::Plan::options(int i, int width, int height, bool correct
     QJsonObject c;
     for (auto it = crop.constBegin(); it != crop.constEnd(); ++it) c.insert(it.key(), it.value());
     o.insert("crop", c);
+    const QJsonObject g = project.groundOptions();
+    for (auto it = g.constBegin(); it != g.constEnd(); ++it) o.insert(it.key(), it.value());
     o.insert("width", width);
     o.insert("height", height);
     for (auto it = extra.constBegin(); it != extra.constEnd(); ++it) o.insert(it.key(), it.value());
@@ -893,6 +899,7 @@ void TimelapseModel::changed(int what) {
         emit stepsChanged();
     }
     emit projectChanged();
+    emit groundChanged();
     emit videoInfoChanged();
 }
 
@@ -1811,8 +1818,48 @@ void TimelapseModel::cropRotate90(bool clockwise) {
 void TimelapseModel::setFraming(bool on) {
     if (on == framing_) return;
     framing_ = on;
+    if (on && groundEditing_) {
+        groundEditing_ = false;
+        emit groundEditingChanged();
+    }
     emit framingChanged();
     schedulePreview(0);
+}
+
+// ---------------------------------------------------------------- the ground (地上マスク)
+
+void TimelapseModel::setGroundEditing(bool on) {
+    if (on == groundEditing_) return;
+    groundEditing_ = on;
+    if (on && framing_) {
+        framing_ = false;
+        emit framingChanged();
+    }
+    emit groundEditingChanged();
+    schedulePreview(0);
+}
+
+QVariantList TimelapseModel::ground() const {
+    QVariantList out;
+    for (const QPointF& q : project_.ground) out.append(q);
+    return out;
+}
+
+void TimelapseModel::setGroundPoints(const QVariantList& points) {
+    QVector<QPointF> g;
+    for (const QVariant& v : points) {
+        const QPointF q = v.toPointF();
+        g.append(QPointF(std::clamp(q.x(), 0.0, 1.0), std::clamp(q.y(), 0.0, 1.0)));
+    }
+    std::sort(g.begin(), g.end(), [](const QPointF& a, const QPointF& b) { return a.x() < b.x(); });
+    if (g == project_.ground) return;
+    project_.ground = g;
+    changed(Crop);
+}
+
+void TimelapseModel::clearGround() {
+    if (project_.ground.isEmpty()) return;
+    setGroundPoints({});
 }
 
 void TimelapseModel::setCompare(const QString& c) {
@@ -1875,7 +1922,7 @@ void TimelapseModel::renderPreview() {
     if (i < 0 || !base_ || baseIndex_ != i) return;
     const CoreImage base = base_;
     const QString steps = project_.stepsJson(i);
-    const bool framing = framing_;
+    const bool framing = framing_ || groundEditing_;  // the whole photo
     Plan p = plan();
     QString after, beforeOptions = QStringLiteral("{}");
     if (!framing) {
@@ -1888,7 +1935,8 @@ void TimelapseModel::renderPreview() {
         after = p.options(i, v.width(), v.height());
         beforeOptions = p.options(i, v.width(), v.height(), false);
     } else {
-        QJsonObject o{{"ev", p.offset(i)}};
+        QJsonObject o = p.project.groundOptions();
+        o.insert("ev", p.offset(i));
         if (const QVector<double>* g = p.brightness.areaGrid(i)) {
             QJsonArray values;
             for (double x : *g) values.append(x);

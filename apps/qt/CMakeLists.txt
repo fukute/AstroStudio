@@ -29,7 +29,8 @@ qt_add_qml_module(AstroStudio
               qml/Segmented.qml qml/IconButton.qml qml/CurveDraw.js qml/LevelsEditor.qml qml/TransferCurve.qml
               qml/HistoryPanel.qml qml/FunctionPanel.qml qml/ToolRail.qml qml/ImageOverlays.qml
               qml/CompositeDialog.qml qml/ChannelDialog.qml
-              qml/TimelapsePage.qml qml/TLFrameTable.qml qml/TLGraph.qml qml/TLPreview.qml qml/TLRecipePanel.qml
+              qml/TimelapsePage.qml qml/TLFrameTable.qml qml/TLGraph.qml qml/TLPreview.qml
+        qml/TLGroundOverlay.qml qml/TLRecipePanel.qml
               qml/TLDeflickerPanel.qml qml/TLTrailsPanel.qml qml/TLOutputPanel.qml qml/TLKeyframeDialog.qml
               qml/TLCopyDialog.qml qml/TLMaskDialog.qml qml/LabeledSlider.qml qml/WrapCheckBox.qml
               qml/LivePage.qml qml/LiveSettingsPanel.qml qml/LiveCameraPanel.qml qml/LiveMasterCapture.qml

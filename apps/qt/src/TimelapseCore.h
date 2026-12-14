@@ -12,6 +12,7 @@
 #pragma once
 
 #include <QHash>
+#include <QPointF>
 #include <QJsonObject>
 #include <QPair>
 #include <QSize>
@@ -127,8 +128,12 @@ struct TLProject {
     QHash<QString, double> visual;
     TLApplied applied;
     QHash<QString, TLAdaptive> adaptive;
+    // the ground of a landscape: the ridge traced on the photo, (x, y) fractions of the photo by x (fewer than
+    // 2: none). Star enhance and gradient removal leave the ground below it alone
+    QVector<QPointF> ground;
 
     static TLProject standard();
+    QJsonObject groundOptions() const;  // the ridge as render options of the core ({} when none)
     static TLProject fromJson(const QJsonObject& o);
     QJsonObject toJson() const;
     QString lookSignature() const;  // the settings that change the look of the video

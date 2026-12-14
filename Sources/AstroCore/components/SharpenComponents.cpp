@@ -382,6 +382,74 @@ public:
 // ---------------------------------------------------------------------------
 // スターエンハンス: 暗い星ほど強く持ち上げて、微光星を見やすくする
 // ---------------------------------------------------------------------------
+}  // namespace
+
+StarEnhanceShape starEnhanceShape(const StarField& field, double size) {
+    StarEnhanceShape s;
+    std::vector<float> peaks;
+    for (const Star& st : field.stars) peaks.push_back(static_cast<float>(st.peak));
+    if (!peaks.empty()) {
+        std::nth_element(peaks.begin(), peaks.begin() + long(peaks.size() * 0.9), peaks.end());
+        s.ref = std::max(1e-6, double(peaks[size_t(peaks.size() * 0.9)]));
+    }
+    s.fwhm = field.medianFwhm > 0 ? field.medianFwhm : 2.0;
+    s.openR = std::max(3, int(std::ceil(2.0 * size * s.fwhm)));
+    s.bgRadius = std::max(2.0, 3.0 * size * s.fwhm);
+    return s;
+}
+
+std::vector<float> starEnhanceGain(const StarField& field, const StarEnhanceShape& shape, const std::vector<float>& openL,
+                                   const Image& img, double amount, double size, int& skipped) {
+    const int W = img.width, H = img.height;
+    // "stars" on the edge of the ground or of lit trees (small bright points along a ridge, leaves) are not
+    // enhanced: their background a little way off is much darker or brighter than at the star
+    auto onEdge = [&](const Star& s) {
+        const int cx = std::min(W - 1, std::max(0, int(std::lround(s.x))));
+        const int cy = std::min(H - 1, std::max(0, int(std::lround(s.y))));
+        const double here = openL[size_t(cy) * W + cx];
+        const double reach = 2.0 * shape.openR;
+        double lo = here, hi = here;
+        for (int k = 0; k < 16; ++k) {
+            const double a = k * (2.0 * 3.14159265358979 / 16);
+            const int x = int(std::lround(s.x + reach * std::cos(a))), y = int(std::lround(s.y + reach * std::sin(a)));
+            if (x < 0 || y < 0 || x >= W || y >= H) continue;
+            const double v = openL[size_t(y) * W + x];
+            lo = std::min(lo, v);
+            hi = std::max(hi, v);
+        }
+        const double limit = std::max(10.0 * field.noise, 0.25 * std::fabs(here));
+        return here - lo > limit || hi - here > limit;
+    };
+    // per-star gain painted into a map (the brightest gain where stars overlap)
+    std::vector<float> gain(size_t(W) * H, 0.0f);
+    skipped = 0;
+    for (const Star& s : field.stars) {
+        const double g = amount * std::max(0.0, 1.0 - s.peak / shape.ref);
+        if (g <= 0) continue;
+        if (onEdge(s)) {
+            ++skipped;
+            continue;
+        }
+        const double r = std::max(1.5, size * s.fwhm);
+        const int x0 = std::max(0, int(s.x - r - 2)), x1 = std::min(W - 1, int(s.x + r + 2));
+        const int y0 = std::max(0, int(s.y - r - 2)), y1 = std::min(H - 1, int(s.y + r + 2));
+        for (int y = y0; y <= y1; ++y)
+            for (int x = x0; x <= x1; ++x) {
+                const double d = std::hypot(x - s.x, y - s.y);
+                const float v = static_cast<float>(g * std::min(1.0, std::max(0.0, (r - d) / std::max(1.0, 0.4 * r))));
+                float& t = gain[size_t(y) * W + x];
+                t = std::max(t, v);
+            }
+    }
+    // the ground of a landscape (traced in the time-lapse): no stars there
+    const std::vector<float> groundW = groundWeights(img);
+    if (!groundW.empty())
+        for (size_t i = 0; i < gain.size(); ++i) gain[i] *= 1.0f - groundW[i];
+    return gain;
+}
+
+namespace {
+
 class StarEnhance : public Component {
 public:
     using Component::Component;
@@ -392,86 +460,42 @@ public:
         if (field.stars.empty()) { ctx.warn(tr("スターエンハンス: 星が見つかりません")); return; }
         const double amount = params.getFloat("amount");
         const double size = params.getFloat("size");
-        // reference brightness: bright stars (90th percentile of the peaks) are not changed
-        std::vector<float> peaks;
-        for (const Star& s : field.stars) peaks.push_back(static_cast<float>(s.peak));
-        std::nth_element(peaks.begin(), peaks.begin() + long(peaks.size() * 0.9), peaks.end());
-        const double ref = std::max(1e-6, double(peaks[size_t(peaks.size() * 0.9)]));
-        const double fwhm = field.medianFwhm > 0 ? field.medianFwhm : 2.0;
-        const int openR = std::max(3, int(std::ceil(2.0 * size * fwhm)));
+        const StarEnhanceShape shape = starEnhanceShape(field, size);
+        const int W = img.width, H = img.height;
         // the background without the stars (opening of the lightly smoothed luminance): keeps the sky, the
         // ground and lit trees up to their edges
         std::vector<float> openL;
         {
-            std::vector<float> lum(img.planeSize(), 0.0f), smooth(img.planeSize());
-            for (int c = 0; c < img.channels; ++c) {
-                const float* p = img.plane(c);
-                for (size_t i = 0; i < lum.size(); ++i) lum[i] += p[i] / float(img.channels);
-            }
-            gaussianBlurPlane(lum.data(), smooth.data(), img.width, img.height, 1.0);
-            openingPlane(smooth, openL, img.width, img.height, openR);
+            std::vector<float> lum(img.planeSize()), smooth(img.planeSize());
+            const float* R = img.plane(0);
+            const float* G = img.channels >= 3 ? img.plane(1) : R;
+            const float* B = img.channels >= 3 ? img.plane(2) : R;
+            parallelFor(0, H, [&](int y) {
+                for (size_t i = size_t(y) * W, e = i + W; i < e; ++i) lum[i] = (R[i] + G[i] + B[i]) / 3.0f;
+            }, 64);
+            gaussianBlurPlane(lum.data(), smooth.data(), W, H, 1.0);
+            openingPlane(smooth, openL, W, H, shape.openR);
         }
-        // "stars" on the edge of the ground or of lit trees (small bright points along a ridge, leaves) are not
-        // enhanced: their background a little way off is much darker or brighter than at the star
-        auto onEdge = [&](const Star& s) {
-            const int cx = std::min(img.width - 1, std::max(0, int(std::lround(s.x))));
-            const int cy = std::min(img.height - 1, std::max(0, int(std::lround(s.y))));
-            const double here = openL[size_t(cy) * img.width + cx];
-            const double reach = 2.0 * openR;
-            double lo = here, hi = here;
-            for (int k = 0; k < 16; ++k) {
-                const double a = k * (2.0 * 3.14159265358979 / 16);
-                const int x = int(std::lround(s.x + reach * std::cos(a))), y = int(std::lround(s.y + reach * std::sin(a)));
-                if (x < 0 || y < 0 || x >= img.width || y >= img.height) continue;
-                const double v = openL[size_t(y) * img.width + x];
-                lo = std::min(lo, v);
-                hi = std::max(hi, v);
-            }
-            const double limit = std::max(10.0 * field.noise, 0.25 * std::fabs(here));
-            return here - lo > limit || hi - here > limit;
-        };
-        // the ground of a landscape (traced in the time-lapse): no stars there
-        const std::vector<float> groundW = groundWeights(img);
-        // per-star gain painted into a map (the brightest gain where stars overlap)
-        std::vector<float> gain(img.planeSize(), 0.0f);
         int skipped = 0;
-        for (const Star& s : field.stars) {
-            const double g = amount * std::max(0.0, 1.0 - s.peak / ref);
-            if (g <= 0) continue;
-            if (onEdge(s)) {
-                ++skipped;
-                continue;
-            }
-            const double r = std::max(1.5, size * s.fwhm);
-            const int x0 = std::max(0, int(s.x - r - 2)), x1 = std::min(img.width - 1, int(s.x + r + 2));
-            const int y0 = std::max(0, int(s.y - r - 2)), y1 = std::min(img.height - 1, int(s.y + r + 2));
-            for (int y = y0; y <= y1; ++y)
-                for (int x = x0; x <= x1; ++x) {
-                    const double d = std::hypot(x - s.x, y - s.y);
-                    const float v = static_cast<float>(g * std::min(1.0, std::max(0.0, (r - d) / std::max(1.0, 0.4 * r))));
-                    float& t = gain[size_t(y) * img.width + x];
-                    t = std::max(t, v);
-                }
-        }
+        const std::vector<float> gain = starEnhanceGain(field, shape, openL, img, amount, size, skipped);
         // star signal = value - local background. The background is a wide blur of the star-clipped image,
         // but not below the opening of the (lightly smoothed) image: a blur takes dark ground into the
         // background of the sky just above a ridge or a tree line, and the sky there was lifted as if it were
         // star light (a bright band along the ridge). The opening takes the stars away and keeps the sky up to
         // the edge; in the open sky it is below the blur (the minimum of the noise), so nothing changes there.
-        const double bgRadius = std::max(2.0, 3.0 * size * fwhm);
         for (int c = 0; c < img.channels; ++c) {
             float* p = img.plane(c);
-            std::vector<float> b0(img.planeSize()), clipped(img.planeSize()), bg(img.planeSize());
-            gaussianBlurPlane(p, b0.data(), img.width, img.height, bgRadius);
-            for (size_t i = 0; i < clipped.size(); ++i) clipped[i] = std::min(p[i], b0[i]);
-            gaussianBlurPlane(clipped.data(), bg.data(), img.width, img.height, bgRadius);
-            std::vector<float> smooth(img.planeSize()), open;
-            gaussianBlurPlane(p, smooth.data(), img.width, img.height, 1.0);
-            openingPlane(smooth, open, img.width, img.height, openR);
-            for (size_t i = 0; i < clipped.size(); ++i) {
-                const float g = groundW.empty() ? gain[i] : gain[i] * (1.0f - groundW[i]);
-                if (g > 0) p[i] += g * std::max(0.0f, p[i] - std::max(bg[i], open[i]));
-            }
+            std::vector<float> a(img.planeSize()), bg(img.planeSize());
+            gaussianBlurPlane(p, a.data(), W, H, shape.bgRadius);
+            for (size_t i = 0; i < a.size(); ++i) a[i] = std::min(p[i], a[i]);
+            gaussianBlurPlane(a.data(), bg.data(), W, H, shape.bgRadius);
+            std::vector<float> open;
+            gaussianBlurPlane(p, a.data(), W, H, 1.0);
+            openingPlane(a, open, W, H, shape.openR);
+            parallelFor(0, H, [&](int y) {
+                for (size_t i = size_t(y) * W, e = i + W; i < e; ++i)
+                    if (gain[i] > 0) p[i] += gain[i] * std::max(0.0f, p[i] - std::max(bg[i], open[i]));
+            }, 64);
         }
         if (img.meta.previewScale >= 1.0 && img.meta.fullWidth == 0)
             ctx.info(tr("スターエンハンス: 星 ") + std::to_string(field.stars.size()) + tr(" 個") +

@@ -412,23 +412,45 @@ inline void kr_gauss_v(KARGS) {
     b2[y * w + x] = acc;
 }
 
-/* extended box (a alpha, b 1 / norm), rows: b0 -> b1 */
+/* extended box (a alpha, b 1 / norm), rows: b0 -> b1. One item per row with a running sum (constant time
+   per pixel, as the CPU boxPass); the window is added up afresh every k0 pixels, so that the rounding of
+   the running sum does not build up */
 inline void kr_box_h(KARGS) {
-    int x = gx, y = gy, w = p.W, r = p.r;
-    if (x >= w || y >= p.H) return;
+    int y = gx, w = p.W, r = p.r, every = p.k0;
+    if (y >= p.H) return;
     int row = y * w;
     float acc = 0.0f;
-    for (int i = -r; i <= r; ++i) acc += b0[row + k_mirror(x + i, w)];
-    b1[row + x] = (acc + p.a * (b0[row + k_mirror(x - r - 1, w)] + b0[row + k_mirror(x + r + 1, w)])) * p.b;
+    int left = 0;
+    for (int x = 0; x < w; ++x) {
+        if (left == 0) {
+            acc = 0.0f;
+            for (int i = x - r; i <= x + r; ++i) acc += b0[row + k_mirror(i, w)];
+            left = every;
+        }
+        --left;
+        float add = b0[row + k_mirror(x + r + 1, w)];
+        b1[row + x] = (acc + p.a * (b0[row + k_mirror(x - r - 1, w)] + add)) * p.b;
+        acc += add - b0[row + k_mirror(x - r, w)];
+    }
 }
 
-/* columns */
+/* columns: one item per column (neighbouring items read neighbouring pixels) */
 inline void kr_box_v(KARGS) {
-    int x = gx, y = gy, w = p.W, h = p.H, r = p.r;
-    if (x >= w || y >= h) return;
+    int x = gx, w = p.W, h = p.H, r = p.r, every = p.k0;
+    if (x >= w) return;
     float acc = 0.0f;
-    for (int i = -r; i <= r; ++i) acc += b0[k_mirror(y + i, h) * w + x];
-    b1[y * w + x] = (acc + p.a * (b0[k_mirror(y - r - 1, h) * w + x] + b0[k_mirror(y + r + 1, h) * w + x])) * p.b;
+    int left = 0;
+    for (int y = 0; y < h; ++y) {
+        if (left == 0) {
+            acc = 0.0f;
+            for (int i = y - r; i <= y + r; ++i) acc += b0[k_mirror(i, h) * w + x];
+            left = every;
+        }
+        --left;
+        float add = b0[k_mirror(y + r + 1, h) * w + x];
+        b1[y * w + x] = (acc + p.a * (b0[k_mirror(y - r - 1, h) * w + x] + add)) * p.b;
+        acc += add - b0[k_mirror(y - r, h) * w + x];
+    }
 }
 
 /* running minimum (dark channel), rows: b0 -> b1, window 2r+1, edges repeated */
@@ -446,6 +468,24 @@ inline void kr_min_v(KARGS) {
     if (x >= w || y >= h) return;
     float m = b0[k_clampi(y - r, 0, h - 1) * w + x];
     for (int i = -r + 1; i <= r; ++i) m = min(m, b0[k_clampi(y + i, 0, h - 1) * w + x]);
+    b1[y * w + x] = m;
+}
+
+/* running maximum (the opening of star enhance), as min_h / min_v */
+inline void kr_max_h(KARGS) {
+    int x = gx, y = gy, w = p.W, r = p.r;
+    if (x >= w || y >= p.H) return;
+    int row = y * w;
+    float m = b0[row + k_clampi(x - r, 0, w - 1)];
+    for (int i = -r + 1; i <= r; ++i) m = max(m, b0[row + k_clampi(x + i, 0, w - 1)]);
+    b1[row + x] = m;
+}
+
+inline void kr_max_v(KARGS) {
+    int x = gx, y = gy, w = p.W, h = p.H, r = p.r;
+    if (x >= w || y >= h) return;
+    float m = b0[k_clampi(y - r, 0, h - 1) * w + x];
+    for (int i = -r + 1; i <= r; ++i) m = max(m, b0[k_clampi(y + i, 0, h - 1) * w + x]);
     b1[y * w + x] = m;
 }
 
@@ -675,4 +715,33 @@ inline void kr_dehaze_apply(KARGS) {
     b0[j] = max(0.0f, (b0[j] - A) / tr + A);
 }
 
+)
+ASTRO_GPU_SOURCE(
+/* ---- star enhance -------------------------------------------------------------------------- */
+
+/* the mean of the colours (planar RGB b0 -> b1; the luminance of the CPU star detection) */
+inline void kr_mean3(KARGS) {
+    int i = gx, n = p.n;
+    if (i >= n) return;
+    b1[i] = (b0[i] + b0[n + i] + b0[2 * n + i]) / 3.0f;
+}
+
+/* b1 = min(b0, b1) */
+inline void kr_min2(KARGS) {
+    int i = gx;
+    if (i >= p.n) return;
+    b1[i] = min(b0[i], b1[i]);
+}
+
+/* the faint stars lifted: plane k0 of b0 (planar RGB) += gain b3 * (value - max(background b1, opening b2)) */
+inline void kr_star_add(KARGS) {
+    int i = gx, n = p.n;
+    if (i >= n) return;
+    float g = b3[i];
+    if (g > 0.0f) {
+        int j = p.k0 * n + i;
+        float v = b0[j];
+        b0[j] = v + g * max(0.0f, v - max(b1[i], b2[i]));
+    }
+}
 )

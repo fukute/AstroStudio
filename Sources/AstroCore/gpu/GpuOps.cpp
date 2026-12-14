@@ -5,6 +5,7 @@
 #include "gpu/GpuOps.hpp"
 
 #include <algorithm>
+#include <chrono>
 #include <cmath>
 #include <cstring>
 
@@ -12,6 +13,7 @@
 #include "algo/SeenColour.hpp"
 #include "algo/ToneCurve.hpp"
 #include "components/DevelopMath.hpp"
+#include "components/FrameStars.hpp"
 #include "core/Parallel.hpp"
 #include "timelapse/TimelapseDetail.hpp"
 
@@ -135,10 +137,11 @@ void blurPlane(Device& d, int src, int dst, int w, int h, double sigma) {
         p.r = r;
         p.a = float(alpha);
         p.b = float(1.0 / (2 * r + 1 + 2 * alpha));
+        p.k0 = std::max(64, 2 * r + 1);  // the window added up afresh (running sums)
         int from = src;
         for (int pass = 0; pass < 3; ++pass) {
-            d.run(K::box_h, {from, tmp.id()}, p, w, h);
-            d.run(K::box_v, {tmp.id(), dst}, p, w, h);
+            d.run(K::box_h, {from, tmp.id()}, p, h);  // one item per row
+            d.run(K::box_v, {tmp.id(), dst}, p, w);   // one per column
             from = dst;
         }
         return;
@@ -227,8 +230,9 @@ void resampleCopy(Device& d, const float* src, int w, int h, int channels, float
 // ---- the time-lapse chain ------------------------------------------------------------------------
 
 bool stepOnDevice(const std::string& id) {
-    static const char* const ids[] = {"adjust.white_balance", "adjust.exposure", "tone.display", "adjust.tone", "tone.curves",
-                                      "adjust.vibrance",      "filter.sharpen",  "adjust.clarity", "adjust.dehaze"};
+    static const char* const ids[] = {"adjust.white_balance", "adjust.exposure", "tone.display",  "adjust.tone",
+                                      "tone.curves",          "adjust.vibrance", "filter.sharpen", "adjust.clarity",
+                                      "adjust.dehaze",        "filter.star_enhance"};
     for (const char* s : ids)
         if (id == s) return true;
     return false;
@@ -315,6 +319,93 @@ struct Run {
         d.run(K::min_h, {src.id(), tmp.id()}, q, f.w, f.h);
         d.run(K::min_v, {tmp.id(), out.id()}, q, f.w, f.h);
         return out;
+    }
+
+    // maximum over the square of radius r (the CPU maxFilterPlane)
+    Buffer maximum(const Buffer& src, int r) {
+        Buffer tmp(d, size_t(f.plane())), out(d, size_t(f.plane()));
+        KP q = kp(f.w, f.h);
+        q.r = r;
+        d.run(K::max_h, {src.id(), tmp.id()}, q, f.w, f.h);
+        d.run(K::max_v, {tmp.id(), out.id()}, q, f.w, f.h);
+        return out;
+    }
+
+    // a plane of the device as a picture of the CPU (with the frame's description)
+    Image planeImage(const Buffer& b) {
+        d.finish();
+        Image img(f.w, f.h, 1);
+        std::memcpy(img.data.data(), b.data(), size_t(f.plane()) * sizeof(float));
+        img.meta = meta;
+        return img;
+    }
+
+    // filter.star_enhance (the CPU StarEnhance): the stars are found and their gains painted on the CPU
+    // (from the mean of the colours, one plane), the backgrounds and the lifting are done here
+    void starEnhance(const std::string& id, const ParamSet& P) {
+        const int n = f.plane();
+        Image lum;
+        {
+            Buffer L(d, size_t(n));
+            KP p = kp();
+            p.n = n;
+            d.run(K::mean3, {f.buf.id(), L.id()}, p, n);
+            lum = planeImage(L);
+        }
+        StarDetectParams sp;
+        sp.sigma = P.getFloat("sigma");
+        sp.maxStars = P.getInt("maxStars");
+        sp.minRoundness = 0.25;
+        const StarField field = frameStars(lum, sp);
+        // the time on the CPU (finding the stars, painting their gains) is one part of the report, the rest
+        // (on the device) the other
+        ck.mark(id, &tl::Timings::adjust, false);
+        const size_t cpuPart = ck.t.steps.size() - 1;
+        if (field.stars.empty()) return;
+        const double amount = P.getFloat("amount"), size = P.getFloat("size");
+        const StarEnhanceShape shape = starEnhanceShape(field, size);
+        // the opening of the lightly smoothed mean (edges of the ground and of lit trees)
+        std::vector<float> openL(static_cast<size_t>(n));
+        {
+            Buffer L = Buffer::upload(d, lum.data.data(), size_t(n) * sizeof(float)), S(d, size_t(n));
+            blurPlane(d, L.id(), S.id(), f.w, f.h, 1.0);
+            L.reset();
+            Buffer m = minimum(S, shape.openR);
+            S.reset();
+            Buffer o = maximum(m, shape.openR);
+            m.reset();
+            d.finish();
+            std::memcpy(openL.data(), o.data(), size_t(n) * sizeof(float));
+        }
+        int skipped = 0;
+        const auto c0 = tl::detail::StepClock::clock::now();
+        const std::vector<float> gain = starEnhanceGain(field, shape, openL, lum, amount, size, skipped);
+        const auto painted = tl::detail::StepClock::clock::now() - c0;
+        const double ps = std::chrono::duration<double>(painted).count();
+        ck.t.steps[cpuPart].seconds += ps;
+        ck.t.adjust += ps;
+        ck.last += painted;  // not in the part on the device
+        Buffer G = Buffer::upload(d, gain.data(), size_t(n) * sizeof(float));
+        for (int k = 0; k < 3; ++k) {
+            Buffer Pl(d, size_t(n)), A(d, size_t(n)), B(d, size_t(n));
+            KP cp = kp();
+            cp.n = n;
+            cp.k0 = k;
+            cp.k1 = 0;
+            d.run(K::copy_plane, {f.buf.id(), Pl.id()}, cp, n);
+            // the local background: a wide blur of the star-clipped plane
+            blurPlane(d, Pl.id(), A.id(), f.w, f.h, shape.bgRadius);
+            d.run(K::min2, {Pl.id(), A.id()}, cp, n);
+            blurPlane(d, A.id(), B.id(), f.w, f.h, shape.bgRadius);
+            // not below the opening of the lightly smoothed plane
+            blurPlane(d, Pl.id(), A.id(), f.w, f.h, 1.0);
+            Pl.reset();
+            Buffer m = minimum(A, shape.openR);
+            A.reset();
+            Buffer o = maximum(m, shape.openR);
+            m.reset();
+            d.run(K::star_add, {f.buf.id(), B.id(), o.id(), G.id()}, cp, n);
+        }
     }
 
     // geometry.crop (false: the CPU does it)
@@ -511,6 +602,8 @@ struct Run {
             p.r = f.c;
             p.a = static_cast<float>(amount * 1.2);
             d.run(K::clarity, {F, L.id(), B.id()}, p, n);
+        } else if (s.id == "filter.star_enhance") {
+            starEnhance(s.id, P);
         } else if (s.id == "adjust.dehaze") {
             // the steps of the CPU Dehaze (DevelopComponents)
             const double amount = P.getFloat("amount") / 100.0;

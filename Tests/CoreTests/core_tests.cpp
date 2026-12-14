@@ -4467,6 +4467,68 @@ void testTimelapse(const fs::path& base) {
             m.wb = "median";
             CHECK(!gpu::renderTimelapse(*dev, raw, {}, m, g, t), "median white balance: the CPU renders it");
         }
+        // star enhance on the device (the stars found on the CPU): a starry sky over dark ground, with a
+        // star sitting on the ridge; the same as the CPU, also with the ground traced
+        {
+            const int W = 240, H = 160;
+            Image sky(W, H, 3);
+            uint32_t seed = 12345;
+            auto rnd = [&seed]() {
+                seed = seed * 1664525u + 1013904223u;
+                return float((seed >> 8) & 0xffff) / 65535.0f;
+            };
+            for (int y = 0; y < H; ++y)
+                for (int x = 0; x < W; ++x) {
+                    const bool ground = y > 110 + int(8 * std::sin(x * 0.05));
+                    for (int c = 0; c < 3; ++c)
+                        sky.at(x, y, c) = (ground ? 0.02f : 0.10f + 0.0004f * y) + 0.002f * (rnd() - 0.5f) + 0.01f * c;
+                }
+            for (int k = 0; k < 160; ++k) {
+                const float sx = 6 + rnd() * (W - 12), sy = 6 + rnd() * 96, a = 0.03f + 0.5f * rnd() * rnd();
+                for (int y = int(sy) - 6; y <= int(sy) + 6; ++y)
+                    for (int x = int(sx) - 6; x <= int(sx) + 6; ++x) {
+                        if (x < 0 || y < 0 || x >= W || y >= H) continue;
+                        const float d2 = (x - sx) * (x - sx) + (y - sy) * (y - sy);
+                        for (int c = 0; c < 3; ++c) sky.at(x, y, c) += a * std::exp(-0.5f * d2 / (1.3f * 1.3f));
+                    }
+            }
+            tl::RenderOptions so;
+            so.keepLinear = true;
+            const std::vector<tl::Step> se = {{"filter.star_enhance", {{"amount", "1.5"}}}};
+            compare("star enhance", sky, se, so, 2e-4, true);
+            ImagePtr g;
+            tl::Timings t;
+            gpu::renderTimelapse(*dev, sky, se, so, g, t);
+            int parts = 0;  // the stars found on the CPU, the rest on the device
+            for (const auto& st : t.steps) parts += st.id == "filter.star_enhance" ? 1 : 0;
+            CHECK(parts == 2 && gpu::stepOnDevice("filter.star_enhance"), "star enhance: on the device, the stars found on the CPU (%d parts)", parts);
+            const ImagePtr before = tl::renderOnCPU(sky, {}, so);
+            double lifted = 0;
+            for (size_t i = 0; i < g->data.size(); ++i) lifted = std::max(lifted, double(g->data[i] - before->data[i]));
+            CHECK(lifted > 0.01, "star enhance on the device lifts the faint stars (%.3f)", lifted);
+            auto gl = std::make_shared<GroundLine>();
+            gl->points = {{0.0, 0.62}, {1.0, 0.62}};
+            so.ground = gl;
+            compare("star enhance, the ground traced", sky, se, so, 2e-4, true);
+            ImagePtr gg;
+            gpu::renderTimelapse(*dev, sky, se, so, gg, t);
+            double below = 0, above = 0;  // what the ground changed: below the line nothing is lifted
+            for (int c = 0; c < 3; ++c)
+                for (int y = 0; y < H; ++y)
+                    for (int x = 0; x < W; ++x) {
+                        const double d = std::fabs(double(gg->at(x, y, c)) - g->at(x, y, c));
+                        if (y > 0.62 * H + 2) below += d;  // the line at 0.62 (and its soft edge)
+                        if (y < 0.62 * H - 2) above += d;
+                    }
+            const ImagePtr flat = tl::renderOnCPU(sky, {}, so);
+            double groundLift = 0;
+            for (int c = 0; c < 3; ++c)
+                for (int y = int(0.62 * H) + 2; y < H; ++y)
+                    for (int x = 0; x < W; ++x) groundLift = std::max(groundLift, double(gg->at(x, y, c) - flat->at(x, y, c)));
+            std::printf("    star enhance with the ground: change below the line %.4f, above %.4f, lift on the ground %.5f\n", below, above,
+                        groundLift);
+            CHECK(groundLift < 1e-6 && above < 1e-6 && below > 0.001, "star enhance on the device: nothing lifted on the traced ground, the sky as before");
+        }
         // resampling down and up, with NaN
         {
             const int w = 97, h = 61;

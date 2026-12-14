@@ -23,7 +23,8 @@ namespace gpu {
     X(rcd_green) X(rcd_bpq) X(rcd_pq) X(rcd_rb) X(rcd_rbg) X(unshift) X(matrix) X(exposure) X(crop)           \
     X(resample_h) X(resample_v) X(gauss_h) X(gauss_v) X(box_h) X(box_v) X(min_h) X(min_v) X(wb_gain) X(expo) \
     X(display) X(luma) X(tone_out) X(tone_apply) X(lut_plane) X(lut_keep) X(vibrance) X(sharpen_l)          \
-    X(sharpen_p) X(clarity) X(dehaze_add) X(dark) X(dehaze_apply) X(seen_to) X(seen_from)
+    X(sharpen_p) X(clarity) X(dehaze_add) X(dark) X(dehaze_apply) X(seen_to) X(seen_from) X(max_h)    \
+    X(max_v) X(mean3) X(min2) X(star_add)
 
 enum class K : int {
 #define ASTRO_GPU_ENUM(n) n,

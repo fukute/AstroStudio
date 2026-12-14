@@ -2,6 +2,16 @@
 
 **English** | [日本語](../CHANGELOG.md)
 
+## 2026-12-15
+
+* Improved: **star enhance runs on the GPU** in time-lapses. Only finding the stars (in the mean of the colours, one
+  plane) and painting the gain of each star are done on the CPU; the blurs and openings for the background and the
+  lifting are done with the photo staying on the GPU, which no longer goes to the CPU and back (on Windows with a
+  GeForce GT 650M at 4K, star enhance took more than half the time of a frame: 3.4 s on the CPU). The report shows
+  "GPU/CPU (GPU …, CPU …)" with the seconds of each part
+* Improved: wide blurs on the GPU (σ 6 and more: the transmission of dehaze, the background of star enhance …) use
+  running sums like the CPU: the same work per pixel whatever the width (it grew with the width before)
+
 ## 2026-12-12
 
 * New: the **Live Stack** screen in the Windows and Linux versions, laid out like the macOS app. Frames taken with a

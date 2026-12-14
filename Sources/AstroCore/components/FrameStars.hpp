@@ -5,6 +5,7 @@
 
 #include <cstdio>
 #include <string>
+#include <vector>
 
 #include "algo/StarDetect.hpp"
 #include "core/FrameMeasures.hpp"
@@ -41,5 +42,20 @@ inline StarField frameStars(const Image& img, const StarDetectParams& p) {
 
 // pixels of img per pixel of the full frame (previews < 1)
 inline double frameScale(const Image& img) { return img.meta.fullWidth > 0 ? 1.0 : img.meta.previewScale; }
+
+// Star enhance (filter.star_enhance), the part around the stars: the same on the CPU and on the GPU
+// (SharpenComponents.cpp)
+struct StarEnhanceShape {
+    double ref = 1.0;       // stars this bright (90th percentile of the peaks) are not changed
+    double fwhm = 2.0;      // the median FWHM
+    int openR = 3;          // the opening that takes the stars away (keeps the sky up to the edges)
+    double bgRadius = 2.0;  // the wide blur of the local background
+};
+StarEnhanceShape starEnhanceShape(const StarField& field, double size);
+// The gain of each pixel of img (its size and description: the ground): 0 outside the stars, on the
+// ground and around "stars" on the edge of the ground or of lit trees. openL: the opening (radius
+// shape.openR) of the mean of the colours smoothed by a Gaussian of 1 px. skipped: the stars on an edge.
+std::vector<float> starEnhanceGain(const StarField& field, const StarEnhanceShape& shape, const std::vector<float>& openL,
+                                   const Image& img, double amount, double size, int& skipped);
 
 }  // namespace astro

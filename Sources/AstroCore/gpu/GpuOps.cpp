@@ -349,6 +349,8 @@ struct Run {
         d.run(K::crop, {f.buf.id(), g.buf.id()}, p, ow, oh * f.c);
         meta.originX = meta.originY = 0;
         meta.fullWidth = meta.fullHeight = 0;
+        cropPhotoMap(meta, cx, cy, ow, oh, std::cos(th), std::sin(th), fh, fv, aligned, int(std::lround(x0)),
+                     int(std::lround(y0)));
         f = std::move(g);
         return true;
     }
@@ -648,6 +650,9 @@ bool renderTimelapse(Device& d, const Image& source, const std::vector<tl::Step>
         r.f.c = 3;
         r.mark("develop.copy", &tl::Timings::develop);
     }
+
+    // where the pixels are on the photo (the ground)
+    tl::detail::startPhotoMap(r.meta, r.f.w, r.f.h, o);
 
     // ---- smaller first, colour matrix, exposure, crop
     int w = 0, h = 0;

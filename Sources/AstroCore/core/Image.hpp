@@ -2,6 +2,7 @@
 // Portable C++17 (macOS / Windows / Linux). No platform headers here.
 #pragma once
 
+#include <utility>
 #include <cmath>
 #include <cstdint>
 #include <memory>
@@ -43,6 +44,15 @@ class FrameMeasures;  // core/FrameMeasures.hpp
 // ---------------------------------------------------------------------------
 // Metadata carried with every frame
 // ---------------------------------------------------------------------------
+// The ground of a landscape (time-lapse: the ridge traced once on the photo). Processes meant for the sky
+// (star enhance, gradient removal) leave it alone.
+struct GroundLine {
+    std::vector<std::pair<double, double>> points;  // the ridge: (x, y) fractions of the photo, by x
+    double feather = 0.004;                         // its soft edge (fraction of the photo height)
+    double lineY(double x) const;                   // the ridge at x (beyond the ends: level)
+    double weight(double px, double py) const;      // 0 (sky) .. 1 (ground) at a photo position
+};
+
 struct ImageMeta {
     std::string sourcePath;
     std::string sourceFormat;  // "FITS", "RAW", "DNG"
@@ -76,6 +86,13 @@ struct ImageMeta {
     // Previews and detail crops: measurements of the whole frame they come from (FrameMeasures.hpp),
     // so that global values (statistics, stars, background model) are the same as on the full image
     std::shared_ptr<FrameMeasures> frame;
+    // Where this image lies on the photo it was made from (time-lapse; for the ground): the photo position
+    // (fractions of its width / height) of the point (X, Y) of this image (the centre of pixel x is x + 0.5)
+    // is (photoMap[0] X + photoMap[1] Y + photoMap[2], photoMap[3] X + photoMap[4] Y + photoMap[5]).
+    // Kept by the resizes and the crop. hasPhotoMap false: not known.
+    bool hasPhotoMap = false;
+    double photoMap[6] = {1, 0, 0, 0, 1, 0};
+    std::shared_ptr<const GroundLine> ground;
     std::vector<std::string> history;
     // more FITS keywords to write (key, value: a number or text), e.g. OFFSET, SITELAT, XPIXSZ
     std::vector<std::pair<std::string, std::string>> fitsCards;
@@ -146,6 +163,23 @@ inline void frameCoord(const Image& img, double x, double y, double& u, double& 
     const double X = (crop ? img.meta.originX : 0) + x + 0.5, Y = (crop ? img.meta.originY : 0) + y + 0.5;
     u = 2.0 * X / W - 1.0;
     v = 2.0 * Y / H - 1.0;
+}
+
+// ---- the photo map and the ground (see ImageMeta::photoMap, ::ground)
+// the image covers the whole photo (w x h pixels)
+void setPhotoMap(ImageMeta& m, int w, int h);
+// resized from inW x inH to outW x outH (the same part of the photo)
+void scalePhotoMap(ImageMeta& m, int inW, int inH, int outW, int outH);
+// cropped: the point P of the result is A P + t of the input (pixel units)
+void composePhotoMap(ImageMeta& m, const double A[4], const double t[2]);
+// cropped like geometry.crop: an ow x oh rectangle centred at (cx, cy) of the input, turned by the angle
+// (cos, sin), mirrored; aligned: whole pixels from (x0, y0)
+void cropPhotoMap(ImageMeta& m, double cx, double cy, int ow, int oh, double cs, double sn, bool flipH, bool flipV,
+                  bool aligned, int x0, int y0);
+// the ground weight (0 sky .. 1 ground) of each pixel; empty when the image has no ground line or no photo map
+std::vector<float> groundWeights(const Image& img);
+inline bool hasGround(const Image& img) {
+    return img.meta.ground && img.meta.hasPhotoMap && img.meta.ground->points.size() >= 2;
 }
 
 // Image to take global statistics from (see ImageMeta::statsSource)

@@ -4196,6 +4196,73 @@ void testTimelapse(const fs::path& base) {
         CHECK(std::fabs(r->at(0, 5, 1) - 0.4 * k) < 1e-4 && std::fabs(r->at(63, 5, 1) - 0.1 * k) < 1e-4, "exposure map at the areas");
         CHECK(std::fabs(0.5 * (r->at(31, 5, 1) + r->at(32, 5, 1)) - 0.2 * k) < 0.01, "smooth between the areas");
     }
+    // --- where the pixels are on the photo (the ground): a photo whose colours are their own position, through a
+    // turned and mirrored crop and the resizes, on the CPU and on the device chain (the reference device)
+    {
+        const int W = 400, H = 300;
+        Image ph(W, H, 3);
+        for (int y = 0; y < H; ++y)
+            for (int x = 0; x < W; ++x) {
+                ph.at(x, y, 0) = float((x + 0.5) / W);
+                ph.at(x, y, 1) = float((y + 0.5) / H);
+                ph.at(x, y, 2) = 0.5f;
+            }
+        tl::RenderOptions o;
+        o.keepLinear = true;
+        o.wb = "none";
+        o.cameraMatrix = false;
+        o.crop = {{"cx", "0.52"}, {"cy", "0.47"}, {"w", "0.7"}, {"h", "0.6"}, {"angle", "7"}, {"flipH", "true"}};
+        o.width = 210;
+        o.height = 135;
+        auto mapError = [&](const Image& out) {
+            double worst = 0;
+            const double* M = out.meta.photoMap;
+            for (int y = 4; y < out.height - 4; ++y)
+                for (int x = 4; x < out.width - 4; ++x) {
+                    const double X = x + 0.5, Y = y + 0.5;
+                    const double px = M[0] * X + M[1] * Y + M[2], py = M[3] * X + M[4] * Y + M[5];
+                    worst = std::max(worst, std::max(std::fabs(px - out.at(x, y, 0)), std::fabs(py - out.at(x, y, 1))));
+                }
+            return out.meta.hasPhotoMap ? worst : 1.0;
+        };
+        ImagePtr cpuOut = tl::renderOnCPU(ph, {}, o);
+        const double eCpu = mapError(*cpuOut);
+        auto dev = gpu::makeReferenceDevice();
+        ImagePtr g;
+        tl::Timings t;
+        const bool done = gpu::renderTimelapse(*dev, ph, {}, o, g, t);
+        const double eDev = done && g ? mapError(*g) : 1.0;
+        std::printf("    photo map through crop (7 deg, mirrored) and resizes: error CPU %.5f, device chain %.5f\n", eCpu, eDev);
+        CHECK(eCpu < 0.003 && eDev < 0.003, "the photo map follows the crop and the resizes");
+
+        // the ground traced on the photo: gradient removal leaves it, through the same crop
+        Image land(W, H, 3);
+        std::mt19937 rng(5);
+        std::normal_distribution<float> nz(0.0f, 0.003f);
+        auto ridgeY = [&](double fx) { return 0.6 - 0.15 * fx + 0.03 * std::sin(fx * 9.0); };  // fractions of the photo
+        for (int y = 0; y < H; ++y)
+            for (int x = 0; x < W; ++x) {
+                const double fx = (x + 0.5) / W, fy = (y + 0.5) / H;
+                const bool skyPx = fy < ridgeY(fx);
+                for (int c = 0; c < 3; ++c) land.at(x, y, c) = float((skyPx ? 0.12 + 0.1 * fy + 0.05 * fx : 0.02) + nz(rng));
+            }
+        auto gl = std::make_shared<GroundLine>();
+        for (int k = 0; k <= 40; ++k) gl->points.emplace_back(k / 40.0, ridgeY(k / 40.0));
+        o.ground = gl;
+        const std::vector<tl::Step> grad = {{"background.gradient", {{"mode", "subtract"}}}};
+        ImagePtr before = tl::renderOnCPU(land, {}, o), after = tl::renderOnCPU(land, grad, o);
+        double groundChange = 0, skyChange = 0;
+        for (int y = 0; y < after->height; ++y)
+            for (int x = 0; x < after->width; ++x) {
+                const double fx = cpuOut->at(x, y, 0), fy = cpuOut->at(x, y, 1);  // its place on the photo
+                const double d = std::fabs(after->at(x, y, 1) - before->at(x, y, 1));
+                if (fy > ridgeY(fx) + 0.03) groundChange = std::max(groundChange, d);
+                if (fy < ridgeY(fx) - 0.1) skyChange = std::max(skyChange, d);
+            }
+        std::printf("    gradient with the ground traced: largest change on the ground %.5f, in the sky %.4f\n", groundChange,
+                    skyChange);
+        CHECK(groundChange < 1e-4 && skyChange > 0.01, "gradient removal leaves the traced ground, corrects the sky");
+    }
     // --- GPU kernels (the code the Metal GPU runs, executed on the CPU) against the CPU code
     {
         Image raw(203, 150, 1, CFAPattern::GRBG);

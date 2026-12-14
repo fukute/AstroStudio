@@ -188,6 +188,7 @@ struct GradientFit {
 GradientFit fitGradient(const Image& ref, int degree, int grid, double tol) {
     GradientFit fit;
     fit.groups = ref.isCFA() ? 3 : ref.channels;
+    const std::vector<float> groundW = groundWeights(ref);  // the ground (traced): no samples there
     // grid cells over the reference image (square cells, `grid` along the longer side)
     const int nx = ref.width >= ref.height ? grid : std::max(2, int(std::lround(grid * double(ref.width) / ref.height)));
     const int ny = ref.height > ref.width ? grid : std::max(2, int(std::lround(grid * double(ref.height) / ref.width)));
@@ -199,6 +200,10 @@ GradientFit fitGradient(const Image& ref, int degree, int grid, double tol) {
                 const int y0 = cy * ref.height / ny, y1 = (cy + 1) * ref.height / ny;
                 std::vector<float> v;
                 const int step = std::max(1, int(std::sqrt(double(x1 - x0) * (y1 - y0) / 3000.0)));
+                bool onGround = false;
+                for (int y = y0; y < y1 && !groundW.empty() && !onGround; y += step)
+                    for (int x = x0; x < x1 && !onGround; x += step) onGround = groundW[size_t(y) * ref.width + x] > 0.02f;
+                if (onGround) continue;
                 for (int y = y0; y < y1; y += ref.isCFA() ? 1 : step)
                     for (int x = x0; x < x1; x += ref.isCFA() ? 1 : step) {
                         if (ref.isCFA() && cfaColorAt(ref.cfa, x, y) != g) continue;
@@ -273,7 +278,12 @@ public:
         const double* level = fit->level;
         const int groups = fit->groups;
 
-        // apply (evaluated in frame coordinates: crops and previews get the same model)
+        // the ground (traced): left as it is
+        const std::vector<float> groundW = groundWeights(img);
+        // apply (evaluated in frame coordinates: crops and previews get the same model). Divide (vignetting):
+        // one factor for all colours (the mean of the colours' falloff), as the light falls off alike in all
+        // of them; a factor per colour turned corners and the ground magenta or green where the colours'
+        // surfaces part outside the samples
         parallelFor(0, img.height, [&](int y) {
             double a[3][5];
             double u0, v;
@@ -284,19 +294,35 @@ public:
             for (int g = 0; g < groups; ++g) model[g].row(v, a[g]);
             for (int x = 0; x < img.width; ++x) {
                 const double u = u0 + du * x;
-                for (int c = 0; c < img.channels; ++c) {
-                    const int g = std::min(groups - 1, img.isCFA() ? cfaColorAt(img.cfa, x, y) : c);
+                double ms[3] = {0, 0, 0};
+                for (int g = 0; g < groups; ++g) {
                     double m = 0;
                     for (int i = degree; i >= 0; --i) m = m * u + a[g][i];  // Horner
                     if (fit->hi[g] > fit->lo[g]) m = std::min(fit->hi[g], std::max(fit->lo[g], m));
-                    float& p = img.at(x, y, c);
-                    if (outputModel) {
-                        p = static_cast<float>(m);
-                    } else if (divide) {
-                        p = static_cast<float>(m > 1e-9 ? p * level[g] / m : p);
-                    } else {
-                        p = static_cast<float>(p - m + (keep ? level[g] : 0.0));
+                    ms[g] = m;
+                }
+                double fall = 0;  // divide: the falloff here (1 = as bright as the typical background)
+                int nf = 0;
+                for (int g = 0; g < groups; ++g)
+                    if (level[g] > 1e-9 && ms[g] > 1e-9) {
+                        fall += ms[g] / level[g];
+                        ++nf;
                     }
+                fall = nf ? fall / nf : 1.0;
+                const float gw = groundW.empty() ? 0.0f : groundW[size_t(y) * img.width + x];
+                for (int c = 0; c < img.channels; ++c) {
+                    const int g = std::min(groups - 1, img.isCFA() ? cfaColorAt(img.cfa, x, y) : c);
+                    const double m = ms[g];
+                    float& p = img.at(x, y, c);
+                    double out;
+                    if (outputModel) {
+                        out = m;
+                    } else if (divide) {
+                        out = fall > 1e-9 ? p / fall : p;
+                    } else {
+                        out = p - m + (keep ? level[g] : 0.0);
+                    }
+                    p = static_cast<float>(gw > 0 ? out * (1.0 - gw) + p * gw : out);
                 }
             }
         }, 8);

@@ -64,6 +64,8 @@ struct StepClock {
 
 // what tl::resize does to the description of the image
 void resizeMeta(ImageMeta& meta, int inW, int inH, int outW, int outH);
+// the developed photo (w x h, all of it): where its pixels are on the photo, and the ground of the options
+void startPhotoMap(ImageMeta& meta, int w, int h, const RenderOptions& o);
 
 }  // namespace detail
 }  // namespace tl

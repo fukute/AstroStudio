@@ -142,9 +142,15 @@ bool preResize(int w, int h, const RenderOptions& o, int& outW, int& outH) {
 }
 
 void resizeMeta(ImageMeta& meta, int inW, int inH, int outW, int outH) {
+    scalePhotoMap(meta, inW, inH, outW, outH);
     meta.originX = meta.originY = meta.fullWidth = meta.fullHeight = 0;
     meta.statsSource.reset();
     meta.previewScale = meta.previewScale * std::min(double(outW) / inW, double(outH) / inH);
+}
+
+void startPhotoMap(ImageMeta& meta, int w, int h, const RenderOptions& o) {
+    setPhotoMap(meta, w, h);
+    meta.ground = o.ground;
 }
 
 }  // namespace detail
@@ -195,6 +201,20 @@ RenderOptions parseOptions(const std::string& json) {
     if (const Json* v = root.get("width")) o.width = std::atoi(v->toText().c_str());
     if (const Json* v = root.get("height")) o.height = std::atoi(v->toText().c_str());
     if (const Json* v = root.get("crop")) o.crop = members(*v);
+    // the ridge traced on the photo: [[x, y], …] fractions of the photo; groundFeather: its soft edge
+    if (const Json* v = root.get("ground"))
+        if (v->isArray()) {
+            auto g = std::make_shared<GroundLine>();
+            for (const auto& pt : v->items())
+                if (pt.isArray() && pt.items().size() >= 2) {
+                    const double x = pt.items()[0].asNumber(std::atof(pt.items()[0].toText().c_str()));
+                    const double y = pt.items()[1].asNumber(std::atof(pt.items()[1].toText().c_str()));
+                    if (std::isfinite(x) && std::isfinite(y)) g->points.emplace_back(x, y);
+                }
+            std::sort(g->points.begin(), g->points.end());
+            if (const Json* f = root.get("groundFeather")) g->feather = std::max(1e-4, std::atof(f->toText().c_str()));
+            if (g->points.size() >= 2) o.ground = g;
+        }
     if (const Json* g = root.get("grid")) {
         if (const Json* v = g->get("cols")) o.gridCols = std::atoi(v->toText().c_str());
         if (const Json* v = g->get("rows")) o.gridRows = std::atoi(v->toText().c_str());
@@ -385,6 +405,7 @@ ImagePtr renderCPU(const Image& source, const std::vector<Step>& steps, const Re
     detail::StepClock ck(t, false);
     bool matrixPending = false;
     ImagePtr img = developRaw(source, o, matrixPending, &ck);
+    detail::startPhotoMap(img->meta, img->width, img->height, o);  // where the pixels are on the photo (the ground)
     int w = 0, h = 0;
     if (detail::preResize(img->width, img->height, o, w, h)) {
         *img = resize(*img, w, h);

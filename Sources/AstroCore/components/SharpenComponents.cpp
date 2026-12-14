@@ -430,6 +430,8 @@ public:
             const double limit = std::max(10.0 * field.noise, 0.25 * std::fabs(here));
             return here - lo > limit || hi - here > limit;
         };
+        // the ground of a landscape (traced in the time-lapse): no stars there
+        const std::vector<float> groundW = groundWeights(img);
         // per-star gain painted into a map (the brightest gain where stars overlap)
         std::vector<float> gain(img.planeSize(), 0.0f);
         int skipped = 0;
@@ -466,8 +468,10 @@ public:
             std::vector<float> smooth(img.planeSize()), open;
             gaussianBlurPlane(p, smooth.data(), img.width, img.height, 1.0);
             openingPlane(smooth, open, img.width, img.height, openR);
-            for (size_t i = 0; i < clipped.size(); ++i)
-                if (gain[i] > 0) p[i] += gain[i] * std::max(0.0f, p[i] - std::max(bg[i], open[i]));
+            for (size_t i = 0; i < clipped.size(); ++i) {
+                const float g = groundW.empty() ? gain[i] : gain[i] * (1.0f - groundW[i]);
+                if (g > 0) p[i] += g * std::max(0.0f, p[i] - std::max(bg[i], open[i]));
+            }
         }
         if (img.meta.previewScale >= 1.0 && img.meta.fullWidth == 0)
             ctx.info(tr("スターエンハンス: 星 ") + std::to_string(field.stars.size()) + tr(" 個") +

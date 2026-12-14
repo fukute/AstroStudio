@@ -37,6 +37,8 @@ struct RenderOptions {
     double ev = 0.0;               // exposure offset (deflicker, exposure leveling), linear light
     int maxDim = 0;                // > 0: small fast render (analysis, preview)
     std::vector<std::pair<std::string, std::string>> crop;  // geometry.crop parameters (empty: none)
+    // the ground of a landscape (the ridge traced on the photo): star enhance and gradient removal leave it
+    std::shared_ptr<const GroundLine> ground;
     int width = 0, height = 0;     // output size (0: as it is)
     // exposure differences per area (deflicker by areas): EV at the centres of cols x rows cells
     // of the whole photo, smoothly interpolated, added to `ev`

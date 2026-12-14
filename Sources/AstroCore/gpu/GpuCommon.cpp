@@ -84,22 +84,16 @@ class FrameGate {
 public:
     static constexpr int kMaxFrames = 3;
 
-    // bytes: what the frame needs (0: not known); alone: no other frame on the GPU meanwhile
+    // a time-lapse frame. bytes: what it needs (0: not known); alone: no other frame and no job on the GPU
+    // meanwhile
     void enter(uint64_t bytes, bool alone) {
         std::unique_lock<std::mutex> l(m_);
-        if (!limitSet_) {
-            // the rest for the screen, this app's own display and other programs: 30 %, at least 512 MB
-            // (a 1 GB GPU: one frame at a time)
-            const uint64_t mem = platform::memoryBytes();
-            const uint64_t keep = std::max<uint64_t>(mem / 10 * 3, uint64_t(512) << 20);
-            limit_ = mem == 0 ? 0 : (mem > keep ? mem - keep : 1);
-            limitSet_ = true;
-        }
+        setLimit();
         if (alone) ++aloneWaiting_;
         for (;;) {
-            const bool ok = alone ? count_ == 0
+            const bool ok = alone ? count_ == 0 && jobs_ == 0
                                   : !aloneIn_ && aloneWaiting_ == 0 && count_ < kMaxFrames &&
-                                        (count_ == 0 || limit_ == 0 || used_ + bytes <= limit_);
+                                        ((count_ == 0 && jobs_ == 0) || limit_ == 0 || used_ + bytes <= limit_);
             if (ok) break;
             if (activity::cancelled()) {
                 if (alone) --aloneWaiting_;
@@ -123,16 +117,47 @@ public:
         }
         cv_.notify_all();
     }
-    // the memory ran out with other frames on the GPU: from now on less than what they used together
+    // a single step of the CPU code on the GPU (a blur inside star enhance …): only when its memory fits next
+    // to the frames on the GPU (false: the CPU does it, no waiting). They used the GPU's memory unseen and
+    // a frame on a 1 GB GPU ran out next to them.
+    bool tryJob(uint64_t bytes) {
+        std::lock_guard<std::mutex> l(m_);
+        setLimit();
+        const bool ok = !aloneIn_ && aloneWaiting_ == 0 &&
+                        ((count_ == 0 && jobs_ == 0) || limit_ == 0 || used_ + bytes <= limit_);
+        if (ok) {
+            ++jobs_;
+            used_ += bytes;
+        }
+        return ok;
+    }
+    void leaveJob(uint64_t bytes) {
+        {
+            std::lock_guard<std::mutex> l(m_);
+            --jobs_;
+            used_ -= bytes;
+        }
+        cv_.notify_all();
+    }
+    // the memory ran out with other frames or jobs on the GPU: from now on less than what they used together
     void ranOut() {
         std::lock_guard<std::mutex> l(m_);
-        if (count_ > 1 && used_ > 1 && (limit_ == 0 || used_ - 1 < limit_)) limit_ = used_ - 1;
+        if ((count_ > 1 || jobs_ > 0) && used_ > 1 && (limit_ == 0 || used_ - 1 < limit_)) limit_ = used_ - 1;
     }
 
 private:
+    void setLimit() {
+        if (limitSet_) return;
+        // the rest for the screen, this app's own display and other programs: 30 %, at least 512 MB
+        // (a 1 GB GPU: one frame at a time)
+        const uint64_t mem = platform::memoryBytes();
+        const uint64_t keep = std::max<uint64_t>(mem / 10 * 3, uint64_t(512) << 20);
+        limit_ = mem == 0 ? 0 : (mem > keep ? mem - keep : 1);
+        limitSet_ = true;
+    }
     std::mutex m_;
     std::condition_variable cv_;
-    int count_ = 0, aloneWaiting_ = 0;
+    int count_ = 0, jobs_ = 0, aloneWaiting_ = 0;
     bool aloneIn_ = false, limitSet_ = false;
     uint64_t used_ = 0, limit_ = 0;
 };
@@ -150,6 +175,10 @@ struct Rest {
     std::string why;
 };
 std::map<std::string, Rest> gRest;
+// kinds that ran out alone before ever fitting: given up (gTooBig) after a few tries, not at the first (the
+// memory may be in use elsewhere just then)
+constexpr int kTriesBeforeGivingUp = 3;
+std::map<std::string, int> gAloneFailures;
 
 // (not the crop, which may move from frame to frame: it only makes the frame smaller after the development,
 // where most of the memory is needed)
@@ -236,7 +265,19 @@ std::string status() {
 
 // ---- single steps of the CPU code ------------------------------------------------------------
 
+// a job's place in the GPU's memory (none: the CPU does it)
+struct JobGuard {
+    uint64_t bytes;
+    bool in;
+    explicit JobGuard(uint64_t b) : bytes(b), in(gFrames.tryJob(b)) {}
+    ~JobGuard() {
+        if (in) gFrames.leaveJob(bytes);
+    }
+};
+
 bool demosaicRCD(const Image& cfa, Image& out) {
+    JobGuard job(uint64_t(cfa.width) * uint64_t(cfa.height) * 4 * 10);  // the CFA, R G B, working planes, the result
+    if (!job.in) return false;
     std::unique_ptr<Device> d = makeDevice();
     if (!d) return false;
     SlotGuard g(gJobs);
@@ -250,6 +291,8 @@ bool demosaicRCD(const Image& cfa, Image& out) {
 }
 
 bool gaussianBlurPlane(const float* src, float* dst, int w, int h, double sigma) {
+    JobGuard job(uint64_t(w) * uint64_t(h) * 4 * 4);  // the plane, the result and two working planes
+    if (!job.in) return false;
     std::unique_ptr<Device> d = makeDevice();
     if (!d) return false;
     SlotGuard g(gJobs);
@@ -264,6 +307,8 @@ bool gaussianBlurPlane(const float* src, float* dst, int w, int h, double sigma)
 
 bool resample(const float* src, int w, int h, int channels, float* dst, int outW, int outH, const ResampleTaps& tx,
               const ResampleTaps& ty) {
+    JobGuard job((uint64_t(w) * h + uint64_t(outW) * h + uint64_t(outW) * outH) * uint64_t(channels) * 4);
+    if (!job.in) return false;
     std::unique_ptr<Device> d = makeDevice();
     if (!d) return false;
     SlotGuard g(gJobs);
@@ -361,10 +406,10 @@ bool renderTimelapse(const Image& source, const std::vector<tl::Step>& steps, co
         } else {
             setError(e.what());
             std::lock_guard<std::mutex> l(gKindsLock);
-            if (gNeeds.count(kind))
-                gRest[kind] = Rest{kRestFrames, e.what()};  // it fitted before: the memory is in use elsewhere for now
+            if (gNeeds.count(kind) || ++gAloneFailures[kind] < kTriesBeforeGivingUp)
+                gRest[kind] = Rest{kRestFrames, e.what()};  // the memory is in use elsewhere for now: again later
             else
-                gTooBig[kind] = e.what();  // never fitted, alone too: the frames of this kind on the CPU
+                gTooBig[kind] = e.what();  // never fitted, alone, a few times: the frames of this kind on the CPU
         }
         return false;
     } catch (const Failure& e) {

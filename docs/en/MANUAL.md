@@ -515,6 +515,10 @@ Menu "Time-lapse" → "Open the Time-lapse Window" (⌥⌘T). Makes a video from
   the measurements differ a little, and the video flickers even when the photos do not (a real case: RAW variation
   0.5% → exported video 1.1%, sky 3%, colors wobbling too). So these measurements are recorded per photo and
   averaged over the neighboring photos (31 by default) for the photo preview, the video preview and the export.
+  **Measure every**: how often the photos are measured before an export (automatic = an eighth of the smoothing
+  width, every 3rd photo for 31; every photo; every 2nd to 8th). The photos between take the values on the line
+  between their neighbours before averaging, so with a wide smoothing the result looks the same and the measuring
+  takes that fraction of the time.
   They are measured together with the brightness (from the same small development, so the RAW is not read again);
   photos that lack them are developed small and measured before the video preview or export. Each photo stores a
   fingerprint of its recipe, development and crop and the amount of its exposure correction, and photos whose

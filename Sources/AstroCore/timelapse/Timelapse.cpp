@@ -282,15 +282,36 @@ std::vector<Measures> smoothMeasures(const std::vector<const Measures*>& frames,
             have.push_back(i);
             values.push_back(&it->second);
         }
+        // frames between two measured ones (not more than a window apart: the app measures only every few
+        // frames) get the values on the straight line between them, so that the mean over the window moves on
+        // from frame to frame (not in steps where a measured frame comes in)
+        std::vector<std::vector<double>> filled;
+        std::vector<int> at;
+        for (size_t k = 0; k < have.size(); ++k) {
+            filled.push_back(*values[k]);
+            at.push_back(have[k]);
+            if (k + 1 < have.size()) {
+                const int a = have[k], b = have[k + 1];
+                if (window > 1 && b - a > 1 && b - a <= window) {
+                    for (int j = a + 1; j < b; ++j) {
+                        const double t = double(j - a) / double(b - a);
+                        std::vector<double> v(L);
+                        for (size_t c = 0; c < L; ++c) v[c] = (1.0 - t) * (*values[k])[c] + t * (*values[k + 1])[c];
+                        filled.push_back(std::move(v));
+                        at.push_back(j);
+                    }
+                }
+            }
+        }
         size_t lo = 0, hi = 0;
         for (int i = 0; i < n; ++i) {
-            while (lo < have.size() && have[lo] < i - half) ++lo;
-            while (hi < have.size() && have[hi] <= i + half) ++hi;
+            while (lo < at.size() && at[lo] < i - half) ++lo;
+            while (hi < at.size() && at[hi] <= i + half) ++hi;
             if (lo >= hi) continue;  // none near this frame
             std::vector<double> v(L);
             for (size_t c = 0; c < L; ++c) {
                 column.clear();
-                for (size_t k = lo; k < hi; ++k) column.push_back((*values[k])[c]);
+                for (size_t k = lo; k < hi; ++k) column.push_back(filled[k][c]);
                 v[c] = trimmedMean(column);
             }
             out[size_t(i)][key] = std::move(v);

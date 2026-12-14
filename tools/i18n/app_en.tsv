@@ -1516,3 +1516,8 @@ CPU %@ コア  メモリ %@ GB	CPU %@ cores  memory %@ GB
 地上マスクを消す	Remove the ground mask
 写真全体を表示して、山の稜線をなぞって地上の範囲を指定します。スターエンハンスとカブリ補正は地上を処理しません	Shows the whole photo to trace the ridge of the mountains and mark the ground. Star enhance and gradient removal leave the ground alone
 稜線をクリックして点を置き、ドラッグで動かします。⌥ クリックで点を消します。オレンジの部分（地上）は、スターエンハンスとカブリ補正が処理しません	Click on the ridge to place points, drag to move them. ⌥-click removes a point. Star enhance and gradient removal leave the orange part (the ground) alone
+測定の間隔	Measure every
+自動（%@ 枚ごと）	Automatic (every %@ photos)
+すべての写真	Every photo
+%@ 枚ごと	Every %@ photos
+書き出しの前に、何枚ごとに測るかです。間の写真は前後の測定値をつないで使うので、なめらかにする幅が広いほど間隔を空けても仕上がりは変わらず、測定の時間が短くなります	How often the photos are measured before an export. The photos between take the values joined from their neighbours, so with a wide smoothing a longer interval looks the same and the measuring takes less time

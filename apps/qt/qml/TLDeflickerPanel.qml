@@ -9,6 +9,7 @@ ScrollView {
     id: root
     contentWidth: availableWidth
     clip: true
+    ScrollBar.vertical.policy: ScrollBar.AlwaysOn  // longer than the window: the bar always shown
     readonly property var counts: Timelapse.counts
     readonly property bool measuredEnough: counts.measured >= 2
     function s(name) { Timelapse.revision; return Timelapse.setting(name) }
@@ -234,6 +235,21 @@ ScrollView {
                     value: root.s("deflicker.smoothWindow")
                     onValueModified: Timelapse.setSetting("deflicker.smoothWindow", value)
                 }
+            }
+            RowLayout {
+                enabled: root.s("deflicker.smoothAdjust") === true
+                Label { text: I18n.t("測定の間隔"); Layout.fillWidth: true }
+                ComboBox {
+                    readonly property var values: [0, 1, 2, 3, 4, 6, 8]
+                    model: values.map(n => n === 0 ? I18n.t("自動（%@ 枚ごと）", [root.s("deflicker.autoMeasureEvery")])
+                                                    : n === 1 ? I18n.t("すべての写真") : I18n.t("%@ 枚ごと", [n]))
+                    currentIndex: Math.max(0, values.indexOf(root.s("deflicker.measureEvery")))
+                    onActivated: function(i) { Timelapse.setSetting("deflicker.measureEvery", values[i]) }
+                    Layout.preferredWidth: 150
+                }
+            }
+            Note {
+                text: I18n.t("書き出しの前に、何枚ごとに測るかです。間の写真は前後の測定値をつないで使うので、なめらかにする幅が広いほど間隔を空けても仕上がりは変わらず、測定の時間が短くなります")
             }
             Note {
                 visible: !adaptiveSection.a.steps || adaptiveSection.a.steps.length === 0

@@ -49,6 +49,11 @@
   Blurs and other GPU work inside CPU processes (star enhance …) used GPU memory next to the photos on the GPU
   without being counted. They count now, and when they do not fit the CPU does them without waiting. When the first
   photo did not fit even alone, the GPU is tried again 2 photos later (up to 3 times) instead of giving up
+* Added: **Measure every** for the adjustment anti-flicker of the time-lapse ("Brightness" tab): how often the
+  photos are measured before an export (automatic by default: every 3rd photo for a width of 31). The photos
+  between take the values on the line between their neighbours before smoothing, so there are no steps
+* Improved: the settings on the right of the time-lapse (adjustments, brightness, trails, output) always show
+  their scroll bar
 * Added: a **ground mask** for the time-lapse. Trace the ridge of the mountains on the photo, and star enhance and
   gradient removal leave the ground below the line alone (macOS, Windows, Linux). Saved in the project
 * Fixed: gradient removal (automatic), divide (vignetting), uses one factor for all colours. A factor per colour

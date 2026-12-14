@@ -269,6 +269,22 @@ const TLAdaptive* find(const TimelapseModel::Plan& plan, int i) {
     return it == plan.project.adaptive.constEnd() ? nullptr : &it.value();
 }
 
+// measured only every n-th photo (the setting; 0: automatic, from the width of the smoothing). The core joins the
+// photos between with the line between their neighbours before smoothing: with a wide smoothing the result is the
+// same, and the measuring before an export takes a fraction of the time
+int autoInterval(int window) { return std::max(1, std::min(8, window / 8)); }
+int interval(const TLProject& p) {
+    return p.deflicker.measureEvery > 0 ? p.deflicker.measureEvery : autoInterval(p.deflicker.smoothWindow);
+}
+// every n-th of the photos (by their number), and the first and the last
+QVector<int> thinned(const QVector<int>& photos, int n) {
+    if (n <= 1 || photos.isEmpty()) return photos;
+    QVector<int> out;
+    for (int i : photos)
+        if (i % n == 0 || i == photos.first() || i == photos.last()) out << i;
+    return out;
+}
+
 QVector<int> missing(const TimelapseModel::Plan& plan, const QVector<int>& photos) {
     const QString sh = shared(plan.project, plan.crop);
     QVector<int> out;
@@ -409,7 +425,7 @@ QHash<QString, TLAdaptive> prepare(TimelapseModel::Plan& plan, const QVector<int
     for (int i : photos)
         if (i >= 0 && i < plan.frames.size())
             for (int j = std::max(0, i - half); j <= std::min(int(plan.frames.size()) - 1, i + half); ++j) wanted.insert(j);
-    const QVector<int> need = missing(plan, QVector<int>(wanted.begin(), wanted.end()));
+    const QVector<int> need = missing(plan, thinned(QVector<int>(wanted.begin(), wanted.end()), interval(plan.project)));
     if (!need.isEmpty()) {
         QString error;
         fresh = measure(plan, need, cancel, progress, &error);
@@ -958,7 +974,8 @@ QVariant TimelapseModel::setting(const QString& name) const {
         {"deflicker.passes", 13}, {"deflicker.strength", 14}, {"deflicker.leveling", 15}, {"deflicker.trim", 16},
         {"deflicker.division", 17}, {"deflicker.areaStrength", 18}, {"deflicker.autoTransition", 19},
         {"deflicker.transitionStrength", 20}, {"deflicker.visual", 21}, {"deflicker.visualStrength", 22},
-        {"deflicker.smoothAdjust", 23}, {"deflicker.smoothWindow", 24}, {"trails.mode", 30}, {"trails.length", 31},
+        {"deflicker.smoothAdjust", 23}, {"deflicker.smoothWindow", 24}, {"deflicker.measureEvery", 25},
+        {"deflicker.autoMeasureEvery", 26}, {"trails.mode", 30}, {"trails.length", 31},
         {"trails.decay", 32}, {"trails.useMask", 33}, {"trails.mask", 34}, {"output.format", 40},
         {"output.resolution", 41}, {"output.aspect", 42}, {"output.customWidth", 43}, {"output.customHeight", 44},
         {"output.fps", 45}, {"output.timing", 46}, {"output.hold", 47}, {"output.duration", 48}, {"output.speed", 49},
@@ -986,6 +1003,8 @@ QVariant TimelapseModel::setting(const QString& name) const {
     case 22: return f.visualStrength;
     case 23: return f.smoothAdjust;
     case 24: return f.smoothWindow;
+    case 25: return f.measureEvery;
+    case 26: return Adaptive::autoInterval(f.smoothWindow);
     case 30: return t.mode;
     case 31: return t.length;
     case 32: return t.decay;
@@ -1048,6 +1067,7 @@ void TimelapseModel::setSetting(const QString& name, const QVariant& v) {
         else if (k == QLatin1String("visualStrength")) f.visualStrength = x;
         else if (k == QLatin1String("smoothAdjust")) { f.smoothAdjust = b; what |= Recipe; }
         else if (k == QLatin1String("smoothWindow")) { f.smoothWindow = std::clamp(i, 3, 121); what |= Recipe; }
+        else if (k == QLatin1String("measureEvery")) f.measureEvery = std::clamp(i, 0, 16);
     } else if (name.startsWith(QLatin1String("trails."))) {
         const QString k = name.mid(7);
         if (k == QLatin1String("mode")) t.mode = s;
@@ -1493,11 +1513,17 @@ void TimelapseModel::refreshAdaptiveSummary() {
                 unsmoothableKeys << s.id;
             }
         }
+        // (the photos measured: every n-th)
+        QVector<int> every(p.frames.size());
+        std::iota(every.begin(), every.end(), 0);
+        const QVector<int> targets = Adaptive::thinned(every, Adaptive::interval(p.project));
         int valid = 0;
-        if (!steps.isEmpty())
-            for (const auto& u : Adaptive::usable(p)) valid += u ? 1 : 0;
+        if (!steps.isEmpty()) {
+            const auto u = Adaptive::usable(p);
+            for (int i : targets) valid += i < u.size() && u[i] ? 1 : 0;
+        }
         const QVariantMap summary{{"steps", names},       {"unsmoothable", unsmoothable}, {"stepKeys", keys},
-                                  {"unsmoothableKeys", unsmoothableKeys}, {"valid", valid}, {"total", int(p.frames.size())}};
+                                  {"unsmoothableKeys", unsmoothableKeys}, {"valid", valid}, {"total", int(targets.size())}};
         onMain([self, summary]() {
             if (!self || self->adaptiveSummary_ == summary) return;
             self->adaptiveSummary_ = summary;
@@ -1607,8 +1633,9 @@ void TimelapseModel::analyze(bool all) {
 void TimelapseModel::measureAdaptive(bool all) {
     if (frames_.isEmpty() || busy()) return;
     const Plan p = plan();
-    QVector<int> photos(frames_.size());
-    std::iota(photos.begin(), photos.end(), 0);
+    QVector<int> every(frames_.size());
+    std::iota(every.begin(), every.end(), 0);
+    const QVector<int> photos = Adaptive::thinned(every, Adaptive::interval(p.project));  // every n-th
     const QVector<int> need = all ? photos : Adaptive::missing(p, photos);
     if (need.isEmpty()) {
         setStatus(L("調整のちらつき防止：すべての写真を測定済みです"));

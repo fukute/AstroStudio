@@ -44,6 +44,20 @@ enum TLAdaptiveMeasures {
         return abs(e.ev - plan.offset(i)) <= evTolerance && e.sig == signature(plan.project, shared: shared, at: i)
     }
 
+    /// measured only every n-th photo (the setting; 0: automatic, from the width of the smoothing). The core joins
+    /// the photos between with the line between their neighbours before smoothing: with a wide smoothing the
+    /// result is the same, and the measuring before an export takes a fraction of the time
+    static func interval(_ p: TLProject) -> Int {
+        p.deflicker.measureEvery > 0 ? p.deflicker.measureEvery : autoInterval(p.deflicker.smoothWindow)
+    }
+    static func autoInterval(_ window: Int) -> Int { max(1, min(8, window / 8)) }
+
+    /// every n-th of the photos (by their number), and the first and the last
+    static func thinned(_ photos: [Int], every n: Int) -> [Int] {
+        guard n > 1, let first = photos.first, let last = photos.last else { return photos }
+        return photos.filter { $0 % n == 0 || $0 == first || $0 == last }
+    }
+
     /// the photos (of `photos`) that have no usable measurement
     static func missing(_ plan: TLRenderPlan, photos: [Int]) -> [Int] {
         let sh = shared(plan.project, crop: plan.crop)
@@ -121,7 +135,7 @@ enum TLAdaptiveMeasures {
         for i in photos where i >= 0 && i < plan.frames.count {
             for j in max(0, i - half)...min(plan.frames.count - 1, i + half) { wanted.insert(j) }
         }
-        let need = missing(plan, photos: wanted.sorted())
+        let need = missing(plan, photos: thinned(wanted.sorted(), every: interval(plan.project)))
         if !need.isEmpty {
             do {
                 let r = try measure(plan, photos: need, token: token, progress: progress)

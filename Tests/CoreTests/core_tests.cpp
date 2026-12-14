@@ -3927,9 +3927,38 @@ void testAdaptiveSmoothing() {
         CHECK(r[5].count("a#0") && std::fabs(r[5].at("a#0")[0] - 5.0) < 1e-9, "other count left out: %g", r[5].count("a#0") ? r[5].at("a#0")[0] : -1);
         const auto one = tl::smoothMeasures(pp, 1);
         CHECK(one[2].at("a#0")[0] == 2.0 && one[3].empty(), "window 1: unchanged");
+        // (the frame between gets the values on the line between its neighbours, and counts for them too)
         char* j = as_tl_smooth_measures("[{\"a#0\":[1,5]},null,{\"a#0\":[3,7]}]", 3);
-        CHECK(j && std::string(j) == "[{\"a#0\":[1,5]},{\"a#0\":[2,6]},{\"a#0\":[3,7]}]", "as_tl_smooth_measures: %s", j ? j : "(null)");
+        CHECK(j && std::string(j) == "[{\"a#0\":[1.5,5.5]},{\"a#0\":[2,6]},{\"a#0\":[2.5,6.5]}]", "as_tl_smooth_measures: %s",
+              j ? j : "(null)");
         as_string_free(j);
+    }
+    // measured only every 4th frame (測定の間隔): nearly the same smoothed values as every frame, and no steps
+    {
+        const int n = 240;
+        std::mt19937 rng(11);
+        std::normal_distribution<double> nz(0.0, 0.02);
+        std::vector<tl::Measures> all(n), sparse(n);
+        for (int i = 0; i < n; ++i) all[size_t(i)]["a#0"] = {std::sin(i * 0.04) + nz(rng)};
+        std::vector<const tl::Measures*> pa, ps;
+        for (int i = 0; i < n; ++i) {
+            pa.push_back(&all[size_t(i)]);
+            ps.push_back(i % 4 == 0 || i == n - 1 ? &all[size_t(i)] : nullptr);
+        }
+        const auto ra = tl::smoothMeasures(pa, 31), rs = tl::smoothMeasures(ps, 31);
+        double diff = 0, stepA = 0, stepS = 0;
+        for (int i = 1; i < n; ++i) {
+            diff = std::max(diff, std::fabs(ra[size_t(i)].at("a#0")[0] - rs[size_t(i)].at("a#0")[0]));
+            if (i > 1) {  // the largest change of the slope (a step shows here)
+                auto sec = [&](const std::vector<tl::Measures>& r) {
+                    return std::fabs(r[size_t(i)].at("a#0")[0] - 2 * r[size_t(i - 1)].at("a#0")[0] + r[size_t(i - 2)].at("a#0")[0]);
+                };
+                stepA = std::max(stepA, sec(ra));
+                stepS = std::max(stepS, sec(rs));
+            }
+        }
+        std::printf("    every 4th frame measured: largest difference %.4f, largest bend %.4f (every frame %.4f)\n", diff, stepS, stepA);
+        CHECK(diff < 0.03 && stepS < 2.0 * stepA + 0.002, "measuring every 4th frame: the same smoothed values, no steps");
     }
     // which steps measure every frame (tried on a small picture)
     {

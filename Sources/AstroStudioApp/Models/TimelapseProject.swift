@@ -75,6 +75,9 @@ struct TLDeflicker: Codable, Hashable {
     // measurements smoothed over the neighbouring photos (TLAdaptiveMeasures)
     var smoothAdjust = true
     var smoothWindow = 31      // photos
+    /// measured before an export: every n-th photo (0: automatic, TLAdaptiveMeasures.interval); the photos
+    /// between get the values on the line between their neighbours
+    var measureEvery = 0
 
     static let divisions = [1, 2, 3, 4, 6, 12]
 }
@@ -99,6 +102,7 @@ extension TLDeflicker {
         visualStrength = try c.decodeIfPresent(Double.self, forKey: .visualStrength) ?? d.visualStrength
         smoothAdjust = try c.decodeIfPresent(Bool.self, forKey: .smoothAdjust) ?? d.smoothAdjust
         smoothWindow = try c.decodeIfPresent(Int.self, forKey: .smoothWindow) ?? d.smoothWindow
+        measureEvery = try c.decodeIfPresent(Int.self, forKey: .measureEvery) ?? d.measureEvery
     }
 }
 

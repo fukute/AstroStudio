@@ -932,6 +932,7 @@ private struct TLRecipePanel: View {
             }
         }
         .formStyle(.grouped)
+        .scrollBarsAlwaysShown()
     }
 }
 
@@ -1179,6 +1180,7 @@ private struct TLDeflickerPanel: View {
             } header: { Text(L("一覧とグラフの色")) }
         }
         .formStyle(.grouped)
+        .scrollBarsAlwaysShown()
     }
 }
 
@@ -1193,6 +1195,16 @@ extension TLDeflickerPanel {
                 Text(L("なめらかにする幅  %@ 枚", tl.project.deflicker.smoothWindow))
             }
             .disabled(!tl.project.deflicker.smoothAdjust)
+            Picker(L("測定の間隔"), selection: $tl.project.deflicker.measureEvery) {
+                Text(L("自動（%@ 枚ごと）", TLAdaptiveMeasures.autoInterval(tl.project.deflicker.smoothWindow))).tag(0)
+                Text(L("すべての写真")).tag(1)
+                ForEach([2, 3, 4, 6, 8], id: \.self) { n in Text(L("%@ 枚ごと", n)).tag(n) }
+            }
+            .disabled(!tl.project.deflicker.smoothAdjust)
+            Text(L("書き出しの前に、何枚ごとに測るかです。間の写真は前後の測定値をつないで使うので、なめらかにする幅が広いほど間隔を空けても仕上がりは変わらず、測定の時間が短くなります"))
+                .font(.caption)
+                .foregroundStyle(.secondary)
+                .fixedSize(horizontal: false, vertical: true)
             if s.steps.isEmpty {
                 Label(L("今のレシピには、写真ごとに画像全体を測る調整はありません"), systemImage: "checkmark.circle")
                     .font(.caption).foregroundStyle(.secondary)
@@ -1290,6 +1302,7 @@ private struct TLTrailsPanel: View {
             }
         }
         .formStyle(.grouped)
+        .scrollBarsAlwaysShown()
         .sheet(isPresented: $drawing) {
             VStack(alignment: .leading, spacing: 10) {
                 Text(L("光跡を付ける範囲")).font(.title3.bold())
@@ -1447,6 +1460,7 @@ private struct TLOutputPanel: View {
             }
         }
         .formStyle(.grouped)
+        .scrollBarsAlwaysShown()
     }
 }
 
@@ -1690,5 +1704,61 @@ struct TimelapseMenuItems: View {
         Divider()
         Button(L("書き出し…")) { timelapse.chooseOutputAndRender() }
             .disabled(!timelapse.hasFrames || timelapse.busy)
+    }
+}
+
+// MARK: - scroll bars always shown
+
+extension View {
+    /// The scroll bar of the panel always shown (the overlay scroll bars of macOS only show while scrolling, and
+    /// the panels on the right are longer than the window)
+    func scrollBarsAlwaysShown() -> some View {
+        scrollIndicators(.visible).background(AlwaysShownScrollBars())
+    }
+}
+
+private struct AlwaysShownScrollBars: NSViewRepresentable {
+    func makeNSView(context: Context) -> NSView { Probe() }
+    func updateNSView(_ nsView: NSView, context: Context) { (nsView as? Probe)?.apply() }
+
+    /// finds the scroll view of the Form it is behind and gives it scroll bars that stay
+    final class Probe: NSView {
+        override func viewDidMoveToWindow() {
+            super.viewDidMoveToWindow()
+            apply()
+        }
+        override func layout() {
+            super.layout()
+            apply()
+        }
+
+        func apply() {
+            DispatchQueue.main.async { [weak self] in
+                guard let self, self.window != nil, let s = self.scrollView() else { return }
+                if s.scrollerStyle != .legacy { s.scrollerStyle = .legacy }
+                if s.autohidesScrollers { s.autohidesScrollers = false }
+                if !s.hasVerticalScroller { s.hasVerticalScroller = true }
+            }
+        }
+
+        private func scrollView() -> NSScrollView? {
+            if let s = enclosingScrollView { return s }
+            let mine = convert(bounds, to: nil)
+            var level = superview
+            for _ in 0..<6 {
+                guard let v = level else { break }
+                if let s = Self.search(v, overlapping: mine) { return s }
+                level = v.superview
+            }
+            return nil
+        }
+
+        private static func search(_ v: NSView, overlapping r: NSRect) -> NSScrollView? {
+            for sub in v.subviews {
+                if let s = sub as? NSScrollView, s.convert(s.bounds, to: nil).intersects(r) { return s }
+                if let s = search(sub, overlapping: r) { return s }
+            }
+            return nil
+        }
     }
 }

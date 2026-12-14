@@ -1045,8 +1045,11 @@ final class TimelapseModel: ObservableObject, CropHost, GroundHost {
                         summary.unsmoothableKeys.insert(s.key)
                     }
                 }
-                summary.valid = steps.isEmpty ? 0 : TLAdaptiveMeasures.usable(plan).reduce(0) { $0 + ($1 == nil ? 0 : 1) }
-                summary.total = plan.frames.count
+                // (the photos measured: every n-th)
+                let targets = TLAdaptiveMeasures.thinned(Array(plan.frames.indices), every: TLAdaptiveMeasures.interval(plan.project))
+                let usable = steps.isEmpty ? [] : TLAdaptiveMeasures.usable(plan)
+                summary.valid = steps.isEmpty ? 0 : targets.filter { $0 < usable.count && usable[$0] != nil }.count
+                summary.total = targets.count
                 DispatchQueue.main.async {
                     if let self, self.adaptiveSummary != summary { self.adaptiveSummary = summary }
                 }
@@ -1061,7 +1064,7 @@ final class TimelapseModel: ObservableObject, CropHost, GroundHost {
         OpLog.write(L("タイムラプス"), all ? L("調整のちらつき防止: すべて測り直す") : L("調整のちらつき防止: 未測定の写真を測る"))
         guard hasFrames, !busy else { return }
         let plan = renderPlan()
-        let photos = Array(frames.indices)
+        let photos = TLAdaptiveMeasures.thinned(Array(frames.indices), every: TLAdaptiveMeasures.interval(plan.project))
         let need = all ? photos : TLAdaptiveMeasures.missing(plan, photos: photos)
         guard !need.isEmpty else {
             status = L("調整のちらつき防止：すべての写真を測定済みです")

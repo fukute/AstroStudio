@@ -143,6 +143,7 @@ TLProject TLProject::fromJson(const QJsonObject& o) {
     df.visualStrength = num(f, "visualStrength", df.visualStrength);
     df.smoothAdjust = flag(f, "smoothAdjust", df.smoothAdjust);
     df.smoothWindow = inum(f, "smoothWindow", df.smoothWindow);
+    df.measureEvery = inum(f, "measureEvery", df.measureEvery);
     const QJsonObject t = o.value("trails").toObject();
     p.trails.mode = text(t, "mode", p.trails.mode);
     p.trails.length = inum(t, "length", p.trails.length);
@@ -229,7 +230,8 @@ QJsonObject TLProject::toJson() const {
                                   {"trim", d.trim}, {"division", d.division}, {"areaStrength", d.areaStrength},
                                   {"autoTransition", d.autoTransition}, {"transitionStrength", d.transitionStrength},
                                   {"visual", d.visual}, {"visualStrength", d.visualStrength},
-                                  {"smoothAdjust", d.smoothAdjust}, {"smoothWindow", d.smoothWindow}}},
+                                  {"smoothAdjust", d.smoothAdjust}, {"smoothWindow", d.smoothWindow},
+                                  {"measureEvery", d.measureEvery}}},
         {"trails", QJsonObject{{"mode", trails.mode}, {"length", trails.length}, {"decay", trails.decay},
                                {"useMask", trails.useMask}, {"mask", trails.mask}}},
         {"output", QJsonObject{{"format", o.format}, {"resolution", o.resolution}, {"aspect", o.aspect},

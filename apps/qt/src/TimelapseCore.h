@@ -66,6 +66,9 @@ struct TLDeflicker {
     double visualStrength = 100;
     bool smoothAdjust = true;
     int smoothWindow = 31;
+    // measured before an export: every n-th photo (0: automatic, from the width of the smoothing); the photos
+    // between get the values on the line between their neighbours (the core)
+    int measureEvery = 0;
     static const QVector<int>& divisions();
 };
 

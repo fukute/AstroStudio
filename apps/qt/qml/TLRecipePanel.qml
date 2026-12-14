@@ -9,6 +9,7 @@ ScrollView {
     id: root
     contentWidth: availableWidth
     clip: true
+    ScrollBar.vertical.policy: ScrollBar.AlwaysOn  // longer than the window: the bar always shown
     signal copyRequested(string onlyStep)
 
     readonly property int sel: Timelapse.selection + 1

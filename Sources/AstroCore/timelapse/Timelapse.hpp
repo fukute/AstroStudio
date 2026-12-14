@@ -103,7 +103,8 @@ MeasureReport& lastMeasures();
 
 // the measurements of many frames smoothed over `window` frames (a trimmed mean of each number over the
 // neighbouring frames that have the same measurement). frames[i] null: not measured (gets the value of
-// its neighbours when they have one).
+// its neighbours when they have one; between two measured frames at most a window apart, the values on the
+// line between them first: the app may measure only every few frames).
 std::vector<Measures> smoothMeasures(const std::vector<const Measures*>& frames, int window);
 
 // how many whole-frame measurements the step makes (0: none), tried on a small test picture;

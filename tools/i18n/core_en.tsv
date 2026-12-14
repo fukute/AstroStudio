@@ -1103,3 +1103,5 @@ ZWO の SDK（libASICamera2.so）が見つかりません。SDK の lib/x64（Ra
 GPU のメモリが足りません（一度に確保できる 	Not enough GPU memory (more than the 
  MB を超えます）	 MB it can allocate at once)
 GPU のメモリが足りません (OpenCL 	Not enough GPU memory (OpenCL 
+（地上や木の縁の 	 (
+ 個は強調しません）	 on the edge of the ground or trees not enhanced)

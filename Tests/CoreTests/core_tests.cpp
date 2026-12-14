@@ -2371,10 +2371,67 @@ void testGroup4(const fs::path& base) {
                 gain += (out.at(x, y, 1) - 0.21) / (img.at(x, y, 1) - 0.21);
                 ++m;
             }
+        double edge = 0;
+        int ne = 0;
+        for (const S& s : stars)
+            if (s.edge) {
+                const int x = int(std::lround(s.x)), y = int(std::lround(s.y));
+                edge += (out.at(x, y, 1) - img.at(x, y, 1)) / s.peak;
+                ++ne;
+            }
         lift = n ? lift / n / 0.21 : 1;
         gain = m ? gain / m : 0;
-        std::printf("    star enhance at a ridge: the sky above it +%.1f %%, faint stars x%.2f\n", 100 * lift, gain);
-        CHECK(lift < 0.03 && gain > 1.5, "star enhance: no band along a ridge, faint stars still enhanced");
+        edge = ne ? edge / ne : 1;
+        std::printf("    star enhance at a ridge: the sky above it +%.1f %%, the points on it +%.0f %%, faint stars x%.2f\n",
+                    100 * lift, 100 * edge, gain);
+        CHECK(lift < 0.03 && edge < 0.3 && gain > 1.5,
+              "star enhance: no band and no dots along a ridge, faint stars still enhanced");
+    }
+    // gradient removal on a night landscape: the sky with light pollution and vignetting, dark ground below a
+    // ridge, lit trees. The ground and the cells on the ridge are no background samples, and where there are
+    // none the surface stays in its range (divide: no values without bound; subtract: the ground not lifted)
+    for (const char* mode : {"subtract", "divide"}) {
+        const int W = 480, H = 270;
+        Image img(W, H, 3);
+        std::mt19937 rng(3);
+        std::normal_distribution<float> nz(0.0f, 0.004f);
+        auto ridge = [&](int x) {
+            return H * (0.62 - 0.25 * std::max(0.0, (x - W * 0.55) / (W * 0.45))) + 4 * std::sin(x * 0.06);
+        };
+        auto isTree = [&](int x, int y) { return x > W * 0.75 && y > ridge(x) + 5 && y < ridge(x) + 60; };
+        for (int y = 0; y < H; ++y)
+            for (int x = 0; x < W; ++x) {
+                const bool skyPx = y < ridge(x);
+                const double dx = (x - W / 2.0) / (W / 2.0), dy = (y - H / 2.0) / (W / 2.0);
+                const double vig = 1.0 - 0.35 * (dx * dx + dy * dy), lp = 0.15 + 0.08 * y / H;
+                const double c[3] = {lp * 1.05, lp, lp * 1.15};
+                for (int k = 0; k < 3; ++k)
+                    img.at(x, y, k) = float((skyPx ? c[k] * vig : (isTree(x, y) ? (k == 1 ? 0.35 : 0.22) : 0.015)) + nz(rng));
+            }
+        Image a = img;
+        tl::detail::runStep("background.gradient", {{"mode", mode}}, a);
+        double skyLo = 1e9, skyHi = -1e9, ground = 0, mx = 0;
+        int ng = 0;
+        for (int y = 0; y < H; ++y)
+            for (int x = 0; x < W; ++x) {
+                for (int k = 0; k < 3; ++k) mx = std::max(mx, double(a.at(x, y, k)));
+                if (y < ridge(x) - 15 && y >= 12 && x >= 12 && x < W - 12 && x % 20 == 0 && y % 20 == 0) {
+                    double s = 0;
+                    for (int yy = -3; yy <= 3; ++yy)
+                        for (int xx = -3; xx <= 3; ++xx) s += a.at(x + xx, y + yy, 1);
+                    skyLo = std::min(skyLo, s / 49);
+                    skyHi = std::max(skyHi, s / 49);
+                }
+                if (y > ridge(x) + 15 && !isTree(x, y)) {
+                    ground += a.at(x, y, 1);
+                    ++ng;
+                }
+            }
+        ground /= std::max(1, ng);
+        std::printf("    gradient (%s) on a landscape: sky spread %.0f %%, ground 0.015 -> %.3f, largest %.2f\n", mode,
+                    100 * (skyHi - skyLo) / skyHi, ground, mx);
+        CHECK((skyHi - skyLo) / skyHi < 0.25 && ground < 0.03 && mx < 1.0,
+              "gradient on a landscape (%s): the sky flat, the ground not lifted, no values without bound", mode);
     }
     // blue halo: a bright star with a blue ring
     {
@@ -3823,7 +3880,8 @@ void testAdaptiveSmoothing() {
         rec[size_t(k)] = tl::lastMeasures().recorded;
         CHECK(tl::lastMeasures().given == 0, "nothing given");
     }
-    CHECK(rec[0].size() == 2 && rec[0].count("g#0") && rec[0].count("h#0") && rec[0]["g#0"].size() == 26 && rec[0]["h#0"].size() == 3,
+    CHECK(rec[0].size() == 2 && rec[0].count("g#0") && rec[0].count("h#0") && rec[0]["g#0"].size() == 14 + 3 * 6 &&
+              rec[0]["h#0"].size() == 3,
           "recorded: %zu measurements", rec[0].size());
     // the C API: the last frame's measurements as JSON
     {

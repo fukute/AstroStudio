@@ -397,11 +397,49 @@ public:
         for (const Star& s : field.stars) peaks.push_back(static_cast<float>(s.peak));
         std::nth_element(peaks.begin(), peaks.begin() + long(peaks.size() * 0.9), peaks.end());
         const double ref = std::max(1e-6, double(peaks[size_t(peaks.size() * 0.9)]));
+        const double fwhm = field.medianFwhm > 0 ? field.medianFwhm : 2.0;
+        const int openR = std::max(3, int(std::ceil(2.0 * size * fwhm)));
+        // the background without the stars (opening of the lightly smoothed luminance): keeps the sky, the
+        // ground and lit trees up to their edges
+        std::vector<float> openL;
+        {
+            std::vector<float> lum(img.planeSize(), 0.0f), smooth(img.planeSize());
+            for (int c = 0; c < img.channels; ++c) {
+                const float* p = img.plane(c);
+                for (size_t i = 0; i < lum.size(); ++i) lum[i] += p[i] / float(img.channels);
+            }
+            gaussianBlurPlane(lum.data(), smooth.data(), img.width, img.height, 1.0);
+            openingPlane(smooth, openL, img.width, img.height, openR);
+        }
+        // "stars" on the edge of the ground or of lit trees (small bright points along a ridge, leaves) are not
+        // enhanced: their background a little way off is much darker or brighter than at the star
+        auto onEdge = [&](const Star& s) {
+            const int cx = std::min(img.width - 1, std::max(0, int(std::lround(s.x))));
+            const int cy = std::min(img.height - 1, std::max(0, int(std::lround(s.y))));
+            const double here = openL[size_t(cy) * img.width + cx];
+            const double reach = 2.0 * openR;
+            double lo = here, hi = here;
+            for (int k = 0; k < 16; ++k) {
+                const double a = k * (2.0 * 3.14159265358979 / 16);
+                const int x = int(std::lround(s.x + reach * std::cos(a))), y = int(std::lround(s.y + reach * std::sin(a)));
+                if (x < 0 || y < 0 || x >= img.width || y >= img.height) continue;
+                const double v = openL[size_t(y) * img.width + x];
+                lo = std::min(lo, v);
+                hi = std::max(hi, v);
+            }
+            const double limit = std::max(10.0 * field.noise, 0.25 * std::fabs(here));
+            return here - lo > limit || hi - here > limit;
+        };
         // per-star gain painted into a map (the brightest gain where stars overlap)
         std::vector<float> gain(img.planeSize(), 0.0f);
+        int skipped = 0;
         for (const Star& s : field.stars) {
             const double g = amount * std::max(0.0, 1.0 - s.peak / ref);
             if (g <= 0) continue;
+            if (onEdge(s)) {
+                ++skipped;
+                continue;
+            }
             const double r = std::max(1.5, size * s.fwhm);
             const int x0 = std::max(0, int(s.x - r - 2)), x1 = std::min(img.width - 1, int(s.x + r + 2));
             const int y0 = std::max(0, int(s.y - r - 2)), y1 = std::min(img.height - 1, int(s.y + r + 2));
@@ -418,9 +456,7 @@ public:
         // background of the sky just above a ridge or a tree line, and the sky there was lifted as if it were
         // star light (a bright band along the ridge). The opening takes the stars away and keeps the sky up to
         // the edge; in the open sky it is below the blur (the minimum of the noise), so nothing changes there.
-        const double fwhm = field.medianFwhm > 0 ? field.medianFwhm : 2.0;
         const double bgRadius = std::max(2.0, 3.0 * size * fwhm);
-        const int openR = std::max(3, int(std::ceil(2.0 * size * fwhm)));
         for (int c = 0; c < img.channels; ++c) {
             float* p = img.plane(c);
             std::vector<float> b0(img.planeSize()), clipped(img.planeSize()), bg(img.planeSize());
@@ -434,7 +470,8 @@ public:
                 if (gain[i] > 0) p[i] += gain[i] * std::max(0.0f, p[i] - std::max(bg[i], open[i]));
         }
         if (img.meta.previewScale >= 1.0 && img.meta.fullWidth == 0)
-            ctx.info(tr("スターエンハンス: 星 ") + std::to_string(field.stars.size()) + tr(" 個"));
+            ctx.info(tr("スターエンハンス: 星 ") + std::to_string(field.stars.size()) + tr(" 個") +
+                     (skipped > 0 ? tr("（地上や木の縁の ") + std::to_string(skipped) + tr(" 個は強調しません）") : std::string()));
         img.meta.history.push_back("star enhance");
     }
 };

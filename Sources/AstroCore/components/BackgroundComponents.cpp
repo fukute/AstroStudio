@@ -76,12 +76,14 @@ bool solve(std::vector<double> A, std::vector<double> b, int n, std::vector<doub
 }
 
 // Background level of a cell: sigma-clipped mean (stars and hot pixels removed). Unlike the
-// median it does not depend on the resolution (previews use downscaled images).
-double clippedMean(std::vector<float>& v) {
+// median it does not depend on the resolution (previews use downscaled images). spread: the robust
+// spread of the cell's values (large when two levels meet in it, e.g. the sky and the ground at a ridge)
+double clippedMean(std::vector<float>& v, double* spread = nullptr) {
     std::vector<float> tmp = v;
     double center = medianInPlace(tmp);
     for (auto& x : tmp) x = std::fabs(x - static_cast<float>(center));
     double sigma = std::max(1e-9, 1.4826 * medianInPlace(tmp));
+    if (spread) *spread = sigma;
     double mean = center;
     for (int it = 0; it < 5; ++it) {
         double s = 0, s2 = 0;
@@ -100,6 +102,7 @@ double clippedMean(std::vector<float>& v) {
 
 struct Sample {
     double u, v, value;
+    double spread = 0;
     bool used = true;
 };
 
@@ -140,6 +143,9 @@ bool fitPoly(std::vector<Sample>& samples, int degree, double tolerance, Poly& o
 struct GradientFit {
     Poly model[3];
     double level[3] = {0, 0, 0};
+    // the range of the surface at the background samples: kept where there are none (the ground of a
+    // landscape), so that it is not extrapolated towards 0 (divide: values without bound) or beyond
+    double lo[3] = {0, 0, 0}, hi[3] = {0, 0, 0};
     int groups = 0, used = 0, cells = 0;
     double amplitude = 0;
 
@@ -147,27 +153,33 @@ struct GradientFit {
     void toNumbers(std::vector<double>& out) const {
         const int degree = groups > 0 ? model[0].degree : 0;
         const int terms = Poly::terms(degree);
-        out.insert(out.end(), {double(groups), double(degree), double(used), double(cells), amplitude, level[0], level[1], level[2]});
+        out.insert(out.end(), {double(groups), double(degree), double(used), double(cells), amplitude, level[0], level[1], level[2],
+                               lo[0], lo[1], lo[2], hi[0], hi[1], hi[2]});
         for (int g = 0; g < groups; ++g)
             for (int k = 0; k < terms; ++k) out.push_back(k < int(model[g].c.size()) ? model[g].c[size_t(k)] : 0.0);
     }
     static bool fromNumbers(const std::vector<double>& in, GradientFit& v) {
-        if (in.size() < 8) return false;
+        constexpr size_t head = 14;
+        if (in.size() < head) return false;
         for (double x : in)
             if (!std::isfinite(x)) return false;
         const int groups = int(std::lround(in[0])), degree = int(std::lround(in[1]));
         if (groups < 1 || groups > 3 || degree < 1 || degree > 4) return false;
         const int terms = Poly::terms(degree);
-        if (in.size() != size_t(8 + groups * terms)) return false;
+        if (in.size() != head + size_t(groups * terms)) return false;
         v = GradientFit();
         v.groups = groups;
         v.used = int(std::lround(in[2]));
         v.cells = int(std::lround(in[3]));
         v.amplitude = in[4];
-        for (int g = 0; g < 3; ++g) v.level[g] = in[size_t(5 + g)];
+        for (int g = 0; g < 3; ++g) {
+            v.level[g] = in[size_t(5 + g)];
+            v.lo[g] = in[size_t(8 + g)];
+            v.hi[g] = in[size_t(11 + g)];
+        }
         for (int g = 0; g < groups; ++g) {
             v.model[g].degree = degree;
-            v.model[g].c.assign(in.begin() + long(8 + g * terms), in.begin() + long(8 + (g + 1) * terms));
+            v.model[g].c.assign(in.begin() + long(head + size_t(g * terms)), in.begin() + long(head + size_t((g + 1) * terms)));
         }
         return true;
     }
@@ -196,18 +208,25 @@ GradientFit fitGradient(const Image& ref, int degree, int grid, double tol) {
                 if (v.size() < 8) continue;
                 Sample s;
                 frameCoord(ref, 0.5 * (x0 + x1) - 0.5, 0.5 * (y0 + y1) - 0.5, s.u, s.v);
-                s.value = clippedMean(v);
+                s.value = clippedMean(v, &s.spread);
                 samples.push_back(s);
             }
-        // cells much brighter than the typical background (nebula, galaxy, moon) are not samples
+        // cells much brighter than the typical background (nebula, galaxy, moon, lit trees) or much darker
+        // (the ground of a landscape) are not samples, nor cells where two levels meet (the sky and the
+        // ground at a ridge: their mean is neither and pulled the surface down towards the ground)
         {
             std::vector<float> m;
             for (const auto& s : samples) m.push_back(static_cast<float>(s.value));
             const double med = medianInPlace(m);
             for (auto& x : m) x = static_cast<float>(std::fabs(x - med));
             const double sig = std::max(1e-9, 1.4826 * medianInPlace(m));
+            std::vector<float> sp;
+            for (const auto& s : samples) sp.push_back(static_cast<float>(s.spread));
+            const double spreadMed = medianInPlace(sp);
             for (auto& s : samples)
-                if (s.value > med + 3.0 * tol * sig) s.used = false;
+                if (s.value > med + 3.0 * tol * sig || s.value < med - 6.0 * tol * sig || s.value < 0.25 * med ||
+                    s.spread > 4.0 * spreadMed)
+                    s.used = false;
         }
         if (!fitPoly(samples, degree, tol, fit.model[g]))
             throw ProcessError(tr("カブリ補正: 背景のサンプルが足りません（格子を細かくするか、許容範囲を広げてください）"));
@@ -223,6 +242,8 @@ GradientFit fitGradient(const Image& ref, int degree, int grid, double tol) {
             hi = std::max(hi, e);
         }
         fit.level[g] = medianInPlace(vals);
+        fit.lo[g] = lo;
+        fit.hi[g] = hi;
         fit.amplitude = std::max(fit.amplitude, hi - lo);
     }
     return fit;
@@ -267,6 +288,7 @@ public:
                     const int g = std::min(groups - 1, img.isCFA() ? cfaColorAt(img.cfa, x, y) : c);
                     double m = 0;
                     for (int i = degree; i >= 0; --i) m = m * u + a[g][i];  // Horner
+                    if (fit->hi[g] > fit->lo[g]) m = std::min(fit->hi[g], std::max(fit->lo[g], m));
                     float& p = img.at(x, y, c);
                     if (outputModel) {
                         p = static_cast<float>(m);

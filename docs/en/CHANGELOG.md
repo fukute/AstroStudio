@@ -45,6 +45,14 @@
   now also found with a method that keeps shapes larger than stars up to their edges (an opening), and the higher
   one is used. Stars in the open sky are enhanced as before
 * Improved: the minimum and maximum filters (star enhance, the reduction of ringing) are faster (about 2.4x at 4K)
+* Fixed: gradient removal (automatic) on photos with ground (landscapes) took cells of the ground and across the ridge
+  as background samples, and the surface fell far on the ground: divide (vignetting) gave very large values and a
+  rainbow band, subtract made the ground brighter. Very dark cells (ground), bright cells (trees) and cells with two
+  levels in them (the ridge) are no samples, and where there are none the surface stays within its range over the
+  sky samples (synthetic landscape: unevenness of the sky 49 % -> 13 %, the largest value with divide 998 -> 0.47)
+* Fixed: star enhance enhanced small bright points along a ridge and leaves as stars (a row of dots along the
+  ridge). "Stars" whose background a little way off is much darker or brighter (the edge of the ground or of
+  trees) are not enhanced
 * Fixed: rebuilding everything on a PC with little memory stopped MSVC with C1060 "compiler is out of heap space".
   One compiler runs per 2 GB of memory (change it with `ASTRO_COMPILE_JOBS`)
 * Improved: with about 1 GB of GPU memory, 512 MB is left for the screen and the photos go to the GPU one at a time.

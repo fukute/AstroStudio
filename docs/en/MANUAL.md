@@ -218,7 +218,7 @@ Remove mask → Lab color adjustment
 
 | Process | Details |
 |---|---|
-| Gradient removal (automatic) | Divides the image into a grid, fits a surface of degree 1–4 to the background without stars and nebulae, and subtracts it (light pollution, gradients) or divides by it (vignetting). The "Background model" output shows what is removed. For linear images |
+| Gradient removal (automatic) | Divides the image into a grid, fits a surface of degree 1–4 to the background without stars and nebulae, and subtracts it (light pollution, gradients) or divides by it (vignetting). The "Background model" output shows what is removed. In photos with ground (landscapes) the ground (very dark cells), bright trees and cells across the ridge are no samples, and on the ground, where there are none, the surface stays within its range over the sky. For linear images |
 | Arcsinh stretch | y = asinh(β·x)/asinh(β). Applied to luminance, keeping the color ratios, so stars keep their color even with a strong stretch |
 | Masked stretch | Stretches in small repeated steps with the image itself as the mask, until the background reaches the target brightness. Bright stars are hardly stretched and do not bloat |
 | Local histogram equalization (LHE) | Redistributes brightness with the histogram of each tile to bring out faint structures (with a contrast limit; four tiles are interpolated for smoothness) |
@@ -235,7 +235,7 @@ Remove mask → Lab color adjustment
 | Sharpen (unsharp mask) | Radius, amount, threshold (noise is not enhanced). Suppresses dark rings around stars |
 | Multiscale sharpen (wavelets) | Enhances or suppresses structures of 1–32 px separately with wavelets. Components at the size of the noise are not enhanced |
 | Star sharpen | Sharpens only the detected stars to tighten them (suppresses dark rings) |
-| Star enhance (faint stars) | Lifts fainter stars more to bring out faint stars (bright stars stay nearly as they are) |
+| Star enhance (faint stars) | Lifts fainter stars more to bring out faint stars (bright stars stay nearly as they are). Points on the edge of the ground or of bright trees (small bright points along a ridge, leaves) are not taken for stars and not enhanced |
 | Blue halo removal | Suppresses the blue (purple) fringes around bright stars, only around the stars. Relative to the sky color around each star, it removes only the blue beyond the natural sequence of star colors (bluer stars bluer, redder stars redder: B/G = G/R), so the sky and star colors stay and blue stars do not turn cyan. Colors are judged as seen (with the camera white balance and color matrix of the RAW applied) |
 | Deconvolution | Richardson-Lucy (Gaussian PSF, automatically from the stars' FWHM). With noise suppression and suppression of dark rings around stars (never darker than the local sky). Saturated stars (with flat tops) are left as they are |
 

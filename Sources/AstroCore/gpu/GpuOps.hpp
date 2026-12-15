@@ -14,7 +14,8 @@ struct ResampleTaps;
 namespace gpu {
 
 // Gaussian blur of one plane (the same steps as astro::gaussianBlurPlane); dst != src
-void blurPlane(Device& d, int src, int dst, int w, int h, double sigma);
+// tmpId: a plane of the same size for the passes (-1: one of its own)
+void blurPlane(Device& d, int src, int dst, int w, int h, double sigma, int tmpId = -1);
 
 // planes (channels x h x w) -> (channels x outH x outW), the taps of algo/Resample
 void resample(Device& d, int src, int w, int h, int channels, int dst, int outW, int outH, const ResampleTaps& tx,
@@ -39,6 +40,9 @@ struct DeviceTurns {
     virtual ~DeviceTurns() = default;
     virtual void leave() = 0;
     virtual void enter() = 0;  // may wait for other frames
+    // other frames wait for the device (it is busy): a step the CPU does about as well (star enhance) is
+    // done there, and the device goes to them
+    virtual bool othersWaiting() const { return false; }
 };
 
 // tl::render on the device: the frame stays on the device from the RAW to the video frame. Steps

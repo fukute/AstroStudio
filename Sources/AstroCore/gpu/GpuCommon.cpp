@@ -90,6 +90,11 @@ public:
         std::unique_lock<std::mutex> l(m_);
         setLimit();
         if (alone) ++aloneWaiting_;
+        struct Waiting {
+            int& n;
+            explicit Waiting(int& w) : n(w) { ++n; }
+            ~Waiting() { --n; }
+        } waiting(waiting_);
         for (;;) {
             const bool ok = alone ? count_ == 0 && jobs_ == 0
                                   : !aloneIn_ && aloneWaiting_ == 0 && count_ < kMaxFrames &&
@@ -139,6 +144,11 @@ public:
         }
         cv_.notify_all();
     }
+    // frames waiting to enter (the GPU is busy)
+    int waiting() {
+        std::lock_guard<std::mutex> l(m_);
+        return waiting_;
+    }
     // the memory ran out with other frames or jobs on the GPU: from now on less than what they used together
     void ranOut() {
         std::lock_guard<std::mutex> l(m_);
@@ -157,7 +167,7 @@ private:
     }
     std::mutex m_;
     std::condition_variable cv_;
-    int count_ = 0, jobs_ = 0, aloneWaiting_ = 0;
+    int count_ = 0, jobs_ = 0, aloneWaiting_ = 0, waiting_ = 0;
     bool aloneIn_ = false, limitSet_ = false;
     uint64_t used_ = 0, limit_ = 0;
 };
@@ -370,6 +380,7 @@ bool renderTimelapse(const Image& source, const std::vector<tl::Step>& steps, co
             in = false;
             activity::stage("develop");  // the steps on the CPU
         }
+        bool othersWaiting() const override { return gFrames.waiting() > 0; }
         ~Turns() override { leave(); }
     } turns(need, single);
     turns.enter();

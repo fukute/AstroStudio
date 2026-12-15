@@ -4501,7 +4501,26 @@ void testTimelapse(const fs::path& base) {
             gpu::renderTimelapse(*dev, sky, se, so, g, t);
             int parts = 0;  // the stars found on the CPU, the rest on the device
             for (const auto& st : t.steps) parts += st.id == "filter.star_enhance" ? 1 : 0;
-            CHECK(parts == 2 && gpu::stepOnDevice("filter.star_enhance"), "star enhance: on the device, the stars found on the CPU (%d parts)", parts);
+            CHECK(parts == 1 && t.steps.size() == 3 && gpu::stepOnDevice("filter.star_enhance"), "star enhance: on the device (%d parts)", parts);
+            // other frames wait for the device: star enhance on the CPU (the device goes to them), the same picture
+            {
+                struct Busy : gpu::DeviceTurns {
+                    int left = 0, entered = 0;
+                    void leave() override { ++left; }
+                    void enter() override { ++entered; }
+                    bool othersWaiting() const override { return true; }
+                } busy;
+                ImagePtr gb;
+                tl::Timings tb;
+                gpu::renderTimelapse(*dev, sky, se, so, gb, tb, &busy);
+                bool onCPU = false;
+                for (const auto& st : tb.steps) onCPU = onCPU || (st.id == "filter.star_enhance" && !st.gpu);
+                double m = 0;
+                for (size_t i = 0; i < gb->data.size(); ++i) m = std::max(m, double(std::fabs(gb->data[i] - g->data[i])));
+                std::printf("    star enhance with other frames waiting: on the CPU %d, left the device %d, came back %d, difference %.2e\n",
+                            onCPU ? 1 : 0, busy.left, busy.entered, m);
+                CHECK(onCPU && busy.left == 1 && m < 2e-4, "star enhance: on the CPU while other frames wait for the device");
+            }
             const ImagePtr before = tl::renderOnCPU(sky, {}, so);
             double lifted = 0;
             for (size_t i = 0; i < g->data.size(); ++i) lifted = std::max(lifted, double(g->data[i] - before->data[i]));

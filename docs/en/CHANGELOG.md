@@ -6,9 +6,14 @@
 
 * Improved: **star enhance runs on the GPU** in time-lapses. Only finding the stars (in the mean of the colours, one
   plane) and painting the gain of each star are done on the CPU; the blurs and openings for the background and the
-  lifting are done with the photo staying on the GPU, which no longer goes to the CPU and back (on Windows with a
-  GeForce GT 650M at 4K, star enhance took more than half the time of a frame: 3.4 s on the CPU). The report shows
-  "GPU/CPU (GPU …, CPU …)" with the seconds of each part
+  lifting are done with the photo staying on the GPU. When other photos wait for the GPU (a small GPU that holds one
+  photo at a time), it is done on the CPU as before and the GPU goes to them, so that the CPU and the GPU work at the
+  same time (with a 1 GB GeForce GT 650M, star enhance always on the GPU took 1278 s instead of 906 s). In the report
+  "GPU/CPU (GPU …, CPU …)" gives the seconds per photo done on the GPU and on the CPU
+* Fixed: a working plane let go of on the GPU is freed only after the computations queued before it ran, so more
+  memory was used than estimated (star enhance at 4K: up to 1.1 GB for 253 MB estimated; colour interpolation of
+  12 MP: 641 MB for 321 MB). On a 1 GB GPU it ran out of memory (OpenCL -4) or got slow. Working planes are used
+  again, and new ones are made after the queued computations ran: the estimate holds
 * Improved: wide blurs on the GPU (σ 6 and more: the transmission of dehaze, the background of star enhance …) use
   running sums like the CPU: the same work per pixel whatever the width (it grew with the width before)
 

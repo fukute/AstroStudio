@@ -484,7 +484,8 @@ Menu "Time-lapse" → "Open the Time-lapse Window" (⌥⌘T). Makes a video from
   exposure correction (including deflicker tiles) → crop and rotation → the recipe → video size → display tone;
   only the final video frame comes back. Adjustments done on the GPU: white balance (temperature),
   exposure / contrast, highlights / shadows / white / black, curves, saturation / vibrance, sharpening (unsharp),
-  clarity, dehaze, star enhance (finding the stars and the gain of each on the CPU), display tone. Other adjustments
+  clarity, dehaze, star enhance (finding the stars on the CPU; when other photos wait for the GPU, all of it on the
+  CPU and the GPU goes to them), display tone. Other adjustments
   (levels and others) run on the CPU, only
   those, and the rest goes back to the GPU; meanwhile other photos use the GPU. As many photos
   are on the GPU at once as its memory holds (at most 3; what one needs is measured on the first photo of that size,
@@ -492,8 +493,7 @@ Menu "Time-lapse" → "Open the Time-lapse Window" (⌥⌘T). Makes a video from
   fewer photos share the GPU. When even one does not fit, it is done on the CPU and the export report gives the
   number of photos done on the CPU because the GPU could not, and why. When a size that fitted before runs out (the
   screen and other apps use the GPU's memory too), that photo and the next 2 are done on the CPU, then the GPU again.
-  Parts of the report done on the GPU for some photos and on the CPU for others (star enhance: its GPU part and its
-  CPU part) also give the seconds of each
+  Parts of the report done on the GPU for some photos and on the CPU for others also give the seconds of each
 * The GPU computations are written once in gpu/GpuKernels.inc and used both by Metal and by the "reference device"
   (the same code run on the CPU in sequence). Tests check that the whole GPU processing on the reference device
   matches the CPU processing (difference below 3×10⁻⁶); the app first runs the same check on the real GPU (one small

@@ -5,7 +5,6 @@
 #include "gpu/GpuOps.hpp"
 
 #include <algorithm>
-#include <chrono>
 #include <cmath>
 #include <cstring>
 
@@ -58,7 +57,9 @@ Frame newFrame(Device& d, int w, int h, int c) {
 
 // bilinear, then RCD (values >= 0: the cfa is shifted by `shift`), into planar RGB minus the shift
 // RCD of the CFA plane (let go here) into a new planar RGB buffer. Working planes only while they are needed
-// and the result made after they are gone: at most 7 planes on the device at a time (it was 11)
+// and the result made after they are gone: at most 7 planes on the device at a time (it was 11). A plane let
+// go of is freed only after the kernels queued for it ran: the queue is finished before the next planes are
+// made (without it, twice the memory: 641 MB instead of 321 MB for 12 MP)
 Buffer rcdOnDevice(Device& d, Buffer& cfaBuf, int W, int H, const KP& colors, float shift) {
     const size_t N = size_t(W) * H;
     const int cfa = cfaBuf.id();
@@ -79,6 +80,7 @@ Buffer rcdOnDevice(Device& d, Buffer& cfaBuf, int W, int H, const KP& colors, fl
             fill(d, VH, 0.5f);
             d.run(K::rcd_vh, {bV.id(), bH.id(), VH.id()}, p, W - 8, H - 8);
         }
+        d.finish();
         {
             Buffer lpf(d, N);
             fill(d, lpf, 0.0f);
@@ -86,12 +88,14 @@ Buffer rcdOnDevice(Device& d, Buffer& cfaBuf, int W, int H, const KP& colors, fl
             d.run(K::rcd_green, {cfa, lpf.id(), VH.id(), G.id()}, p, W - 12, H - 12);
         }
         Buffer PQ;
+        d.finish();
         {
             Buffer bV(d, N), bH(d, N);
             fill(d, bV, 0.0f);
             fill(d, bH, 0.0f);
             d.run(K::rcd_bpq, {cfa, bV.id(), bH.id()}, p, W - 6, H - 6);
             cfaBuf.reset();  // the last pass that reads the CFA
+            d.finish();
             PQ = Buffer(d, N);
             fill(d, PQ, 0.5f);
             d.run(K::rcd_pq, {bV.id(), bH.id(), PQ.id()}, p, W - 8, H - 8);
@@ -100,6 +104,7 @@ Buffer rcdOnDevice(Device& d, Buffer& cfaBuf, int W, int H, const KP& colors, fl
         d.run(K::rcd_rbg, {VH.id(), R.id(), G.id(), B.id()}, p, W - 12, H - 12);
     }
     cfaBuf.reset();
+    d.finish();
     Buffer out(d, 3 * N);
     KP u = kp();
     u.n = int(N);
@@ -119,7 +124,7 @@ void addValue(Device& d, int buf, int n, float v) {
 
 // ---- operations ----------------------------------------------------------------------------------
 
-void blurPlane(Device& d, int src, int dst, int w, int h, double sigma) {
+void blurPlane(Device& d, int src, int dst, int w, int h, double sigma, int tmpId) {
     const size_t n = size_t(w) * h;
     if (sigma < 0.05) {
         KP p = kp();
@@ -127,7 +132,12 @@ void blurPlane(Device& d, int src, int dst, int w, int h, double sigma) {
         d.run(K::copy_plane, {src, dst}, p, p.n);
         return;
     }
-    Buffer tmp(d, n);
+    Buffer own;  // (without a temporary plane given)
+    if (tmpId < 0) {
+        own = Buffer(d, n);
+        tmpId = own.id();
+    }
+
     if (sigma >= 6.0 && w > 8 && h > 8) {
         // three extended box passes (the CPU boxGaussian)
         const double s2 = sigma * sigma / 3;
@@ -140,8 +150,8 @@ void blurPlane(Device& d, int src, int dst, int w, int h, double sigma) {
         p.k0 = std::max(64, 2 * r + 1);  // the window added up afresh (running sums)
         int from = src;
         for (int pass = 0; pass < 3; ++pass) {
-            d.run(K::box_h, {from, tmp.id()}, p, h);  // one item per row
-            d.run(K::box_v, {tmp.id(), dst}, p, w);   // one per column
+            d.run(K::box_h, {from, tmpId}, p, h);  // one item per row
+            d.run(K::box_v, {tmpId, dst}, p, w);   // one per column
             from = dst;
         }
         return;
@@ -154,8 +164,8 @@ void blurPlane(Device& d, int src, int dst, int w, int h, double sigma) {
     Buffer kb = uploadVector(d, k);
     KP p = kp(w, h);
     p.r = r;
-    d.run(K::gauss_h, {src, kb.id(), tmp.id()}, p, w, h);
-    d.run(K::gauss_v, {tmp.id(), kb.id(), dst}, p, w, h);
+    d.run(K::gauss_h, {src, kb.id(), tmpId}, p, w, h);
+    d.run(K::gauss_v, {tmpId, kb.id(), dst}, p, w, h);
 }
 
 Buffer resampleInto(Device& d, Buffer& src, int w, int h, int channels, int outW, int outH, const ResampleTaps& tx,
@@ -167,6 +177,7 @@ Buffer resampleInto(Device& d, Buffer& src, int w, int h, int channels, int outW
     p.n = outW;
     d.run(K::resample_h, Bufs({src.id(), xw.id(), tmp.id()}, xo.id(), xi.id()), p, outW, h * channels);
     src.reset();
+    d.finish();  // (src freed before dst is made)
     Buffer dst(d, size_t(outW) * outH * channels);
     KP q = kp(outW, h);
     q.n = outH;
@@ -311,23 +322,17 @@ struct Run {
         d.run(to ? K::seen_to : K::seen_from, {f.buf.id()}, p, p.n);
     }
 
-    // minimum over the square of radius r (the CPU minFilterPlane)
+    // minimum / maximum over the square of radius r (the CPU minFilterPlane, maxFilterPlane): src -> dst
+    // through tmp (planes of the frame's size)
+    void minMax(bool maxima, int src, int dst, int tmp, int r) {
+        KP q = kp(f.w, f.h);
+        q.r = r;
+        d.run(maxima ? K::max_h : K::min_h, {src, tmp}, q, f.w, f.h);
+        d.run(maxima ? K::max_v : K::min_v, {tmp, dst}, q, f.w, f.h);
+    }
     Buffer minimum(const Buffer& src, int r) {
         Buffer tmp(d, size_t(f.plane())), out(d, size_t(f.plane()));
-        KP q = kp(f.w, f.h);
-        q.r = r;
-        d.run(K::min_h, {src.id(), tmp.id()}, q, f.w, f.h);
-        d.run(K::min_v, {tmp.id(), out.id()}, q, f.w, f.h);
-        return out;
-    }
-
-    // maximum over the square of radius r (the CPU maxFilterPlane)
-    Buffer maximum(const Buffer& src, int r) {
-        Buffer tmp(d, size_t(f.plane())), out(d, size_t(f.plane()));
-        KP q = kp(f.w, f.h);
-        q.r = r;
-        d.run(K::max_h, {src.id(), tmp.id()}, q, f.w, f.h);
-        d.run(K::max_v, {tmp.id(), out.id()}, q, f.w, f.h);
+        minMax(false, src.id(), out.id(), tmp.id(), r);
         return out;
     }
 
@@ -341,70 +346,50 @@ struct Run {
     }
 
     // filter.star_enhance (the CPU StarEnhance): the stars are found and their gains painted on the CPU
-    // (from the mean of the colours, one plane), the backgrounds and the lifting are done here
-    void starEnhance(const std::string& id, const ParamSet& P) {
+    // (from the mean of the colours, one plane), the backgrounds and the lifting are done here. Five planes
+    // of work, used again for each colour (planes let go of while their kernels are still queued are not
+    // freed at once: the GPU's memory ran out on a 1 GB GPU)
+    void starEnhance(const ParamSet& P) {
         const int n = f.plane();
-        Image lum;
-        {
-            Buffer L(d, size_t(n));
-            KP p = kp();
-            p.n = n;
-            d.run(K::mean3, {f.buf.id(), L.id()}, p, n);
-            lum = planeImage(L);
-        }
+        const size_t N = static_cast<size_t>(n);
+        Buffer X(d, N), A(d, N), B(d, N), T(d, N), U(d, N);
+        KP p = kp();
+        p.n = n;
+        d.run(K::mean3, {f.buf.id(), X.id()}, p, n);
+        const Image lum = planeImage(X);
         StarDetectParams sp;
         sp.sigma = P.getFloat("sigma");
         sp.maxStars = P.getInt("maxStars");
         sp.minRoundness = 0.25;
         const StarField field = frameStars(lum, sp);
-        // the time on the CPU (finding the stars, painting their gains) is one part of the report, the rest
-        // (on the device) the other
-        ck.mark(id, &tl::Timings::adjust, false);
-        const size_t cpuPart = ck.t.steps.size() - 1;
         if (field.stars.empty()) return;
         const double amount = P.getFloat("amount"), size = P.getFloat("size");
         const StarEnhanceShape shape = starEnhanceShape(field, size);
         // the opening of the lightly smoothed mean (edges of the ground and of lit trees)
-        std::vector<float> openL(static_cast<size_t>(n));
-        {
-            Buffer L = Buffer::upload(d, lum.data.data(), size_t(n) * sizeof(float)), S(d, size_t(n));
-            blurPlane(d, L.id(), S.id(), f.w, f.h, 1.0);
-            L.reset();
-            Buffer m = minimum(S, shape.openR);
-            S.reset();
-            Buffer o = maximum(m, shape.openR);
-            m.reset();
-            d.finish();
-            std::memcpy(openL.data(), o.data(), size_t(n) * sizeof(float));
-        }
+        blurPlane(d, X.id(), A.id(), f.w, f.h, 1.0, T.id());
+        minMax(false, A.id(), U.id(), T.id(), shape.openR);
+        minMax(true, U.id(), A.id(), T.id(), shape.openR);
+        d.finish();
+        std::vector<float> openL(N);
+        std::memcpy(openL.data(), A.data(), N * sizeof(float));
         int skipped = 0;
-        const auto c0 = tl::detail::StepClock::clock::now();
         const std::vector<float> gain = starEnhanceGain(field, shape, openL, lum, amount, size, skipped);
-        const auto painted = tl::detail::StepClock::clock::now() - c0;
-        const double ps = std::chrono::duration<double>(painted).count();
-        ck.t.steps[cpuPart].seconds += ps;
-        ck.t.adjust += ps;
-        ck.last += painted;  // not in the part on the device
-        Buffer G = Buffer::upload(d, gain.data(), size_t(n) * sizeof(float));
+        Buffer G = Buffer::upload(d, gain.data(), N * sizeof(float));
         for (int k = 0; k < 3; ++k) {
-            Buffer Pl(d, size_t(n)), A(d, size_t(n)), B(d, size_t(n));
             KP cp = kp();
             cp.n = n;
             cp.k0 = k;
             cp.k1 = 0;
-            d.run(K::copy_plane, {f.buf.id(), Pl.id()}, cp, n);
-            // the local background: a wide blur of the star-clipped plane
-            blurPlane(d, Pl.id(), A.id(), f.w, f.h, shape.bgRadius);
-            d.run(K::min2, {Pl.id(), A.id()}, cp, n);
-            blurPlane(d, A.id(), B.id(), f.w, f.h, shape.bgRadius);
-            // not below the opening of the lightly smoothed plane
-            blurPlane(d, Pl.id(), A.id(), f.w, f.h, 1.0);
-            Pl.reset();
-            Buffer m = minimum(A, shape.openR);
-            A.reset();
-            Buffer o = maximum(m, shape.openR);
-            m.reset();
-            d.run(K::star_add, {f.buf.id(), B.id(), o.id(), G.id()}, cp, n);
+            d.run(K::copy_plane, {f.buf.id(), X.id()}, cp, n);
+            // the local background (B): a wide blur of the star-clipped plane
+            blurPlane(d, X.id(), A.id(), f.w, f.h, shape.bgRadius, T.id());
+            d.run(K::min2, {X.id(), A.id()}, cp, n);
+            blurPlane(d, A.id(), B.id(), f.w, f.h, shape.bgRadius, T.id());
+            // not below the opening (A) of the lightly smoothed plane
+            blurPlane(d, X.id(), A.id(), f.w, f.h, 1.0, T.id());
+            minMax(false, A.id(), U.id(), T.id(), shape.openR);
+            minMax(true, U.id(), A.id(), T.id(), shape.openR);
+            d.run(K::star_add, {f.buf.id(), B.id(), A.id(), G.id()}, cp, n);
         }
     }
 
@@ -603,7 +588,7 @@ struct Run {
             p.a = static_cast<float>(amount * 1.2);
             d.run(K::clarity, {F, L.id(), B.id()}, p, n);
         } else if (s.id == "filter.star_enhance") {
-            starEnhance(s.id, P);
+            starEnhance(P);
         } else if (s.id == "adjust.dehaze") {
             // the steps of the CPU Dehaze (DevelopComponents)
             const double amount = P.getFloat("amount") / 100.0;
@@ -640,28 +625,25 @@ struct Run {
             } else {
                 const double sigma = std::max(0.5, radius / 3.0 * meta.previewScale);
                 const int r = std::max(1, int(std::lround(radius * meta.previewScale)));
-                // the smoothed planes, their dark channel
-                Buffer S(d, 3 * size_t(n)), plane(d, size_t(n)), blurred(d, size_t(n));
+                // the smoothed planes (S), their dark channel, its minimum and blur: planes of work kept to the
+                // end (let go of while their kernels are queued, they are not freed at once)
+                Buffer S(d, 3 * size_t(n)), X(d, size_t(n)), Y(d, size_t(n)), T(d, size_t(n));
                 for (int k = 0; k < 3; ++k) {
                     KP cp = kp();
                     cp.n = n;
                     cp.k0 = k;
                     cp.k1 = 0;
-                    d.run(K::copy_plane, {F, plane.id()}, cp, n);
-                    blurPlane(d, plane.id(), blurred.id(), f.w, f.h, sigma);
+                    d.run(K::copy_plane, {F, X.id()}, cp, n);
+                    blurPlane(d, X.id(), Y.id(), f.w, f.h, sigma, T.id());
                     cp.k0 = 0;
                     cp.k1 = k;
-                    d.run(K::copy_plane, {blurred.id(), S.id()}, cp, n);
+                    d.run(K::copy_plane, {Y.id(), S.id()}, cp, n);
                 }
-                plane.reset();
-                blurred.reset();
-                Buffer dark(d, size_t(n)), t(d, size_t(n));
-                d.run(K::dark, {S.id(), dark.id()}, p, n);
-                S.reset();
-                Buffer dmin = minimum(dark, r);
-                blurPlane(d, dmin.id(), t.id(), f.w, f.h, 2.0 * r);
+                d.run(K::dark, {S.id(), X.id()}, p, n);
+                minMax(false, X.id(), Y.id(), T.id(), r);
+                blurPlane(d, Y.id(), X.id(), f.w, f.h, 2.0 * r, T.id());
                 p.a = static_cast<float>(0.95 * amount);
-                d.run(K::dehaze_apply, {F, t.id()}, p, 3 * n);
+                d.run(K::dehaze_apply, {F, X.id()}, p, 3 * n);
             }
             seen(sc, false);
         }
@@ -806,9 +788,16 @@ bool renderTimelapse(Device& d, const Image& source, const std::vector<tl::Step>
         cpu.reset();
         r.mark("gpu.upload", &tl::Timings::finish);
     };
+    // Star enhance: on the CPU when other frames wait for the device. On a small GPU (one frame at a time)
+    // it held the GPU for seconds while the CPU had nothing to do; done on the CPU, the GPU goes to the
+    // next frame and both work at the same time. When no frame waits, the device does it.
+    auto toCPUWhenBusy = [&](const tl::Step& s) {
+        return s.id == "filter.star_enhance" && turns && turns->othersWaiting();
+    };
     // something to do on the device (not off)
     auto forDevice = [&](const tl::Step& s) {
-        return cpu->channels == 3 && stepOnDevice(s.id) && tl::detail::prepareStep(s.id, s.params) != nullptr;
+        return cpu->channels == 3 && stepOnDevice(s.id) && !toCPUWhenBusy(s) &&
+               tl::detail::prepareStep(s.id, s.params) != nullptr;
     };
 
     if (!o.crop.empty()) {
@@ -825,8 +814,8 @@ bool renderTimelapse(Device& d, const Image& source, const std::vector<tl::Step>
     for (size_t i = 0; i < steps.size(); ++i) {
         if (cpu && forDevice(steps[i])) toDevice();
         if (!cpu) {
-            bool done;
-            {
+            bool done = false;
+            if (!toCPUWhenBusy(steps[i])) {
                 MeasureSession::Step ms(steps[i].measureKey(i));  // (its measurements: the same keys as on the CPU)
                 done = r.step(steps[i]);
             }

@@ -1521,3 +1521,9 @@ CPU %@ コア  メモリ %@ GB	CPU %@ cores  memory %@ GB
 すべての写真	Every photo
 %@ 枚ごと	Every %@ photos
 書き出しの前に、何枚ごとに測るかです。間の写真は前後の測定値をつないで使うので、なめらかにする幅が広いほど間隔を空けても仕上がりは変わらず、測定の時間が短くなります	How often the photos are measured before an export. The photos between take the values joined from their neighbours, so with a wide smoothing a longer interval looks the same and the measuring takes less time
+写真 %@ 枚（%@）→ %@ %@×%@・%@ フレーム、%@ 枚同時（1 枚 %@ MB の見積もり）	%@ photos (%@) → %@ %@×%@, %@ frames, %@ at a time (%@ MB each, estimated)
+\n調整：	\nAdjustments: 
+書き出しの報告	Export report
+（GPU %@ 枚 %@・CPU %@ 枚 %@）	 (GPU %@ photos %@, CPU %@ photos %@)
+報告をコピー	Copy Report
+報告は Mac の情報と一緒にコピーされます。書き出しのたびに操作ログ（ヘルプ → 操作ログを表示）にも残します	The report is copied together with the details of the Mac. Each export is also written to the operation log (Help → Show Operation Log)

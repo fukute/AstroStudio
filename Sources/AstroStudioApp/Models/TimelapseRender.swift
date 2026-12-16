@@ -649,8 +649,8 @@ struct TLTimes {
                 guard id != "load.streams", let p = parts[id], p.count > 0 else { return nil }
                 let place = p.gpu == p.count ? "GPU" : (p.gpu == 0 ? "CPU" : "GPU/CPU")
                 var item = String(format: "%@ %.3f", TLTimes.partName(id), p.seconds / n) + " " + place
-                if p.gpu > 0, p.gpu < p.count {  // some frames on each: how long each takes
-                    item += L("（GPU %@・CPU %@）", String(format: "%.3f", p.gpuSeconds / Double(p.gpu)),
+                if p.gpu > 0, p.gpu < p.count {  // some frames on each: how many, how long each takes
+                    item += L("（GPU %@ 枚 %@・CPU %@ 枚 %@）", p.gpu, String(format: "%.3f", p.gpuSeconds / Double(p.gpu)), p.count - p.gpu,
                               String(format: "%.3f", (p.seconds - p.gpuSeconds) / Double(p.count - p.gpu)))
                 }
                 if id == "load.read", p.amount > 0, p.seconds > 0 {

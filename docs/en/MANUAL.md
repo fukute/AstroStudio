@@ -652,6 +652,13 @@ that change continuously, like sliders, and progress are written once, as the se
 moves to `operations.1.log` (only the previous one is kept). When something goes wrong, please send this file (it
 contains the locations and names of files).
 
+The **report of each time-lapse export** (processing speed) is kept in a log: on the Mac in the operation log above,
+on Windows and Linux in a log of the export reports, `timelapse.log` (Windows: `%LOCALAPPDATA%\AstroStudio\AstroStudio\logs`,
+Linux: `~/.local/share/AstroStudio/AstroStudio/logs`; at about 1 MB it moves to `timelapse.1.log`). **Copy Report**
+under processing speed in Output copies it to the clipboard together with the computer (OS, CPU, memory, GPU), the
+sizes of the photos and the video, the photos processed at a time and the list of adjustments. **Open Log Folder**
+(Mac: **Show Operation Log**) opens where the log is. The text of the report can also be selected and copied.
+
 
 ## Known limitations
 

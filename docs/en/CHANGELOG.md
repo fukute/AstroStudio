@@ -2,6 +2,19 @@
 
 **English** | [日本語](../CHANGELOG.md)
 
+## 2026-12-17
+
+* Improved: the reports of time-lapse exports are **kept in a log and can be copied**. Windows and Linux:
+  `timelapse.log` (Windows: `%LOCALAPPDATA%\AstroStudio\AstroStudio\logs`), Mac: the operation log. "Copy Report"
+  copies it with the computer (OS, CPU, memory, GPU), the sizes of the photos and the video, the photos processed at a
+  time and the list of adjustments; "Open Log Folder" opens the log. Parts split between the GPU and the CPU also give
+  the number of photos of each
+* Fixed: single jobs (one blur, a resampling … of a CPU step sent to the GPU) are not sent while frames of a time-lapse
+  are on the GPU or wait for it. Star enhance, done on the CPU because the GPU was busy, sent its ten blurs back to the
+  busy GPU (with the transfers 6.5 s per photo; GeForce GT 650M, 4K)
+* Improved: whether star enhance runs on the GPU or the CPU is also decided by the speeds measured during the export.
+  Where the CPU is faster (a small GPU) the CPU does it even when no photo waits (every 24th photo measures the GPU again)
+
 ## 2026-12-15
 
 * Improved: **star enhance runs on the GPU** in time-lapses. Only finding the stars (in the mean of the colours, one

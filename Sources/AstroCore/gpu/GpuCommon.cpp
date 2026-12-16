@@ -125,11 +125,14 @@ public:
     // a single step of the CPU code on the GPU (a blur inside star enhance …): only when its memory fits next
     // to the frames on the GPU (false: the CPU does it, no waiting). They used the GPU's memory unseen and
     // a frame on a 1 GB GPU ran out next to them.
+    // A job (one blur, a resampling, an RCD for a step of the CPU): not while frames of a time-lapse are on the
+    // GPU or wait for it. The frames have the GPU: a step done on the CPU because the GPU is busy (star enhance)
+    // sent its ten blurs back to the busy GPU, through the transfers (on a 1 GB GPU: 6.5 s instead of about 1 s)
     bool tryJob(uint64_t bytes) {
         std::lock_guard<std::mutex> l(m_);
         setLimit();
-        const bool ok = !aloneIn_ && aloneWaiting_ == 0 &&
-                        ((count_ == 0 && jobs_ == 0) || limit_ == 0 || used_ + bytes <= limit_);
+        const bool ok = !aloneIn_ && aloneWaiting_ == 0 && count_ == 0 && waiting_ == 0 &&
+                        (jobs_ == 0 || limit_ == 0 || used_ + bytes <= limit_);
         if (ok) {
             ++jobs_;
             used_ += bytes;

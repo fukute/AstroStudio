@@ -4521,6 +4521,35 @@ void testTimelapse(const fs::path& base) {
                             onCPU ? 1 : 0, busy.left, busy.entered, m);
                 CHECK(onCPU && busy.left == 1 && m < 2e-4, "star enhance: on the CPU while other frames wait for the device");
             }
+            // no frame waits, but the CPU was faster here (the reference device is slow): the CPU, the device now and then
+            {
+                Image big(720, 480, 3);  // (large enough for clear timings)
+                for (int c = 0; c < 3; ++c)
+                    for (int y = 0; y < 480; ++y)
+                        for (int x = 0; x < 720; ++x) big.at(x, y, c) = sky.at(x % W, y % H, c);
+                struct Turns : gpu::DeviceTurns {
+                    bool wait = false;
+                    int left = 0;
+                    void leave() override { ++left; }
+                    void enter() override {}
+                    bool othersWaiting() const override { return wait; }
+                } idle;
+                ImagePtr gi;
+                tl::Timings ti;
+                gpu::renderTimelapse(*dev, big, se, so, gi, ti, &idle);  // measured on the device
+                idle.wait = true;
+                gpu::renderTimelapse(*dev, big, se, so, gi, ti, &idle);  // and on the CPU
+                idle.wait = false;
+                idle.left = 0;
+                int onCPU = 0;
+                for (int k = 0; k < 30; ++k) {
+                    const int before = idle.left;
+                    gpu::renderTimelapse(*dev, big, se, so, gi, ti, &idle);
+                    onCPU += idle.left > before ? 1 : 0;
+                }
+                std::printf("    star enhance, the CPU faster: %d of 30 frames on the CPU\n", onCPU);
+                CHECK(onCPU >= 27 && onCPU < 30, "star enhance: on the CPU when it is faster there, the device now and then (%d of 30)", onCPU);
+            }
             const ImagePtr before = tl::renderOnCPU(sky, {}, so);
             double lifted = 0;
             for (size_t i = 0; i < g->data.size(); ++i) lifted = std::max(lifted, double(g->data[i] - before->data[i]));

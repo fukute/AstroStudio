@@ -197,6 +197,8 @@ final class TimelapseModel: ObservableObject, CropHost, GroundHost {
     @Published var buildingPreview = false
     /// time of the last export (where the time went)
     @Published var lastExportReport = ""
+    /// the same with the computer and what was exported (報告をコピー; also in the operation log)
+    private(set) var lastExportLog = ""
     /// GPU (Metal) on / off, and what the core says about it (device, self test)
     @Published var useGPU = UserDefaults.standard.object(forKey: "AstroStudio.gpu") as? Bool ?? true {
         didSet {
@@ -1151,6 +1153,20 @@ final class TimelapseModel: ObservableObject, CropHost, GroundHost {
 
     // MARK: render
 
+    private static let logStamp: DateFormatter = {
+        let f = DateFormatter()
+        f.locale = Locale(identifier: "en_US_POSIX")
+        f.dateFormat = "yyyy-MM-dd HH:mm:ss"
+        return f
+    }()
+
+    /// the last report, with the computer and what was exported, to the clipboard
+    func copyReport() {
+        guard !lastExportReport.isEmpty else { return }
+        NSPasteboard.general.clearContents()
+        NSPasteboard.general.setString(lastExportLog.isEmpty ? lastExportReport : lastExportLog, forType: .string)
+    }
+
     func render(to url: URL) {
         OpLog.write(L("タイムラプス"), L("書き出し: %@", url.path))
         guard !frames.isEmpty, !busy else { return }
@@ -1188,6 +1204,15 @@ final class TimelapseModel: ObservableObject, CropHost, GroundHost {
                                      self.project.deflicker.smoothWindow,
                                      job.newAdaptive.isEmpty ? "" : String(format: L("（書き出しの前に %d 枚を測定、%.0f 秒）"), job.newAdaptive.count, job.adaptiveSeconds))
                             : "")
+                    let info = ProcessInfo.processInfo
+                    let os = info.operatingSystemVersion
+                    let version = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "-"
+                    let head = String(format: "%@  AstroStudio %@ (core %@)  macOS %d.%d.%d  ", Self.logStamp.string(from: Date()), version,
+                                      ComponentCatalog.version, os.majorVersion, os.minorVersion, os.patchVersion)
+                        + L("CPU %@ コア  メモリ %@ GB", info.activeProcessorCount, info.physicalMemory >> 30)
+                        + "\nGPU: " + (self.useGPU ? self.gpuStatus : L("オフ")) + "\n" + job.setup
+                    self.lastExportLog = head + "\n" + self.lastExportReport
+                    OpLog.write(L("タイムラプス"), L("書き出しの報告"), detail: self.lastExportLog.components(separatedBy: "\n"))
                     self.status = L("書き出しました: ") + url.lastPathComponent + String(format: L("（%.0f 秒）"), job.seconds)
                     if job.times.gpuMissed > 0 { self.refreshGPUStatus() }  // the problem shows in the GPU status
                     NSWorkspace.shared.activateFileViewerSelecting([url])

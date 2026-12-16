@@ -1443,6 +1443,12 @@ private struct TLOutputPanel: View {
                         .fixedSize(horizontal: false, vertical: true)
                     Text(L("内訳は 1 枚の処理の中の時間です。何枚も同時に処理するので、GPU の時は他の写真の処理を待つ時間も含みます"))
                         .font(.caption2).foregroundStyle(.secondary)
+                    HStack {
+                        Button(L("報告をコピー")) { tl.copyReport() }
+                        Button(L("操作ログを表示")) { OpLog.reveal() }
+                    }
+                    Text(L("報告は Mac の情報と一緒にコピーされます。書き出しのたびに操作ログ（ヘルプ → 操作ログを表示）にも残します"))
+                        .font(.caption2).foregroundStyle(.secondary)
                 }
             }
             Section(L("結果")) {

@@ -35,6 +35,8 @@ final class TimelapseRenderJob {
     /// where the time went (shown after the export)
     private(set) var times = TLTimes()
     private(set) var threadsUsed = 0
+    /// the photos, the video and the recipe (for the log)
+    private(set) var setup = ""
     private(set) var seconds = 0.0
     /// whole-photo measurements of the adjustments made for this export (for the project)
     private(set) var newAdaptive: [String: TLAdaptive] = [:]
@@ -75,6 +77,16 @@ final class TimelapseRenderJob {
         let started = Date()
         let threads = TLParallel.concurrency(perItemMB: plan.frameMB())
         threadsUsed = threads
+        do {  // for the log: what was exported
+            let first = photos.first ?? 0
+            let steps = (try? JSONSerialization.jsonObject(with: Data(project.stepsJSON(at: first).utf8))) as? [[String: Any]] ?? []
+            let ids = steps.compactMap { $0["id"] as? String }
+            let f0 = first < plan.frames.count ? plan.frames[first] : nil
+            let photoSize = (f0?.width ?? 0) > 0 ? "\(f0!.width)×\(f0!.height)" : "—"
+            setup = L("写真 %@ 枚（%@）→ %@ %@×%@・%@ フレーム、%@ 枚同時（1 枚 %@ MB の見積もり）", photos.count, photoSize,
+                      url.lastPathComponent, Int(size.width), Int(size.height), timing.videoFrames, threads, Int(plan.frameMB()))
+                + L("\n調整：") + (ids.isEmpty ? L("なし") : ids.joined(separator: ", "))
+        }
         var times = TLTimes()
         defer {
             self.times = times

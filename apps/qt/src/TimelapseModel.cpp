@@ -1,6 +1,11 @@
 #include "TimelapseModel.h"
 
 #include <QBuffer>
+#include <QSysInfo>
+#include <QStandardPaths>
+#include <QGuiApplication>
+#include <QDesktopServices>
+#include <QClipboard>
 #include <QCollator>
 #include <QCoreApplication>
 #include <QDateTime>
@@ -524,8 +529,8 @@ struct Times {
             if (id == QLatin1String("load.streams") || p.count <= 0) continue;
             const QString place = p.gpu == p.count ? "GPU" : (p.gpu == 0 ? "CPU" : "GPU/CPU");
             QString item = partName(id) + QStringLiteral(" %1 ").arg(p.seconds / n, 0, 'f', 3) + place;
-            if (p.gpu > 0 && p.gpu < p.count)  // some frames on each: how long each takes
-                item += L("（GPU %@・CPU %@）", QString::number(p.gpuSeconds / p.gpu, 'f', 3),
+            if (p.gpu > 0 && p.gpu < p.count)  // some frames on each: how many, how long each takes
+                item += L("（GPU %@ 枚 %@・CPU %@ 枚 %@）", p.gpu, QString::number(p.gpuSeconds / p.gpu, 'f', 3), p.count - p.gpu,
                           QString::number((p.seconds - p.gpuSeconds) / (p.count - p.gpu), 'f', 3));
             items << item;
         }
@@ -2287,6 +2292,36 @@ void TimelapseModel::cancelVideoPreview() {
 
 // ---------------------------------------------------------------- export
 
+// the reports of the exports, one after the other (the one before: timelapse.1.log, about 1 MB each), to be
+// looked at or pasted later
+QString TimelapseModel::logPath() const {
+    // (Windows: %LOCALAPPDATA%/AstroStudio/AstroStudio/logs, Linux: ~/.local/share/AstroStudio/AstroStudio/logs)
+    return QDir::toNativeSeparators(
+        QDir(QStandardPaths::writableLocation(QStandardPaths::AppLocalDataLocation)).filePath(QStringLiteral("logs/timelapse.log")));
+}
+
+void TimelapseModel::writeLog(const QString& text) const {
+    const QString path = logPath();
+    QDir().mkpath(QFileInfo(path).absolutePath());
+    if (QFileInfo(path).size() > (1 << 20)) {
+        const QString older = QDir(QFileInfo(path).absolutePath()).filePath(QStringLiteral("timelapse.1.log"));
+        QFile::remove(older);
+        QFile::rename(path, older);
+    }
+    QFile f(path);
+    if (f.open(QIODevice::Append | QIODevice::Text)) f.write((text + QStringLiteral("\n\n")).toUtf8());
+}
+
+void TimelapseModel::copyReport() const {
+    if (!lastExportReport_.isEmpty()) QGuiApplication::clipboard()->setText(lastExportLog_.isEmpty() ? lastExportReport_ : lastExportLog_);
+}
+
+void TimelapseModel::openLogFolder() const {
+    const QString dir = QFileInfo(logPath()).absolutePath();
+    QDir().mkpath(dir);
+    QDesktopServices::openUrl(QUrl::fromLocalFile(dir));
+}
+
 void TimelapseModel::exportTo(const QUrl& url) {
     if (frames_.isEmpty() || busy()) return;
     const QString path = url.isLocalFile() ? url.toLocalFile() : url.toString();
@@ -2299,13 +2334,23 @@ void TimelapseModel::exportTo(const QUrl& url) {
     QPointer<TimelapseModel> self(this);
     (void)QtConcurrent::run([=]() mutable {
         const TLTiming timing(base.project.output, base.frames);
-        auto finishWith = [self](const QString& status, const QString& report, const QHash<QString, TLAdaptive>& fresh) {
-            onMain([self, status, report, fresh]() {
+        QString setup;  // (for the log: the computer and what was exported)
+        auto finishWith = [self, &setup](const QString& status, const QString& report, const QHash<QString, TLAdaptive>& fresh) {
+            onMain([self, status, report, fresh, setup]() {
                 if (!self) return;
                 for (auto it = fresh.constBegin(); it != fresh.constEnd(); ++it) self->project_.adaptive.insert(it.key(), it.value());
                 self->setBusyFlags(&self->rendering_, false);
                 self->setProgress(0);
-                if (!report.isEmpty()) self->lastExportReport_ = report;
+                const Catalog& cat = Catalog::instance();
+                const QString head = QDateTime::currentDateTime().toString(QStringLiteral("yyyy-MM-dd HH:mm:ss")) +
+                                     QStringLiteral("  ") + cat.version() + QStringLiteral("  ") + QSysInfo::prettyProductName() +
+                                     QStringLiteral("  ") + L("CPU %@ スレッド  メモリ %@ GB", QThread::idealThreadCount(), (cat.physicalMemoryMB() + 512) / 1024) +
+                                     QStringLiteral("\nGPU: ") + (cat.gpuEnabled() ? cat.gpuStatus() : L("オフ")) + QStringLiteral("\n") + setup;
+                self->writeLog(head + QStringLiteral("\n") + status + (report.isEmpty() ? QString() : QStringLiteral("\n") + report));
+                if (!report.isEmpty()) {
+                    self->lastExportReport_ = report;
+                    self->lastExportLog_ = head + QStringLiteral("\n") + report;
+                }
                 self->setStatus(status);
                 if (!fresh.isEmpty()) self->changed(Recipe);
                 Catalog::instance().refreshGpu();  // a problem the GPU had shows in its status
@@ -2330,6 +2375,16 @@ void TimelapseModel::exportTo(const QUrl& url) {
         int v = 0;
         const int total = timing.videoFrames;
         const int threads = parallelJobs(frameMB(base));
+        {
+            QStringList ids;
+            const QJsonArray steps = QJsonDocument::fromJson(base.project.stepsJson(photos.isEmpty() ? 0 : photos[0]).toUtf8()).array();
+            for (const QJsonValue& st : steps) ids << st.toObject().value(QStringLiteral("id")).toString();
+            const TLFrame& f0 = base.frames[photos.isEmpty() ? 0 : photos[0]];
+            setup = L("写真 %@ 枚（%@）→ %@ %@×%@・%@ フレーム、%@ 枚同時（1 枚 %@ MB の見積もり）", int(photos.size()),
+                      f0.width > 0 ? QStringLiteral("%1×%2").arg(f0.width).arg(f0.height) : QStringLiteral("—"), QFileInfo(path).fileName(),
+                      base.videoSize.width(), base.videoSize.height(), timing.videoFrames, threads, int(frameMB(base))) +
+                    L("\n調整：") + (ids.isEmpty() ? L("なし") : ids.join(QStringLiteral(", ")));
+        }
         Times times;
         const qint64 started = QDateTime::currentMSecsSinceEpoch();
         struct Rendered {

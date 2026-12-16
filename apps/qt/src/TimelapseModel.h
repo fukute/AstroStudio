@@ -73,6 +73,7 @@ class TimelapseModel : public QObject {
     Q_PROPERTY(double progress READ progress NOTIFY progressChanged)
     Q_PROPERTY(QString status READ status NOTIFY statusChanged)
     Q_PROPERTY(QString lastExportReport READ lastExportReport NOTIFY statusChanged)
+    Q_PROPERTY(QString logPath READ logPath CONSTANT)
     // the project (settings, recipe, keyframes): `revision` changes with every change
     Q_PROPERTY(int revision READ revision NOTIFY projectChanged)
     Q_PROPERTY(QVariantList steps READ steps NOTIFY stepsChanged)  // (only when steps are added, removed, moved)
@@ -143,6 +144,9 @@ public:
     double progress() const { return progress_; }
     QString status() const { return status_; }
     QString lastExportReport() const { return lastExportReport_; }
+    QString logPath() const;                     // the reports of the exports (logs/timelapse.log)
+    Q_INVOKABLE void copyReport() const;         // the last report (with the computer) to the clipboard
+    Q_INVOKABLE void openLogFolder() const;
     int revision() const { return revision_; }
     QVariantList steps() const;
     QVariantList keyframes() const;
@@ -327,7 +331,8 @@ private:
     // jobs
     bool analyzing_ = false, rendering_ = false, previewBuilding_ = false, measuringAdaptive_ = false;
     double progress_ = 0;
-    QString status_, lastExportReport_;
+    void writeLog(const QString& text) const;
+    QString status_, lastExportReport_, lastExportLog_;
     std::shared_ptr<std::atomic<bool>> cancel_, previewCancel_;
     // the photo preview
     CoreImage base_;

@@ -156,3 +156,6 @@ ZWO の SDK の lib\x64\ASICamera2.dll を AstroStudio.exe の隣に置くと自
 赤緯のずれ %@″/分（%@）	Drift in declination %@″/min (%@)
 赤緯（北＋）±%@″	Dec (north +) ±%@″
 稜線をクリックして点を置き、ドラッグで動かします。Alt + クリックで点を消します。オレンジの部分（地上）は、スターエンハンスとカブリ補正が処理しません	Click on the ridge to place points, drag to move them. Alt + click removes a point. Star enhance and gradient removal leave the orange part (the ground) alone
+CPU %@ スレッド  メモリ %@ GB	CPU %@ threads  memory %@ GB
+ログのフォルダを開く	Open Log Folder
+報告はパソコンの情報と一緒にコピーされます。書き出しのたびにログにも残します：%@	The report is copied together with the details of the computer. Each export is also written to the log: %@

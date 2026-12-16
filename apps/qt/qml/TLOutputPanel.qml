@@ -173,13 +173,33 @@ ScrollView {
                                  I18n.t("仕上がりの細かさは同じで、数倍速くなります。"),
                                  root.v.quick ? I18n.t("（今の設定では高速現像になります）") : ""])
             }
-            Label {
+            TextEdit {  // (it can be selected and copied)
                 visible: Timelapse.lastExportReport !== ""
                 text: Timelapse.lastExportReport
+                readOnly: true
+                selectByMouse: true
+                textFormat: TextEdit.PlainText
+                color: Theme.text
+                selectionColor: Theme.accent
                 font.pixelSize: 11
                 font.family: "monospace"
-                wrapMode: Text.WordWrap
+                wrapMode: TextEdit.WordWrap
                 Layout.fillWidth: true
+            }
+            RowLayout {
+                visible: Timelapse.lastExportReport !== ""
+                Button {
+                    text: I18n.t("報告をコピー")
+                    onClicked: Timelapse.copyReport()
+                }
+                Button {
+                    text: I18n.t("ログのフォルダを開く")
+                    onClicked: Timelapse.openLogFolder()
+                }
+            }
+            Note {
+                visible: Timelapse.lastExportReport !== ""
+                text: I18n.t("報告はパソコンの情報と一緒にコピーされます。書き出しのたびにログにも残します：%@", [Timelapse.logPath])
             }
         }
 

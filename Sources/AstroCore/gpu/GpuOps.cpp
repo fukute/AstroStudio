@@ -5,6 +5,8 @@
 #include "gpu/GpuOps.hpp"
 
 #include <algorithm>
+#include <mutex>
+#include <chrono>
 #include <cmath>
 #include <cstring>
 
@@ -653,6 +655,31 @@ struct Run {
 
 }  // namespace
 
+// How fast star enhance is here on the device and on the CPU (seconds per million pixels, the frames of the
+// exports so far, the last ones counting most). A small GPU can be much slower than the CPU: GeForce GT 650M
+// (1 GB) at 4K, 3.5 s on the GPU. When the CPU is faster, the CPU does it; every 24th frame the device again
+// (it may have been busy when it was measured).
+class StepSpeed {
+public:
+    bool preferCPU() {
+        std::lock_guard<std::mutex> l(m_);
+        if (gpu_ < 0 || cpu_ < 0 || gpu_ <= cpu_) return false;
+        return ++skipped_ % 24 != 0;
+    }
+    void note(bool onDevice, double secondsPerMpx) {
+        if (!(secondsPerMpx > 0) || !std::isfinite(secondsPerMpx)) return;
+        std::lock_guard<std::mutex> l(m_);
+        double& v = onDevice ? gpu_ : cpu_;
+        v = v < 0 ? secondsPerMpx : 0.7 * v + 0.3 * secondsPerMpx;
+    }
+
+private:
+    std::mutex m_;
+    double gpu_ = -1, cpu_ = -1;
+    int skipped_ = 0;
+};
+StepSpeed gStarSpeed;
+
 bool renderTimelapse(Device& d, const Image& source, const std::vector<tl::Step>& steps, const tl::RenderOptions& o,
                      ImagePtr& out, tl::Timings& t, DeviceTurns* turns) {
     const bool raw = source.isCFA();
@@ -788,16 +815,15 @@ bool renderTimelapse(Device& d, const Image& source, const std::vector<tl::Step>
         cpu.reset();
         r.mark("gpu.upload", &tl::Timings::finish);
     };
-    // Star enhance: on the CPU when other frames wait for the device. On a small GPU (one frame at a time)
-    // it held the GPU for seconds while the CPU had nothing to do; done on the CPU, the GPU goes to the
-    // next frame and both work at the same time. When no frame waits, the device does it.
-    auto toCPUWhenBusy = [&](const tl::Step& s) {
-        return s.id == "filter.star_enhance" && turns && turns->othersWaiting();
+    // Star enhance: on the CPU when other frames wait for the device (on a small GPU, one frame at a time, it
+    // held the GPU for seconds while the CPU had nothing to do), or when it is faster there on this computer
+    // (the frames of an export: gStarSpeed). Decided once, when the frame comes to the step.
+    auto starOnCPU = [&](const tl::Step& s) {
+        return s.id == "filter.star_enhance" && turns && (turns->othersWaiting() || gStarSpeed.preferCPU());
     };
-    // something to do on the device (not off)
+    // something the device has (not off)
     auto forDevice = [&](const tl::Step& s) {
-        return cpu->channels == 3 && stepOnDevice(s.id) && !toCPUWhenBusy(s) &&
-               tl::detail::prepareStep(s.id, s.params) != nullptr;
+        return cpu->channels == 3 && stepOnDevice(s.id) && tl::detail::prepareStep(s.id, s.params) != nullptr;
     };
 
     if (!o.crop.empty()) {
@@ -812,15 +838,20 @@ bool renderTimelapse(Device& d, const Image& source, const std::vector<tl::Step>
 
     // ---- the recipe
     for (size_t i = 0; i < steps.size(); ++i) {
-        if (cpu && forDevice(steps[i])) toDevice();
+        const bool learn = steps[i].id == "filter.star_enhance" && turns;  // (how fast each side is)
+        const bool onCPU = starOnCPU(steps[i]);
+        const auto t0 = tl::detail::StepClock::clock::now();
+        const double mpx = double(cpu ? cpu->planeSize() : size_t(r.f.plane())) / 1e6;
+        if (cpu && !onCPU && forDevice(steps[i])) toDevice();
         if (!cpu) {
             bool done = false;
-            if (!toCPUWhenBusy(steps[i])) {
+            if (!onCPU) {
                 MeasureSession::Step ms(steps[i].measureKey(i));  // (its measurements: the same keys as on the CPU)
                 done = r.step(steps[i]);
             }
             if (done) {
                 r.mark(steps[i].id, &tl::Timings::adjust);
+                if (learn) gStarSpeed.note(true, std::chrono::duration<double>(tl::detail::StepClock::clock::now() - t0).count() / mpx);
                 continue;
             }
             toCPU();
@@ -830,6 +861,7 @@ bool renderTimelapse(Device& d, const Image& source, const std::vector<tl::Step>
             tl::detail::runStep(steps[i].id, steps[i].params, *cpu);
         }
         r.ck.mark(steps[i].id, &tl::Timings::adjust, false);
+        if (learn) gStarSpeed.note(false, std::chrono::duration<double>(tl::detail::StepClock::clock::now() - t0).count() / mpx);
     }
 
     if (cpu) {

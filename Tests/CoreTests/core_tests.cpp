@@ -4521,7 +4521,7 @@ void testTimelapse(const fs::path& base) {
                             onCPU ? 1 : 0, busy.left, busy.entered, m);
                 CHECK(onCPU && busy.left == 1 && m < 2e-4, "star enhance: on the CPU while other frames wait for the device");
             }
-            // no frame waits, but the CPU was faster here (the reference device is slow): the CPU, the device now and then
+            // no frame waits, but the CPU was faster here: the CPU, the device now and then; the device faster: the device
             {
                 Image big(720, 480, 3);  // (large enough for clear timings)
                 for (int c = 0; c < 3; ++c)
@@ -4536,19 +4536,24 @@ void testTimelapse(const fs::path& base) {
                 } idle;
                 ImagePtr gi;
                 tl::Timings ti;
-                gpu::renderTimelapse(*dev, big, se, so, gi, ti, &idle);  // measured on the device
-                idle.wait = true;
-                gpu::renderTimelapse(*dev, big, se, so, gi, ti, &idle);  // and on the CPU
-                idle.wait = false;
-                idle.left = 0;
-                int onCPU = 0;
-                for (int k = 0; k < 30; ++k) {
-                    const int before = idle.left;
-                    gpu::renderTimelapse(*dev, big, se, so, gi, ti, &idle);
-                    onCPU += idle.left > before ? 1 : 0;
-                }
-                std::printf("    star enhance, the CPU faster: %d of 30 frames on the CPU\n", onCPU);
-                CHECK(onCPU >= 27 && onCPU < 30, "star enhance: on the CPU when it is faster there, the device now and then (%d of 30)", onCPU);
+                auto framesOnCPU = [&](double device, double onCPU) {
+                    gpu::forgetStarEnhanceSpeed();
+                    gpu::noteStarEnhanceSpeed(true, device);  // (the frames below note what they measure too)
+                    gpu::noteStarEnhanceSpeed(false, onCPU);
+                    int n = 0;
+                    for (int k = 0; k < 30; ++k) {
+                        const int before = idle.left;
+                        gpu::renderTimelapse(*dev, big, se, so, gi, ti, &idle);
+                        n += idle.left > before ? 1 : 0;
+                    }
+                    return n;
+                };
+                const int slowDevice = framesOnCPU(1000.0, 1e-6), fastDevice = framesOnCPU(1e-6, 1000.0);
+                gpu::forgetStarEnhanceSpeed();
+                std::printf("    star enhance, the CPU faster: %d of 30 frames on the CPU; the device faster: %d\n", slowDevice, fastDevice);
+                CHECK(slowDevice >= 27 && slowDevice < 30 && fastDevice == 0,
+                      "star enhance: on the CPU when it is faster there, the device now and then (%d of 30), else the device (%d)",
+                      slowDevice, fastDevice);
             }
             const ImagePtr before = tl::renderOnCPU(sky, {}, so);
             double lifted = 0;

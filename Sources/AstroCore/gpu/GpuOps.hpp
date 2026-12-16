@@ -14,6 +14,11 @@ struct ResampleTaps;
 namespace gpu {
 
 // Gaussian blur of one plane (the same steps as astro::gaussianBlurPlane); dst != src
+// How fast star enhance was on the device and on the CPU (seconds per million pixels): the time-lapse chain
+// notes its frames and does it where it is faster (tests set the speeds)
+void noteStarEnhanceSpeed(bool onDevice, double secondsPerMpx);
+void forgetStarEnhanceSpeed();
+
 // tmpId: a plane of the same size for the passes (-1: one of its own)
 void blurPlane(Device& d, int src, int dst, int w, int h, double sigma, int tmpId = -1);
 

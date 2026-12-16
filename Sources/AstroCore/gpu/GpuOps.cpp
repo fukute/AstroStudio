@@ -659,6 +659,7 @@ struct Run {
 // exports so far, the last ones counting most). A small GPU can be much slower than the CPU: GeForce GT 650M
 // (1 GB) at 4K, 3.5 s on the GPU. When the CPU is faster, the CPU does it; every 24th frame the device again
 // (it may have been busy when it was measured).
+namespace {
 class StepSpeed {
 public:
     bool preferCPU() {
@@ -672,6 +673,11 @@ public:
         double& v = onDevice ? gpu_ : cpu_;
         v = v < 0 ? secondsPerMpx : 0.7 * v + 0.3 * secondsPerMpx;
     }
+    void forget() {
+        std::lock_guard<std::mutex> l(m_);
+        gpu_ = cpu_ = -1;
+        skipped_ = 0;
+    }
 
 private:
     std::mutex m_;
@@ -679,6 +685,11 @@ private:
     int skipped_ = 0;
 };
 StepSpeed gStarSpeed;
+
+}  // namespace
+
+void noteStarEnhanceSpeed(bool onDevice, double secondsPerMpx) { gStarSpeed.note(onDevice, secondsPerMpx); }
+void forgetStarEnhanceSpeed() { gStarSpeed.forget(); }
 
 bool renderTimelapse(Device& d, const Image& source, const std::vector<tl::Step>& steps, const tl::RenderOptions& o,
                      ImagePtr& out, tl::Timings& t, DeviceTurns* turns) {

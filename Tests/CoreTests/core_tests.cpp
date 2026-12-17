@@ -4520,6 +4520,18 @@ void testTimelapse(const fs::path& base) {
                 std::printf("    star enhance with other frames waiting: on the CPU %d, left the device %d, came back %d, difference %.2e\n",
                             onCPU ? 1 : 0, busy.left, busy.entered, m);
                 CHECK(onCPU && busy.left == 1 && m < 2e-4, "star enhance: on the CPU while other frames wait for the device");
+                // a dehaze after it: the frame stays on the CPU (not back to the busy device), the same picture
+                const std::vector<tl::Step> twice = {{"filter.star_enhance", {{"amount", "1.5"}}}, {"adjust.dehaze", {{"amount", "30"}}}};
+                ImagePtr gd, gw;
+                tl::Timings td;
+                gpu::renderTimelapse(*dev, sky, twice, so, gd, td);  // all on the device
+                busy.left = busy.entered = 0;
+                gpu::renderTimelapse(*dev, sky, twice, so, gw, td, &busy);
+                double md = 0;
+                for (size_t i = 0; i < gw->data.size(); ++i) md = std::max(md, double(std::fabs(gw->data[i] - gd->data[i])));
+                std::printf("    star enhance and dehaze with other frames waiting: left the device %d, came back %d, difference %.2e\n",
+                            busy.left, busy.entered, md);
+                CHECK(busy.left == 1 && busy.entered == 0 && md < 2e-4, "a frame on the CPU stays there while other frames wait for the device");
             }
             // no frame waits, but the CPU was faster here: the CPU, the device now and then; the device faster: the device
             {

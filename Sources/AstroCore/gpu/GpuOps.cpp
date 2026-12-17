@@ -832,6 +832,11 @@ bool renderTimelapse(Device& d, const Image& source, const std::vector<tl::Step>
     auto starOnCPU = [&](const tl::Step& s) {
         return s.id == "filter.star_enhance" && turns && (turns->othersWaiting() || gStarSpeed.preferCPU());
     };
+    // A frame on the CPU stays there while other frames wait for the device: the GPU (the busy side) goes to
+    // them, and this frame does not wait for it, send itself and come back again for one step (on a 1 GB GPU,
+    // three frames at a time: star enhance on the CPU, then back to the GPU for a dehaze, 0.3 s on the GPU and
+    // about 0.6 s of waiting and transfers)
+    auto stayOnCPU = [&]() { return turns && turns->othersWaiting(); };
     // something the device has (not off)
     auto forDevice = [&](const tl::Step& s) {
         return cpu->channels == 3 && stepOnDevice(s.id) && tl::detail::prepareStep(s.id, s.params) != nullptr;
@@ -853,7 +858,7 @@ bool renderTimelapse(Device& d, const Image& source, const std::vector<tl::Step>
         const bool onCPU = starOnCPU(steps[i]);
         const auto t0 = tl::detail::StepClock::clock::now();
         const double mpx = double(cpu ? cpu->planeSize() : size_t(r.f.plane())) / 1e6;
-        if (cpu && !onCPU && forDevice(steps[i])) toDevice();
+        if (cpu && !onCPU && forDevice(steps[i]) && !stayOnCPU()) toDevice();
         if (!cpu) {
             bool done = false;
             if (!onCPU) {
@@ -878,7 +883,7 @@ bool renderTimelapse(Device& d, const Image& source, const std::vector<tl::Step>
     if (cpu) {
         const bool resize = o.width > 0 && o.height > 0 && (cpu->width != o.width || cpu->height != o.height);
         const bool display = !o.keepLinear && !cpu->meta.displayReferred;
-        if (cpu->channels == 3 && (resize || display)) {
+        if (cpu->channels == 3 && (resize || display) && !stayOnCPU()) {
             toDevice();  // the video frame on the device
         } else {
             if (resize) {

@@ -486,7 +486,8 @@ Menu "Time-lapse" → "Open the Time-lapse Window" (⌥⌘T). Makes a video from
   only the final video frame comes back. Adjustments done on the GPU: white balance (temperature),
   exposure / contrast, highlights / shadows / white / black, curves, saturation / vibrance, sharpening (unsharp),
   clarity, dehaze, star enhance (finding the stars on the CPU; when other photos wait for the GPU, all of it on the
-  CPU and the GPU goes to them), display tone. Other adjustments
+  CPU and the GPU goes to them; a photo moved to the CPU does the rest of its adjustments there while other photos
+  wait for the GPU), display tone. Other adjustments
   (levels and others) run on the CPU, only
   those, and the rest goes back to the GPU; meanwhile other photos use the GPU. As many photos
   are on the GPU at once as its memory holds (at most 3; what one needs is measured on the first photo of that size,

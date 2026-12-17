@@ -2,6 +2,13 @@
 
 **English** | [日本語](../CHANGELOG.md)
 
+## 2026-12-18
+
+* Improved: in a time-lapse, a photo moved to the CPU (star enhance done on the CPU because the GPU was busy …) does
+  the rest of its adjustments on the CPU while other photos wait for the GPU. Before, it went back to the GPU for the
+  next adjustment (a dehaze …): waiting for the GPU, sent again and received again (1 GB GeForce GT 650M, three
+  photos at a time: about 0.6 s of waiting and transfers for 0.3 s on the GPU, using the busy GPU's time too)
+
 ## 2026-12-17
 
 * Improved: the reports of time-lapse exports are **kept in a log and can be copied**. Windows and Linux:

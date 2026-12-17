@@ -1211,8 +1211,8 @@ final class TimelapseModel: ObservableObject, CropHost, GroundHost {
                     let info = ProcessInfo.processInfo
                     let os = info.operatingSystemVersion
                     let version = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "-"
-                    let head = String(format: "%@  AstroStudio %@ (core %@)  macOS %d.%d.%d  ", Self.logStamp.string(from: Date()), version,
-                                      ComponentCatalog.version, os.majorVersion, os.minorVersion, os.patchVersion)
+                    let head = String(format: "%@  %@ (app %@)  macOS %d.%d.%d  ", Self.logStamp.string(from: Date()), ComponentCatalog.version,
+                                      version, os.majorVersion, os.minorVersion, os.patchVersion)
                         + L("CPU %@ コア  メモリ %@ GB", info.activeProcessorCount, info.physicalMemory >> 30)
                         + "\nGPU: " + (self.useGPU ? self.gpuStatus : L("オフ")) + "\n" + job.setup
                     self.lastExportLog = head + "\n" + self.lastExportReport

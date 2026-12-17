@@ -536,7 +536,11 @@ struct Times {
             items << item;
         }
         if (!items.isEmpty()) s += L("\n内訳（秒・1 枚あたり）：") + items.join(L("・"));
-        if (gpuMissed > 0) s += L("\nGPU で処理できず CPU で処理した %@ 枚：%@", gpuMissed, gpuProblem);
+        if (gpuMissed > 0) {
+            s += L("\nGPU で処理できず CPU で処理した %@ 枚：%@", gpuMissed, gpuProblem);
+            if (gpuProblem.contains(QStringLiteral("-4")) || gpuProblem.contains(L("GPU のメモリが足りません")))
+                s += L("（画面やほかのアプリも GPU のメモリを使います。ブラウザーなど GPU を使うアプリを閉じると、GPU で処理できることがあります）");
+        }
         return s;
     }
 };

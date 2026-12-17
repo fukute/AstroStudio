@@ -176,22 +176,21 @@ private:
 };
 FrameGate gFrames;
 
-// the memory a kind of frame needed (largest seen), and kinds that do not fit on the GPU (why)
+// the memory a kind of frame needed (largest seen)
 std::mutex gKindsLock;
 std::map<std::string, uint64_t> gNeeds;
-std::map<std::string, std::string> gTooBig;
-// kinds that fitted before but ran out alone (the screen, other programs use the GPU's memory too): the next
-// frames on the CPU, then the GPU again
-constexpr int kRestFrames = 2;
+// Kinds that ran out of memory alone (the screen and other programs use the GPU's memory too, and on a 1 GB GPU
+// it can stay short for a while): the next frames on the CPU, then the GPU again. Each time in a row it runs
+// out again the rest doubles (2, 4, 8, 16, 32 frames); a frame that fits ends it. Never given up for good:
+// a GPU short of memory at the start of an export did all of it on the CPU (Windows, GeForce GT 650M, 1 GB:
+// 291 of 291 photos, after three tries at the start).
+constexpr int kRestFrames = 2, kMaxRestFrames = 32;
 struct Rest {
     int frames = 0;
     std::string why;
 };
 std::map<std::string, Rest> gRest;
-// kinds that ran out alone before ever fitting: given up (gTooBig) after a few tries, not at the first (the
-// memory may be in use elsewhere just then)
-constexpr int kTriesBeforeGivingUp = 3;
-std::map<std::string, int> gAloneFailures;
+std::map<std::string, int> gAloneFailures;  // in a row
 
 // (not the crop, which may move from frame to frame: it only makes the frame smaller after the development,
 // where most of the memory is needed)
@@ -342,11 +341,6 @@ bool renderTimelapse(const Image& source, const std::vector<tl::Step>& steps, co
     uint64_t need = 0;
     {
         std::lock_guard<std::mutex> l(gKindsLock);
-        const auto big = gTooBig.find(kind);
-        if (big != gTooBig.end()) {
-            refusal.reason = big->second;
-            return false;
-        }
         const auto rest = gRest.find(kind);
         if (rest != gRest.end() && rest->second.frames > 0) {
             --rest->second.frames;
@@ -387,15 +381,6 @@ bool renderTimelapse(const Image& source, const std::vector<tl::Step>& steps, co
         ~Turns() override { leave(); }
     } turns(need, single);
     turns.enter();
-    {
-        // found too big while this frame waited
-        std::lock_guard<std::mutex> l(gKindsLock);
-        const auto big = gTooBig.find(kind);
-        if (big != gTooBig.end()) {
-            refusal.reason = big->second;
-            return false;
-        }
-    }
     Counted counted(*d);
     try {
         if (!renderTimelapse(counted, source, steps, o, out, t, &turns)) return false;  // a frame the GPU does not do
@@ -403,6 +388,7 @@ bool renderTimelapse(const Image& source, const std::vector<tl::Step>& steps, co
             std::lock_guard<std::mutex> l(gKindsLock);
             uint64_t& n = gNeeds[kind];
             n = std::max(n, counted.peak());
+            gAloneFailures.erase(kind);  // it fits (again)
         }
         if (turns.waited > 1e-4) {
             tl::StepTime st;
@@ -420,10 +406,8 @@ bool renderTimelapse(const Image& source, const std::vector<tl::Step>& steps, co
         } else {
             setError(e.what());
             std::lock_guard<std::mutex> l(gKindsLock);
-            if (gNeeds.count(kind) || ++gAloneFailures[kind] < kTriesBeforeGivingUp)
-                gRest[kind] = Rest{kRestFrames, e.what()};  // the memory is in use elsewhere for now: again later
-            else
-                gTooBig[kind] = e.what();  // never fitted, alone, a few times: the frames of this kind on the CPU
+            const int inARow = ++gAloneFailures[kind];  // the memory is in use elsewhere for now: again later
+            gRest[kind] = Rest{std::min(kMaxRestFrames, kRestFrames << std::min(inARow - 1, 4)), e.what()};
         }
         return false;
     } catch (const Failure& e) {

@@ -4,6 +4,12 @@
 
 ## 2026-12-18
 
+* Fixed: when the GPU was short of memory at the start of an export, after three tries **photos of that size stayed on the CPU**
+  for good (Windows, 1 GB GeForce GT 650M: all 291 on the CPU, 1175 s). The screen and other apps may just be using the GPU's
+  memory: the GPU is never given up; each time it is short, 2, 4, 8, 16, 32 photos are done on the CPU before it is tried again,
+  and a photo that fits ends it (test: a GPU with its memory taken until photo 12 is used again from photo 17). When the GPU was
+  short of memory, the report says that closing other apps that use the GPU may let it do the work
+
 * Fixed: **time-lapses go on when the memory runs out** (Windows: "bad allocation").
   - A photo starts when the memory free now (Windows: free RAM and commit, Linux: MemAvailable, Mac: free, inactive and
     purgeable pages) can take its estimate, half of the estimates of the photos in work and a reserve (1/16 of the memory,

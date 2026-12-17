@@ -493,8 +493,10 @@ Menu "Time-lapse" → "Open the Time-lapse Window" (⌥⌘T). Makes a video from
   are on the GPU at once as its memory holds (at most 3; what one needs is measured on the first photo of that size,
   which runs on the GPU alone). A photo that runs out of memory next to others is done again alone, and from then on
   fewer photos share the GPU. When even one does not fit, it is done on the CPU and the export report gives the
-  number of photos done on the CPU because the GPU could not, and why. When a size that fitted before runs out (the
-  screen and other apps use the GPU's memory too), that photo and the next 2 are done on the CPU, then the GPU again.
+  number of photos done on the CPU because the GPU could not, and why. As the screen and other apps use the GPU's
+  memory too, when one photo alone does not fit, it and the next 2 are done on the CPU, then the GPU is tried again;
+  when it still does not fit, 4, 8, 16 and 32 photos are done on the CPU, and a photo that fits ends it (the GPU is
+  never given up for good).
   Parts of the report done on the GPU for some photos and on the CPU for others also give the seconds of each
 * The GPU computations are written once in gpu/GpuKernels.inc and used both by Metal and by the "reference device"
   (the same code run on the CPU in sequence). Tests check that the whole GPU processing on the reference device

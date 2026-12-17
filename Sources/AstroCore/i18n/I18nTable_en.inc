@@ -562,6 +562,7 @@
 {"マトリクス色彩補正", "Color matrix"},
 {"マルチバンド・シャープ（ウェーブレット）", "Multiscale sharpen (wavelets)"},
 {"メモリが足りません", "Not enough memory"},
+{"メモリが足りません（ほかの写真が終わるのを待って 1 枚だけで処理しても足りませんでした）: ", "Not enough memory (not even for this photo alone, after the others had finished): "},
 {"メモリの空きが少ないため、フレームに使うメモリを ", "Little memory is free: the frames get "},
 {"モノクロ", "monochrome"},
 {"モーション合成", "Motion composite"},

@@ -1105,3 +1105,4 @@ GPU のメモリが足りません（一度に確保できる 	Not enough GPU me
 GPU のメモリが足りません (OpenCL 	Not enough GPU memory (OpenCL 
 （地上や木の縁の 	 (
  個は強調しません）	 on the edge of the ground or trees not enhanced)
+メモリが足りません（ほかの写真が終わるのを待って 1 枚だけで処理しても足りませんでした）: 	Not enough memory (not even for this photo alone, after the others had finished): 

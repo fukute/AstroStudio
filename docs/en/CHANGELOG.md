@@ -14,6 +14,13 @@
   busy GPU (with the transfers 6.5 s per photo; GeForce GT 650M, 4K)
 * Improved: whether star enhance runs on the GPU or the CPU is also decided by the speeds measured during the export.
   Where the CPU is faster (a small GPU) the CPU does it even when no photo waits (every 24th photo measures the GPU again)
+* Improved: on Windows and Linux, when the GPU develops, a photo's memory is estimated closer to what is used (the
+  CPU holds only the RAW file and its unpacked data). With 8 GB, 12 MP to 4K: 1121 MB estimated (about 600 MB used)
+  gave two photos at a time; now three, and the GPU and the CPU wait less (with two, the length of one photo's way
+  through set the pace)
+* Improved: the horizontal passes of wide CPU blurs (σ 6 and more) run four rows side by side (the same additions in
+  the same order: the same result bit for bit). Star enhance at 4K on 2 cores: 1.6 s → 1.35 s (wide blurs 0.69 →
+  0.48 s). It helps every process with wide blurs (dehaze …)
 
 ## 2026-12-15
 

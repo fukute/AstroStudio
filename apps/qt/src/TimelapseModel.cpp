@@ -671,7 +671,12 @@ bool quickDevelopment(const TimelapseModel::Plan& plan) {
 double frameMB(const TimelapseModel::Plan& plan, int previewSide = 0) {
     const double photo = plan.frames.isEmpty() ? 24e6 : double(std::max(1, plan.frames[0].width * plan.frames[0].height));
     if (previewSide > 0) return photo * 12 / 1048576 + double(previewSide) * previewSide * 40 / 1048576;
-    const double perPixel = quickDevelopment(plan) ? 18.0 : 56.0;
+    // the photo while it is read and developed. On the CPU: the file, 16 bit, float and the development (super
+    // pixels: a quarter of the pixels; full colour development: several full planes). Developed on the GPU (its
+    // own memory), the CPU holds only the file, the 16-bit and the float CFA (about 8 bytes per pixel); 24 leaves
+    // room for a photo that falls back to the CPU. (With 56, a 1 GB GPU and 8 GB of memory: two photos at a
+    // time, the GPU and the CPU both half idle; 1121 MB estimated for about 600 MB used.)
+    const double perPixel = quickDevelopment(plan) ? 18.0 : as_gpu_enabled() == 1 ? 24.0 : 56.0;
     return photo * perPixel / 1048576 + double(plan.videoSize.width()) * plan.videoSize.height() * 60 / 1048576;
 }
 

@@ -22,16 +22,38 @@ namespace {
 void boxPass(const float* src, float* dst, int w, int h, int r, double alpha, bool horizontal) {
     const double inv = 1.0 / (2 * r + 1 + 2 * alpha);
     if (horizontal) {
-        parallelFor(0, h, [&](int y) {
-            const float* s = src + static_cast<size_t>(y) * w;
-            float* d = dst + static_cast<size_t>(y) * w;
-            double acc = 0;
-            for (int i = -r; i <= r; ++i) acc += s[mirror(i, w)];
-            for (int x = 0; x < w; ++x) {
-                d[x] = static_cast<float>((acc + alpha * (s[mirror(x - r - 1, w)] + s[mirror(x + r + 1, w)])) * inv);
-                acc += s[mirror(x + r + 1, w)] - s[mirror(x - r, w)];
+        // Four rows at a time: each running sum waits for the one before it (one addition per pixel), four of
+        // them go side by side. The same additions in the same order as one row at a time (the same result).
+        constexpr int R = 4;
+        parallelFor(0, (h + R - 1) / R, [&](int g) {
+            const int y0 = g * R, rows = std::min(R, h - y0);
+            const float* s[R];
+            float* d[R];
+            double acc[R];
+            for (int j = 0; j < R; ++j) {
+                const int y = y0 + std::min(j, rows - 1);  // (the last group: a row again, written twice the same)
+                s[j] = src + static_cast<size_t>(y) * w;
+                d[j] = dst + static_cast<size_t>(y) * w;
+                acc[j] = 0;
+                for (int i = -r; i <= r; ++i) acc[j] += s[j][mirror(i, w)];
             }
-        }, 16);
+            auto edge = [&](int x) {
+                const int lo = mirror(x - r - 1, w), hi = mirror(x + r + 1, w), out = mirror(x - r, w);
+                for (int j = 0; j < R; ++j) {
+                    d[j][x] = static_cast<float>((acc[j] + alpha * (s[j][lo] + s[j][hi])) * inv);
+                    acc[j] += s[j][hi] - s[j][out];
+                }
+            };
+            const int x0 = std::min(w, r + 1), x1 = std::max(x0, w - r - 1);  // [x0, x1): no mirroring
+            for (int x = 0; x < x0; ++x) edge(x);
+            for (int x = x0; x < x1; ++x)
+                for (int j = 0; j < R; ++j) {
+                    const float* t = s[j];
+                    d[j][x] = static_cast<float>((acc[j] + alpha * (t[x - r - 1] + t[x + r + 1])) * inv);
+                    acc[j] += t[x + r + 1] - t[x - r];
+                }
+            for (int x = x1; x < w; ++x) edge(x);
+        }, 4);
     } else {
         const int chunk = 256;
         const int chunks = (w + chunk - 1) / chunk;
@@ -63,12 +85,12 @@ void boxGaussian(const float* src, float* dst, int w, int h, double sigma) {
     const int r = static_cast<int>(std::floor(0.5 * std::sqrt(12.0 * s2 + 1.0) - 0.5));
     const double alpha = (2 * r + 1) * (s2 - r * (r + 1) / 3.0) / (2.0 * ((r + 1.0) * (r + 1.0) - s2));
     const size_t total = static_cast<size_t>(w) * h;
-    std::vector<float> a(src, src + total), b(total);
+    // the first pass reads src, the last writes dst (no copies; src is read only by the first pass, so it may be dst)
+    std::vector<float> a(total), b(total);
     for (int i = 0; i < n; ++i) {
-        boxPass(a.data(), b.data(), w, h, r, alpha, true);
-        boxPass(b.data(), a.data(), w, h, r, alpha, false);
+        boxPass(i == 0 ? src : a.data(), b.data(), w, h, r, alpha, true);
+        boxPass(b.data(), i == n - 1 ? dst : a.data(), w, h, r, alpha, false);
     }
-    std::copy(a.begin(), a.end(), dst);
 }
 
 }  // namespace

@@ -476,7 +476,8 @@ Menu "Time-lapse" → "Open the Time-lapse Window" (⌥⌘T). Makes a video from
 * The export crops to the video area and resizes to the video size before applying the recipe (nothing extra is
   kept when there is no rotation). Adjustments with a value of 0 (clarity 0 …) are skipped. The number of photos
   processed at once is decided by the cores (up to 8) and memory (estimated from the need of one photo, up to 35% of
-  memory). For large RAW files unpacking (LibRaw, one thread per photo) takes longest, so unpacking several at once
+  memory; on Windows and Linux, when the GPU develops, the CPU needs only the RAW file and its unpacked data, so a
+  photo is estimated smaller and more are processed at once). For large RAW files unpacking (LibRaw, one thread per photo) takes longest, so unpacking several at once
   is faster
 * **GPU (Metal)**: "Process with the GPU (Metal)" in the "Output" tab (on by default). One time-lapse photo is sent to
   the GPU as RAW and processed **without leaving the GPU** through black and white levels and white balance (clipped

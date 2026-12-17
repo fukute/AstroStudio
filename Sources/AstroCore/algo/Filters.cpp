@@ -19,18 +19,19 @@ namespace {
 
 // One "extended box" pass (Gwosdek et al. 2011): a box of radius r plus the weight alpha on the
 // two next taps, so that the variance is exactly s2. Rows (horizontal) or columns, mirrored borders.
+constexpr int kBoxRows = 4;  // rows of a horizontal box pass side by side (outside the lambda: MSVC)
+
 void boxPass(const float* src, float* dst, int w, int h, int r, double alpha, bool horizontal) {
     const double inv = 1.0 / (2 * r + 1 + 2 * alpha);
     if (horizontal) {
         // Four rows at a time: each running sum waits for the one before it (one addition per pixel), four of
         // them go side by side. The same additions in the same order as one row at a time (the same result).
-        constexpr int R = 4;
-        parallelFor(0, (h + R - 1) / R, [&](int g) {
-            const int y0 = g * R, rows = std::min(R, h - y0);
-            const float* s[R];
-            float* d[R];
-            double acc[R];
-            for (int j = 0; j < R; ++j) {
+        parallelFor(0, (h + kBoxRows - 1) / kBoxRows, [&](int g) {
+            const int y0 = g * kBoxRows, rows = std::min(kBoxRows, h - y0);
+            const float* s[kBoxRows];
+            float* d[kBoxRows];
+            double acc[kBoxRows];
+            for (int j = 0; j < kBoxRows; ++j) {
                 const int y = y0 + std::min(j, rows - 1);  // (the last group: a row again, written twice the same)
                 s[j] = src + static_cast<size_t>(y) * w;
                 d[j] = dst + static_cast<size_t>(y) * w;
@@ -39,7 +40,7 @@ void boxPass(const float* src, float* dst, int w, int h, int r, double alpha, bo
             }
             auto edge = [&](int x) {
                 const int lo = mirror(x - r - 1, w), hi = mirror(x + r + 1, w), out = mirror(x - r, w);
-                for (int j = 0; j < R; ++j) {
+                for (int j = 0; j < kBoxRows; ++j) {
                     d[j][x] = static_cast<float>((acc[j] + alpha * (s[j][lo] + s[j][hi])) * inv);
                     acc[j] += s[j][hi] - s[j][out];
                 }
@@ -47,7 +48,7 @@ void boxPass(const float* src, float* dst, int w, int h, int r, double alpha, bo
             const int x0 = std::min(w, r + 1), x1 = std::max(x0, w - r - 1);  // [x0, x1): no mirroring
             for (int x = 0; x < x0; ++x) edge(x);
             for (int x = x0; x < x1; ++x)
-                for (int j = 0; j < R; ++j) {
+                for (int j = 0; j < kBoxRows; ++j) {
                     const float* t = s[j];
                     d[j][x] = static_cast<float>((acc[j] + alpha * (t[x - r - 1] + t[x + r + 1])) * inv);
                     acc[j] += t[x + r + 1] - t[x - r];

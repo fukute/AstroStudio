@@ -4,6 +4,17 @@
 
 ## 2026-12-18
 
+* Fixed: **time-lapses go on when the memory runs out** (Windows: "bad allocation").
+  - A photo starts when the memory free now (Windows: free RAM and commit, Linux: MemAvailable, Mac: free, inactive and
+    purgeable pages) can take its estimate, half of the estimates of the photos in work and a reserve (1/16 of the memory,
+    at least 512 MB). One photo always runs (exports, video previews, brightness measurements; Mac, Windows and Linux)
+  - A photo that still runs out of memory is done again alone once the others have finished, and from then on one photo
+    fewer runs at a time (until the app is started again): slower, but the export goes on. The same for LibRaw running out
+    of memory while unpacking a RAW
+  - The report shows "Waiting for free memory", "Done again (out of memory)" and how many photos were done again
+  - Tests: `ASTRO_FAIL_ALLOC` makes allocations fail and Linux `prlimit` limits the address space, to reproduce a computer with
+    little memory (12 MP to 4K on 4 threads, limited to 2.0 GB: 3 photos ran out, were done again, all the same)
+
 * Improved: in a time-lapse, a photo moved to the CPU (star enhance done on the CPU because the GPU was busy …) does
   the rest of its adjustments on the CPU while other photos wait for the GPU. Before, it went back to the GPU for the
   next adjustment (a dehaze …): waiting for the GPU, sent again and received again (1 GB GeForce GT 650M, three

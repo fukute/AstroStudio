@@ -2,6 +2,7 @@
 #include "core/Activity.hpp"
 
 #include <algorithm>
+#include <new>
 #include <cerrno>
 #include <chrono>
 #include <cmath>
@@ -396,6 +397,7 @@ bool readRaw(const std::string& path, Image& out, std::string& error) {
         rp->recycle();
         r = openRaw(*rp, path);  // formats LibRaw only reads from a file
     }
+    if (r == LIBRAW_UNSUFFICIENT_MEMORY) throw std::bad_alloc();  // (the frame is done again when there is memory)
     if (r != LIBRAW_SUCCESS) { error = std::string(tr("RAWを開けません: ")) + libraw_strerror(r); return false; }
     const auto t1 = clock::now();
     (void)t0;
@@ -404,6 +406,7 @@ bool readRaw(const std::string& path, Image& out, std::string& error) {
         error = tr("未対応のCFA配列です"); return false;
     }
     r = rp->unpack();
+    if (r == LIBRAW_UNSUFFICIENT_MEMORY) throw std::bad_alloc();
     if (r != LIBRAW_SUCCESS) { error = std::string(tr("RAWの展開に失敗: ")) + libraw_strerror(r); return false; }
     const auto t2 = clock::now();
 

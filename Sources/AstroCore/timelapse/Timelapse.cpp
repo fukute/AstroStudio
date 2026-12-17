@@ -1,7 +1,11 @@
 #include "timelapse/Timelapse.hpp"
+
+#include "core/SystemInfo.hpp"
 #include "timelapse/TimelapseDetail.hpp"
 
 #include <algorithm>
+#include <mutex>
+#include <condition_variable>
 #include <chrono>
 #include <cmath>
 #include <map>
@@ -201,6 +205,7 @@ RenderOptions parseOptions(const std::string& json) {
     if (const Json* v = root.get("width")) o.width = std::atoi(v->toText().c_str());
     if (const Json* v = root.get("height")) o.height = std::atoi(v->toText().c_str());
     if (const Json* v = root.get("crop")) o.crop = members(*v);
+    if (const Json* v = root.get("memoryMB")) o.memoryMB = std::max(0.0, std::atof(v->toText().c_str()));
     // the ridge traced on the photo: [[x, y], …] fractions of the photo; groundFeather: its soft edge
     if (const Json* v = root.get("ground"))
         if (v->isArray()) {
@@ -661,6 +666,100 @@ Image Trails::add(const Image& frame, const Image* mask) {
         }, 16);
     }
     return out;
+}
+
+// ---- frames in memory -----------------------------------------------------------------------------------
+
+struct FrameMemory::Impl {
+    std::mutex m;
+    std::condition_variable cv;
+    int count = 0, aloneWaiting = 0, maxFrames = 0;  // maxFrames 0: not limited
+    bool aloneIn = false;
+    uint64_t reserved = 0;  // what the frames in need
+    State state;
+
+    bool fits(uint64_t need) const {
+        const uint64_t free = memoryForWork();
+        if (free == 0) return true;  // not known: the number of frames only
+        const uint64_t reserve = std::max<uint64_t>(uint64_t(512) << 20, physicalMemoryBytes() / 16);
+        return free >= need + reserve + reserved / 2;
+    }
+};
+
+FrameMemory& FrameMemory::instance() {
+    static FrameMemory g;
+    return g;
+}
+
+FrameMemory::Impl& FrameMemory::impl() {
+    static Impl i;
+    return i;
+}
+
+FrameMemory::Ticket::Ticket(uint64_t need, bool alone) : need_(need), alone_(alone) {
+    Impl& g = FrameMemory::instance().impl();
+    const auto t0 = std::chrono::steady_clock::now();
+    std::unique_lock<std::mutex> l(g.m);
+    if (alone) ++g.aloneWaiting;
+    for (;;) {
+        bool ok;
+        if (alone)
+            ok = g.count == 0;
+        else
+            ok = g.aloneWaiting == 0 && !g.aloneIn &&
+                 (g.count == 0 || ((g.maxFrames == 0 || g.count < g.maxFrames) && g.fits(need)));
+        if (ok) break;
+        g.cv.wait_for(l, std::chrono::milliseconds(200));  // (the free memory changes by itself)
+    }
+    if (alone) {
+        --g.aloneWaiting;
+        g.aloneIn = true;
+        testing::spare(true);  // (tests that make allocations fail: the memory is free again)
+    }
+    ++g.count;
+    g.reserved += need;
+    waited = std::chrono::duration<double>(std::chrono::steady_clock::now() - t0).count();
+}
+
+FrameMemory::Ticket::~Ticket() {
+    Impl& g = FrameMemory::instance().impl();
+    {
+        std::lock_guard<std::mutex> l(g.m);
+        --g.count;
+        g.reserved -= std::min(g.reserved, need_);
+        if (alone_) g.aloneIn = false;
+    }
+    if (alone_) testing::spare(false);
+    g.cv.notify_all();
+}
+
+void FrameMemory::Ticket::ranOut() {
+    Impl& g = FrameMemory::instance().impl();
+    std::lock_guard<std::mutex> l(g.m);
+    ++g.state.failures;
+    const int now = g.maxFrames > 0 ? std::min(g.maxFrames, g.count) : g.count;
+    g.maxFrames = std::max(1, now - 1);
+}
+
+FrameMemory::State FrameMemory::state() {
+    Impl& g = impl();
+    std::lock_guard<std::mutex> l(g.m);
+    State s = g.state;
+    s.maxFrames = g.maxFrames;
+    return s;
+}
+
+void FrameMemory::noteRetried() {
+    Impl& g = impl();
+    std::lock_guard<std::mutex> l(g.m);
+    ++g.state.retried;
+}
+
+void FrameMemory::reset() {
+    Impl& g = impl();
+    std::lock_guard<std::mutex> l(g.m);
+    g.maxFrames = 0;
+    g.state = State();
 }
 
 }  // namespace tl

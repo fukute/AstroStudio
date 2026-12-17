@@ -5,6 +5,7 @@
 
 #include <deque>
 #include <map>
+#include <cstdint>
 #include <memory>
 #include <string>
 #include <utility>
@@ -39,6 +40,7 @@ struct RenderOptions {
     std::vector<std::pair<std::string, std::string>> crop;  // geometry.crop parameters (empty: none)
     // the ground of a landscape (the ridge traced on the photo): star enhance and gradient removal leave it
     std::shared_ptr<const GroundLine> ground;
+    double memoryMB = 0;  // the app's estimate of the memory of one frame (FrameMemory; 0: not known)
     int width = 0, height = 0;     // output size (0: as it is)
     // exposure differences per area (deflicker by areas): EV at the centres of cols x rows cells
     // of the whole photo, smoothly interpolated, added to `ev`
@@ -137,6 +139,45 @@ private:
     double decay_;
     std::shared_ptr<Image> acc_;
     std::deque<std::vector<uint16_t>> window_;
+};
+
+// ---- frames in memory -----------------------------------------------------------------------------------
+// Frames of time-lapses rendered at the same time (export, video preview, measurements: as_tl_render on several
+// threads). A frame starts when the memory can take it: the memory free now (memoryForWork) must hold what it
+// needs (RenderOptions::memoryMB), half of what the frames already in need (they may not have taken it all
+// yet) and a reserve (1/16 of the memory, at least 512 MB). One frame always runs. A frame that runs out of
+// memory (std::bad_alloc) is done again alone once the others have finished, and from then on one frame fewer
+// runs at a time (for the rest of the session): slower, but the export goes on.
+class FrameMemory {
+public:
+    static FrameMemory& instance();
+    // a frame in (waits until it may start); alone: no other frame at the same time
+    class Ticket {
+    public:
+        Ticket(uint64_t need, bool alone);
+        ~Ticket();
+        Ticket(const Ticket&) = delete;
+        Ticket& operator=(const Ticket&) = delete;
+        double waited = 0;  // seconds waited to start
+        void ranOut();      // this frame ran out of memory (while it is in): fewer frames from now on
+
+    private:
+        uint64_t need_;
+        bool alone_;
+    };
+    struct State {
+        int failures = 0;   // frames that ran out of memory
+        int retried = 0;    // of them done again alone (and finished)
+        int maxFrames = 0;  // frames at a time from now on (0: not limited)
+    };
+    State state();
+    void noteRetried();
+    void reset();  // (tests)
+
+private:
+    FrameMemory() = default;
+    struct Impl;
+    Impl& impl();
 };
 
 }  // namespace tl

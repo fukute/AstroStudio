@@ -655,35 +655,70 @@ ASImage* as_tl_render(const char* path, const ASImage* input, const char* stepsJ
         std::string name = path ? std::string(path) : std::string(tr("（アプリで読んだ画像）"));
         const size_t slash = name.find_last_of("/\\");
         if (path && slash != std::string::npos) name = name.substr(slash + 1);
+        if (!input && !path) { setErr(err, errLen, tr("画像がありません")); return nullptr; }
         activity::Job job(name);
-        activity::stage("read");
-        ImagePtr src;
-        double loadSeconds = 0;
-        if (input) {
-            src = input->img;
-        } else {
-            if (!path) { setErr(err, errLen, tr("画像がありません")); return nullptr; }
-            std::string e;
-            lastRawLoadTimes() = RawLoadTimes();
-            const auto t0 = std::chrono::steady_clock::now();
-            src = loadImage(path, e);
-            loadSeconds = std::chrono::duration<double>(std::chrono::steady_clock::now() - t0).count();
-            if (!src) { setErr(err, errLen, e); return nullptr; }
+        // in tl::FrameMemory: starts when the memory can take it; out of memory, done again alone
+        const uint64_t need = static_cast<uint64_t>(opts.memoryMB * 1048576.0);
+        ImagePtr result;
+        std::string loadError;
+        double loadSeconds = 0, memoryWait = 0, retrySeconds = 0;
+        RawLoadTimes raw;
+        auto attempt = [&](bool alone) {
+            tl::FrameMemory::Ticket ticket(need, alone);
+            memoryWait += ticket.waited;
+            try {
+                activity::stage("read");
+                ImagePtr src;
+                if (input) {
+                    src = input->img;
+                } else {
+                    lastRawLoadTimes() = RawLoadTimes();
+                    const auto t0 = std::chrono::steady_clock::now();
+                    src = loadImage(path, loadError);
+                    loadSeconds = std::chrono::duration<double>(std::chrono::steady_clock::now() - t0).count();
+                    if (!src) return false;
+                }
+                raw = lastRawLoadTimes();
+                activity::stage("develop");
+                result = tl::render(*src, steps, opts);
+                return true;
+            } catch (const std::bad_alloc&) {
+                ticket.ranOut();  // fewer frames at a time from now on
+                throw;            // (this frame's memory is freed on the way out)
+            }
+        };
+        bool ok;
+        const auto started = std::chrono::steady_clock::now();
+        try {
+            ok = attempt(false);
+        } catch (const std::bad_alloc&) {
+            retrySeconds = std::chrono::duration<double>(std::chrono::steady_clock::now() - started).count();
+            try {
+                ok = attempt(true);  // alone, once the other frames have finished
+            } catch (const std::bad_alloc& ex) {
+                setErr(err, errLen, std::string(tr("メモリが足りません（ほかの写真が終わるのを待って 1 枚だけで処理しても足りませんでした）: ")) + ex.what());
+                return nullptr;
+            }
+            if (ok) tl::FrameMemory::instance().noteRetried();
         }
-        const RawLoadTimes raw = lastRawLoadTimes();
-        activity::stage("develop");
-        auto* out = new ASImage{tl::render(*src, steps, opts)};
+        if (!ok) {
+            setErr(err, errLen, loadError);
+            return nullptr;
+        }
+        auto* out = new ASImage{result};
         tl::Timings& t = tl::lastTimings();
         t.load = loadSeconds;
+        std::vector<tl::StepTime> parts;
+        auto part = [&](const char* id, double s, double amount = 0) {
+            tl::StepTime st;
+            st.id = id;
+            st.seconds = s;
+            st.amount = amount;
+            parts.push_back(st);
+        };
+        if (memoryWait > 0.0005) part("memory.wait", memoryWait);
+        if (retrySeconds > 0) part("memory.retry", retrySeconds);
         if (!input) {  // the parts of the loading first
-            std::vector<tl::StepTime> parts;
-            auto part = [&](const char* id, double s, double amount = 0) {
-                tl::StepTime st;
-                st.id = id;
-                st.seconds = s;
-                st.amount = amount;
-                parts.push_back(st);
-            };
             if (raw.valid) {
                 part("load.wait", raw.wait);
                 part("load.read", raw.read, raw.bytes);
@@ -693,14 +728,23 @@ ASImage* as_tl_render(const char* path, const ASImage* input, const char* stepsJ
             } else {
                 part("load.file", loadSeconds);
             }
-            t.steps.insert(t.steps.begin(), parts.begin(), parts.end());
         }
+        t.steps.insert(t.steps.begin(), parts.begin(), parts.end());
         return out;
     } catch (const std::exception& ex) {
         setErr(err, errLen, ex.what());
         return nullptr;
     }
 }
+
+void as_tl_memory_state(int* failures, int* retried, int* maxFrames) {
+    const tl::FrameMemory::State s = tl::FrameMemory::instance().state();
+    if (failures) *failures = s.failures;
+    if (retried) *retried = s.retried;
+    if (maxFrames) *maxFrames = s.maxFrames;
+}
+
+void as_test_fail_allocations(int every) { testing::failEvery.store(std::max(0, every)); }
 
 double as_tl_luminance(const ASImage* image, double trim) { return image ? tl::luminance(*image->img, trim) : 0.0; }
 

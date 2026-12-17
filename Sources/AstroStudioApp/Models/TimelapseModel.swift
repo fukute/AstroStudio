@@ -1204,6 +1204,10 @@ final class TimelapseModel: ObservableObject, CropHost, GroundHost {
                                      self.project.deflicker.smoothWindow,
                                      job.newAdaptive.isEmpty ? "" : String(format: L("（書き出しの前に %d 枚を測定、%.0f 秒）"), job.newAdaptive.count, job.adaptiveSeconds))
                             : "")
+                        + (job.memoryFailures > 0
+                            ? L("\nメモリが足りなくなった写真：%@ 枚（ほかの写真が終わるのを待って 1 枚ずつやり直しました。これからは同時に %@ 枚まで。アプリを起動し直すと元に戻ります）",
+                                job.memoryFailures, job.memoryAtATime)
+                            : "")
                     let info = ProcessInfo.processInfo
                     let os = info.operatingSystemVersion
                     let version = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "-"

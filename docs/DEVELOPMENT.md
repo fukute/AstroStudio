@@ -235,6 +235,18 @@ GPU のメモリが別にある OpenCL では、`data()` で CPU に写したバ
 `ASTRO_OPENCL_CPU=1` で GPU のない環境でも OpenCL の CPU 実装（pocl）で OpenCL のプログラム全体を確かめられます（Linux の CI）。
 環境変数：`ASTRO_OPENCL=off`（使わない）、`ASTRO_OPENCL_DEVICE=名前の一部`（GPU を選ぶ）、`ASTRO_OPENCL_MEMORY=MB`（そのメモリしかない GPU のように振る舞う：小さな GPU のテスト。`ASTRO_OPENCL_CPU=1` と一緒に）。
 
+**メモリの少ないパソコンのテスト**：タイムラプスの写真は `tl::FrameMemory`（`as_tl_render`）で、空きメモリが足りる時に始まり、
+メモリ不足（`std::bad_alloc`、LibRaw の `LIBRAW_UNSUFFICIENT_MEMORY`）になった写真はほかの写真が終わってから 1 枚だけでやり直します
+（以後は同時に 1 枚少なく）。確かめ方は 2 つです。
+
+* `ASTRO_FAIL_ALLOC=n`（または `as_test_fail_allocations(n)`）：1 MB 以上の画像の確保を n 回に 1 回失敗させます（1 枚だけでやり直す
+  写真は失敗させません）。コアのテスト「time-lapse frames out of memory」がこれで 4 スレッド・12 枚を処理し、全部が同じ結果になることを確かめます。
+  アプリでも使えます（Qt：`ASTRO_FAIL_ALLOC=25` で書き出すと、報告に「メモリ不足でやり直し」が出ます）
+* Linux の `prlimit --as=バイト数`：プロセスのアドレス空間を制限して、Windows のように確保そのものを失敗させます（Linux は普通、
+  メモリを超えて確保でき、足りなくなると強制終了されるため）。`memoryForWork` はこの制限も見ます。例：1200 万画素の Bayer FITS を
+  4 スレッドで 4K に（`as_tl_render`、見積もり 1 MB と小さく渡して本当に足りなくする）：2.0 GB で 3 枚がメモリ不足になり、やり直して
+  8 枚とも同じ結果
+
 Intel Mac では、CPU とメモリを共有する GPU（内蔵 GPU）があればそちらを使います（バッファが共有メモリなので、
 外付けの GPU〔AMD〕ではアクセスのたびにバスを通るため）。外付けの GPU だけの Mac（Mac Pro など）ではそれを使います。
 

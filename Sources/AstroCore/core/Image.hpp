@@ -7,6 +7,7 @@
 #include <cstdint>
 #include <memory>
 #include <string>
+#include <atomic>
 #include <vector>
 
 namespace astro {
@@ -37,6 +38,15 @@ CFAPattern cfaShift(CFAPattern p, int dx, int dy);
 CFAPattern cfaFlipVertical(CFAPattern p, int height);
 const char* cfaName(CFAPattern p);
 CFAPattern cfaFromName(const std::string& name);
+
+namespace testing {
+// Tests of running out of memory: every n-th picture of 1 MB or more fails as if the memory had run out
+// (std::bad_alloc; 0: never). ASTRO_FAIL_ALLOC=n in the environment, or as_test_fail_allocations.
+extern std::atomic<int> failEvery;
+void allocating(size_t bytes);
+// a frame done again alone after running out of memory: not failed again (the memory is free then)
+void spare(bool on);
+}  // namespace testing
 
 class Image;
 class FrameMeasures;  // core/FrameMeasures.hpp
@@ -120,7 +130,9 @@ public:
 
     void resize(int w, int h, int c, CFAPattern p = CFAPattern::None) {
         width = w; height = h; channels = c; cfa = p;
-        data.assign(static_cast<size_t>(w) * h * c, 0.0f);
+        const size_t n = static_cast<size_t>(w) * h * c;
+        if (testing::failEvery.load(std::memory_order_relaxed) > 0) testing::allocating(n * sizeof(float));
+        data.assign(n, 0.0f);
     }
 
     size_t planeSize() const { return static_cast<size_t>(width) * height; }

@@ -282,6 +282,18 @@ the real GPU (`selfTest`) and uses it only when it passes. Tests: `ASTRO_TEST_GP
 Environment: `ASTRO_OPENCL=off` (not used), `ASTRO_OPENCL_DEVICE=part of the name` (choose the GPU),
 `ASTRO_OPENCL_MEMORY=MB` (behave like a GPU with only that much memory: tests of a small GPU, with `ASTRO_OPENCL_CPU=1`).
 
+**Tests of a computer with little memory**: time-lapse frames go through `tl::FrameMemory` (`as_tl_render`): a frame starts when
+the free memory can take it, and a frame that runs out of memory (`std::bad_alloc`, LibRaw's `LIBRAW_UNSUFFICIENT_MEMORY`) is done
+again alone once the others have finished (from then on one frame fewer at a time). Two ways to check it:
+
+* `ASTRO_FAIL_ALLOC=n` (or `as_test_fail_allocations(n)`): every n-th picture of 1 MB or more fails to be allocated (not in a
+  frame done again alone). The core test "time-lapse frames out of memory" renders 12 frames on 4 threads with it and checks
+  they are all the same. The apps take it too (Qt: exporting with `ASTRO_FAIL_ALLOC=25`, the report shows "Done again (out of memory)")
+* Linux `prlimit --as=bytes`: limits the address space of the process so that allocations themselves fail as on Windows (Linux
+  normally lets them through and kills the process when memory runs out). `memoryForWork` takes the limit into account. Example:
+  a 12 MP Bayer FITS to 4K on 4 threads (`as_tl_render`, an estimate of 1 MB passed to make it really run out): at 2.0 GB, 3 frames
+  ran out, were done again, and all 8 came out the same
+
 On Intel Macs, a GPU that shares memory with the CPU (integrated GPU) is preferred when there is one (the buffers
 are in shared memory, so with a discrete GPU [AMD] every access crosses the bus). Macs with only discrete GPUs (Mac
 Pro …) use them.

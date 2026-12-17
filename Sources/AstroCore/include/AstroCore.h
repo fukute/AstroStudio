@@ -383,6 +383,17 @@ AS_API ASImage* as_image_mix(const ASImage* a, const ASImage* b, double t);
    pass it as `input`; it is not developed twice). */
 AS_API ASImage* as_tl_render(const char* path, const ASImage* input, const char* stepsJson, const char* optionsJson,
                              char* err, int errLen);
+/* Memory: frames rendered on several threads at the same time start when the memory can take them
+   (optionsJson "memoryMB": the app's estimate of one frame; the memory free now, half of what the frames
+   already started need and a reserve). One frame always runs. A frame that runs out of memory is done again
+   alone once the others have finished, and from then on one frame fewer runs at a time: slower, but it goes on.
+   The waiting and the frame done again are parts of as_tl_last_steps ("memory.wait", "memory.retry").
+   as_tl_memory_state: frames that ran out of memory in this session, of them done again and finished, and
+   the frames at a time from now on (0 = not limited). */
+AS_API void as_tl_memory_state(int* failures, int* retried, int* maxFrames);
+/* tests: every n-th picture of 1 MB or more fails as if the memory had run out (0: never; also
+   ASTRO_FAIL_ALLOC=n in the environment) */
+AS_API void as_test_fail_allocations(int every);
 /* mean luminance in linear light without the brightest `trim` fraction (deflicker measurement) */
 AS_API double as_tl_luminance(const ASImage* image, double trim);
 /* Adjustments that measure the whole frame (the background gradient, the colour of the haze, statistics,

@@ -1527,3 +1527,6 @@ CPU %@ コア  メモリ %@ GB	CPU %@ cores  memory %@ GB
 （GPU %@ 枚 %@・CPU %@ 枚 %@）	 (GPU %@ photos %@, CPU %@ photos %@)
 報告をコピー	Copy Report
 報告は Mac の情報と一緒にコピーされます。書き出しのたびに操作ログ（ヘルプ → 操作ログを表示）にも残します	The report is copied together with the details of the Mac. Each export is also written to the operation log (Help → Show Operation Log)
+メモリの空き待ち	Waiting for free memory
+メモリ不足でやり直し	Done again (out of memory)
+\nメモリが足りなくなった写真：%@ 枚（ほかの写真が終わるのを待って 1 枚ずつやり直しました。これからは同時に %@ 枚まで。アプリを起動し直すと元に戻ります）	\nPhotos that ran out of memory: %@ (done again one at a time after the others had finished; from now on at most %@ at a time, until the app is started again)

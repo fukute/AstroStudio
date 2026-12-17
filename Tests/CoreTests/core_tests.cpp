@@ -4068,6 +4068,67 @@ void testTimelapse(const fs::path& base) {
         }
         for (ASImage* q : {L, D}) if (q) as_image_free(q);
     }
+    // --- time-lapse frames running out of memory: done again alone, fewer at a time, the same pictures
+    {
+        const int w = 900, h = 600;
+        Image f(w, h, 3);
+        for (int y = 0; y < h; ++y)
+            for (int x = 0; x < w; ++x)
+                for (int c = 0; c < 3; ++c) f.at(x, y, c) = float(0.05 + 0.1 * x / w + 0.03 * std::sin(y * 0.05) + 0.02 * c);
+        const fs::path fp = base / "tl_memory.fits";
+        writeFits(fp.string(), f, -32, err);
+        const std::string steps =
+            R"J([{"id":"adjust.clarity","params":{"amount":"20"}},{"id":"adjust.dehaze","params":{"amount":"30"}},{"id":"filter.sharpen","params":{"amount":"50"}}])J";
+        const char* opts = R"J({"width":800,"height":500,"memoryMB":40})J";
+        ASImage* ref = as_tl_render(fp.string().c_str(), nullptr, steps.c_str(), opts, e, sizeof(e));
+        CHECK(ref != nullptr, "time-lapse frame without memory trouble (%s)", e);
+        tl::FrameMemory::instance().reset();
+        as_test_fail_allocations(9);  // every 9th picture of 1 MB or more: out of memory
+        const int frames = 12;
+        std::vector<ASImage*> out(frames, nullptr);
+        std::vector<std::string> errs(frames);
+        std::atomic<int> next{0};
+        std::vector<std::thread> th;
+        for (int k = 0; k < 4; ++k)
+            th.emplace_back([&]() {
+                for (int i; (i = next++) < frames;) {
+                    char e2[512] = {0};
+                    out[i] = as_tl_render(fp.string().c_str(), nullptr, steps.c_str(), opts, e2, sizeof(e2));
+                    errs[i] = e2;
+                }
+            });
+        for (auto& t : th) t.join();
+        as_test_fail_allocations(0);
+        int done = 0, same = 0;
+        for (int i = 0; i < frames; ++i)
+            if (out[i]) {
+                ++done;
+                same += ref && maxAbsDiff(ref, out[i], 800, 500, 3) == 0.0 ? 1 : 0;
+            }
+        int failures = 0, retried = 0, maxFrames = 0;
+        as_tl_memory_state(&failures, &retried, &maxFrames);
+        std::printf("    out of memory: %d of %d frames done (%d the same), %d ran out and were done again alone (%d), now %d at a time%s%s\n",
+                    done, frames, same, failures, retried, maxFrames, done < frames ? ": " : "", done < frames ? errs[0].c_str() : "");
+        CHECK(done == frames && same == frames && failures > 0 && retried == failures && maxFrames >= 1 && maxFrames < 4,
+              "time-lapse frames out of memory: done again alone, the export goes on, the same pictures");
+        // the parts of the report: the frame done again
+        bool retryPart = false;
+        {
+            tl::FrameMemory::instance().reset();
+            as_test_fail_allocations(1);  // the first picture fails
+            ASImage* one = as_tl_render(fp.string().c_str(), nullptr, steps.c_str(), opts, e, sizeof(e));
+            as_test_fail_allocations(0);
+            char* parts = as_tl_last_steps();
+            retryPart = parts && std::string(parts).find("memory.retry") != std::string::npos;
+            if (parts) as_string_free(parts);
+            CHECK(one && ref && maxAbsDiff(ref, one, 800, 500, 3) == 0.0 && retryPart, "a frame done again: the same picture, in the report");
+            if (one) as_image_free(one);
+        }
+        tl::FrameMemory::instance().reset();
+        for (ASImage* o : out)
+            if (o) as_image_free(o);
+        if (ref) as_image_free(ref);
+    }
     // --- time-lapse render: steps, exposure offset, crop, output size
     {
         const int w = 400, h = 300;

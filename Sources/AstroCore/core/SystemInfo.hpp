@@ -11,5 +11,9 @@ size_t autoMemoryBudget();
 // Memory that can be used now (Windows: free RAM and commit; Linux: MemAvailable); 0 = not known (macOS, where
 // compressed and swapped memory make "free" meaningless). Windows does not overcommit: an allocation past it fails.
 uint64_t availableMemoryBytes();
+// Memory a new piece of work can count on now, for pacing work (time-lapse frames): availableMemoryBytes, on
+// macOS an estimate from the free, inactive, purgeable and speculative pages, on Linux at most what the
+// address-space limit of the process leaves (ulimit -v / prlimit: tests of a small computer). 0 = not known.
+uint64_t memoryForWork();
 
 }  // namespace astro

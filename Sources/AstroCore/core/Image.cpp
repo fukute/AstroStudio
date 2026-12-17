@@ -1,9 +1,31 @@
 #include "core/Image.hpp"
 
 #include <algorithm>
+#include <atomic>
 #include <cctype>
+#include <cstdlib>
+#include <new>
 
 namespace astro {
+
+namespace testing {
+namespace {
+int fromEnvironment() {
+    const char* v = std::getenv("ASTRO_FAIL_ALLOC");
+    return v ? std::max(0, std::atoi(v)) : 0;
+}
+std::atomic<long long> counted{0};
+thread_local bool spared = false;
+}  // namespace
+std::atomic<int> failEvery{fromEnvironment()};
+void allocating(size_t bytes) {
+    const int every = failEvery.load(std::memory_order_relaxed);
+    if (every <= 0 || spared || bytes < (size_t(1) << 20)) return;
+    if (++counted % every == 0) throw std::bad_alloc();
+}
+void spare(bool on) { spared = on; }
+}  // namespace testing
+
 
 CFAPattern cfaFromColors(int c00, int c10, int c01, int c11) {
     for (int p = 1; p <= 4; ++p) {

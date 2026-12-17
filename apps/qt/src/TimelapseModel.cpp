@@ -511,7 +511,8 @@ struct Times {
             {"develop.crop", "切り抜き"},          {"finish.resize", "動画の大きさへ"},   {"finish.display", "表示用の階調"},
             {"gpu.download", "GPU から受け取り"},  {"gpu.upload", "GPU へ送り直し"},  {"gpu.wait", "GPU の順番待ち"},     {"load.read", "ファイルの読み込み"},
             {"load.file", "ファイルの読み込み"},   {"load.wait", "ディスクの順番待ち"},  {"load.streams", "同時に読むファイル"},
-            {"load.unpack", "RAW の展開（LibRaw）"}, {"load.convert", "RAW の変換"}};
+            {"load.unpack", "RAW の展開（LibRaw）"}, {"load.convert", "RAW の変換"}, {"memory.wait", "メモリの空き待ち"},
+            {"memory.retry", "メモリ不足でやり直し"}};
         auto it = names.constFind(id);
         return it != names.constEnd() ? L(*it) : Catalog::instance().name(id);
     }
@@ -623,8 +624,15 @@ QJsonObject TimelapseModel::Plan::developDict() const {
     return QJsonObject{{"debayer", d.debayer}, {"wb", d.wb}, {"matrix", d.matrix}, {"highlights", d.highlights}, {"fast", d.fast}};
 }
 
+namespace {
+double frameMB(const TimelapseModel::Plan& plan, int previewSide = 0);
+}
+
 QString TimelapseModel::Plan::options(int i, int width, int height, bool corrected, bool measure, const QJsonObject& extra) const {
     QJsonObject o = developDict();
+    // the memory of one frame: the core starts a frame when the memory can take it (as_tl_render)
+    o.insert("memoryMB", width >= videoSize.width() && width > 0 ? frameMB(*this)
+                                                                 : frameMB(*this, std::max({width, height, 640})));
     if (corrected) {
         o.insert("ev", offset(i));
         if (const QVector<double>* g = brightness.areaGrid(i)) {
@@ -668,7 +676,7 @@ bool quickDevelopment(const TimelapseModel::Plan& plan) {
     return required <= 0.5;
 }
 
-double frameMB(const TimelapseModel::Plan& plan, int previewSide = 0) {
+double frameMB(const TimelapseModel::Plan& plan, int previewSide) {
     const double photo = plan.frames.isEmpty() ? 24e6 : double(std::max(1, plan.frames[0].width * plan.frames[0].height));
     if (previewSide > 0) return photo * 12 / 1048576 + double(previewSide) * previewSide * 40 / 1048576;
     // the photo while it is read and developed. On the CPU: the file, 16 bit, float and the development (super
@@ -2391,6 +2399,8 @@ void TimelapseModel::exportTo(const QUrl& url) {
                     L("\n調整：") + (ids.isEmpty() ? L("なし") : ids.join(QStringLiteral(", ")));
         }
         Times times;
+        int memoryFailures0 = 0, memoryRetried0 = 0;  // (frames out of memory during this export: the report)
+        as_tl_memory_state(&memoryFailures0, &memoryRetried0, nullptr);
         const qint64 started = QDateTime::currentMSecsSinceEpoch();
         struct Rendered {
             CoreImage image;
@@ -2461,6 +2471,13 @@ void TimelapseModel::exportTo(const QUrl& url) {
                                            times.frames / std::max(0.001, seconds), threads,
                                            (times.gpuFrames > 0 ? L("GPU 使用") : L("CPU のみ")).toUtf8().constData()) +
                          times.summary();
+        {
+            int failures = 0, retried = 0, atATime = 0;
+            as_tl_memory_state(&failures, &retried, &atATime);
+            if (failures > memoryFailures0)
+                report += L("\nメモリが足りなくなった写真：%@ 枚（ほかの写真が終わるのを待って 1 枚ずつやり直しました。これからは同時に %@ 枚まで。アプリを起動し直すと元に戻ります）",
+                            failures - memoryFailures0, atATime);
+        }
         if (smoothed > 0)
             report += QString::asprintf(L("\n調整のちらつき防止：%d 枚の写真で、フレームごとに測る調整の測定値を前後 %d 枚でなめらかに%@")
                                             .replace(QStringLiteral("%@"), QStringLiteral("%s")).toUtf8().constData(),

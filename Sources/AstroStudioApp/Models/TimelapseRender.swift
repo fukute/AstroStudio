@@ -141,6 +141,8 @@ struct TLRenderPlan {
     func options(_ i: Int, width: Int, height: Int, corrected: Bool = true, measure: Bool = false,
                  extra: [String: Any] = [:]) -> String {
         var o = developDict
+        // the memory of one frame: the core starts a frame when the memory can take it (as_tl_render)
+        o["memoryMB"] = width >= Int(videoSize.width) && width > 0 ? frameMB() : frameMB(previewSide: max(width, height, 640))
         if corrected {
             o["ev"] = offset(i)
             if let g = brightness.areaGrid(i) {
@@ -632,6 +634,8 @@ struct TLTimes {
         case "load.streams": return L("同時に読むファイル")
         case "load.unpack": return L("RAW の展開（LibRaw）")
         case "load.convert": return L("RAW の変換")
+        case "memory.wait": return L("メモリの空き待ち")
+        case "memory.retry": return L("メモリ不足でやり直し")
         default: return ComponentCatalog.all.first { $0.id == id }?.name ?? id
         }
     }

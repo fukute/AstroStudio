@@ -3,6 +3,7 @@
 #include <algorithm>
 
 #if defined(__APPLE__)
+#include <mach/mach.h>
 #include <sys/sysctl.h>
 #include <sys/types.h>
 #elif defined(_WIN32)
@@ -11,6 +12,7 @@
 #endif
 #include <windows.h>
 #else
+#include <sys/resource.h>
 #include <unistd.h>
 
 #include <cstdio>
@@ -59,6 +61,33 @@ uint64_t availableMemoryBytes() {
         std::fclose(f);
     }
     return kb << 10;
+#endif
+}
+
+uint64_t memoryForWork() {
+#if defined(__APPLE__)
+    vm_statistics64_data_t vm;
+    mach_msg_type_number_t n = HOST_VM_INFO64_COUNT;
+    if (host_statistics64(mach_host_self(), HOST_VM_INFO64, reinterpret_cast<host_info64_t>(&vm), &n) != KERN_SUCCESS) return 0;
+    vm_size_t page = 0;
+    if (host_page_size(mach_host_self(), &page) != KERN_SUCCESS || page == 0) page = 4096;
+    return (uint64_t(vm.free_count) + vm.inactive_count + vm.purgeable_count + vm.speculative_count) * uint64_t(page);
+#elif defined(_WIN32)
+    return availableMemoryBytes();
+#else
+    uint64_t avail = availableMemoryBytes();
+    struct rlimit rl;
+    if (getrlimit(RLIMIT_AS, &rl) == 0 && rl.rlim_cur != RLIM_INFINITY) {
+        unsigned long long pages = 0;  // the address space used now (VmSize)
+        if (FILE* f = std::fopen("/proc/self/statm", "r")) {
+            if (std::fscanf(f, "%llu", &pages) != 1) pages = 0;
+            std::fclose(f);
+        }
+        const uint64_t used = uint64_t(pages) * uint64_t(sysconf(_SC_PAGE_SIZE));
+        const uint64_t left = uint64_t(rl.rlim_cur) > used ? uint64_t(rl.rlim_cur) - used : 1;
+        avail = avail ? std::min(avail, left) : left;
+    }
+    return avail;
 #endif
 }
 

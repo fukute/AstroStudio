@@ -86,22 +86,24 @@ Rectangle {
         }
     }
 
-    // the mask that new processes go into
+    // the mask or layer that new processes go into
     component TargetBanner: Rectangle {
         visible: Adjust.target !== ""
         Layout.fillWidth: true
         implicitHeight: bannerRow.implicitHeight + 14
         radius: 6
-        readonly property color tint: Theme.stepColor("mask.shape")
+        readonly property bool forLayer: Adjust.targetIsLayer
+        readonly property color tint: Theme.stepColor(forLayer ? "layer.group" : "mask.shape")
         color: Qt.rgba(tint.r, tint.g, tint.b, 0.12)
         RowLayout {
             id: bannerRow
             x: 8
             y: 7
             width: parent.width - 16
-            Icon { name: "masks"; color: parent.parent.tint; implicitWidth: 15; implicitHeight: 15 }
+            Icon { name: parent.parent.forLayer ? "layers" : "masks"; color: parent.parent.tint; implicitWidth: 15; implicitHeight: 15 }
             Label {
-                text: I18n.t("マスク「%@」の中に追加します", [Adjust.targetTitle])
+                text: parent.parent.forLayer ? I18n.t("レイヤー「%@」の画像に追加します", [Adjust.targetTitle])
+                                          : I18n.t("マスク「%@」の中に追加します", [Adjust.targetTitle])
                 font.pixelSize: 11
                 font.weight: Font.DemiBold
                 wrapMode: Text.WordWrap
@@ -113,7 +115,69 @@ Rectangle {
                 onClicked: Adjust.setTarget("")
                 ToolTip.visible: hovered
                 ToolTip.delay: 600
-                ToolTip.text: I18n.t("マスクを使わずに、画像全体に処理を追加します")
+                ToolTip.text: parent.parent.forLayer ? I18n.t("レイヤーではなく、重ねたあとの画像全体に処理を追加します")
+                                                  : I18n.t("マスクを使わずに、画像全体に処理を追加します")
+            }
+        }
+    }
+
+    // the mask of the layer whose settings are open (LayerMaskBox of the macOS app)
+    component LayerMaskBox: Rectangle {
+        id: lmb
+        property var entry: null  // an entry of Adjust.layers
+        visible: entry !== null
+        Layout.fillWidth: true
+        implicitHeight: lmbColumn.implicitHeight + 16
+        radius: 6
+        color: Theme.panel
+        border.color: Theme.separator
+        ColumnLayout {
+            id: lmbColumn
+            x: 8
+            y: 8
+            width: parent.width - 16
+            spacing: 6
+            Label { text: I18n.t("レイヤーマスク"); font.pixelSize: 11; font.weight: Font.DemiBold }
+            RowLayout {
+                Layout.fillWidth: true
+                spacing: 6
+                Icon {
+                    visible: lmb.entry !== null && lmb.entry.mask !== ""
+                    name: lmb.entry && lmb.entry.maskIcon !== "" ? lmb.entry.maskIcon : "masks"
+                    color: Theme.stepColor("mask.shape")
+                    implicitWidth: 15
+                    implicitHeight: 15
+                }
+                Label {
+                    text: !lmb.entry ? "" : lmb.entry.mask !== ""
+                          ? lmb.entry.maskName + (lmb.entry.maskOn ? "" : I18n.t("（オフ）"))
+                          : I18n.t("マスクなし（画像全体に重ねる）")
+                    color: lmb.entry && lmb.entry.mask !== "" ? Theme.text : Theme.secondary
+                    elide: Text.ElideRight
+                    Layout.fillWidth: true
+                }
+                IconButton {
+                    iconName: "masks"
+                    tint: lmb.entry && lmb.entry.mask !== "" ? Theme.stepColor("mask.shape") : Theme.secondary
+                    iconSize: 15
+                    onClicked: boxMaskMenu.popup()
+                    tip: I18n.t("レイヤーマスクを追加（重ねる範囲を限定）")
+                    LayerMaskMenu {
+                        id: boxMaskMenu
+                        layerUid: lmb.entry ? lmb.entry.uid : ""
+                        hasMask: lmb.entry !== null && lmb.entry.mask !== ""
+                        maskOn: lmb.entry === null || lmb.entry.maskOn
+                    }
+                }
+            }
+            Label {
+                text: lmb.entry && lmb.entry.mask !== ""
+                      ? I18n.t("レイヤーはマスクの部分（赤）にだけ重なります。編集すると、いま変えた設定は先に適用されます。")
+                      : I18n.t("空だけ・地上だけ・星だけに重ねるには、レイヤーマスクを追加します（グラデーション・ブラシ・星マスク …）。")
+                color: Theme.secondary
+                font.pixelSize: 10
+                wrapMode: Text.WordWrap
+                Layout.fillWidth: true
             }
         }
     }
@@ -340,11 +404,57 @@ Rectangle {
         ColumnLayout {
             spacing: 6
             Label {
+                visible: !Adjust.targetIsLayer
                 text: I18n.t("マスクを追加すると、そのあとに選んだ処理はマスクの部分だけに適用されます。マスクを削除すると、その中の処理も削除されます。")
                 color: Theme.secondary
                 font.pixelSize: 11
                 wrapMode: Text.WordWrap
                 Layout.fillWidth: true
+            }
+            // a layer is chosen: masks do not go into a layer, the mask is where the layer is blended
+            Rectangle {
+                visible: Adjust.targetIsLayer
+                Layout.fillWidth: true
+                implicitHeight: layerMaskBanner.implicitHeight + 16
+                radius: 6
+                readonly property color tint: Theme.stepColor("layer.group")
+                color: Qt.rgba(tint.r, tint.g, tint.b, 0.12)
+                ColumnLayout {
+                    id: layerMaskBanner
+                    x: 8
+                    y: 8
+                    width: parent.width - 16
+                    spacing: 4
+                    RowLayout {
+                        Layout.fillWidth: true
+                        Icon { name: "layers"; color: Theme.stepColor("layer.group"); implicitWidth: 15; implicitHeight: 15 }
+                        Label {
+                            text: I18n.t("レイヤー「%@」のレイヤーマスクを作ります", [Adjust.targetTitle])
+                            font.pixelSize: 11
+                            font.weight: Font.DemiBold
+                            wrapMode: Text.WordWrap
+                            Layout.fillWidth: true
+                        }
+                        Button {
+                            text: I18n.t("画像全体のマスクに")
+                            font.pixelSize: 11
+                            onClicked: Adjust.setTarget("")
+                            ToolTip.visible: hovered
+                            ToolTip.delay: 600
+                            ToolTip.text: I18n.t("レイヤーではなく、重ねたあとの画像全体の処理に使うマスクを追加します")
+                        }
+                    }
+                    Label {
+                        text: I18n.t("ここで選ぶマスクは、このレイヤーを重ねる範囲になります")
+                              + (Adjust.layers.some(l => l.uid === Adjust.target && l.mask !== "")
+                                 ? I18n.t("（いまのレイヤーマスクは置き換わります。描き直すには履歴の「レイヤーマスク」の行の編集ボタン）。")
+                                 : I18n.t("。"))
+                        color: Theme.secondary
+                        font.pixelSize: 10
+                        wrapMode: Text.WordWrap
+                        Layout.fillWidth: true
+                    }
+                }
             }
             Repeater {
                 model: Adjust.maskKinds
@@ -411,21 +521,86 @@ Rectangle {
                 note: I18n.t("複製に処理をかけて元の画像と重ねます（例：星を強調して比較（明）、ぼかしてソフトライト）")
                 iconName: "stack2"
                 tint: Theme.stepColor("layer.group")
-                enabled: false
+                enabled: Adjust.hasImage
+                onClicked: Adjust.newLayer("")
             }
             ListButton {
                 text: I18n.t("画像ファイルを重ねる…")
                 note: I18n.t("別の画像（FITS・TIFF・RAW …）を比較（明）・比較（暗）などで重ねます（流星・星景の合成など）")
                 iconName: "photo"
                 tint: Theme.stepColor("layer.group")
-                enabled: false
+                enabled: Adjust.hasImage
+                onClicked: layerFileDialog.open()
             }
+            // the layers of the history
+            Rectangle { visible: Adjust.layers.length > 0; Layout.fillWidth: true; implicitHeight: 1; color: Theme.separator; Layout.topMargin: 4 }
             Label {
-                text: I18n.t("レイヤーは Windows / Linux 版ではまだ使えません（次の更新で対応します）。重ねる合成は「複数ファイルの合成」でできます。")
-                color: Theme.warning
-                font.pixelSize: 11
-                wrapMode: Text.WordWrap
-                Layout.fillWidth: true
+                visible: Adjust.layers.length > 0
+                text: I18n.t("レイヤー（下にあるものほど上に重なります）")
+                font.bold: true
+            }
+            Repeater {
+                model: Adjust.layers
+                delegate: RowLayout {
+                    Layout.fillWidth: true
+                    spacing: 4
+                    opacity: modelData.enabled ? 1 : 0.55
+                    IconButton {
+                        iconName: modelData.enabled ? "eye" : "eyeSlash"
+                        tint: Theme.text
+                        iconSize: 15
+                        onClicked: Adjust.toggle(modelData.uid)
+                        tip: modelData.enabled ? I18n.t("非表示にする") : I18n.t("表示する")
+                    }
+                    RadioButton {
+                        checkable: false  // (the binding stays: chosen again from the model)
+                        checked: Adjust.target === modelData.uid
+                        onClicked: Adjust.setTarget(Adjust.target === modelData.uid ? "" : modelData.uid)
+                        ToolTip.visible: hovered
+                        ToolTip.delay: 600
+                        ToolTip.text: I18n.t("ここに処理を追加する")
+                    }
+                    ColumnLayout {
+                        spacing: 0
+                        Layout.fillWidth: true
+                        Label { text: modelData.title; elide: Text.ElideRight; Layout.fillWidth: true }
+                        Label {
+                            text: modelData.summary
+                            color: Theme.secondary
+                            font.pixelSize: 10
+                            elide: Text.ElideRight
+                            Layout.fillWidth: true
+                        }
+                    }
+                    IconButton {
+                        iconName: "masks"
+                        tint: modelData.mask !== "" && modelData.maskOn ? Theme.stepColor("mask.shape") : Theme.secondary
+                        iconSize: 15
+                        onClicked: listMaskMenu.popup()
+                        tip: modelData.mask === "" ? I18n.t("レイヤーマスクを追加（重ねる範囲を限定）")
+                             : I18n.t("レイヤーマスク: ") + modelData.maskName + (modelData.maskOn ? "" : I18n.t("（オフ）"))
+                        LayerMaskMenu {
+                            id: listMaskMenu
+                            layerUid: modelData.uid
+                            hasMask: modelData.mask !== ""
+                            maskOn: modelData.maskOn
+                        }
+                    }
+                    Button {
+                        text: I18n.t("設定")
+                        font.pixelSize: 11
+                        onClicked: Adjust.edit(modelData.uid)
+                    }
+                }
+            }
+            RowLayout {
+                visible: Adjust.layers.length > 0
+                RadioButton {
+                    text: I18n.t("画像全体（重ねたあと）")
+                    checkable: false
+                    checked: Adjust.target === ""
+                    onClicked: Adjust.setTarget("")
+                }
             }
         }
     }
@@ -478,20 +653,26 @@ Rectangle {
                 readonly property bool isMask: cid === "mask.shape" || cid === "mask.create"
                 readonly property bool isCrop: cid === "geometry.crop"
 
+                readonly property bool isLayerSettings: cid === "layer.group"
+                readonly property bool isLayerMask: Adjust.editingLayerMask !== ""
                 RowLayout {
                     visible: Adjust.editing
                     Layout.fillWidth: true
                     spacing: 6
                     Icon { name: "pencilCircleFill"; color: Theme.stepColor(Adjust.activeId); implicitWidth: 15; implicitHeight: 15; Layout.alignment: Qt.AlignTop }
                     Label {
-                        text: I18n.t("履歴の処理を再調整しています。「変更を適用」で後に続く処理も再計算します")
+                        text: parent.parent.isLayerSettings
+                              ? I18n.t("レイヤーの設定を変更しています。「変更を適用」で重ね方と後に続く処理を再計算します")
+                              : I18n.t("履歴の処理を再調整しています。「変更を適用」で後に続く処理も再計算します")
                         color: Theme.stepColor(Adjust.activeId)
                         font.pixelSize: 11
                         wrapMode: Text.WordWrap
                         Layout.fillWidth: true
                     }
                 }
-                TargetBanner { visible: !Adjust.editing && Adjust.target !== "" && !parent.isMask && !parent.isCrop }
+                TargetBanner {
+                    visible: !Adjust.editing && Adjust.target !== "" && !parent.isMask && !parent.isCrop && !parent.isLayerSettings
+                }
                 Label {
                     text: root.activeComp ? root.activeComp.description : ""
                     color: Theme.secondary
@@ -504,6 +685,53 @@ Rectangle {
                     spacing: 6
                     Icon { name: "masks"; color: Theme.failure; implicitWidth: 14; implicitHeight: 14 }
                     Label { text: I18n.t("マスクの部分だけに適用されます（赤い部分）"); color: Theme.failure; font.pixelSize: 11 }
+                }
+                // a process inside a layer: the preview shows the layer blended onto the image below
+                RowLayout {
+                    visible: Adjust.editing && Adjust.activeLayerTitle !== ""
+                    Layout.fillWidth: true
+                    spacing: 6
+                    Icon { name: "layers"; color: Theme.stepColor("layer.group"); implicitWidth: 14; implicitHeight: 14; Layout.alignment: Qt.AlignTop }
+                    Label {
+                        text: I18n.t("レイヤー「%@」の画像に適用されます（表示はレイヤーを重ねた結果）", [Adjust.activeLayerTitle])
+                        color: Theme.stepColor("layer.group")
+                        font.pixelSize: 11
+                        wrapMode: Text.WordWrap
+                        Layout.fillWidth: true
+                    }
+                }
+                Label {
+                    visible: parent.isLayerSettings
+                    text: I18n.t("比べる表示の「前」はレイヤーを重ねる前の画像、「後」は重ねた結果です。")
+                    color: Theme.secondary
+                    font.pixelSize: 10
+                    wrapMode: Text.WordWrap
+                    Layout.fillWidth: true
+                }
+                LayerMaskBox {
+                    visible: parent.isLayerSettings && Adjust.editing && entry !== null
+                    entry: {
+                        for (const l of Adjust.layers) if (l.uid === Adjust.editingId) return l
+                        return null
+                    }
+                }
+                RowLayout {
+                    visible: parent.isLayerMask
+                    Layout.fillWidth: true
+                    spacing: 6
+                    Icon { name: "masks"; color: Theme.stepColor("layer.group"); implicitWidth: 14; implicitHeight: 14; Layout.alignment: Qt.AlignTop }
+                    Label {
+                        text: {
+                            for (const l of Adjust.layers)
+                                if (l.uid === Adjust.editingLayerMask)
+                                    return I18n.t("レイヤー「%@」を重ねる範囲です（赤い部分にだけ重なります）。星マスク・明るさの範囲は、レイヤーの元の画像（レイヤーの中の処理の前）から作ります。", [l.title])
+                            return ""
+                        }
+                        color: Theme.stepColor("layer.group")
+                        font.pixelSize: 11
+                        wrapMode: Text.WordWrap
+                        Layout.fillWidth: true
+                    }
                 }
 
                 Loader {
@@ -524,8 +752,10 @@ Rectangle {
             Button { text: I18n.t("初期値"); onClicked: Adjust.resetParams() }
             Button {
                 highlighted: true
-                text: Adjust.editing ? I18n.t("変更を適用")
+                text: Adjust.editingLayerMask !== "" ? I18n.t("レイヤーマスクを設定")
+                      : Adjust.editing ? I18n.t("変更を適用")
                       : (Adjust.activeId === "mask.shape" || Adjust.activeId === "mask.create") ? I18n.t("マスクを追加")
+                      : Adjust.activeId === "layer.group" ? I18n.t("レイヤーを追加")
                       : Adjust.activeId === "geometry.crop" ? I18n.t("切り抜く") : I18n.t("適用")
                 onClicked: Adjust.apply()
             }
@@ -540,7 +770,11 @@ Rectangle {
             spacing: 10
             readonly property string cid: Adjust.activeId
             readonly property var comp: Catalog.component(cid)
-            readonly property var specs: comp && comp.params ? comp.params : []
+            // a layer: the file only when the image is a file (as the macOS app)
+            readonly property string layerSource: { Adjust.revision; return cid === "layer.group" ? Adjust.value(0, "source") : "" }
+            readonly property var specs: !comp || !comp.params ? []
+                                         : cid === "layer.group" && layerSource !== "file" ? comp.params.filter(s => s.key !== "path")
+                                         : comp.params
             LevelsEditor {
                 visible: ge.cid === "tone.levels"
                 Layout.fillWidth: true
@@ -788,6 +1022,14 @@ Rectangle {
         }
     }
 
+    FileDialog {
+        id: layerFileDialog
+        title: I18n.t("レイヤーとして重ねる画像（FITS・TIFF・カメラRAW・DNG）を選んでください")
+        fileMode: FileDialog.OpenFile
+        nameFilters: [I18n.t("画像") + " (" + Catalog.extensions.map(e => "*." + e).concat(Catalog.extensions.map(e => "*." + e.toUpperCase())).join(" ") + ")",
+                      I18n.t("すべてのファイル") + " (*)"]
+        onAccepted: Adjust.newLayer(selectedFile)
+    }
     FileDialog {
         id: importDialog
         title: I18n.t("読み込み…")

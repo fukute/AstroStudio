@@ -19,6 +19,7 @@
 #include <QtConcurrent/QtConcurrent>
 #include <algorithm>
 #include <cmath>
+#include <functional>
 
 #include "I18n.h"
 #include "Icon.h"
@@ -112,21 +113,23 @@ QJsonObject itemToJson(const AdjustModel::Item& it) {
     for (auto p = it.params.constBegin(); p != it.params.constEnd(); ++p) params.insert(p.key(), p.value());
     QJsonArray children;
     for (const auto& c : it.children) children.append(itemToJson(c));
-    return QJsonObject{{"id", it.uid},          {"componentId", it.componentId}, {"title", it.title},
-                       {"params", params},      {"enabled", it.enabled},         {"failed", it.failed},
-                       {"children", children}};
+    // the keys of HistoryItem of the macOS app ("component"), so both apps read the files
+    QJsonObject o{{"id", it.uid}, {"component", it.componentId}, {"title", it.title}, {"params", params}, {"enabled", it.enabled}};
+    if (!children.isEmpty()) o.insert("children", children);
+    return o;
 }
 
 AdjustModel::Item itemFromJson(const QJsonObject& o) {
     AdjustModel::Item it;
     it.uid = o.value("id").toString();
     if (QUuid(it.uid).isNull()) it.uid = newUid();
-    it.componentId = o.value("componentId").toString();
+    it.componentId = o.value("component").toString();
+    if (it.componentId.isEmpty()) it.componentId = o.value("componentId").toString();  // (files of earlier Qt versions)
     it.title = o.value("title").toString();
     const QJsonObject params = o.value("params").toObject();
     for (auto p = params.constBegin(); p != params.constEnd(); ++p) it.params.insert(p.key(), p.value().toString());
     it.enabled = o.value("enabled").toBool(true);
-    it.failed = o.value("failed").toBool(false);
+    it.failed = false;
     for (const QJsonValue& c : o.value("children").toArray()) it.children.push_back(itemFromJson(c.toObject()));
     return it;
 }
@@ -250,11 +253,158 @@ QString maskIcon(const QString& componentId, const QHash<QString, QString>& p) {
     return p.value("feather").toDouble() >= 90 ? QStringLiteral("circleCircle") : QStringLiteral("circleDashed");
 }
 
+// the entry of a layer's image in the AstroStudio file (the macOS app: WorkspaceModel.layerEntryName)
+QString layerEntryName(const QString& uid) { return QStringLiteral("layers/") + uid.toUpper() + QStringLiteral(".fits"); }
+
+bool isLayerMaskKey(const QString& key) {
+    return key == QLatin1String("mask") || key == QLatin1String("maskOn") || key.startsWith(QLatin1String("m."));
+}
+
 }  // namespace
+
+// ================================================================ layers
+
+// The images of the layers from image files (LayerImageStore of the macOS app): a layer keeps the image it
+// was given (read once from its file, or from the AstroStudio file it was saved in), so the document stays the
+// same when the file is moved or changed; a few files are kept for a layer whose file is being chosen, and
+// downscaled copies for the preview. Thread-safe (the computations read, the main thread changes the layers).
+struct AdjustModel::LayerStore {
+    QMutex m;
+    QHash<QString, CoreImage> byLayer, byPath, previews;
+    QStringList pathOrder, previewOrder;
+
+    // the image of a layer: the one it already has, otherwise read from `path` (and kept for it; uid "":
+    // the preview of a new layer)
+    CoreImage image(const QString& uid, const QString& path, QString* error) {
+        {
+            QMutexLocker l(&m);
+            const auto it = byLayer.constFind(uid);
+            if (!uid.isEmpty() && it != byLayer.constEnd()) return it.value();
+        }
+        CoreImage img = file(path, error);
+        if (img && !uid.isEmpty()) {
+            QMutexLocker l(&m);
+            if (!byLayer.contains(uid)) byLayer.insert(uid, img);
+        }
+        return img;
+    }
+    // what a layer has (none: not read yet)
+    CoreImage current(const QString& uid) {
+        QMutexLocker l(&m);
+        return byLayer.value(uid);
+    }
+    // the file of the layer changed (or the layer was deleted)
+    void forget(const QString& uid) {
+        QMutexLocker l(&m);
+        byLayer.remove(uid);
+    }
+    // another document: its layers (images stored in the AstroStudio file)
+    void reset(const QHash<QString, CoreImage>& layers) {
+        QMutexLocker l(&m);
+        byLayer = layers;
+        previews.clear();
+        previewOrder.clear();
+    }
+    // a downscaled image for the preview, kept under `key`
+    CoreImage preview(const QString& key, const std::function<CoreImage()>& make) {
+        {
+            QMutexLocker l(&m);
+            const auto it = previews.constFind(key);
+            if (it != previews.constEnd()) return it.value();
+        }
+        CoreImage p = make();
+        if (!p) return p;
+        QMutexLocker l(&m);
+        previews.insert(key, p);
+        previewOrder.removeAll(key);
+        previewOrder.append(key);
+        while (previewOrder.size() > 4) previews.remove(previewOrder.takeFirst());
+        return p;
+    }
+
+private:
+    CoreImage file(const QString& path, QString* error) {
+        if (path.isEmpty()) {
+            *error = L("重ねる画像ファイルを指定してください");
+            return {};
+        }
+        {
+            QMutexLocker l(&m);
+            const auto it = byPath.constFind(path);
+            if (it != byPath.constEnd()) {
+                pathOrder.removeAll(path);
+                pathOrder.append(path);
+                return it.value();
+            }
+        }
+        CoreImage img = loadImage(path, error);
+        if (!img) return img;
+        QMutexLocker l(&m);
+        byPath.insert(path, img);
+        pathOrder.removeAll(path);
+        pathOrder.append(path);
+        while (pathOrder.size() > 3) byPath.remove(pathOrder.takeFirst());  // the layers keep their own
+        return img;
+    }
+};
+
+// The image of a layer: a copy of the image below, or its file (the crop / rotate entries before the layer are
+// applied to a file of the original's size, so it stays in register). In the preview chain the file is
+// downscaled as the original was.
+CoreImage AdjustModel::layerSource(const Step& s, const CoreImage& below, const RunContext& ctx, QString* error) {
+    if (s.params.value("source") != QLatin1String("file")) return below;
+    const QString path = s.params.value("path");
+    const CoreImage full = ctx.layers->image(s.uid, path, error);
+    if (!full) return full;
+    const QSize fs = sizeOf(full);
+    const bool registered = fs == ctx.original;
+    CoreImage img = full;
+    if (ctx.source != ctx.original && ctx.original.width() > 0) {
+        const double scale = double(ctx.source.width()) / ctx.original.width();
+        const int side = registered ? std::max(ctx.source.width(), ctx.source.height())
+                                    : std::max(1, int(std::lround(std::max(fs.width(), fs.height()) * scale)));
+        const QString key = s.uid + QLatin1Char('|') + path + QLatin1Char('|') + QString::number(side);
+        const CoreImage small = ctx.layers->preview(key, [&]() { return wrapImage(as_image_preview(full.get(), side)); });
+        if (small) img = small;
+    }
+    if (registered)
+        for (const Step& g : s.geometry) {
+            char err[512] = {0};
+            const CoreImage out = wrapImage(as_component_apply_masked(g.id.toUtf8().constData(), json(g.params).toUtf8().constData(),
+                                                                      img.get(), nullptr, err, sizeof err));
+            if (out) img = out;
+        }
+    return img;
+}
+
+// the mask of a layer (its "mask" process and "m." settings) made from `image` (none: no mask, or switched off)
+CoreImage AdjustModel::layerMaskOf(const QHash<QString, QString>& layer, const CoreImage& image, QString* error) {
+    const QString id = layer.value("mask");
+    if (id.isEmpty() || layer.value("maskOn") == QLatin1String("false") || !image) return {};
+    QHash<QString, QString> p;
+    for (auto it = layer.constBegin(); it != layer.constEnd(); ++it)
+        if (it.key().startsWith(QLatin1String("m."))) p.insert(it.key().mid(2), it.value());
+    char err[512] = {0};
+    CoreImage m = wrapImage(as_component_make_mask(id.toUtf8().constData(), json(p).toUtf8().constData(), image.get(), err, sizeof err));
+    if (!m && err[0]) *error = QString::fromUtf8(err);
+    return m;
+}
+
+// the layer's image onto the image below (blend mode, opacity; only inside its mask)
+CoreImage AdjustModel::blendLayer(const CoreImage& below, const CoreImage& above, const QHash<QString, QString>& layer,
+                                  const CoreImage& mask, QString* error) {
+    const double opacity = std::clamp(layer.value("opacity", QStringLiteral("100")).toDouble() / 100.0, 0.0, 1.0);
+    char err[512] = {0};
+    CoreImage out = wrapImage(as_image_blend_masked(below.get(), above.get(), layer.value("mode", QStringLiteral("normal")).toUtf8().constData(),
+                                                    opacity, mask.get(), err, sizeof err));
+    if (!out) *error = QString::fromUtf8(err);
+    return out;
+}
 
 // ================================================================ the model
 
 AdjustModel::AdjustModel(QObject* parent) : QObject(parent) {
+    layers_ = std::make_shared<LayerStore>();
     previewChain_ = std::make_shared<Chain>();
     fullChain_ = std::make_shared<Chain>();
     timer_ = new QTimer(this);
@@ -287,6 +437,7 @@ void AdjustModel::openFile(const QUrl& url) {
     (void)QtConcurrent::run([self, path, document]() {
         QString error, json;
         CoreImage img;
+        QHash<QString, CoreImage> layers;
         if (document) {
             char* text = nullptr;
             char err[1024] = {0};
@@ -294,12 +445,23 @@ void AdjustModel::openFile(const QUrl& url) {
             if (text) json = QString::fromUtf8(text);
             as_string_free(text);
             if (!img) error = QString::fromUtf8(err);
+            // the images of the file layers stored with it (older files: read from the files again)
+            for (const QJsonValue& v : QJsonDocument::fromJson(json.toUtf8()).object().value("items").toArray()) {
+                const QJsonObject o = v.toObject();
+                const QString id = o.value("component").toString(o.value("componentId").toString());
+                if (!isLayer(id) || o.value("params").toObject().value("source").toString() != QLatin1String("file")) continue;
+                const QString uid = o.value("id").toString().toUpper();
+                char e2[512] = {0};
+                if (CoreImage li = wrapImage(as_document_load_image(path.toUtf8().constData(),
+                                                                    layerEntryName(uid).toUtf8().constData(), e2, sizeof e2)))
+                    layers.insert(uid, li);
+            }
         } else {
             img = loadImage(path, &error);
         }
         QMetaObject::invokeMethod(
             qApp,
-            [self, img, error, path, json, document]() {
+            [self, img, error, path, json, document, layers]() {
                 if (!self) return;
                 self->setBusy(false);
                 if (!img) {
@@ -308,26 +470,22 @@ void AdjustModel::openFile(const QUrl& url) {
                     return;
                 }
                 if (!document) {
+                    self->layers_->reset({});
                     self->source_ = path;
                     self->start(img, QFileInfo(path).fileName(), {}, QString());
                     return;
                 }
                 const QJsonObject doc = QJsonDocument::fromJson(json.toUtf8()).object();
                 std::vector<Item> items;
-                bool layers = false;
-                for (const QJsonValue& v : doc.value("items").toArray()) {
-                    Item it = itemFromJson(v.toObject());
-                    if (isLayer(it.componentId)) layers = true;
-                    items.push_back(it);
-                }
+                for (const QJsonValue& v : doc.value("items").toArray()) items.push_back(itemFromJson(v.toObject()));
+                for (Item& it : items) it.uid = it.uid.toUpper();
+                self->layers_->reset(layers);
                 const QString d = doc.value("display").toString();
                 if (d == QLatin1String("automatic") || d == QLatin1String("stretch") || d == QLatin1String("asIs"))
                     self->display_ = d;
                 self->source_ = doc.value("source").toString();
                 const QString title = doc.value("title").toString();
                 self->start(img, title.isEmpty() ? QFileInfo(path).fileName() : title, std::move(items), path);
-                if (layers)
-                    self->setMessage(L("レイヤーは Windows / Linux 版ではまだ使えません（計算から外して表示しています）"));
             },
             Qt::QueuedConnection);
     });
@@ -337,6 +495,7 @@ void AdjustModel::openImage(ImageHandle* image, const QString& title) {
     if (!image || !image->image()) return;
     if (!activeId_.isEmpty()) leaveActive();
     source_.clear();
+    layers_->reset({});
     start(image->image(), title, {}, QString());
 }
 
@@ -364,6 +523,7 @@ void AdjustModel::start(CoreImage image, const QString& title, std::vector<Item>
     }
     activeId_.clear();
     editingId_.clear();
+    editingLayerMask_.clear();
     params_.clear();
     selection_.clear();
     target_.clear();
@@ -402,6 +562,11 @@ void AdjustModel::saveDocument(const QUrl& url) {
                           {"display", display_}};
     const QByteArray json = QJsonDocument(doc).toJson(QJsonDocument::Indented);
     const CoreImage orig = original_, result = afterImage_;
+    std::vector<std::pair<QString, QString>> fileLayers;  // uid, path
+    for (const Item& it : items_)
+        if (isLayer(it.componentId) && it.params.value("source") == QLatin1String("file"))
+            fileLayers.push_back({it.uid, it.params.value("path")});
+    const std::shared_ptr<LayerStore> store = layers_;
     setBusy(true);
     setStatus(L("保存中…"));
     QPointer<AdjustModel> self(this);
@@ -417,10 +582,27 @@ void AdjustModel::saveDocument(const QUrl& url) {
                 q.convertToFormat(QImage::Format_RGB888).save(&buf, "JPG", 85);
             }
         }
+        // the images of the file layers (as they were read: the document stays the same when the files move)
+        std::vector<CoreImage> images;
+        std::vector<QByteArray> names;
+        for (const auto& l : fileLayers) {
+            QString e;
+            if (CoreImage img = store->image(l.first, l.second, &e)) {
+                images.push_back(img);
+                names.push_back(layerEntryName(l.first).toUtf8());
+            }
+        }
+        std::vector<const char*> np;
+        std::vector<const ASImage*> ip;
+        for (size_t k = 0; k < images.size(); ++k) {
+            np.push_back(names[k].constData());
+            ip.push_back(images[k].get());
+        }
         char err[1024] = {0};
-        const bool ok = as_document_save(path.toUtf8().constData(), json.constData(), orig.get(),
-                                         reinterpret_cast<const uint8_t*>(jpeg.constData()), int(jpeg.size()), err,
-                                         sizeof err) == 1;
+        const bool ok = as_document_save_with_images(path.toUtf8().constData(), json.constData(), orig.get(), np.data(),
+                                                     ip.data(), int(ip.size()),
+                                                     reinterpret_cast<const uint8_t*>(jpeg.constData()), int(jpeg.size()),
+                                                     err, sizeof err) == 1;
         const QString error = QString::fromUtf8(err);
         QMetaObject::invokeMethod(qApp, [self, ok, error, path]() {
             if (!self) return;
@@ -465,7 +647,32 @@ const AdjustModel::Item* AdjustModel::find(const QString& uid) const {
     return const_cast<AdjustModel*>(this)->find(uid, nullptr);
 }
 
+// "比較（明） · 100% · IMG_0012.NEF · 処理 2 件 · マスク: 線形グラデーション" (LayerText.summary of the macOS app)
+QString AdjustModel::layerSummary(const Item& l) const {
+    const QString mode = l.params.value("mode", QStringLiteral("normal"));
+    QString modeName = mode;
+    for (const QVariant& v : Catalog::instance().component(QStringLiteral("layer.group")).value("params").toList()) {
+        if (v.toMap().value("key") != QLatin1String("mode")) continue;
+        for (const QVariant& o : v.toMap().value("options").toList())
+            if (o.toMap().value("value").toString() == mode) modeName = o.toMap().value("label").toString();
+    }
+    QStringList parts{modeName, QString::number(std::lround(std::clamp(l.params.value("opacity", QStringLiteral("100")).toDouble(), 0.0, 100.0))) +
+                                    QLatin1Char('%')};
+    parts << (l.params.value("source") == QLatin1String("file") ? QFileInfo(l.params.value("path")).fileName() : L("複製"));
+    parts << (l.children.empty() ? L("処理なし") : L("処理 %@ 件", int(l.children.size())));
+    const QString mask = l.params.value("mask");
+    if (!mask.isEmpty()) {
+        QHash<QString, QString> mp;
+        for (auto k = l.params.constBegin(); k != l.params.constEnd(); ++k)
+            if (k.key().startsWith(QLatin1String("m."))) mp.insert(k.key().mid(2), k.value());
+        parts << L("マスク: ") + maskName(mask, mp) + (l.params.value("maskOn") == QLatin1String("false") ? L("（オフ）") : QString());
+    }
+    if (!l.enabled) parts << L("非表示");
+    return parts.join(QStringLiteral(" · "));
+}
+
 QString AdjustModel::summary(const Item& it) const {
+    if (isLayer(it.componentId)) return layerSummary(it);
     if (isMaskOp(it.componentId)) {
         QStringList parts;
         if (it.params.value("invert") == QLatin1String("true")) parts << L("反転");
@@ -496,6 +703,47 @@ QString AdjustModel::summary(const Item& it) const {
 
 QVariantList AdjustModel::rows() const {
     QVariantList list;
+    // the mask of a layer: a row of its own below the layer (LayerMaskRow of the macOS app)
+    auto maskRow = [&](const Item& l) {
+        const bool editing = editingLayerMask_ == l.uid;
+        QString id = l.params.value("mask");
+        QHash<QString, QString> mp;
+        for (auto k = l.params.constBegin(); k != l.params.constEnd(); ++k)
+            if (k.key().startsWith(QLatin1String("m."))) mp.insert(k.key().mid(2), k.value());
+        if (editing) {  // while it is drawn: the kind being drawn
+            id = activeId_;
+            mp = params_;
+        }
+        const bool on = l.params.value("maskOn") != QLatin1String("false");
+        // (the panel is narrow: the kind as the title, "レイヤーマスク" in the note)
+        QStringList note{L("レイヤーマスク")};
+        if (editing && l.params.value("mask").isEmpty()) {
+            note << L("編集中（「レイヤーマスクを設定」で決定）");
+        } else {
+            note << (editing ? L("編集中") : L("重ねる範囲"));
+            if (mp.value("invert") == QLatin1String("true") || mp.value("invert") == QLatin1String("1")) note << L("反転");
+            const double amount = mp.value("amount", QStringLiteral("100")).toDouble();
+            if (amount < 100) note << L("強さ %@%", int(amount));
+            if (!editing && !on) note << L("オフ（画像全体に重ねる）");
+        }
+        list << QVariantMap{{"uid", l.uid + QStringLiteral(":mask")},
+                            {"parent", l.uid},
+                            {"layer", l.uid},
+                            {"depth", 1},
+                            {"componentId", id},
+                            {"title", maskName(id, mp)},
+                            {"summary", note.join(QStringLiteral(" · "))},
+                            {"icon", maskIcon(id, mp)},
+                            {"enabled", on},
+                            {"shown", l.enabled && (on || editing)},
+                            {"editing", editing},
+                            {"hasMask", !l.params.value("mask").isEmpty()},
+                            {"isMask", false},
+                            {"isLayer", false},
+                            {"isLayerMask", true},
+                            {"inLayer", true},
+                            {"failed", false}};
+    };
     auto row = [&](const Item& it, const Item* parent) {
         const bool mask = isMaskOp(it.componentId);
         const QString icon = mask ? maskIcon(it.componentId, it.params) : Icon::componentIcon(it.componentId);
@@ -510,10 +758,14 @@ QVariantList AdjustModel::rows() const {
                             {"shown", it.enabled && (!parent || parent->enabled)},
                             {"isMask", mask},
                             {"isLayer", isLayer(it.componentId)},
+                            {"hasMask", isLayer(it.componentId) && !it.params.value("mask").isEmpty()},
+                            {"inLayer", parent && isLayer(parent->componentId)},
+                            {"isLayerMask", false},
                             {"failed", it.failed}};
     };
     for (const Item& it : items_) {
         row(it, nullptr);
+        if (isLayer(it.componentId) && (!it.params.value("mask").isEmpty() || editingLayerMask_ == it.uid)) maskRow(it);
         for (const Item& c : it.children) row(c, &it);
     }
     return list;
@@ -530,26 +782,65 @@ QString AdjustModel::targetTitle() const {
     return t ? t->title : QString();
 }
 
+QString AdjustModel::activeLayerTitle() const {
+    if (activeId_.isEmpty() || isMaskOp(activeId_) || isGeometry(activeId_) || isLayer(activeId_)) return QString();
+    if (!editingId_.isEmpty()) {
+        Item* parent = nullptr;
+        const_cast<AdjustModel*>(this)->find(editingId_, &parent);
+        return parent && isLayer(parent->componentId) ? parent->title : QString();
+    }
+    return targetIsLayer() ? targetTitle() : QString();
+}
+
+bool AdjustModel::targetIsLayer() const {
+    const Item* t = find(target_);
+    return t && isLayer(t->componentId);
+}
+
+QVariantList AdjustModel::layers() const {
+    QVariantList out;
+    for (const Item& l : items_) {
+        if (!isLayer(l.componentId)) continue;
+        const QString mask = l.params.value("mask");
+        QHash<QString, QString> mp;
+        for (auto k = l.params.constBegin(); k != l.params.constEnd(); ++k)
+            if (k.key().startsWith(QLatin1String("m."))) mp.insert(k.key().mid(2), k.value());
+        out << QVariantMap{{"uid", l.uid},
+                           {"title", l.title},
+                           {"summary", layerSummary(l)},
+                           {"enabled", l.enabled},
+                           {"file", l.params.value("source") == QLatin1String("file")},
+                           {"mask", mask},
+                           {"maskOn", l.params.value("maskOn") != QLatin1String("false")},
+                           {"maskName", mask.isEmpty() ? QString() : maskName(mask, mp)},
+                           {"maskIcon", mask.isEmpty() ? QString() : maskIcon(mask, mp)},
+                           {"count", int(l.children.size())}};
+    }
+    return out;
+}
+
 void AdjustModel::setTarget(const QString& uid) {
     const Item* t = uid.isEmpty() ? nullptr : find(uid);
-    const QString v = t && isMaskOp(t->componentId) ? uid : QString();
+    const QString v = t && (isMaskOp(t->componentId) || isLayer(t->componentId)) ? uid : QString();
     if (v == target_) return;
     target_ = v;
     emit itemsChanged();
 }
 
 bool AdjustModel::activeInMask() const {
-    if (activeId_.isEmpty() || isMaskOp(activeId_) || isGeometry(activeId_)) return false;
+    if (activeId_.isEmpty() || isMaskOp(activeId_) || isGeometry(activeId_) || isLayer(activeId_)) return false;
     if (!editingId_.isEmpty()) {
-        const Item* parent = nullptr;
-        const_cast<AdjustModel*>(this)->find(editingId_, const_cast<Item**>(&parent));
-        return parent != nullptr;
+        Item* parent = nullptr;
+        const_cast<AdjustModel*>(this)->find(editingId_, &parent);
+        return parent != nullptr && isMaskOp(parent->componentId);
     }
-    return !target_.isEmpty();
+    return !target_.isEmpty() && !targetIsLayer();
 }
 
 QString AdjustModel::activeTitle() const {
     if (activeId_.isEmpty()) return QString();
+    if (!editingLayerMask_.isEmpty()) return L("レイヤーマスク：") + maskName(activeId_, params_);
+    if (isLayer(activeId_)) return editing() ? L("レイヤーの設定") : L("レイヤーを追加");
     if (isMaskOp(activeId_))
         return editing() ? L("マスクを編集") : L("マスクを追加：") + maskName(activeId_, params_);
     return Catalog::instance().name(activeId_);
@@ -594,6 +885,8 @@ void AdjustModel::select(const QString& componentId) {
 
 void AdjustModel::selectMask(const QString& kindId) {
     if (!original_) return;
+    // a layer is chosen: masks do not go into a layer, so the mask is where the layer is blended
+    if (targetIsLayer()) return editLayerMask(target_, kindId);
     for (const auto& k : maskKindList()) {
         if (kindId != QLatin1String(k.id)) continue;
         if (!activeId_.isEmpty()) leaveActive();
@@ -617,6 +910,7 @@ void AdjustModel::selectCrop() {
 void AdjustModel::begin(const QString& componentId, const QHash<QString, QString>& preset, const QString& title) {
     activeId_ = componentId;
     editingId_.clear();
+    editingLayerMask_.clear();
     activeTitle_ = title;
     params_ = defaults(componentId);
     for (auto it = preset.constBegin(); it != preset.constEnd(); ++it) params_.insert(it.key(), it.value());
@@ -632,18 +926,19 @@ void AdjustModel::edit(const QString& uid) {
     if (!activeId_.isEmpty()) leaveActive();
     const Item* it = find(uid);
     if (!it) return;
-    if (isLayer(it->componentId)) {
-        setMessage(L("レイヤーは Windows / Linux 版ではまだ使えません"));
-        return;
-    }
     activeId_ = it->componentId;
     editingId_ = uid;
+    editingLayerMask_.clear();
     activeTitle_ = it->title;
     params_ = defaults(it->componentId);
     for (auto p = it->params.constBegin(); p != it->params.constEnd(); ++p) params_.insert(p.key(), p.value());
     if (isMaskOp(it->componentId)) {
         target_ = uid;
         setMaskTool(params_.value("shape") == QLatin1String("brush") ? QStringLiteral("paint") : QStringLiteral("shape"));
+        emit itemsChanged();
+    }
+    if (isLayer(it->componentId)) {  // its processes go into it afterwards
+        target_ = uid;
         emit itemsChanged();
     }
     showMask_ = true;
@@ -657,6 +952,19 @@ void AdjustModel::edit(const QString& uid) {
 
 void AdjustModel::apply() {
     if (activeId_.isEmpty() || !original_) return;
+    if (!editingLayerMask_.isEmpty()) {  // the mask of a layer
+        if (Item* l = find(editingLayerMask_, nullptr)) {
+            for (auto k = l->params.begin(); k != l->params.end();) k = k.key().startsWith(QLatin1String("m.")) ? l->params.erase(k) : std::next(k);
+            l->params.insert(QStringLiteral("mask"), activeId_);
+            l->params.insert(QStringLiteral("maskOn"), QStringLiteral("true"));
+            for (auto k = params_.constBegin(); k != params_.constEnd(); ++k) l->params.insert(QStringLiteral("m.") + k.key(), k.value());
+            setStatus(L("レイヤー「%@」のマスクを設定しました", l->title));
+        }
+        endActive();
+        historyChanged();
+        return;
+    }
+    if (isLayer(activeId_)) return addLayer(params_, editingId_);
     const bool mask = isMaskOp(activeId_);
     if (!editingId_.isEmpty()) {
         if (Item* it = find(editingId_, nullptr)) {
@@ -694,7 +1002,7 @@ void AdjustModel::cancel() {
 
 void AdjustModel::leaveActive() {
     if (activeId_.isEmpty()) return;
-    bool changedParams = !editingId_.isEmpty() || isMaskOp(activeId_);
+    bool changedParams = !editingId_.isEmpty() || isMaskOp(activeId_) || isLayer(activeId_);
     if (!changedParams) {
         const QHash<QString, QString> d = defaults(activeId_);
         for (auto it = params_.constBegin(); it != params_.constEnd(); ++it)
@@ -708,6 +1016,7 @@ void AdjustModel::leaveActive() {
 void AdjustModel::endActive() {
     activeId_.clear();
     editingId_.clear();
+    editingLayerMask_.clear();
     activeTitle_.clear();
     params_.clear();
     curves_.clear();
@@ -756,7 +1065,7 @@ void AdjustModel::pick(int x, int y, int shownWidth, int shownHeight) {
         return;
     }
     if (!params_.contains(QStringLiteral("point"))) return;
-    const CoreImage img = beforeImage_;
+    const CoreImage img = inputImage_;
     if (!img) return;
     ASImageInfo i{};
     as_image_get_info(img.get(), &i);
@@ -787,6 +1096,144 @@ void AdjustModel::undoStroke() {
     setValue(-1, QStringLiteral("strokes"), list.join(QLatin1Char('|')));
 }
 
+// ---------------------------------------------------------------- layers
+
+// New layer: a copy of the image (no file) or an image file. The settings open first (blend mode, opacity —
+// the preview shows the result); "レイヤーを追加" adds it.
+void AdjustModel::newLayer(const QUrl& file) {
+    if (!original_) return;
+    if (!activeId_.isEmpty()) leaveActive();
+    int n = 1;
+    for (const Item& it : items_) n += isLayer(it.componentId) ? 1 : 0;
+    QHash<QString, QString> p{{QStringLiteral("name"), L("レイヤー %@", n)}};
+    const QString path = file.isLocalFile() ? file.toLocalFile() : file.toString();
+    if (!path.isEmpty()) {
+        p.insert(QStringLiteral("source"), QStringLiteral("file"));
+        p.insert(QStringLiteral("path"), path);
+        p.insert(QStringLiteral("mode"), QStringLiteral("lighten"));  // 比較（明）: stars / meteors of another frame
+    }
+    begin(QStringLiteral("layer.group"), p, p.value("name"));
+}
+
+// "レイヤーを追加" / "変更を適用" of the layer settings. A file is read first (a RAW mosaic gets カラー現像
+// inside the layer); when it cannot be read the settings stay open.
+void AdjustModel::addLayer(QHash<QString, QString> p, const QString& editing) {
+    const Item* old = editing.isEmpty() ? nullptr : find(editing);
+    const bool file = p.value("source") == QLatin1String("file");
+    const bool sourceChanged = old && (old->params.value("source") != p.value("source") ||
+                                       (file && old->params.value("path") != p.value("path")));
+    const QString uid = old ? editing : newUid();
+    bool bayer = false;
+    if (file && (!old || sourceChanged)) {
+        if (sourceChanged) layers_->forget(uid);
+        QString error;
+        // (normally read already for the preview)
+        const CoreImage img = layers_->image(uid, p.value("path"), &error);
+        if (!img) {
+            setMessage(L("レイヤーの画像を読み込めません: ") + error);
+            return;
+        }
+        bayer = isCfa(img);
+    }
+    auto debayer = [&]() {
+        Item d;
+        d.uid = newUid();
+        d.componentId = QStringLiteral("color.debayer");
+        d.title = Catalog::instance().name(d.componentId);
+        d.params = defaults(d.componentId);
+        return d;
+    };
+    QString name = p.value("name").trimmed();
+    if (!old) {
+        if (name.isEmpty()) {
+            int n = 1;
+            for (const Item& it : items_) n += isLayer(it.componentId) ? 1 : 0;
+            name = L("レイヤー %@", n);
+            p.insert(QStringLiteral("name"), name);
+        }
+        Item it;
+        it.uid = uid;
+        it.componentId = QStringLiteral("layer.group");
+        it.title = name;
+        it.params = p;
+        if (bayer) it.children.push_back(debayer());
+        items_.push_back(it);
+        target_ = uid;  // the next processes go into the layer
+        selection_ = uid;
+        emit selectionChanged();
+        setStatus(L("レイヤー「%@」を追加しました。左の処理を選ぶと、このレイヤーの画像に適用されます", name) +
+                  (bayer ? L("（RAW のため、先にカラー現像を入れました）") : QString()));
+    } else if (Item* it = find(uid, nullptr)) {
+        // the settings panel holds the layer's own settings: its mask stays
+        for (auto k = it->params.constBegin(); k != it->params.constEnd(); ++k)
+            if (isLayerMaskKey(k.key())) p.insert(k.key(), k.value());
+        for (auto k = p.begin(); k != p.end();)  // a removed mask stays removed
+            k = isLayerMaskKey(k.key()) && !it->params.contains(k.key()) ? p.erase(k) : std::next(k);
+        it->params = p;
+        it->failed = false;
+        if (!name.isEmpty()) it->title = name;
+        if (bayer && (it->children.empty() || it->children.front().componentId != QLatin1String("color.debayer")))
+            it->children.insert(it->children.begin(), debayer());
+        setStatus(L("レイヤー「%@」の設定を変更しました", it->title));
+    }
+    endActive();
+    historyChanged();
+}
+
+// Draws the mask of a layer (kindId: a new mask of this kind, "": the layer's mask as it is). The preview shows
+// the layer blended inside the mask; "レイヤーマスクを設定" keeps it.
+void AdjustModel::editLayerMask(const QString& layerUid, const QString& kindId) {
+    if (!original_) return;
+    const Item* l = find(layerUid);
+    if (!l || !isLayer(l->componentId)) return;
+    if (!activeId_.isEmpty()) {
+        leaveActive();
+        l = find(layerUid);
+        if (!l) return;
+    }
+    QString componentId = l->params.value("mask");
+    QHash<QString, QString> preset;
+    const MaskKindDef* kind = nullptr;
+    for (const auto& k : maskKindList())
+        if (kindId == QLatin1String(k.id)) kind = &k;
+    if (kind) {
+        componentId = QString::fromUtf8(kind->componentId);
+        preset = kind->params;
+    } else if (!componentId.isEmpty()) {
+        for (auto k = l->params.constBegin(); k != l->params.constEnd(); ++k)
+            if (k.key().startsWith(QLatin1String("m."))) preset.insert(k.key().mid(2), k.value());
+    } else {
+        componentId = QStringLiteral("mask.shape");
+        preset = maskKindList().front().params;
+    }
+    begin(componentId, preset, maskName(componentId, preset));
+    editingLayerMask_ = layerUid;
+    target_ = layerUid;
+    setMaskTool(params_.value("shape") == QLatin1String("brush") ? QStringLiteral("paint") : QStringLiteral("shape"));
+    emit itemsChanged();
+    emit activeChanged();
+    changed();
+}
+
+// switches the mask of a layer on (1) / off (0), or removes it (-1)
+void AdjustModel::setLayerMaskOn(const QString& layerUid, int state) {
+    Item* l = find(layerUid, nullptr);
+    if (!l || !isLayer(l->componentId) || l->params.value("mask").isEmpty()) return;
+    if (!activeId_.isEmpty()) leaveActive();
+    l = find(layerUid, nullptr);
+    if (!l) return;
+    QString what;
+    if (state < 0) {
+        for (auto k = l->params.begin(); k != l->params.end();) k = isLayerMaskKey(k.key()) ? l->params.erase(k) : std::next(k);
+        what = L("削除しました");
+    } else {
+        l->params.insert(QStringLiteral("maskOn"), state > 0 ? QStringLiteral("true") : QStringLiteral("false"));
+        what = state > 0 ? L("オンにしました") : L("オフにしました");
+    }
+    setStatus(L("レイヤー「%@」のマスクを", l->title) + what);
+    historyChanged();
+}
+
 // ---------------------------------------------------------------- the history
 
 void AdjustModel::toggle(const QString& uid) {
@@ -797,10 +1244,12 @@ void AdjustModel::toggle(const QString& uid) {
 }
 
 void AdjustModel::remove(const QString& uid) {
-    if (uid == editingId_) endActive();
+    if (uid == editingId_ || uid == editingLayerMask_) endActive();
     for (size_t i = 0; i < items_.size(); ++i) {
         if (items_[i].uid == uid) {
+            if (isLayer(items_[i].componentId)) layers_->forget(uid);
             items_.erase(items_.begin() + long(i));
+            if (!editingId_.isEmpty() && !find(editingId_)) endActive();  // a process inside it was being set up
             break;
         }
         auto& ch = items_[i].children;
@@ -821,6 +1270,7 @@ void AdjustModel::remove(const QString& uid) {
 void AdjustModel::removeAll() {
     if (!activeId_.isEmpty()) endActive();
     items_.clear();
+    layers_->reset({});
     target_.clear();
     selection_.clear();
     emit selectionChanged();
@@ -829,23 +1279,29 @@ void AdjustModel::removeAll() {
 
 void AdjustModel::moveRow(int from, int to) {
     // the rows as (top index, child index or -1)
+    // (the mask row of a layer: child -2; it is not moved, a process dropped on it goes into the layer)
     std::vector<std::pair<int, int>> rows;
     for (int i = 0; i < int(items_.size()); ++i) {
+        const Item& it = items_[size_t(i)];
         rows.push_back({i, -1});
-        for (int c = 0; c < int(items_[size_t(i)].children.size()); ++c) rows.push_back({i, c});
+        if (isLayer(it.componentId) && (!it.params.value("mask").isEmpty() || editingLayerMask_ == it.uid)) rows.push_back({i, -2});
+        for (int c = 0; c < int(it.children.size()); ++c) rows.push_back({i, c});
     }
     if (from < 0 || from >= int(rows.size()) || to < 0 || to > int(rows.size()) || to == from || to == from + 1) return;
     const auto src = rows[size_t(from)];
+    if (src.second == -2) return;
     // where it goes: before the row `to` (inside a mask when that row is inside one)
     int destTop = to < int(rows.size()) ? rows[size_t(to)].first : int(items_.size());
-    int destChild = to < int(rows.size()) ? rows[size_t(to)].second : -1;
+    int destChild = to < int(rows.size()) ? std::max(-1, rows[size_t(to)].second) : -1;
+    if (to < int(rows.size()) && rows[size_t(to)].second == -2) destChild = 0;
     Item moving = src.second < 0 ? items_[size_t(src.first)] : items_[size_t(src.first)].children[size_t(src.second)];
     const bool topOnly = isMaskOp(moving.componentId) || isGeometry(moving.componentId) || isLayer(moving.componentId);
     if (topOnly && destChild >= 0) destChild = -1;  // masks stay on the top level (before the mask it was dropped in)
     // a process dropped right below a mask without processes goes into it
     if (!topOnly && destChild < 0 && to > 0 && to <= int(rows.size())) {
         const auto prev = rows[size_t(to - 1)];
-        if (prev.second < 0 && isMaskOp(items_[size_t(prev.first)].componentId) &&
+        if (prev.second < 0 &&
+            (isMaskOp(items_[size_t(prev.first)].componentId) || isLayer(items_[size_t(prev.first)].componentId)) &&
             items_[size_t(prev.first)].children.empty() && prev.first != src.first) {
             destTop = prev.first;
             destChild = 0;
@@ -877,12 +1333,46 @@ QVariantList AdjustModel::enabledSteps() const {
         out << QVariantMap{{"componentId", id}, {"params", params}};
     };
     for (const Item& it : items_) {
-        if (!it.enabled || isLayer(it.componentId)) continue;
-        add(it.componentId, it.params);
-        if (isMaskOp(it.componentId)) {
-            for (const Item& c : it.children)
-                if (c.enabled) add(c.componentId, c.params);
+        if (!it.enabled) continue;
+        std::vector<const Item*> kids;
+        for (const Item& c : it.children)
+            if (c.enabled) kids.push_back(&c);
+        if (isLayer(it.componentId)) {
+            // スナップショット (the image below) → the layer's image and its processes → スナップショット →
+            // back to the image below → (its mask) → イメージブレンド
+            const bool file = it.params.value("source") == QLatin1String("file");
+            // a RAW file needs its own development, which the sequence cannot do for a second image
+            if (file && std::any_of(kids.begin(), kids.end(), [](const Item* c) { return c->componentId == QLatin1String("color.debayer"); }))
+                continue;
+            const QString key = it.uid.left(8).toUpper();
+            const QString below = QStringLiteral("layer-") + key + QStringLiteral("-below"), above = QStringLiteral("layer-") + key;
+            add(QStringLiteral("snapshot.take"), {{"name", below}});
+            if (file) add(QStringLiteral("math.pixel"), {{"expr", "s"}, {"source", "file"}, {"path", it.params.value("path")}});
+            for (const Item* c : kids) add(c->componentId, c->params);
+            add(QStringLiteral("snapshot.take"), {{"name", above}});
+            add(QStringLiteral("math.pixel"), {{"expr", "s"}, {"source", "snapshot"}, {"snapshot", below}});
+            // レイヤーマスク: the blend only inside it (a star / brightness mask is made from the image below there:
+            // the sequence has only one current image)
+            const QString mask = it.params.value("mask");
+            const bool masked = !mask.isEmpty() && it.params.value("maskOn") != QLatin1String("false");
+            if (masked) {
+                QHash<QString, QString> mp;
+                for (auto k = it.params.constBegin(); k != it.params.constEnd(); ++k)
+                    if (k.key().startsWith(QLatin1String("m."))) mp.insert(k.key().mid(2), k.value());
+                add(mask, mp);
+            }
+            add(QStringLiteral("blend.image"), {{"source", "snapshot"},
+                                                {"snapshot", above},
+                                                {"mode", it.params.value("mode", QStringLiteral("normal"))},
+                                                {"opacity", it.params.value("opacity", QStringLiteral("100"))}});
+            if (masked) add(QStringLiteral("mask.clear"), {});
+        } else if (isMaskOp(it.componentId)) {
+            if (kids.empty()) continue;
+            add(it.componentId, it.params);
+            for (const Item* c : kids) add(c->componentId, c->params);
             add(QStringLiteral("mask.clear"), {});
+        } else {
+            add(it.componentId, it.params);
         }
     }
     return out;
@@ -1015,7 +1505,6 @@ void AdjustModel::applyLibrary(int index) {
     std::vector<Item> list;
     for (const QVariant& v : set.value("items").toList()) {
         Item it = itemFromJson(QJsonObject::fromVariantMap(v.toMap()));
-        if (isLayer(it.componentId)) continue;
         if (!it.enabled) continue;
         developFirst(it.componentId);
         list.push_back(it);
@@ -1146,6 +1635,12 @@ void AdjustModel::resetParams(int) {
     // a mask keeps its kind (shape / type)
     for (const char* k : {"shape", "type"})
         if (keep.contains(k)) params_.insert(k, keep.value(k));
+    // a layer stays the same image (and keeps its mask)
+    if (isLayer(activeId_))
+        for (auto k = keep.constBegin(); k != keep.constEnd(); ++k)
+            if (k.key() == QLatin1String("name") || k.key() == QLatin1String("source") || k.key() == QLatin1String("path") ||
+                isLayerMaskKey(k.key()))
+                params_.insert(k.key(), k.value());
     changed();
 }
 
@@ -1200,45 +1695,104 @@ AdjustModel::Mode AdjustModel::mode() const {
     return Mode::Process;
 }
 
-std::vector<AdjustModel::Step> AdjustModel::buildChain(int* activeIndex) const {
+std::vector<AdjustModel::Step> AdjustModel::buildChain(View* view) const {
     std::vector<Step> steps;
-    *activeIndex = -1;
-    const bool fresh = !activeId_.isEmpty() && editingId_.isEmpty();
-    const bool intoMask = fresh && !target_.isEmpty() && !isMaskOp(activeId_) && !isGeometry(activeId_);
-    auto activeStep = [&]() {
-        *activeIndex = int(steps.size());
-        steps.push_back(Step{activeId_, params_, true});
+    View& v = *view;
+    v = View();
+    const bool layerSettings = isLayer(activeId_);
+    const bool fresh = !activeId_.isEmpty() && editingId_.isEmpty() && editingLayerMask_.isEmpty();
+    const Item* targetItem = target_.isEmpty() ? nullptr : find(target_);
+    const bool intoTarget = fresh && !layerSettings && targetItem && !isMaskOp(activeId_) && !isGeometry(activeId_);
+    // the layer being worked on: computed as shown even when it is hidden
+    QString work;
+    if (layerSettings && !editingId_.isEmpty()) work = editingId_;
+    else if (!editingLayerMask_.isEmpty()) work = editingLayerMask_;
+    else if (intoTarget && isLayer(targetItem->componentId)) work = target_;
+    else if (!editingId_.isEmpty()) {
+        Item* parent = nullptr;
+        const_cast<AdjustModel*>(this)->find(editingId_, &parent);
+        if (parent && isLayer(parent->componentId)) work = parent->uid;
+    }
+    auto activeStep = [&](const QString& id) {
+        v.active = int(steps.size());
+        v.before = v.active - 1;
+        steps.push_back(Step{id, params_, true});
     };
     auto add = [&](const Item& it, bool parentOn) {
-        if (it.uid == editingId_ && !editingId_.isEmpty()) {
-            *activeIndex = int(steps.size());
-            steps.push_back(Step{it.componentId, params_, true});
-        } else {
-            steps.push_back(Step{it.componentId, it.params, it.enabled && parentOn});
-        }
+        if (!editingId_.isEmpty() && it.uid == editingId_) activeStep(it.componentId);
+        else steps.push_back(Step{it.componentId, it.params, it.enabled && parentOn});
     };
+    std::vector<Step> geometry;  // crop / rotate so far (a file layer of the original's size gets them too)
     for (const Item& it : items_) {
-        if (isLayer(it.componentId)) continue;  // not on Windows / Linux yet
-        add(it, true);
-        if (isMaskOp(it.componentId)) {
-            for (const Item& c : it.children) add(c, it.enabled || it.uid == editingId_);
-            if (intoMask && it.uid == target_) activeStep();
-            steps.push_back(Step{QStringLiteral("mask.clear"), {}, it.enabled || it.uid == editingId_});
+        if (isLayer(it.componentId)) {
+            const bool on = it.enabled || it.uid == work;
+            QHash<QString, QString> lp = it.params;
+            if (layerSettings && it.uid == editingId_) {
+                lp = params_;
+                for (auto k = it.params.constBegin(); k != it.params.constEnd(); ++k)  // its mask stays
+                    if (isLayerMaskKey(k.key())) lp.insert(k.key(), k.value());
+            }
+            if (it.uid == editingLayerMask_) {  // the mask being drawn
+                for (auto k = lp.begin(); k != lp.end();) k = k.key().startsWith(QLatin1String("m.")) ? lp.erase(k) : std::next(k);
+                lp.insert(QStringLiteral("mask"), activeId_);
+                lp.insert(QStringLiteral("maskOn"), QStringLiteral("true"));
+                for (auto k = params_.constBegin(); k != params_.constEnd(); ++k) lp.insert(QStringLiteral("m.") + k.key(), k.value());
+            }
+            const int begin = int(steps.size());
+            steps.push_back(Step{it.componentId, lp, on, Step::LayerBegin, it.uid, geometry});
+            for (const Item& c : it.children) {
+                add(c, on);
+                if (v.active >= 0) break;
+            }
+            if (v.active < 0 && intoTarget && it.uid == target_) activeStep(activeId_);
+            if (it.uid == work) {
+                if (v.active >= 0) {
+                    // a process in the layer: shown blended onto the image below (as it will be)
+                    v.blendLayer = true;
+                    v.layer = lp;
+                } else {
+                    // the layer's settings or its mask: the blend, "before" the image below
+                    v.active = int(steps.size());
+                    v.before = begin - 1;
+                    v.layerMask = !editingLayerMask_.isEmpty();
+                }
+            }
+            if (v.active < 0 || v.active == int(steps.size()))
+                steps.push_back(Step{it.componentId, lp, on, Step::LayerEnd, it.uid});
+        } else {
+            add(it, true);
+            if (isMaskOp(it.componentId)) {
+                for (const Item& c : it.children) add(c, it.enabled || it.uid == editingId_);
+                if (intoTarget && it.uid == target_) activeStep(activeId_);
+                steps.push_back(Step{QStringLiteral("mask.clear"), {}, it.enabled || it.uid == editingId_});
+            }
+            if (isGeometry(it.componentId) && it.enabled) geometry.push_back(Step{it.componentId, it.params, true});
         }
-        if (*activeIndex >= 0) break;  // nothing after the active process is needed
+        if (v.active >= 0) break;  // nothing after the active process is needed
     }
-    if (fresh && *activeIndex < 0) activeStep();
-    if (*activeIndex >= 0) steps.resize(size_t(*activeIndex) + 1);
+    if (fresh && v.active < 0) {
+        if (layerSettings) {  // a new layer: its image blended onto the result
+            v.before = int(steps.size()) - 1;
+            steps.push_back(Step{activeId_, params_, true, Step::LayerBegin, QString(), geometry});
+            v.active = int(steps.size());
+            steps.push_back(Step{activeId_, params_, true, Step::LayerEnd, QString()});
+        } else {
+            activeStep(activeId_);
+        }
+    }
+    if (v.active >= 0) steps.resize(size_t(v.active) + 1);
     return steps;
 }
 
 CoreImage AdjustModel::run(const std::vector<Step>& steps, const CoreImage& source, Chain& chain, size_t budgetBytes,
-                           const std::atomic<int>& generation, int myGeneration, QStringList& notes) {
+                           const std::atomic<int>& generation, int myGeneration, QStringList& notes, const RunContext& ctx) {
     // the signature of each stage: the steps up to it (a changed step changes every later signature)
     std::vector<QString> sigs;
     QString acc;
     for (const Step& s : steps) {
-        acc += s.id + QLatin1Char(s.enabled ? '+' : '-') + json(s.params) + QLatin1Char('|');
+        acc += QString::number(int(s.kind)) + s.uid + s.id + QLatin1Char(s.enabled ? '+' : '-') + json(s.params);
+        for (const Step& g : s.geometry) acc += QLatin1Char('/') + g.id + json(g.params);
+        acc += QLatin1Char('|');
         sigs.push_back(acc);
     }
     // the last stage still valid (with its image kept)
@@ -1252,52 +1806,93 @@ CoreImage AdjustModel::run(const std::vector<Step>& steps, const CoreImage& sour
         }
     }
     chain.stages.resize(start);
-    CoreImage cur = start > 0 ? chain.stages[start - 1].image : source;
-    CoreImage mask = start > 0 ? chain.stages[start - 1].mask : CoreImage();
+    Stage st;
+    if (start > 0) st = chain.stages[start - 1];
+    else st.image = source;
     for (size_t i = start; i < steps.size(); ++i) {
         if (generation.load() != myGeneration) return CoreImage();
         const Step& s = steps[i];
-        if (s.enabled) {
+        st.signature = sigs[i];
+        st.layerMask.reset();
+        const QString layerName = s.params.value("name").isEmpty() ? L("レイヤー") : s.params.value("name");
+        if (s.kind == Step::LayerBegin) {
+            if (s.enabled) {
+                QString e;
+                const CoreImage src = layerSource(s, st.image, ctx, &e);
+                st.below = st.image;
+                st.inLayer = true;
+                st.mask.reset();
+                st.dead = !src;
+                st.source = src;
+                if (src) st.image = src;
+                else notes << layerName + QStringLiteral(": ") + e;
+            }
+        } else if (s.kind == Step::LayerEnd) {
+            if (s.enabled && st.inLayer) {
+                CoreImage out;
+                if (!st.dead) {
+                    CoreImage above = st.image;
+                    if (isCfa(above)) {  // a RAW file without its カラー現像 (switched off): developed to be blended
+                        char err[256] = {0};
+                        const CoreImage d = wrapImage(as_component_apply_masked("color.debayer", "{}", above.get(), nullptr, err, sizeof err));
+                        if (d) above = d;
+                    }
+                    QString e;
+                    st.layerMask = layerMaskOf(s.params, st.source && !isCfa(st.source) ? st.source : above, &e);
+                    if (!e.isEmpty()) notes << layerName + QStringLiteral(": ") + e;
+                    e.clear();
+                    out = blendLayer(st.below, above, s.params, st.layerMask, &e);
+                    if (!out) notes << layerName + QStringLiteral(": ") + e;
+                }
+                st.image = out ? out : st.below;
+            }
+            st.inLayer = st.dead = false;
+            st.below.reset();
+            st.source.reset();
+        } else if (s.enabled && !st.dead) {
             const QByteArray id = s.id.toUtf8(), js = json(s.params).toUtf8();
             char err[1024] = {0};
             const QString name = Catalog::instance().name(s.id);
             if (as_component_is_mask_operation(id.constData()) == 1) {
                 // a mask from the image as it is here ("mask.clear": no mask)
-                mask = wrapImage(as_component_make_mask(id.constData(), js.constData(), cur.get(), err, sizeof err));
-                if (!mask && err[0]) notes << name + QStringLiteral(": ") + QString::fromUtf8(err);
+                st.mask = wrapImage(as_component_make_mask(id.constData(), js.constData(), st.image.get(), err, sizeof err));
+                if (!st.mask && err[0]) notes << name + QStringLiteral(": ") + QString::fromUtf8(err);
             } else {
                 CoreImage out = wrapImage(
-                    as_component_apply_masked(id.constData(), js.constData(), cur.get(), mask.get(), err, sizeof err));
+                    as_component_apply_masked(id.constData(), js.constData(), st.image.get(), st.mask.get(), err, sizeof err));
                 const QString m = lastMessages();
                 if (!m.isEmpty()) notes << (m.startsWith(name) ? m : name + QStringLiteral(": ") + m);
                 if (out) {
-                    cur = out;
-                    if (as_component_changes_geometry(id.constData()) == 1) mask.reset();  // the mask no longer fits
+                    st.image = out;
+                    if (as_component_changes_geometry(id.constData()) == 1) st.mask.reset();  // the mask no longer fits
+                    // a RAW file layer: its own image is the developed one (its star / brightness mask)
+                    if (st.inLayer && s.id == QLatin1String("color.debayer")) st.source = out;
                 } else {
                     notes << name + QStringLiteral(": ") + QString::fromUtf8(err);
                 }
             }
         }
-        chain.stages.push_back(Stage{sigs[i], cur, mask});
+        chain.stages.push_back(st);
     }
     // memory: keep the last two stages (the active process and its input), drop the images of the
     // earliest beyond the budget
     size_t total = 0;
     for (size_t i = chain.stages.size(); i > 0; --i) {
-        Stage& st = chain.stages[i - 1];
-        const bool shared = i >= 2 && chain.stages[i - 2].image == st.image;  // disabled / mask step: no own memory
-        if (!shared) total += bytesOf(st.image);
-        if (total > budgetBytes && i + 2 <= chain.stages.size()) st.image.reset();
+        Stage& sg = chain.stages[i - 1];
+        const bool shared = i >= 2 && chain.stages[i - 2].image == sg.image;  // disabled / mask step: no own memory
+        if (!shared) total += bytesOf(sg.image);
+        if (total > budgetBytes && i + 2 <= chain.stages.size()) sg.image.reset();
     }
-    return cur;
+    return st.image;
 }
 
 void AdjustModel::compute() {
     if (!original_) return;
     const int gen = ++generation_;
-    int active = -1;
-    const std::vector<Step> steps = buildChain(&active);
+    View view;
+    const std::vector<Step> steps = buildChain(&view);
     const CoreImage preview = originalPreview_, full = original_;
+    const RunContext pctx{sizeOf(full), sizeOf(preview), layers_}, fctx{sizeOf(full), sizeOf(full), layers_};
     std::shared_ptr<Chain> pchain = previewChain_, fchain = fullChain_;
     const size_t budget = size_t(std::clamp(Catalog::instance().physicalMemoryMB() / 4, 512, 6144)) << 20;
     const QString display = display_, activeId = activeId_;
@@ -1308,12 +1903,13 @@ void AdjustModel::compute() {
     std::atomic<int>* generation = &generation_;
     (void)QtConcurrent::run([=]() {
         QStringList notes;
+        Shown sp;
         {
             QMutexLocker l(&gPreviewLock);
             if (!self || generation->load() != gen) return;
-            if (!run(steps, preview, *pchain, size_t(320) << 20, *generation, gen, notes)) return;
+            if (!run(steps, preview, *pchain, size_t(320) << 20, *generation, gen, notes, pctx)) return;
+            sp = prepare(*pchain, preview, view, md, false, display, activeId, params, notes);
         }
-        Shown sp = prepare(*pchain, preview, active, md, false, display, activeId, params, notes);
         QMetaObject::invokeMethod(qApp, [self, sp, gen]() {
             if (self && self->generation_.load() == gen) self->publish(sp);
             else { delete sp.afterHandle; delete sp.beforeHandle; delete sp.maskHandle; }
@@ -1330,13 +1926,14 @@ void AdjustModel::compute() {
             if (generation->load() != gen) return;
         }
         QStringList fullNotes;
+        Shown sf;
         {
             QMutexLocker l(&gFullLock);
             if (!self || generation->load() != gen) return;
-            if (!run(steps, full, *fchain, budget, *generation, gen, fullNotes)) return;
+            if (!run(steps, full, *fchain, budget, *generation, gen, fullNotes, fctx)) return;
+            if (generation->load() != gen) return;
+            sf = prepare(*fchain, full, view, md, true, display, activeId, params, fullNotes);
         }
-        if (generation->load() != gen) return;
-        Shown sf = prepare(*fchain, full, active, md, true, display, activeId, params, fullNotes);
         QMetaObject::invokeMethod(qApp, [self, sf, gen]() {
             if (!self || self->generation_.load() != gen) {
                 delete sf.afterHandle;
@@ -1350,38 +1947,61 @@ void AdjustModel::compute() {
     });
 }
 
-AdjustModel::Shown AdjustModel::prepare(const Chain& chain, const CoreImage& source, int active, Mode mode, bool full,
+AdjustModel::Shown AdjustModel::prepare(Chain& chain, const CoreImage& source, const View& view, Mode mode, bool full,
                                         const QString& display, const QString& activeId,
                                         const QHash<QString, QString>& params, const QStringList& notes) {
     Shown s;
     s.full = full;
     s.notes = notes;
     const auto& st = chain.stages;
+    const int active = view.active;
     CoreImage input, out, mask;
-    if (active < 0) {
+    if (active < 0 || size_t(active) >= st.size()) {
         out = st.empty() ? source : st.back().image;
         input = source;
     } else {
-        input = active > 0 ? st[size_t(active) - 1].image : source;
+        input = view.before >= 0 && size_t(view.before) < st.size() ? st[size_t(view.before)].image : source;
         out = st[size_t(active)].image;
-        mask = st[size_t(active)].mask;
+        mask = view.layerMask ? st[size_t(active)].layerMask : st[size_t(active)].mask;
         if (!input) input = source;  // dropped for memory (not expected: the last two are kept)
     }
     if (!out) out = input;
-    s.after = out;
-    s.before = input;
+    s.input = input;
+    // a process inside a layer: the layer blended onto the image below, before and after (its histogram and
+    // curves stay the layer's own); the layer's mask shown in red
+    CoreImage shownIn = input, shownOut = out;
+    if (view.blendLayer && active >= 0 && size_t(active) < st.size()) {
+        const Stage& a = st[size_t(active)];
+        if (a.inLayer && !a.dead && a.below) {
+            const CoreImage from = a.source && !isCfa(a.source) ? a.source : out;
+            const QString key = json(view.layer) + QString::number(quintptr(from.get()));
+            if (key != chain.layerMaskKey) {
+                QString e;
+                chain.layerMask = layerMaskOf(view.layer, from, &e);
+                chain.layerMaskKey = key;
+            }
+            QString e;
+            if (!isCfa(out))
+                if (const CoreImage b = blendLayer(a.below, out, view.layer, chain.layerMask, &e)) shownOut = b;
+            if (!isCfa(input))
+                if (const CoreImage b = blendLayer(a.below, input, view.layer, chain.layerMask, &e)) shownIn = b;
+            if (!mask) mask = chain.layerMask;
+        }
+    }
+    s.after = shownOut;
+    s.before = shownIn;
     QThread* main = qApp->thread();
     ASDisplayStretch shownStretch{};
     if (mode == Mode::Result) {
-        shownStretch = stretchFor(out, display);
-        s.afterHandle = new ImageHandle(out, AS_PREVIEW_COLOR, shownStretch, 2400);
-        s.beforeHandle = new ImageHandle(input, AS_PREVIEW_COLOR, stretchFor(input, display), 2400);
+        shownStretch = stretchFor(shownOut, display);
+        s.afterHandle = new ImageHandle(shownOut, AS_PREVIEW_COLOR, shownStretch, 2400);
+        s.beforeHandle = new ImageHandle(shownIn, AS_PREVIEW_COLOR, stretchFor(shownIn, display), 2400);
     } else {
-        const ASDisplayStretch in = stretchFor(input, display);
+        const ASDisplayStretch in = stretchFor(shownIn, display);
         shownStretch = in;
-        s.beforeHandle = new ImageHandle(input, AS_PREVIEW_COLOR, in, 2400);
-        s.afterHandle = new ImageHandle(out, AS_PREVIEW_COLOR,
-                                        mode == Mode::Geometry ? stretchFor(out, display) : outputStretch(out, in, display),
+        s.beforeHandle = new ImageHandle(shownIn, AS_PREVIEW_COLOR, in, 2400);
+        s.afterHandle = new ImageHandle(shownOut, AS_PREVIEW_COLOR,
+                                        mode == Mode::Geometry ? stretchFor(shownOut, display) : outputStretch(shownOut, in, display),
                                         mode == Mode::Geometry ? 800 : 2400);
     }
     s.afterHandle->moveToThread(main);
@@ -1422,8 +2042,9 @@ AdjustModel::Shown AdjustModel::prepare(const Chain& chain, const CoreImage& sou
 void AdjustModel::publish(const Shown& s) {
     afterImage_ = s.after;
     beforeImage_ = s.before;
+    inputImage_ = s.input ? s.input : s.before;
     maskData_ = s.mask;
-    if (!s.full) inputPreview_ = s.before;
+    if (!s.full) inputPreview_ = inputImage_;
     afterIsFull_ = s.full;
     setMessage(s.notes.join(QLatin1Char('\n')));
     if (!s.histogram.isEmpty()) histogram_ = s.histogram;
@@ -1518,9 +2139,10 @@ bool AdjustModel::exportImage(const QUrl& url, const QString& format, bool asSho
     const QString path = url.isLocalFile() ? url.toLocalFile() : url.toString();
     setStatus(L("書き出しています…"));
     setBusy(true);
-    int active = -1;
-    const std::vector<Step> steps = buildChain(&active);
+    View view;
+    const std::vector<Step> steps = buildChain(&view);
     const CoreImage full = original_;
+    const RunContext ctx{sizeOf(full), sizeOf(full), layers_};
     const CoreImage ready = afterIsFull_ && activeId_.isEmpty() ? afterImage_ : CoreImage();
     const QString display = display_;
     QPointer<AdjustModel> self(this);
@@ -1530,7 +2152,7 @@ bool AdjustModel::exportImage(const QUrl& url, const QString& format, bool asSho
             Chain chain;
             std::atomic<int> g{0};
             QStringList notes;
-            img = run(steps, full, chain, 0, g, 0, notes);
+            img = run(steps, full, chain, 0, g, 0, notes, ctx);
         }
         QString error;
         bool ok = false;

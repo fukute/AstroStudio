@@ -1,5 +1,6 @@
 // The history of the Image Adjustment (HistoryPanel of the macOS app): the applied processes in order,
-// masks with the processes inside them. Double-click: 再調整, check: on / off, drag the handle: order.
+// masks and layers with the processes inside them (a layer's mask: a row below the layer). Double-click:
+// 再調整, check: on / off (a layer: the eye), drag the handle: order.
 import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
@@ -104,8 +105,15 @@ ColumnLayout {
                 radius: 5
                 readonly property bool selected: Adjust.selection === modelData.uid
                 readonly property bool isTarget: Adjust.target === modelData.uid
-                readonly property bool editingThis: Adjust.editingId === modelData.uid
-                readonly property color tint: Theme.stepColor(modelData.componentId)
+                readonly property bool layerMask: modelData.isLayerMask
+                readonly property bool editingThis: layerMask ? modelData.editing : Adjust.editingId === modelData.uid
+                readonly property bool group: modelData.isMask || modelData.isLayer
+                readonly property string what: modelData.isLayer ? I18n.t("レイヤー") : I18n.t("マスク")
+                readonly property color tint: Theme.stepColor(layerMask ? "mask.shape" : modelData.componentId)
+                function editIt() {
+                    if (layerMask) { if (!modelData.editing) Adjust.editLayerMask(modelData.layer, "") }
+                    else Adjust.edit(modelData.uid)
+                }
                 color: selected ? Qt.rgba(Theme.accent.r, Theme.accent.g, Theme.accent.b, Theme.dark ? 0.35 : 0.18)
                        : (rowHover.hovered ? Qt.rgba(Theme.text.r, Theme.text.g, Theme.text.b, 0.05) : "transparent")
                 Rectangle {  // where a dragged row goes
@@ -116,12 +124,25 @@ ColumnLayout {
                 }
                 HoverHandler { id: rowHover }
                 TapHandler {
-                    onTapped: Adjust.selection = modelData.uid
-                    onDoubleTapped: Adjust.edit(modelData.uid)
+                    onTapped: Adjust.selection = row.layerMask ? modelData.layer : modelData.uid
+                    onDoubleTapped: row.editIt()
                 }
                 TapHandler {
                     acceptedButtons: Qt.RightButton
-                    onTapped: { Adjust.selection = modelData.uid; rowMenu.popup() }
+                    onTapped: {
+                        Adjust.selection = row.layerMask ? modelData.layer : modelData.uid
+                        if (row.layerMask) layerMaskRowMenu.popup()
+                        else rowMenu.popup()
+                    }
+                }
+                Rectangle {  // the processes of a layer / mask, and a layer's mask: a line on the left
+                    visible: modelData.depth > 0
+                    x: 12
+                    y: 2
+                    width: 2
+                    height: parent.height - 4
+                    color: Theme.stepColor(modelData.inLayer ? "layer.group" : "mask.shape")
+                    opacity: 0.5
                 }
 
                 RowLayout {
@@ -136,7 +157,9 @@ ColumnLayout {
                         color: Qt.rgba(Theme.secondary.r, Theme.secondary.g, Theme.secondary.b, 0.6)
                         implicitWidth: 12
                         implicitHeight: 12
+                        opacity: row.layerMask ? 0 : 1  // (not moved: it belongs to the layer)
                         MouseArea {
+                            enabled: !row.layerMask
                             anchors.fill: parent
                             anchors.margins: -4
                             cursorShape: Qt.SizeVerCursor
@@ -164,12 +187,26 @@ ColumnLayout {
                         }
                     }
                     CheckBox {
+                        visible: !modelData.isLayer
                         checked: modelData.enabled
+                        enabled: !row.layerMask || (modelData.hasMask && !modelData.editing)
                         padding: 0
-                        onToggled: Adjust.toggle(modelData.uid)
+                        onToggled: {
+                            if (row.layerMask) Adjust.setLayerMaskOn(modelData.layer, checked ? 1 : 0)
+                            else Adjust.toggle(modelData.uid)
+                        }
                         ToolTip.visible: hovered
                         ToolTip.delay: 800
-                        ToolTip.text: modelData.isMask ? I18n.t("このマスク（と中の処理）の有効／無効") : I18n.t("この処理の有効／無効")
+                        ToolTip.text: row.layerMask ? I18n.t("レイヤーマスクのオン／オフ（オフ：レイヤーを画像全体に重ねる）")
+                                      : modelData.isMask ? I18n.t("このマスク（と中の処理）の有効／無効") : I18n.t("この処理の有効／無効")
+                    }
+                    IconButton {  // a layer: shown / hidden
+                        visible: modelData.isLayer
+                        iconName: modelData.enabled ? "eye" : "eyeSlash"
+                        tint: Theme.text
+                        iconSize: 15
+                        onClicked: Adjust.toggle(modelData.uid)
+                        tip: modelData.enabled ? I18n.t("このレイヤーを非表示にする") : I18n.t("このレイヤーを表示する")
                     }
                     Icon {
                         name: modelData.icon
@@ -183,7 +220,7 @@ ColumnLayout {
                         spacing: 0
                         Label {
                             text: modelData.title
-                            font.weight: modelData.isMask ? Font.DemiBold : Font.Normal
+                            font.weight: row.group ? Font.DemiBold : Font.Normal
                             elide: Text.ElideRight
                             opacity: modelData.shown ? 1 : 0.5
                             Layout.fillWidth: true
@@ -204,14 +241,24 @@ ColumnLayout {
                         implicitWidth: 15
                         implicitHeight: 15
                     }
+                    IconButton {  // a layer without a mask: add one (a mask has its own row below)
+                        visible: modelData.isLayer && !modelData.hasMask && Adjust.editingLayerMask !== modelData.uid
+                                 && rowHover.hovered  // (narrow panel: when it is pointed at; also in the menu)
+                        iconName: "masks"
+                        tint: Theme.secondary
+                        iconSize: 15
+                        onClicked: addMaskMenu.popup()
+                        tip: I18n.t("レイヤーマスクを追加（重ねる範囲を限定）")
+                        LayerMaskMenu { id: addMaskMenu; layerUid: modelData.uid }
+                    }
                     IconButton {
-                        visible: modelData.isMask
+                        visible: row.group
                         iconName: row.isTarget ? "plusCircleFill" : "plusCircle"
                         tint: row.tint
                         iconSize: 15
                         onClicked: Adjust.setTarget(row.isTarget ? "" : modelData.uid)
-                        tip: row.isTarget ? I18n.t("この%@に処理を追加中（クリックで画像全体に戻す）", [I18n.t("マスク")])
-                                          : I18n.t("この%@に処理を追加する", [I18n.t("マスク")])
+                        tip: row.isTarget ? I18n.t("この%@に処理を追加中（クリックで画像全体に戻す）", [row.what])
+                                          : I18n.t("この%@に処理を追加する", [row.what])
                     }
                     Icon {
                         visible: row.editingThis
@@ -222,26 +269,47 @@ ColumnLayout {
                     }
                     IconButton {
                         visible: !row.editingThis
-                        iconName: modelData.isMask ? "brush" : "pencil"
+                        iconName: modelData.isMask || row.layerMask ? "brush" : (modelData.isLayer ? "slider" : "pencil")
                         tint: Theme.secondary
                         iconSize: 14
-                        onClicked: Adjust.edit(modelData.uid)
-                        tip: modelData.isMask ? I18n.t("マスクの形を編集") : I18n.t("再調整")
+                        onClicked: row.editIt()
+                        tip: row.layerMask ? I18n.t("レイヤーマスクを編集")
+                             : modelData.isMask ? I18n.t("マスクの形を編集")
+                             : modelData.isLayer ? I18n.t("レイヤーの設定（描画モード・不透明度・画像）") : I18n.t("再調整")
                     }
                     IconButton {
+                        visible: !(row.layerMask && modelData.editing)
                         iconName: "trash"
                         tint: Theme.secondary
                         iconSize: 14
-                        onClicked: Adjust.remove(modelData.uid)
-                        tip: modelData.isMask ? I18n.t("マスクを削除（中の処理も削除されます）") : I18n.t("この処理を削除")
+                        onClicked: {
+                            if (row.layerMask) Adjust.setLayerMaskOn(modelData.layer, -1)
+                            else Adjust.remove(modelData.uid)
+                        }
+                        tip: row.layerMask ? I18n.t("レイヤーマスクを削除（レイヤーは画像全体に重なります）")
+                             : modelData.isMask ? I18n.t("マスクを削除（中の処理も削除されます）")
+                             : modelData.isLayer ? I18n.t("レイヤーを削除（中の処理も削除されます）") : I18n.t("この処理を削除")
                     }
                 }
                 Menu {
                     id: rowMenu
-                    MenuItem { text: I18n.t("再調整"); onTriggered: Adjust.edit(modelData.uid) }
                     MenuItem {
-                        text: modelData.enabled ? I18n.t("無効にする") : I18n.t("有効にする")
+                        text: modelData.isMask ? I18n.t("マスクの形を編集…") : (modelData.isLayer ? I18n.t("レイヤーの設定…") : I18n.t("再調整"))
+                        onTriggered: Adjust.edit(modelData.uid)
+                    }
+                    MenuItem {
+                        text: modelData.isLayer ? (modelData.enabled ? I18n.t("非表示にする") : I18n.t("表示する"))
+                              : (modelData.enabled ? I18n.t("無効にする") : I18n.t("有効にする"))
                         onTriggered: Adjust.toggle(modelData.uid)
+                    }
+                    MenuItem {
+                        visible: modelData.isLayer
+                        height: visible ? implicitHeight : 0
+                        text: modelData.hasMask ? I18n.t("レイヤーマスクを編集…") : I18n.t("レイヤーマスクを追加（重ねる範囲）") + "…"
+                        onTriggered: {
+                            if (modelData.hasMask) Adjust.editLayerMask(modelData.uid, "")
+                            else addMaskMenu.popup()
+                        }
                     }
                     MenuItem { text: I18n.t("上へ移動"); enabled: index > 0; onTriggered: Adjust.moveRow(index, index - 1) }
                     MenuItem {
@@ -251,6 +319,13 @@ ColumnLayout {
                     }
                     MenuSeparator {}
                     MenuItem { text: I18n.t("削除"); onTriggered: Adjust.remove(modelData.uid) }
+                }
+                // the mask row of a layer
+                LayerMaskMenu {
+                    id: layerMaskRowMenu
+                    layerUid: row.layerMask ? modelData.layer : ""
+                    hasMask: modelData.hasMask === true
+                    maskOn: modelData.enabled
                 }
             }
         }
@@ -277,7 +352,7 @@ ColumnLayout {
         Item { Layout.fillWidth: true }
     }
     Label {
-        text: I18n.t("ダブルクリックで再調整、チェックで有効／無効、行の左端をドラッグして順番を変更（マスクの中へも移動できます）。")
+        text: I18n.t("ダブルクリックで再調整、チェックで有効／無効（レイヤーは目のアイコン）、行の左端をドラッグして順番を変更（マスク・レイヤーの中へも移動できます）。")
         color: Theme.secondary
         font.pixelSize: 10
         wrapMode: Text.WordWrap

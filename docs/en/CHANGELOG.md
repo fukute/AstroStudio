@@ -2,6 +2,23 @@
 
 **English** | [日本語](../CHANGELOG.md)
 
+## 2026-12-19
+
+* New: **layers** in Image Adjustment on Windows and Linux (as on the Mac). A copy of the current image or an image
+  file (FITS, TIFF, camera RAW, DNG; a RAW gets its Debayer first) is blended onto the image below with a blend mode
+  (lighten, darken, screen …) and an opacity. Processes chosen on the left then apply to the layer's image only, and
+  the preview shows the result with the layer blended.
+  - A layer mask (ellipse, radial gradient, rectangle, linear gradient, brush, star mask, brightness range) limits
+    where the layer is blended. Star and brightness masks are made from the layer's own image. On / off, another kind
+    and removing it from the history rows and menus
+  - History: a layer is shown / hidden with the eye, its mask is the row below it, and processes can be dragged into
+    a layer. The layer list (Layers on the rail) chooses the layer for new processes, its mask and its settings
+  - AstroStudio files are the same as on the Mac and keep the images of file layers inside them (the same result
+    when the files move). Sets of the library can hold layers; "add the enabled processes to the end of the
+    sequence" turns a layer into snapshots and Image Blend (except layers of RAW files)
+* Fix: AstroStudio files and library sets saved on Windows / Linux could not be read on the Mac (the name of the
+  process was stored as `componentId`; now `component` as on the Mac; older files are still read)
+
 ## 2026-12-18
 
 * Improved: the video encoder (ffmpeg) on Windows and Linux uses less memory. With ffmpeg's defaults (threads from the cores,

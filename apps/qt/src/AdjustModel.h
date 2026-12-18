@@ -3,7 +3,10 @@
 // rail, set up while its result is shown (before / after / compared) and then applied ("適用") or
 // cancelled; a history item can be set up again ("再調整"), switched off, moved or deleted. Masks are
 // history items that hold the processes applied inside them (the mask is made from the image at its
-// place in the history). Documents (.astrostudio) are the same files as on the Mac.
+// place in the history). Layers are history items too: an image of their own (a copy of the image below
+// or an image file) with the processes inside them, blended onto the image below with a blend mode, an
+// opacity and a layer mask (WorkspaceLayers.swift). Documents (.astrostudio) are the same files as on the
+// Mac (the images of file layers inside them).
 //
 // The preview is computed on a reduced copy (1600 px) at once; the full image follows in the background
 // when the settings rest (the intermediate results are kept within a memory budget, so changing a late
@@ -14,6 +17,7 @@
 #include <QHash>
 #include <QObject>
 #include <QPointer>
+#include <QSize>
 #include <QStringList>
 #include <QUrl>
 #include <QUuid>
@@ -35,8 +39,15 @@ class AdjustModel : public QObject {
     Q_PROPERTY(QVariantList rows READ rows NOTIFY itemsChanged)
     Q_PROPERTY(bool hasItems READ hasItems NOTIFY itemsChanged)
     Q_PROPERTY(QString selection READ selection WRITE setSelection NOTIFY selectionChanged)
-    Q_PROPERTY(QString target READ target NOTIFY itemsChanged)            // mask that new processes go into
+    Q_PROPERTY(QString target READ target NOTIFY itemsChanged)            // mask or layer that new processes go into
     Q_PROPERTY(QString targetTitle READ targetTitle NOTIFY itemsChanged)
+    Q_PROPERTY(bool targetIsLayer READ targetIsLayer NOTIFY itemsChanged)
+    // the layers (for the layer list: uid, title, summary, enabled, mask, maskOn, maskName, maskIcon)
+    Q_PROPERTY(QVariantList layers READ layers NOTIFY itemsChanged)
+    // the mask of this layer is being drawn ("": no)
+    Q_PROPERTY(QString editingLayerMask READ editingLayerMask NOTIFY activeChanged)
+    // the layer the active process works in ("": none; the preview shows the layer blended onto the image below)
+    Q_PROPERTY(QString activeLayerTitle READ activeLayerTitle NOTIFY activeChanged)
     // the process being set up (a new one or 再調整 of a history item)
     Q_PROPERTY(QString activeId READ activeId NOTIFY activeChanged)       // component id, "": none
     Q_PROPERTY(bool editing READ editing NOTIFY activeChanged)
@@ -81,6 +92,10 @@ public:
     void setSelection(const QString& uid);
     QString target() const { return target_; }
     QString targetTitle() const;
+    bool targetIsLayer() const;
+    QVariantList layers() const;
+    QString editingLayerMask() const { return editingLayerMask_; }
+    QString activeLayerTitle() const;
     QString activeId() const { return activeId_; }
     bool editing() const { return !editingId_.isEmpty(); }
     QString editingId() const { return editingId_; }
@@ -141,6 +156,12 @@ public:
     Q_INVOKABLE void moveRow(int from, int to);  // rows: to = the row it is put before (rows.length: the end)
     Q_INVOKABLE void setTarget(const QString& uid);  // "": the whole image
 
+    // layers
+    Q_INVOKABLE void newLayer(const QUrl& file);  // empty: a copy of the image; the settings open first
+    // draws the mask of a layer (kindId: a new mask of this kind, "": the layer's mask as it is)
+    Q_INVOKABLE void editLayerMask(const QString& layerUid, const QString& kindId = QString());
+    Q_INVOKABLE void setLayerMaskOn(const QString& layerUid, int state);  // 1: on, 0: off, -1: removed
+
     // 効果 and ライブラリ
     Q_INVOKABLE void applyEffect(int index);
     Q_INVOKABLE void applyLibrary(int index);
@@ -181,6 +202,7 @@ signals:
     void libraryChanged();
 
 public:
+    struct LayerStore;  // the images of the file layers (AdjustModel.cpp)
     // a history entry (the same fields as HistoryItem of the macOS app)
     struct Item {
         QString uid;
@@ -188,13 +210,30 @@ public:
         QHash<QString, QString> params;
         bool enabled = true;
         bool failed = false;
-        std::vector<Item> children;  // a mask: the processes inside it
+        std::vector<Item> children;  // a mask or a layer: the processes inside it
     };
-    // one process of the computed chain
+    // one operation of the computed chain: a process (or a mask), or the start / end of a layer (its image;
+    // its blend onto the image below)
     struct Step {
+        enum Kind { Process, LayerBegin, LayerEnd };
+        Step(QString id_ = {}, QHash<QString, QString> params_ = {}, bool enabled_ = true, Kind kind_ = Process,
+             QString uid_ = {}, std::vector<Step> geometry_ = {})
+            : id(std::move(id_)), params(std::move(params_)), enabled(enabled_), kind(kind_), uid(std::move(uid_)),
+              geometry(std::move(geometry_)) {}
         QString id;
         QHash<QString, QString> params;
         bool enabled = true;
+        Kind kind = Process;
+        QString uid;                // a layer: the history item (its image)
+        std::vector<Step> geometry;  // the start of a file layer: crop / rotate before it (they apply to the file too)
+    };
+    // what is shown of the computed chain
+    struct View {
+        int active = -1;           // the step being set up (-1: none, the result)
+        int before = -1;           // the stage shown as "before" (-1: the image itself)
+        bool blendLayer = false;   // a process inside a layer: shown blended onto the image below
+        QHash<QString, QString> layer;  // that layer's settings (blend mode, opacity, mask)
+        bool layerMask = false;    // the mask shown is the layer's mask (being drawn)
     };
 
 private:
@@ -202,12 +241,25 @@ private:
         QString signature;
         CoreImage image;
         CoreImage mask;
+        // inside a layer: the image below it and the layer's image as it came in (its star / brightness
+        // mask is made from it; a RAW file layer after its カラー現像)
+        CoreImage below, source;
+        CoreImage layerMask;  // the end of a layer: the mask it was blended with
+        bool inLayer = false, dead = false;  // dead: the layer's image could not be made (its processes skipped)
+    };
+    struct RunContext {
+        QSize original;  // the size of the original image (a file layer of that size gets the crops before it)
+        QSize source;    // the image the chain starts from (smaller: the preview)
+        std::shared_ptr<LayerStore> layers;
     };
     struct Chain {
         std::vector<Stage> stages;
+        QString layerMaskKey;  // the mask of the layer a process works in (shown blended), kept
+        CoreImage layerMask;
     };
     struct Shown {
         CoreImage after, before, mask;
+        CoreImage input;  // the input of the active process (a layer's image as it is, not blended)
         bool full = false;
         QStringList notes;
         ImageHandle* afterHandle = nullptr;
@@ -229,7 +281,13 @@ private:
     void setStatus(const QString& s);
     void setMessage(const QString& s);
     Mode mode() const;
-    std::vector<Step> buildChain(int* activeIndex) const;
+    std::vector<Step> buildChain(View* view) const;
+    static CoreImage layerSource(const Step& s, const CoreImage& below, const RunContext& ctx, QString* error);
+    static CoreImage layerMaskOf(const QHash<QString, QString>& layer, const CoreImage& image, QString* error);
+    static CoreImage blendLayer(const CoreImage& below, const CoreImage& above, const QHash<QString, QString>& layer,
+                                const CoreImage& mask, QString* error);
+    QString layerSummary(const Item& layer) const;
+    void addLayer(QHash<QString, QString> p, const QString& editing);  // apply() of the layer settings
     bool developFirst(const QString& componentId);  // a RAW: カラー現像 added before a process that needs colours
     Item* find(const QString& uid, Item** parent = nullptr);
     const Item* find(const QString& uid) const;
@@ -240,8 +298,8 @@ private:
     void saveLibrary();
     static QString json(const QHash<QString, QString>& params);
     static CoreImage run(const std::vector<Step>& steps, const CoreImage& source, Chain& chain, size_t budgetBytes,
-                         const std::atomic<int>& generation, int myGeneration, QStringList& notes);
-    static Shown prepare(const Chain& chain, const CoreImage& source, int active, Mode mode, bool full,
+                         const std::atomic<int>& generation, int myGeneration, QStringList& notes, const RunContext& ctx);
+    static Shown prepare(Chain& chain, const CoreImage& source, const View& view, Mode mode, bool full,
                          const QString& display, const QString& activeId, const QHash<QString, QString>& params,
                          const QStringList& notes);
     void publish(const Shown& s);
@@ -251,6 +309,8 @@ private:
     QString title_, imageInfo_, source_, documentPath_;
     std::vector<Item> items_;
     QString selection_, target_;
+    QString editingLayerMask_;  // the mask of this layer is being drawn
+    std::shared_ptr<LayerStore> layers_;
     // the active process
     QString activeId_, editingId_, activeTitle_;
     QHash<QString, QString> params_;
@@ -264,6 +324,7 @@ private:
     QPointer<ImageHandle> after_, before_, mask_;
     CoreImage afterImage_, beforeImage_, maskData_;
     CoreImage inputPreview_;  // input of the active process (preview size): 自動 of the levels
+    CoreImage inputImage_;    // input of the active process (as shown: preview or full; not blended in a layer)
     bool afterIsFull_ = false;
     QVariantList histogram_, inputHistogram_, curves_;
     QString displayNote_;

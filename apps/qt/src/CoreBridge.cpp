@@ -230,6 +230,44 @@ Catalog::Catalog() {
                                    {"acceptsBayer", as_component_accepts_bayer(idp) == 1},
                                    {"params", params}};
     }
+    // レイヤー (the macOS app's ComponentCatalog.layer): the blend mode and opacity of イメージブレンド
+    QVariantMap mode{{"key", "mode"}, {"label", L("描画モード")}, {"description", QString()}, {"type", AS_PARAM_ENUM},
+                     {"defaultValue", "normal"}, {"min", 0}, {"max", 0}, {"bounded", false},
+                     {"options", QVariantList{QVariantMap{{"value", "normal"}, {"label", L("通常")}}}}};
+    QVariantMap opacity{{"key", "opacity"}, {"label", L("不透明度 (%)")}, {"description", QString()}, {"type", AS_PARAM_FLOAT},
+                        {"defaultValue", "100"}, {"min", 0.0}, {"max", 100.0}, {"bounded", true}, {"options", QVariantList()}};
+    if (index_.contains(QStringLiteral("blend.image")))
+        for (const QVariant& v : components_[index_.value(QStringLiteral("blend.image"))].toMap().value("params").toList()) {
+            const QVariantMap spec = v.toMap();
+            if (spec.value("key") == QLatin1String("mode")) mode = spec;
+            if (spec.value("key") == QLatin1String("opacity")) opacity = spec;
+        }
+    auto spec = [](const char* key, const QString& label, const QString& description, int type, const char* value,
+                   QVariantList options = {}) {
+        return QVariantMap{{"key", key},         {"label", label}, {"description", description}, {"type", type},
+                           {"defaultValue", value}, {"min", 0},     {"max", 0},                  {"bounded", false},
+                           {"options", options}};
+    };
+    layer_ = QVariantMap{
+        {"id", "layer.group"},
+        {"name", L("レイヤー")},
+        {"category", "レイヤー"},
+        {"categoryTitle", L("レイヤー")},
+        {"description", L("下の画像に、このレイヤーの画像（中に入れた処理を適用したもの）を描画モードと不透明度で重ねます。") +
+                            L("比較（明）で星や流星を重ね、比較（暗）で明るいものを除き、スクリーンでやわらかく明るく重ねます。") +
+                            L("レイヤーマスクで重ねる範囲（空だけ・地上だけ・星だけ …）を限定できます。")},
+        {"transform", true},
+        {"maskOperation", false},
+        {"geometry", false},
+        {"acceptsBayer", true},
+        {"params", QVariantList{
+                       spec("name", L("名前"), L("履歴に表示する名前"), AS_PARAM_STRING, ""),
+                       spec("source", L("レイヤーの画像"), L("下の画像の複製か、ほかの画像ファイル"), AS_PARAM_ENUM, "this",
+                            {QVariantMap{{"value", "this"}, {"label", L("下の画像を複製")}},
+                             QVariantMap{{"value", "file"}, {"label", L("画像ファイル")}}}),
+                       spec("path", L("画像ファイル"), L("重ねる画像（FITS・TIFF・カメラRAW・DNG）。大きさが違うときは合わせて重ねます"),
+                            AS_PARAM_FILE, ""),
+                       mode, opacity}}};
 }
 
 void Catalog::setGpuEnabled(bool on) {
@@ -364,6 +402,7 @@ QVariantList Catalog::transferCurve(const QString& id, const QVariantMap& params
 }
 
 QVariantMap Catalog::component(const QString& id) const {
+    if (id == QLatin1String("layer.group")) return layer_;
     const auto it = index_.constFind(id);
     return it == index_.constEnd() ? QVariantMap() : components_[it.value()].toMap();
 }

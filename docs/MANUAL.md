@@ -526,6 +526,6 @@ Linux：`~/.local/share/AstroStudio/AstroStudio/logs`。約 1 MB で `timelapse.
 
 * 富士フイルム X-Trans、Foveon、4色CFA は未対応
 * ダーク係数の自動最適化、バッドカラム補正は未実装
-* Windows・Linux 版は、画像の調整のレイヤーと、撮影場所の地図・地名での検索がまだありません（[移植の計画](DEVELOPMENT.md#移植の計画)）。
+* Windows・Linux 版は、撮影場所の地図・地名での検索がまだありません（[移植の計画](DEVELOPMENT.md#移植の計画)）。
   タイムラプスの動画は、Windows では MP4（H.264・HEVC）を Windows の機能で作り、MOV・ProRes には ffmpeg（`ffmpeg.exe` を PATH か
   AstroStudio.exe の隣に）が要ります。Linux の動画は ffmpeg で作ります（連番画像はなくても作れます）。GPU は OpenCL です

@@ -216,7 +216,7 @@ interface made with **Qt 6** (C++).
 | 1 | Intel Mac | LibRaw built from source for both CPUs (`tools/build_libraw.sh`), an app for both CPUs (`tools/build_mac_app.sh`), GPU choice on Intel Macs | Done (2026-12-05) |
 | 2 | Windows (Visual Studio) | The core built with MSVC (camera networking with Winsock, the ZWO SDK through LoadLibrary, UTF-8 paths → `_wfopen`), LibRaw and zlib from vcpkg, the Qt 6 interface (`apps/qt`) | In progress: up to the Image Processing screen (2026-12-06) |
 | 3 | Linux | The same Qt 6 interface as Windows; build and start checked in CI (Ubuntu 24.04, Qt 6.4) | In progress, together with Windows |
-| 4 | The other screens on Windows and Linux | Image Adjustment → Moon & Planets → Time-lapse (video export: Media Foundation / ffmpeg) → Live Stack and Polar Alignment (ZWO's Windows SDK, INDI) | All screens (2026-12-12). Left: layers in Image Adjustment, the map of observing sites |
+| 4 | The other screens on Windows and Linux | Image Adjustment → Moon & Planets → Time-lapse (video export: Media Foundation / ffmpeg) → Live Stack and Polar Alignment (ZWO's Windows SDK, INDI) | All screens (2026-12-12), layers in Image Adjustment (2026-12-19). Left: the map of observing sites |
 | 5 | iPhone, iPad, Android | The Qt 6 interface adapted to small screens and touch, with a chosen set of features (e.g. polar alignment, live stacking, Moon and planets) | Planned |
 
 ### The Windows and Linux interface (Qt 6, `apps/qt`)

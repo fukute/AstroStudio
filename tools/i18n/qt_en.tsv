@@ -159,3 +159,6 @@ ZWO の SDK の lib\x64\ASICamera2.dll を AstroStudio.exe の隣に置くと自
 CPU %@ スレッド  メモリ %@ GB	CPU %@ threads  memory %@ GB
 ログのフォルダを開く	Open Log Folder
 報告はパソコンの情報と一緒にコピーされます。書き出しのたびにログにも残します：%@	The report is copied together with the details of the computer. Each export is also written to the log: %@
+ダブルクリックで再調整、チェックで有効／無効（レイヤーは目のアイコン）、行の左端をドラッグして順番を変更（マスク・レイヤーの中へも移動できます）。	Double-click to readjust, check box (a layer: the eye) to turn on / off, drag the left end of a row to change the order (also into a mask or layer).
+画像全体（重ねたあと）	Whole image (after the layers)
+（いまのレイヤーマスクは置き換わります。描き直すには履歴の「レイヤーマスク」の行の編集ボタン）。	 (it replaces the current layer mask; to redraw that one, use the edit button of its row in the history).

@@ -118,6 +118,7 @@ private:
     Catalog();
     QVariantList components_;
     QHash<QString, int> index_;
+    QVariantMap layer_;  // レイヤー (layer.group): not a process of the core, only for the settings of a layer
     bool gpuSetting_ = true;
     QString gpuStatus_;
     bool gpuInUse_ = false;

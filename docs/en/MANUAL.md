@@ -660,7 +660,8 @@ The **report of each time-lapse export** (processing speed) is kept in a log: on
 on Windows and Linux in a log of the export reports, `timelapse.log` (Windows: `%LOCALAPPDATA%\AstroStudio\AstroStudio\logs`,
 Linux: `~/.local/share/AstroStudio/AstroStudio/logs`; at about 1 MB it moves to `timelapse.1.log`). **Copy Report**
 under processing speed in Output copies it to the clipboard together with the computer (OS, CPU, memory, GPU), the
-sizes of the photos and the video, the photos processed at a time and the list of adjustments. **Open Log Folder**
+sizes of the photos and the video, the photos processed at a time and the list of adjustments; the report also gives the
+free memory during the export (at the start and at its lowest) and the most memory this app used. **Open Log Folder**
 (Mac: **Show Operation Log**) opens where the log is. The text of the report can also be selected and copied.
 
 

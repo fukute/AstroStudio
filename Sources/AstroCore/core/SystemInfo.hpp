@@ -15,5 +15,7 @@ uint64_t availableMemoryBytes();
 // macOS an estimate from the free, inactive, purgeable and speculative pages, on Linux at most what the
 // address-space limit of the process leaves (ulimit -v / prlimit: tests of a small computer). 0 = not known.
 uint64_t memoryForWork();
+// Memory this process uses now (Windows: private bytes, macOS: physical footprint, Linux: resident). 0 = not known.
+uint64_t processMemoryBytes();
 
 }  // namespace astro

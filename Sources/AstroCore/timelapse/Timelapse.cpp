@@ -677,6 +677,21 @@ struct FrameMemory::Impl {
     bool aloneIn = false;
     uint64_t reserved = 0;  // what the frames in need
     State state;
+    Watch seen;
+    bool watching = false;
+
+    // the memory now (under the lock)
+    void sample() {
+        const uint64_t free = memoryForWork(), app = processMemoryBytes();
+        if (!watching) {
+            watching = true;
+            seen = Watch();
+            seen.freeFirst = free;
+            seen.freeLowest = free;
+        }
+        if (free && (seen.freeLowest == 0 || free < seen.freeLowest)) seen.freeLowest = free;
+        seen.appMost = std::max(seen.appMost, app);
+    }
 
     bool fits(uint64_t need) const {
         const uint64_t free = memoryForWork();
@@ -702,6 +717,7 @@ FrameMemory::Ticket::Ticket(uint64_t need, bool alone) : need_(need), alone_(alo
     std::unique_lock<std::mutex> l(g.m);
     if (alone) ++g.aloneWaiting;
     for (;;) {
+        g.sample();
         bool ok;
         if (alone)
             ok = g.count == 0;
@@ -725,6 +741,7 @@ FrameMemory::Ticket::~Ticket() {
     Impl& g = FrameMemory::instance().impl();
     {
         std::lock_guard<std::mutex> l(g.m);
+        g.sample();  // (the frame's memory is still in use)
         --g.count;
         g.reserved -= std::min(g.reserved, need_);
         if (alone_) g.aloneIn = false;
@@ -747,6 +764,14 @@ FrameMemory::State FrameMemory::state() {
     State s = g.state;
     s.maxFrames = g.maxFrames;
     return s;
+}
+
+FrameMemory::Watch FrameMemory::watch(bool restart) {
+    Impl& g = impl();
+    std::lock_guard<std::mutex> l(g.m);
+    if (restart) g.watching = false;
+    g.sample();
+    return g.seen;
 }
 
 void FrameMemory::noteRetried() {

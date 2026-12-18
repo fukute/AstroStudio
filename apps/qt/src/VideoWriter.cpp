@@ -6,6 +6,7 @@
 #include <QFileInfo>
 #include <QImage>
 #include <QProcess>
+#include <QThread>
 #include <QStandardPaths>
 #include <vector>
 
@@ -83,11 +84,16 @@ public:
                             QStringLiteral("%1x%2").arg(size.width()).arg(size.height()), "-r",
                             QStringLiteral("%1/%2").arg(rate.scale).arg(rate.duration), "-i", "-"};
         const long bits = TLVideo::bitrate(o, size.width(), size.height(), rate.fps, f == QLatin1String("h264") ? 1.0 : 0.6);
+        // The encoder's memory: with its defaults (threads from the cores, 40 frames looked ahead) x264 took 2.3 GB at
+        // 4K on 8 threads, x265 1.4 GB, next to the frames being processed (8 GB computers ran short of memory). Four
+        // threads and 10 frames looked ahead: 1.0 / 1.2 GB, as fast (the frames, not the encoder, set the pace).
+        const QString threads = QString::number(std::max(1, std::min(4, QThread::idealThreadCount())));
         if (f == QLatin1String("h264")) {
             args << "-c:v" << "libx264" << "-pix_fmt" << "yuv420p" << "-b:v" << QString::number(bits) << "-g"
-                 << QString::number(std::max(1, int(rate.fps * 2)));
+                 << QString::number(std::max(1, int(rate.fps * 2))) << "-threads" << threads << "-rc-lookahead" << "10";
         } else if (f.startsWith(QLatin1String("hevc"))) {
             args << "-c:v" << "libx265" << "-pix_fmt" << (tenBit_ ? "yuv420p10le" : "yuv420p") << "-b:v" << QString::number(bits)
+                 << "-x265-params" << QStringLiteral("log-level=error:pools=%1:frame-threads=2:rc-lookahead=10").arg(threads)
                  << "-tag:v" << "hvc1";
         } else if (f.startsWith(QLatin1String("prores"))) {
             const QString profile = f == QLatin1String("prores422") ? "2" : f == QLatin1String("prores4444") ? "4" : "3";

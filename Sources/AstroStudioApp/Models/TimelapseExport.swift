@@ -40,6 +40,8 @@ final class TimelapseRenderJob {
     /// photos that ran out of memory during the export (done again alone) and the photos at a time after it
     private(set) var memoryFailures = 0
     private(set) var memoryAtATime = 0
+    /// the memory during the export (MB, 0 = not known): free at the start and at its lowest, the most this app used
+    private(set) var memoryWatch = (freeFirst: 0.0, freeLowest: 0.0, appMost: 0.0)
     private(set) var seconds = 0.0
     /// whole-photo measurements of the adjustments made for this export (for the project)
     private(set) var newAdaptive: [String: TLAdaptive] = [:]
@@ -52,11 +54,15 @@ final class TimelapseRenderJob {
         guard timing.videoFrames > 0 else { return .failed(L("書き出すフレームがありません")) }
         var failures0: Int32 = 0
         as_tl_memory_state(&failures0, nil, nil)
+        as_tl_memory_watch(1, nil, nil, nil)
         defer {
             var failures: Int32 = 0, atATime: Int32 = 0
             as_tl_memory_state(&failures, nil, &atATime)
             memoryFailures = Int(failures - failures0)
             memoryAtATime = Int(atATime)
+            var first = 0.0, lowest = 0.0, most = 0.0
+            as_tl_memory_watch(0, &first, &lowest, &most)
+            memoryWatch = (first, lowest, most)
         }
         let photos = plan.neededPhotos(timing)
         // 調整のちらつき防止: the whole-photo measurements of the adjustments, smoothed over the photos

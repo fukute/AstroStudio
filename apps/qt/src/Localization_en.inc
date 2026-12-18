@@ -3,6 +3,7 @@
     {"\nGPU で処理できず CPU で処理した %@ 枚：%@", "\nDone on the CPU because the GPU could not (%@ images): %@"},
     {"\n…ほか %@ 件", "\n… and %@ more"},
     {"\nメモリが足りなくなった写真：%@ 枚（ほかの写真が終わるのを待って 1 枚ずつやり直しました。これからは同時に %@ 枚まで。アプリを起動し直すと元に戻ります）", "\nPhotos that ran out of memory: %@ (done again one at a time after the others had finished; from now on at most %@ at a time, until the app is started again)"},
+    {"\nメモリ：空き %@ GB（始め）・%@ GB（いちばん少ない時）、このアプリ %@ GB（いちばん多い時）", "\nMemory: free %@ GB (at the start), %@ GB (at its lowest); this app %@ GB (at its most)"},
     {"\n内訳（秒・1 枚あたり）：", "\nBreakdown (s per image): "},
     {"\n分割用の明るさがありません。「すべて測り直す」を実行してください", "\nNo brightness per area. Run \"Measure all again\""},
     {"\n調整のちらつき防止：%d 枚の写真で、フレームごとに測る調整の測定値を前後 %d 枚でなめらかに%@", "\nAdjustment anti-flicker: for %d photos, the per-frame measurements were smoothed over ±%d images%@"},

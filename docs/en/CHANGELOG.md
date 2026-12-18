@@ -4,6 +4,13 @@
 
 ## 2026-12-18
 
+* Improved: the video encoder (ffmpeg) on Windows and Linux uses less memory. With ffmpeg's defaults (threads from the cores,
+  40 frames looked ahead), 4K H.264 (x264) took 2.3 GB on 8 threads (HEVC, x265: 1.4 GB). Four threads and 10 frames looked
+  ahead: 1.0 GB (HEVC 1.2 GB), as fast (the processing of the photos sets the pace). More photos can be processed at a time
+  (on Windows with 8 GB, "Waiting for free memory" was 3.8 s per photo)
+* Improved: the export report gives the free memory (at the start and at its lowest, the video encoder and other programs
+  included) and the most memory this app used
+
 * Fixed: when the GPU was short of memory at the start of an export, after three tries **photos of that size stayed on the CPU**
   for good (Windows, 1 GB GeForce GT 650M: all 291 on the CPU, 1175 s). The screen and other apps may just be using the GPU's
   memory: the GPU is never given up; each time it is short, 2, 4, 8, 16, 32 photos are done on the CPU before it is tried again,

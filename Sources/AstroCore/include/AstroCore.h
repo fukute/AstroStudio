@@ -391,6 +391,9 @@ AS_API ASImage* as_tl_render(const char* path, const ASImage* input, const char*
    as_tl_memory_state: frames that ran out of memory in this session, of them done again and finished, and
    the frames at a time from now on (0 = not limited). */
 AS_API void as_tl_memory_state(int* failures, int* retried, int* maxFrames);
+/* the memory while frames were rendered (MB, 0 = not known): free at the start and at its lowest (other programs
+   such as the video encoder included), the most this app used. restart != 0: from now on (an export starts). */
+AS_API void as_tl_memory_watch(int restart, double* freeFirstMB, double* freeLowestMB, double* appMostMB);
 /* tests: every n-th picture of 1 MB or more fails as if the memory had run out (0: never; also
    ASTRO_FAIL_ALLOC=n in the environment) */
 AS_API void as_test_fail_allocations(int every);

@@ -173,6 +173,12 @@ public:
     State state();
     void noteRetried();
     void reset();  // (tests)
+    // The memory while frames were rendered (sampled as frames start and end): the free memory first and at its
+    // lowest, the most this process used (bytes; 0 = not known). restart: from now on (an export starts).
+    struct Watch {
+        uint64_t freeFirst = 0, freeLowest = 0, appMost = 0;
+    };
+    Watch watch(bool restart);
 
 private:
     FrameMemory() = default;

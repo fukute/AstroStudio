@@ -744,6 +744,13 @@ void as_tl_memory_state(int* failures, int* retried, int* maxFrames) {
     if (maxFrames) *maxFrames = s.maxFrames;
 }
 
+void as_tl_memory_watch(int restart, double* freeFirstMB, double* freeLowestMB, double* appMostMB) {
+    const tl::FrameMemory::Watch w = tl::FrameMemory::instance().watch(restart != 0);
+    if (freeFirstMB) *freeFirstMB = w.freeFirst / 1048576.0;
+    if (freeLowestMB) *freeLowestMB = w.freeLowest / 1048576.0;
+    if (appMostMB) *appMostMB = w.appMost / 1048576.0;
+}
+
 void as_test_fail_allocations(int every) { testing::failEvery.store(std::max(0, every)); }
 
 double as_tl_luminance(const ASImage* image, double trim) { return image ? tl::luminance(*image->img, trim) : 0.0; }

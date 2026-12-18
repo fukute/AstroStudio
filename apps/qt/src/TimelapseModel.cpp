@@ -2405,6 +2405,7 @@ void TimelapseModel::exportTo(const QUrl& url) {
         Times times;
         int memoryFailures0 = 0, memoryRetried0 = 0;  // (frames out of memory during this export: the report)
         as_tl_memory_state(&memoryFailures0, &memoryRetried0, nullptr);
+        as_tl_memory_watch(1, nullptr, nullptr, nullptr);  // the memory during this export (the report)
         const qint64 started = QDateTime::currentMSecsSinceEpoch();
         struct Rendered {
             CoreImage image;
@@ -2478,6 +2479,12 @@ void TimelapseModel::exportTo(const QUrl& url) {
         {
             int failures = 0, retried = 0, atATime = 0;
             as_tl_memory_state(&failures, &retried, &atATime);
+            double freeFirst = 0, freeLowest = 0, appMost = 0;
+            as_tl_memory_watch(0, &freeFirst, &freeLowest, &appMost);
+            if (freeFirst > 0 || appMost > 0)
+                report += L("\nメモリ：空き %@ GB（始め）・%@ GB（いちばん少ない時）、このアプリ %@ GB（いちばん多い時）",
+                            QString::number(freeFirst / 1024, 'f', 1), QString::number(freeLowest / 1024, 'f', 1),
+                            QString::number(appMost / 1024, 'f', 1));
             if (failures > memoryFailures0)
                 report += L("\nメモリが足りなくなった写真：%@ 枚（ほかの写真が終わるのを待って 1 枚ずつやり直しました。これからは同時に %@ 枚まで。アプリを起動し直すと元に戻ります）",
                             failures - memoryFailures0, atATime);

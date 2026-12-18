@@ -1532,3 +1532,4 @@ CPU %@ コア  メモリ %@ GB	CPU %@ cores  memory %@ GB
 \nメモリが足りなくなった写真：%@ 枚（ほかの写真が終わるのを待って 1 枚ずつやり直しました。これからは同時に %@ 枚まで。アプリを起動し直すと元に戻ります）	\nPhotos that ran out of memory: %@ (done again one at a time after the others had finished; from now on at most %@ at a time, until the app is started again)
 （画面やほかのアプリも GPU のメモリを使います。ブラウザーなど GPU を使うアプリを閉じると、GPU で処理できることがあります）	 (the screen and other apps use the GPU memory too: closing apps that use the GPU, such as a web browser, may let the GPU do it)
 GPU のメモリが足りません	Not enough GPU memory
+\nメモリ：空き %@ GB（始め）・%@ GB（いちばん少ない時）、このアプリ %@ GB（いちばん多い時）	\nMemory: free %@ GB (at the start), %@ GB (at its lowest); this app %@ GB (at its most)

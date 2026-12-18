@@ -99,7 +99,8 @@ public:
     Q_INVOKABLE void stack();
     Q_INVOKABLE void cancel();
     Q_INVOKABLE bool save(const QUrl& url);
-    Q_INVOKABLE ImageHandle* finishedImage() const;  // for "画像の調整で開く"
+    Q_INVOKABLE ImageHandle* finishedImage() const;  // for "画像の調整で開く" (looked at as it is: display-referred)
+    Q_INVOKABLE QString adjustTitle() const;         // its title there ("jupiter（1147 枚を重ねた結果）")
     Q_INVOKABLE void hover(int x, int y);
 
     // the wavelet settings (ParamEditor: step is ignored)
@@ -130,6 +131,8 @@ private:
 
     ASLucky* lucky_ = nullptr;
     QString description_;
+    QString sourceTitle_;    // the video, or the first image ("… ほか 9 枚"), without the extension
+    int stackedFrames_ = 0;  // frames in the result
     int frameCount_ = 0;
     bool mono_ = false;
     QString target_ = QStringLiteral("planet");

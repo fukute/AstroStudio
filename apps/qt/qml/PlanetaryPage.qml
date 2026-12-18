@@ -315,7 +315,7 @@ Item {
                                 Button { text: I18n.t("保存…"); onClicked: saveDialog.open() }
                                 Button {
                                     text: I18n.t("画像の調整で開く")
-                                    onClicked: Adjust.openImage(Planetary.finishedImage(), I18n.t("月・惑星"))
+                                    onClicked: Adjust.openImage(Planetary.finishedImage(), Planetary.adjustTitle())
                                     ToolTip.visible: hovered
                                     ToolTip.delay: 600
                                     ToolTip.text: I18n.t("さらに処理（トーン・ノイズ低減・デコンボリューション・レイヤー…）を続けます")

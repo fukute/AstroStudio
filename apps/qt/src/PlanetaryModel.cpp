@@ -149,6 +149,9 @@ void PlanetaryModel::open(const QVariantList& urls) {
     }
     close();
     lucky_ = l;
+    sourceTitle_ = paths.size() == 1 ? QFileInfo(first).completeBaseName()
+                                     : L("%@ ほか %@ 枚", QFileInfo(first).completeBaseName(), int(paths.size()) - 1);
+    stackedFrames_ = 0;
     description_ = takeString(as_lucky_description(l));
     frameCount_ = as_lucky_count(l);
     char ferr[256] = {0};
@@ -315,6 +318,12 @@ void PlanetaryModel::stack() {
             stacked_ = img;
             finished_.reset();
             resultMessage_ = message;
+            if (lucky_) {
+                int x = 0, y = 0, w = 0, h = 0, anchor = 0, frames = 0;
+                double s = 1;
+                as_lucky_stack_roi(lucky_, &x, &y, &w, &h, &s, &anchor, &frames);
+                stackedFrames_ = frames;
+            }
             show_ = QStringLiteral("after");
             emit resultChanged();
             emit displayChanged();
@@ -453,9 +462,17 @@ void PlanetaryModel::hover(int x, int y) {
 ImageHandle* PlanetaryModel::finishedImage() const {
     const CoreImage img = finished_ ? finished_ : stacked_;
     if (!img) return nullptr;
+    // a planetary stack is looked at as it is (not stretched like a deep sky image: "自動" of the Image
+    // Adjustment showed the planet saturated), as on the Mac
+    as_image_set_display_referred(img.get(), 1);
     auto* h = new ImageHandle(img, AS_PREVIEW_COLOR, AS_STRETCH_LINEAR, 64, const_cast<PlanetaryModel*>(this));
     QQmlEngine::setObjectOwnership(h, QQmlEngine::CppOwnership);
     return h;
+}
+
+QString PlanetaryModel::adjustTitle() const {
+    return (sourceTitle_.isEmpty() ? L("月・惑星") : sourceTitle_) +
+           L("（%@ 枚を重ねた結果）", stackedFrames_ > 0 ? stackedFrames_ : keepCount());
 }
 
 bool PlanetaryModel::save(const QUrl& url) {

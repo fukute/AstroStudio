@@ -16,6 +16,10 @@
   - AstroStudio files are the same as on the Mac and keep the images of file layers inside them (the same result
     when the files move). Sets of the library can hold layers; "add the enabled processes to the end of the
     sequence" turns a layer into snapshots and Image Blend (except layers of RAW files)
+* Fix: on Windows / Linux the result of Moon & Planets opened in Image Adjustment ("Open in Image Adjustment")
+  was shown **saturated white** (the "Auto" display stretched it like a deep sky image). As on the Mac, a stacked
+  planet is now shown with its values. The original image in the history is named after the video and the number
+  of stacked frames ("jupiter (result of 1147 stacked frames)")
 * Fix: AstroStudio files and library sets saved on Windows / Linux could not be read on the Mac (the name of the
   process was stored as `componentId`; now `component` as on the Mac; older files are still read)
 

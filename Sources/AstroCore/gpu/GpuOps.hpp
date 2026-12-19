@@ -29,8 +29,9 @@ void resample(Device& d, int src, int w, int h, int channels, int dst, int outW,
 Buffer resampleInto(Device& d, Buffer& src, int w, int h, int channels, int outW, int outH, const ResampleTaps& tx,
                     const ResampleTaps& ty);
 
-// RCD colour development of a Bayer image (the same as algo/Demosaic rcd())
-Image demosaicRCD(Device& d, const Image& cfa);
+// RCD colour development of a Bayer image (the same as algo/Demosaic rcd()); givenShift < 0: the image's own
+// value shift (a piece of a larger image: the whole image's)
+Image demosaicRCD(Device& d, const Image& cfa, float givenShift = -1.0f);
 
 // Gaussian blur of a plane on the device, copied back
 void blurPlaneCopy(Device& d, const float* src, float* dst, int w, int h, double sigma);

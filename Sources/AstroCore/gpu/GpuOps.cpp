@@ -202,14 +202,18 @@ void resample(Device& d, int src, int w, int h, int channels, int dst, int outW,
     d.run(K::resample_v, Bufs({tmp.id(), yw.id(), dst}, yo.id(), yi.id()), q, outW, outH * channels);
 }
 
-Image demosaicRCD(Device& d, const Image& in) {
+Image demosaicRCD(Device& d, const Image& in, float givenShift) {
     const int W = in.width, H = in.height;
     const size_t N = size_t(W) * H;
     float shift = 0.0f;
     if (W >= 32 && H >= 32) {  // small images: bilinear only (like the CPU), no shift
-        float mn = 0.0f;
-        for (float v : in.data) mn = std::min(mn, v);
-        shift = -mn;
+        if (givenShift >= 0.0f) {
+            shift = givenShift;
+        } else {
+            float mn = 0.0f;
+            for (float v : in.data) mn = std::min(mn, v);
+            shift = -mn;
+        }
     }
     Buffer cfa = Buffer::upload(d, in.data.data(), N * sizeof(float));
     if (shift != 0.0f) addValue(d, cfa.id(), int(N), shift);

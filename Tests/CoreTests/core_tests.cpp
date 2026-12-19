@@ -695,6 +695,46 @@ void testDemosaic() {
               std::fabs(sp.at(5, 5, 1) - 0.02f) < 1e-7, "super pixel");
 }
 
+// RCD in bands and a Bayer frame moved through its colours in bands: the same pixels as doing the whole
+// image at once (pieces with a margin and the whole image's value shift), with far less memory
+void testDemosaicBands() {
+    std::printf("[demosaic / warp in bands: the same as the whole image]\n");
+    const int W = 2048, H = 4200;  // more than one band (bands of about 4 MP)
+    Image truth = makeScene(W, H);
+    Image cfa = mosaicOf(truth, CFAPattern::RGGB);
+    uint64_t st = 12345;
+    for (float& v : cfa.data) {  // noise around a black level that was taken off: negative values
+        st = st * 6364136223846793005ull + 1442695040888963407ull;
+        v += float(double(st >> 11) / 9007199254740992.0 - 0.5) * 0.02f - 0.004f;
+    }
+    {
+        const Image whole = demosaicRCDWhole(cfa), banded = demosaic(cfa, DemosaicMethod::RCD);
+        size_t diff = 0;
+        for (size_t i = 0; i < whole.data.size(); ++i) diff += whole.data[i] != banded.data[i];
+        std::printf("    RCD %dx%d: %zu of %zu values differ from the whole image\n", W, H, diff, whole.data.size());
+        CHECK(diff == 0, "RCD in bands = the whole image (%zu differ)", diff);
+    }
+    // a frame turned 0.9 degrees, moved and a little larger
+    Transform2D t;
+    const double r = 0.9 * 3.14159265358979 / 180, sc = 1.0007;
+    t.a = sc * std::cos(r); t.b = -sc * std::sin(r); t.c = 37.3;
+    t.d = sc * std::sin(r); t.e = sc * std::cos(r); t.f = -21.6;
+    const Image moved = warpImage(cfa, t, W, H, WarpKernel::CFADemosaic);
+    // as before: the whole frame developed, its colour planes moved, of each pixel the colour of its place
+    const Image rgb = demosaicRCDWhole(cfa);
+    const Image w = warpImage(rgb, t, W, H, WarpKernel::Bicubic);
+    size_t diff = 0, nan = 0;
+    for (int y = 0; y < H; ++y)
+        for (int x = 0; x < W; ++x) {
+            const float a = moved.at(x, y), b = w.at(x, y, cfaColorAt(CFAPattern::RGGB, x, y));
+            if (a != a || b != b) { nan += (a != a); diff += (a != a) != (b != b); continue; }
+            diff += a != b;
+        }
+    std::printf("    moved Bayer frame: %zu of %d pixels differ (%zu outside the frame)\n", diff, W * H, nan);
+    CHECK(diff == 0 && nan > 0, "moved in bands = the whole frame (%zu differ)", diff);
+    CHECK(moved.cfa == CFAPattern::RGGB && moved.width == W, "moved frame stays Bayer");
+}
+
 void testColorPipeline(const fs::path& base) {
     std::printf("[color development: develop_image preset, WB, matrix, FITS keywords, TIFF]\n");
     // gray scene as seen by a camera with R/B sensitivity 1/2 and 1/1.5 of green
@@ -6366,6 +6406,7 @@ int main() {
     testPipeline(base);
     testCosmeticKeepsStars(base);
     testDemosaic();
+    testDemosaicBands();
     testColorPipeline(base);
     testStacking(base);
     testTone(base);

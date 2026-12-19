@@ -287,14 +287,14 @@ struct JobGuard {
     }
 };
 
-bool demosaicRCD(const Image& cfa, Image& out) {
+bool demosaicRCD(const Image& cfa, Image& out, float shift) {
     JobGuard job(uint64_t(cfa.width) * uint64_t(cfa.height) * 4 * 10);  // the CFA, R G B, working planes, the result
     if (!job.in) return false;
     std::unique_ptr<Device> d = makeDevice();
     if (!d) return false;
     SlotGuard g(gJobs);
     try {
-        out = demosaicRCD(*d, cfa);
+        out = demosaicRCD(*d, cfa, shift);
         return true;
     } catch (const Failure& e) {
         setError(e.what());

@@ -27,7 +27,7 @@ bool enabled();               // setting on, GPU available and self test passed 
 std::string deviceName();
 std::string status();         // for the app: device and self test result, or why the GPU is not used
 
-bool demosaicRCD(const Image& cfa, Image& out);
+bool demosaicRCD(const Image& cfa, Image& out, float shift = -1.0f);  // shift < 0: the image's own (rcdShift)
 bool gaussianBlurPlane(const float* src, float* dst, int w, int h, double sigma);
 bool resample(const float* src, int w, int h, int channels, float* dst, int outW, int outH, const ResampleTaps& tx,
               const ResampleTaps& ty);

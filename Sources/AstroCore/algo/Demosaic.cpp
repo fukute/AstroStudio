@@ -70,20 +70,27 @@ inline float sq(float v) { return v * v; }
 // Ratio Corrected Demosaicing v2.3 (Luis Sanz Rodriguez).
 // Borders (6 px) use bilinear interpolation. Data is shifted to be >= 0 for
 // the ratio based green estimation and shifted back afterwards (no clipping).
-Image rcd(const Image& in) {
-    const int W = in.width, H = in.height;
-    if (W < 32 || H < 32) return bilinear(in);
-
-    Image out = bilinear(in);
-    const size_t N = static_cast<size_t>(W) * H;
-    std::vector<float> rowMin(static_cast<size_t>(H), 0.0f);
+// the smallest value (at most 0), negated: the shift that makes every value >= 0
+float minShift(const Image& in) {
+    const int H = in.height, W = in.width;
+    std::vector<float> rowMin(static_cast<size_t>(std::max(1, H)), 0.0f);
     parallelFor(0, H, [&](int y) {
         float m = 0.0f;
         const float* r = in.row(y);
         for (int x = 0; x < W; ++x) m = std::min(m, r[x]);
         rowMin[static_cast<size_t>(y)] = m;
     }, 32);
-    const float shift = -*std::min_element(rowMin.begin(), rowMin.end());
+    return -*std::min_element(rowMin.begin(), rowMin.end());
+}
+
+// givenShift < 0: the image's own (minShift)
+Image rcd(const Image& in, float givenShift = -1.0f) {
+    const int W = in.width, H = in.height;
+    if (W < 32 || H < 32) return bilinear(in);
+
+    Image out = bilinear(in);
+    const size_t N = static_cast<size_t>(W) * H;
+    const float shift = givenShift >= 0.0f ? givenShift : minShift(in);
 
     std::vector<float> cfa(N);
     std::vector<float> rgb[3];
@@ -262,6 +269,68 @@ Image rcd(const Image& in) {
     return out;
 }
 
+// RCD of a whole image (GPU when it is on: the same algorithm, checked against the CPU code)
+Image rcdWhole(const Image& in, float shift) {
+    Image out;
+    if (!(gpu::enabled() && gpu::demosaicRCD(in, out, shift))) out = rcd(in, shift);
+    return out;
+}
+
+// the margin of a piece beyond the part it is for: more than RCD's reach (its steps read up to about 15 px
+// away, its edge rows are bilinear) and the bicubic warp's (2 px)
+constexpr int kPieceMargin = 32;
+// rows of a band: pieces of about this many pixels (RCD holds about 14 planes of a piece at a time)
+constexpr size_t kBandPixels = size_t(4) << 20;
+
+}  // namespace
+
+float rcdShift(const Image& cfa) {
+    return cfa.width >= 32 && cfa.height >= 32 ? minShift(cfa) : 0.0f;
+}
+
+Image rcdPiece(const Image& in, int x0, int y0, int x1, int y1, float shift, int& ox, int& oy) {
+    const int W = in.width, H = in.height;
+    int px0 = std::max(0, x0 - kPieceMargin) & ~1, py0 = std::max(0, y0 - kPieceMargin) & ~1;
+    int px1 = std::min(W, x1 + kPieceMargin), py1 = std::min(H, y1 + kPieceMargin);
+    // RCD needs 32 x 32 (smaller: bilinear)
+    if (px1 - px0 < 32) { px1 = std::min(W, px0 + 32); px0 = std::max(0, px1 - 32) & ~1; }
+    if (py1 - py0 < 32) { py1 = std::min(H, py0 + 32); py0 = std::max(0, py1 - 32) & ~1; }
+    ox = px0;
+    oy = py0;
+    if (px0 == 0 && py0 == 0 && px1 == W && py1 == H) return rcdWhole(in, shift);
+    Image piece(px1 - px0, py1 - py0, 1, in.cfa);  // (even offset: the same pattern)
+    parallelFor(py0, py1, [&](int y) {
+        std::copy(in.row(y) + px0, in.row(y) + px1, piece.row(y - py0));
+    }, 32);
+    return rcdWhole(piece, shift);
+}
+
+Image demosaicRCDWhole(const Image& in) {
+    if (!in.isCFA()) throw ProcessError(tr("ベイヤー配列の画像ではありません"));
+    Image out = rcdWhole(in, rcdShift(in));
+    out.meta = in.meta;
+    out.cfa = CFAPattern::None;
+    return out;
+}
+
+namespace {
+// RCD in bands of rows: a band's piece at a time instead of the whole image's working planes
+Image rcdBands(const Image& in) {
+    const int W = in.width, H = in.height;
+    const int band = std::max(64, static_cast<int>(kBandPixels / size_t(std::max(1, W))));
+    if (H <= band + band / 2) return rcdWhole(in, rcdShift(in));
+    const float shift = rcdShift(in);
+    Image out(W, H, 3);
+    for (int y0 = 0; y0 < H; y0 += band) {
+        const int y1 = std::min(H, y0 + band);
+        int ox = 0, oy = 0;
+        const Image p = rcdPiece(in, 0, y0, W, y1, shift, ox, oy);
+        parallelFor(y0, y1, [&](int y) {
+            for (int c = 0; c < 3; ++c) std::copy(p.row(y - oy, c) + (0 - ox), p.row(y - oy, c) + (W - ox), out.row(y, c));
+        }, 16);
+    }
+    return out;
+}
 }  // namespace
 
 Image demosaic(const Image& in, DemosaicMethod method) {
@@ -270,10 +339,7 @@ Image demosaic(const Image& in, DemosaicMethod method) {
     switch (method) {
         case DemosaicMethod::SuperPixel: out = superPixel(in); break;
         case DemosaicMethod::Bilinear: out = bilinear(in); break;
-        case DemosaicMethod::RCD:
-            // GPU (Metal) when it is on: the same algorithm, checked against this CPU code
-            if (!(gpu::enabled() && gpu::demosaicRCD(in, out))) out = rcd(in);
-            break;
+        case DemosaicMethod::RCD: out = rcdBands(in); break;
     }
     out.meta = in.meta;
     out.cfa = CFAPattern::None;

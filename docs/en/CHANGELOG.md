@@ -2,6 +2,13 @@
 
 **English** | [日本語](../CHANGELOG.md)
 
+## 2026-12-20
+
+* Fixed: in Xcode 27 the Mac's scheme "AstroStudio" also offered iPhone, and building it for an iPhone failed with
+  "No such module 'AppKit'". "AstroStudio" is the Mac only now (iPhone and iPad: "AstroStudio iOS")
+* The Team ID for signing on iPhone and iPad can go in `Config/AstroStudio.local.xcconfig` (not in Git), because
+  choosing the team in Xcode changes the project file, which collides on `git pull`
+
 ## 2026-12-19
 
 * Changed: **iPhone and iPad use the SwiftUI app of the Mac** (the Qt version for iPhone / iPad is dropped; Android

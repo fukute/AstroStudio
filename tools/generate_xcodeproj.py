@@ -195,6 +195,11 @@ project_configs = config_list("project", [("Debug", debug), ("Release", release)
 
 app_settings = {
     "PRODUCT_NAME": "$(TARGET_NAME)",
+    # Mac only: without this, Xcode 27 also offers iPhone as a destination of the scheme "AstroStudio"
+    # (iPhone / iPad: the target "AstroStudio iOS")
+    "SDKROOT": "macosx",
+    "SUPPORTED_PLATFORMS": "macosx",
+    "SUPPORTS_MACCATALYST": "NO",
     "PRODUCT_BUNDLE_IDENTIFIER": "com.example.AstroStudio",
     "MARKETING_VERSION": "0.5.0",
     "CURRENT_PROJECT_VERSION": "1",

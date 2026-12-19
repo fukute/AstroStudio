@@ -17,6 +17,8 @@ ThirdParty/LibRaw/include/*
 !ThirdParty/LibRaw/include/.gitkeep
 # LibRaw for iPhone / iPad (tools/build_libraw.sh --ios)
 ThirdParty/LibRaw-iOS/
+# this Mac's settings (Team ID for iPhone / iPad): Config/AstroStudio.xcconfig includes it
+Config/AstroStudio.local.xcconfig
 # ZWO's ASI Camera SDK for Windows, unzipped by the user (apps/qt/CMakeLists.txt copies its DLL next to the exe)
 ThirdParty/ZWO/*
 !ThirdParty/ZWO/README.md

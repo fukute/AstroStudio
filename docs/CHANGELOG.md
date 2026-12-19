@@ -2,6 +2,13 @@
 
 [English](en/CHANGELOG.md) | **日本語**
 
+## 2026-12-20
+
+* 修正：Xcode 27 で Mac 用のスキーム「AstroStudio」にも iPhone を選べ、iPhone を選ぶと「No such module 'AppKit'」に
+  なっていました。「AstroStudio」は Mac だけにしました（iPhone・iPad は「AstroStudio iOS」）
+* iPhone・iPad の署名の Team ID は `Config/AstroStudio.local.xcconfig`（Git に入らない）に書けるようにしました
+  （Xcode でチームを選ぶとプロジェクトのファイルが変わり、`git pull` でぶつかるため）
+
 ## 2026-12-19
 
 * 変更：**iPhone・iPad は Mac と同じ SwiftUI のアプリ**にしました（Qt の iPhone・iPad 版はやめ、Android は Qt のまま）。

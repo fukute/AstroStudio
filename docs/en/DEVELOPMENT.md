@@ -290,11 +290,15 @@ has Image Processing and Image Adjustment; the files of time-lapse, Moon & plane
 
 ```bash
 tools/build_libraw.sh --ios      # ThirdParty/LibRaw-iOS (devices arm64, simulator arm64 and x86_64)
-open AstroStudio.xcodeproj       # scheme "AstroStudio iOS"; choose the team in Signing & Capabilities, run on the device
+echo 'ASTRO_IOS_TEAM = ABCDE12345' > Config/AstroStudio.local.xcconfig   # your Team ID (not in Git)
+open AstroStudio.xcodeproj       # choose the scheme "AstroStudio iOS" and the device, run
 # a build without signing (as in CI)
 xcodebuild -project AstroStudio.xcodeproj -scheme "AstroStudio iOS" -sdk iphoneos CODE_SIGNING_ALLOWED=NO build
 ```
 
+* The scheme "AstroStudio" is the Mac only (`SUPPORTED_PLATFORMS = macosx`); iPhone and iPad are always built with
+  "AstroStudio iOS". Choosing the team in Xcode's Signing & Capabilities changes `project.pbxproj`, which then collides
+  with a regenerated project on `git pull`, so put the Team ID (and the bundle ID) in `Config/AstroStudio.local.xcconfig`
 * What differs from the Mac is in `Core/Platform.swift`; the other files call it (on the Mac each is the AppKit call
   it replaced):
   - `FilePanel.open`: NSOpenPanel on the Mac, UIDocumentPickerViewController on iPhone / iPad (no copies). The files

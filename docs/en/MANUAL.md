@@ -659,8 +659,9 @@ planets follow).
 
 The same SwiftUI app as on the Mac (the same sources), with the screens and the controls of the Mac.
 
-* **Installing**: in Xcode, after `tools/build_libraw.sh --ios`, sign the scheme "AstroStudio iOS" and run it on the
-  device ([developer notes](DEVELOPMENT.md#iphone-and-ipad-swiftui))
+* **Installing**: after `tools/build_libraw.sh --ios`, write `ASTRO_IOS_TEAM = (your Team ID)` in
+  `Config/AstroStudio.local.xcconfig`, choose the scheme "AstroStudio iOS" in Xcode ("AstroStudio" is the Mac's) and run
+  it on the device ([developer notes](DEVELOPMENT.md#iphone-and-ipad-swiftui))
 * **Screens**: the tabs at the bottom switch between Image Processing and Image Adjustment (the two windows of the
   Mac). An iPad has the layout of the Mac (Image Processing: flow | settings | preview; Image Adjustment: rail |
   panel | image | histogram and history). An iPhone arranges the same parts for its screen: Image Processing switches

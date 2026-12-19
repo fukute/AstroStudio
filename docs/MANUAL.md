@@ -517,7 +517,7 @@ ZWO はカメラがない環境で作ったので、ASICamera2.h のとおりの
 
 Mac と同じ SwiftUI のアプリ（同じソース）で、画面と操作は Mac と同じです。
 
-* **入れ方**：Xcode で `tools/build_libraw.sh --ios` のあと、スキーム「AstroStudio iOS」を署名して端末で実行します
+* **入れ方**：`tools/build_libraw.sh --ios` のあと、`Config/AstroStudio.local.xcconfig` に `ASTRO_IOS_TEAM = （Team ID）` を書き、Xcode でスキーム「AstroStudio iOS」（「AstroStudio」は Mac 用）を選んで端末で実行します
   （[開発者向けメモ](DEVELOPMENT.md#iphoneipadswiftui)）
 * **画面**：下のタブで「画像処理」と「画像の調整」（Mac の 2 つのウインドウ）を切り替えます。iPad は Mac と同じ並びです
   （画像処理は処理フロー｜設定｜プレビュー、画像の調整はレール｜機能｜画像｜ヒストグラムと履歴）。iPhone は同じ部品を

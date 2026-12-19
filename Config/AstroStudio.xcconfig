@@ -29,7 +29,13 @@ ASTRO_METAL_LDFLAGS = -framework Metal -framework Foundation
 // 作っていない場合は下の2行の先頭に // を付けてください（FITS・TIFF だけで動きます）。
 ASTRO_IOS_LIBRAW_DEFINES = ASTRO_HAVE_LIBRAW=1
 ASTRO_IOS_LIBRAW_LDFLAGS = -lraw_r
-// 署名：Xcode の Signing & Capabilities でチームを選ぶか、ここに Team ID を書きます。
-// バンドル ID は Apple のアカウントで重ならないものにします（必要なら変えてください）。
+// 署名：Team ID は Config/AstroStudio.local.xcconfig（Git に入りません）に書きます。例：
+//   ASTRO_IOS_TEAM = ABCDE12345
+//   ASTRO_IOS_BUNDLE_ID = com.example.AstroStudio
+// （Xcode の Signing & Capabilities でチームを選ぶと AstroStudio.xcodeproj が変わり、git pull でぶつかります）
+// バンドル ID は Apple のアカウントで重ならないものにします（必要なら上のファイルで変えてください）。
 ASTRO_IOS_TEAM =
 ASTRO_IOS_BUNDLE_ID = io.github.fukute.AstroStudio
+
+// この Mac だけの設定（あれば読みます。ここより後なので上の値を変えられます）
+#include? "AstroStudio.local.xcconfig"

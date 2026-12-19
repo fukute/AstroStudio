@@ -243,11 +243,15 @@ Mac と同じ `Sources/AstroStudioApp` の SwiftUI のアプリを、`AstroStudi
 
 ```bash
 tools/build_libraw.sh --ios      # ThirdParty/LibRaw-iOS（実機 arm64 とシミュレーター arm64・x86_64）
-open AstroStudio.xcodeproj       # スキーム「AstroStudio iOS」、Signing & Capabilities でチームを選んで端末で実行
+echo 'ASTRO_IOS_TEAM = ABCDE12345' > Config/AstroStudio.local.xcconfig   # 自分の Team ID（Git に入らない）
+open AstroStudio.xcodeproj       # スキーム「AstroStudio iOS」を選び、端末を選んで実行
 # 署名なしのビルドの確認（CI と同じ）
 xcodebuild -project AstroStudio.xcodeproj -scheme "AstroStudio iOS" -sdk iphoneos CODE_SIGNING_ALLOWED=NO build
 ```
 
+* スキーム「AstroStudio」は Mac だけです（`SUPPORTED_PLATFORMS = macosx`）。iPhone・iPad は必ず「AstroStudio iOS」で
+  ビルドします。チームを Xcode の Signing & Capabilities で選ぶと `project.pbxproj` が変わり、生成し直したプロジェクトを
+  `git pull` するときにぶつかるので、Team ID（とバンドル ID）は `Config/AstroStudio.local.xcconfig` に書きます
 * Mac と違うところは `Core/Platform.swift` に集め、ほかのファイルはそれを呼びます（Mac ではそれぞれが元の AppKit の呼び出し）：
   - `FilePanel.open`：Mac は NSOpenPanel、iPhone・iPad は UIDocumentPickerViewController（コピーしない）。選んだファイル・
     フォルダーは security-scoped のままアクセスを続け、ブックマークに残して次の起動でも読めるようにします（`SecurityScopes`）

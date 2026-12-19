@@ -389,6 +389,7 @@ let kEnglishTexts: [String: String] = [
     "ターミナルで tools/install_zwo_sdk.sh を実行すると入ります（Apple silicon・Intel の両対応、libusb も）。設定を変えたら ↻ で探し直します": "Run tools/install_zwo_sdk.sh in Terminal to install it (Apple silicon and Intel, libusb too). After changing the settings, press ↻ to look again",
     "ダブルクリックで再調整、チェックで有効／無効、目のアイコンでレイヤーの表示／非表示、行をドラッグして順番を変更（マスク・レイヤーの中へも移動できます）。レイヤーマスクはレイヤーのすぐ下の行です。": "Double-click to adjust again, check to enable or disable, the eye icon to show or hide a layer, drag a row to reorder (also into masks and layers). A layer mask is the row just below its layer.",
     "ダブルクリックで初期値に戻ります": "Double-click to reset",
+    "ダブルタップで再調整、チェックで有効／無効、目のアイコンでレイヤーの表示／非表示、行をドラッグして順番を変更（マスク・レイヤーの中へも移動できます）。レイヤーマスクはレイヤーのすぐ下の行です。": "Double-tap to adjust again, check to enable or disable, the eye icon to show or hide a layer, drag a row to reorder (also into masks and layers). A layer mask is the row just below its layer.",
     "ダーク": "Dark",
     "ダークがないとき、ぽつんと明るい画素を周りの値で置き換えます": "Without a dark, replaces isolated bright pixels with the values around them",
     "ダークフラット": "Dark flats",

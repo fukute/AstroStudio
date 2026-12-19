@@ -1,4 +1,6 @@
+#if os(macOS)
 import AppKit
+#endif
 import Foundation
 
 /// 操作ログ: what was done and what happened — files and folders opened, processes added / changed /
@@ -34,6 +36,7 @@ enum OpLog {
         let v = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "-"
         let os = info.operatingSystemVersion
         write(L("アプリ"), L("==== 起動  AstroStudio %@（コア %@）  macOS %@.%@.%@  ", v, ComponentCatalog.version, os.majorVersion, os.minorVersion, os.patchVersion)
+                .replacingOccurrences(of: "macOS", with: platformSystemName)
               + L("CPU %@ コア  メモリ %@ GB", info.activeProcessorCount, info.physicalMemory >> 30))
     }
 
@@ -76,18 +79,15 @@ enum OpLog {
         }
     }
 
+    /// the Mac: in the Finder; iPhone / iPad: "ファイルに保存"
     static func reveal() {
         flush()
-        if FileManager.default.fileExists(atPath: url.path) {
-            NSWorkspace.shared.activateFileViewerSelecting([url])
-        } else {
-            NSWorkspace.shared.open(folder)
-        }
+        FilePanel.reveal(url, folder: folder)
     }
 
     static func open() {
         flush()
-        NSWorkspace.shared.open(url)
+        FilePanel.openExternally(url)
     }
 
     /// a value shortened for the log (long ones: brush strokes, lists of files)

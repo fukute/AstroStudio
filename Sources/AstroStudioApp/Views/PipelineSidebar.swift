@@ -28,10 +28,14 @@ struct PipelineSidebar: View {
                             Button(p.title) { model.loadPreset(p.id) }
                         }
                     }
+                    #if os(iOS)
+                    Divider()
+                    MobileMoreMenuItems()  // (the Mac: in the menu bar)
+                    #endif
                 } label: {
                     Image(systemName: "ellipsis.circle")
                 }
-                .menuStyle(.borderlessButton)
+                .borderlessMenuStyle()
                 .fixedSize()
                 .disabled(model.isRunning)
             }
@@ -65,7 +69,7 @@ struct PipelineSidebar: View {
             Divider()
             RunPanel()
         }
-        .background(Color(nsColor: .windowBackgroundColor))
+        .background(Color.astroWindowBackground)
     }
 
     /// enabled transform steps that will be executed together (frame by frame)
@@ -133,7 +137,7 @@ private struct StepBox: View {
                 StatusIcon(status: status)
                 Toggle("", isOn: Binding(get: { step.enabled }, set: { model.setEnabled(step.id, $0) }))
                     .labelsHidden()
-                    .toggleStyle(.checkbox)
+                    .checkboxToggleStyle()
                     .controlSize(.small)
                     .help(L("この処理を実行する"))
                     .disabled(model.isRunning)
@@ -143,7 +147,7 @@ private struct StepBox: View {
         }
         .background(
             RoundedRectangle(cornerRadius: 7)
-                .fill(Color(nsColor: .controlBackgroundColor))
+                .fill(Color.astroControlBackground)
                 .overlay(RoundedRectangle(cornerRadius: 7).fill(boxFill(status, tint)))
         )
         .overlay(
@@ -158,7 +162,7 @@ private struct StepBox: View {
         .contentShape(Rectangle())
         .onTapGesture(count: 2) {
             model.selection = step.id
-            openWindow(id: "step-editor", value: step.id)
+            showWindow("step-editor", value: step.id, openWindow)
         }
         .onTapGesture { model.selection = step.id }
         .draggable(step.id.uuidString)
@@ -168,7 +172,7 @@ private struct StepBox: View {
             return true
         } isTargeted: { dropHover = $0 }
         .contextMenu {
-            Button(L("調整ウィンドウを開く")) { openWindow(id: "step-editor", value: step.id) }
+            Button(L("調整ウィンドウを開く")) { showWindow("step-editor", value: step.id, openWindow) }
             Button(step.enabled ? L("無効にする") : L("有効にする")) { model.setEnabled(step.id, !step.enabled) }
             Button(L("上へ移動")) { model.moveStep(step.id, by: -1) }.disabled(index == 0)
             Button(L("下へ移動")) { model.moveStep(step.id, by: 1) }.disabled(index == model.steps.count - 1)
@@ -253,7 +257,7 @@ private struct Connector: View {
                     Image(systemName: "plus.circle.fill")
                         .font(.system(size: 13))
                         .foregroundStyle(Color.accentColor)
-                        .background(Circle().fill(Color(nsColor: .windowBackgroundColor)))
+                        .background(Circle().fill(Color.astroWindowBackground))
                 }
                 .offset(x: 34)
             }
@@ -291,7 +295,7 @@ private struct AddMenu<MenuLabel: View>: View {
         } label: {
             label()
         }
-        .menuStyle(.borderlessButton)
+        .borderlessMenuStyle()
         .menuIndicator(.hidden)
         .fixedSize()
     }

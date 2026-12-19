@@ -945,6 +945,7 @@ extension AstroImage {
         return t
     }
 
+    #if os(macOS)  // (the time-lapse screen: the Mac only for now)
     /// each part of the last timelapseRender on this thread (develop.levels … the ids of the steps … gpu.download)
     static func lastTimelapseSteps() -> [TLStepTime] {
         guard let p = as_tl_last_steps() else { return [] }
@@ -955,6 +956,7 @@ extension AstroImage {
             return TLStepTime(id: String(f[0]), seconds: s, gpu: f[2] == "1", amount: f.count >= 4 ? Double(f[3]) ?? 0 : 0)
         }
     }
+    #endif
 
     /// the last timelapseRender on this thread ran on the GPU
     static var lastTimelapseOnGPU: Bool { as_tl_last_on_gpu() == 1 }

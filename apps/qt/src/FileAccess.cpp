@@ -16,10 +16,6 @@
 #include "CoreBridge.h"
 #include "I18n.h"
 
-#if defined(Q_OS_IOS)
-void astroOfferExport(const QString& path);  // FileAccessIos.mm
-#endif
-
 namespace {
 
 // Tests on the desktop: ASTRO_FILES_TEST=android / ios behaves like that phone; URLs "astrotest:///path" are
@@ -44,13 +40,8 @@ bool isAndroid() {
 #endif
 }
 
-bool isIos() {
-#if defined(Q_OS_IOS)
-    return true;
-#else
-    return testMode() == Test::Ios;
-#endif
-}
+// (iPhone / iPad are the SwiftUI app of the Mac now; the test mode stays for a picker without a save dialog)
+bool isIos() { return testMode() == Test::Ios; }
 
 // a file name for the app's storage (no folders, no characters the file systems refuse)
 QString safeName(QString name, const QString& fallback) {
@@ -399,9 +390,5 @@ QUrl FileAccess::newOutput(const QString& name) {
 }
 
 void FileAccess::offerExport(const QString& path) {
-#if defined(Q_OS_IOS)
-    astroOfferExport(path);
-#else
     qInfo("Save to Files: %s", qPrintable(path));  // (tests: ASTRO_FILES_TEST=ios)
-#endif
 }

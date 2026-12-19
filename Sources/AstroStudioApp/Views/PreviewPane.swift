@@ -52,7 +52,7 @@ struct PreviewPane: View {
             Toggle(L("カラー表示"), isOn: $model.colorPreview)
                 .help(L("ベイヤー画像を簡易カラー（2×2スーパーピクセル）で表示します"))
             Button {
-                openWindow(id: "workspace")
+                showWindow("workspace", openWindow)
                 model.fetchImageForWorkspace { img, title in
                     if let img { workspace.open(image: img, title: title) }
                 }
@@ -69,11 +69,13 @@ struct PreviewPane: View {
         }
         .padding(.horizontal, 8)
         .padding(.top, 8)
+        .scrollsSidewaysOnPhone()
     }
 
     private var zoomRow: some View {
         HStack {
-            Text(L("ドラッグで移動・ダブルクリックで等倍／全体・⌘＋スクロールやピンチで拡大縮小"))
+            Text(isMobilePlatform ? L("ドラッグで移動・ダブルタップで等倍／全体・2本の指で拡大縮小")
+                                  : L("ドラッグで移動・ダブルクリックで等倍／全体・⌘＋スクロールやピンチで拡大縮小"))
                 .font(.caption2).foregroundStyle(.tertiary)
                 .lineLimit(1)
                 .frame(minWidth: 0, idealWidth: 0, maxWidth: .infinity, alignment: .leading)
@@ -89,7 +91,7 @@ struct PreviewPane: View {
     @ViewBuilder
     private var imageArea: some View {
         ZStack {
-            Color(nsColor: .underPageBackgroundColor)
+            Color.astroUnderPageBackground
             if let content = model.previewContent {
                 ZoomableImageView(content: content, controller: viewer, detail: model.renderPreviewDetail,
                                   onHover: model.hoverPreview)
@@ -146,7 +148,8 @@ struct PixelInfoView: View {
     @ObservedObject var hover: HoverInfo
 
     var body: some View {
-        Text(hover.text.isEmpty ? L("画像の上にマウスを置くと画素の値を表示します") : hover.text)
+        Text(hover.text.isEmpty ? (isMobilePlatform ? L("画像をタップすると画素の値を表示します")
+                                                    : L("画像の上にマウスを置くと画素の値を表示します")) : hover.text)
             .font(.caption.monospacedDigit())
             .foregroundColor(hover.text.isEmpty ? Color.secondary : Color.primary)
             .lineLimit(1)

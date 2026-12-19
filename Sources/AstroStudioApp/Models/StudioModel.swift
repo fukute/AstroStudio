@@ -1,4 +1,8 @@
+#if os(macOS)
+#if os(macOS)
 import AppKit
+#endif
+#endif
 import Foundation
 import SwiftUI
 import UniformTypeIdentifiers
@@ -111,8 +115,19 @@ final class StudioModel: ObservableObject, @unchecked Sendable {
         } else {
             _ = core.loadPreset("stack_color")  // first launch: full sequence
         }
+        useMobileOutputDirectory()
         reloadSteps()
         selection = steps.first?.id
+    }
+
+    /// iPhone / iPad: the results go to the app's folder (Files app: このiPhone内 → AstroStudio → Processing);
+    /// the folder of the app changes when it is installed again, so it is set at every start
+    private func useMobileOutputDirectory() {
+        #if os(iOS)
+        let dir = FilePanel.documentsFolder.appendingPathComponent("Processing", isDirectory: true)
+        try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        core.outputDirectory = dir.path
+        #endif
     }
 
     // MARK: steps
@@ -484,6 +499,12 @@ final class StudioModel: ObservableObject, @unchecked Sendable {
         let existing = core.existingOutputs()
         guard !existing.isEmpty else { return true }
         let number = String(format: "%04d", core.nextRunNumber)
+        #if os(iOS)
+        // (no question that waits on iPhone / iPad: numbered, nothing is written over)
+        core.setNextRunNaming("number")
+        statusText = L("連番を付けて保存（_%@）", number)
+        return true
+        #else
         let alert = NSAlert()
         alert.messageText = L("出力フォルダに同じ名前のファイルがあります")
         var list = existing.prefix(8).map { L("・") + $0 }.joined(separator: "\n")
@@ -503,6 +524,7 @@ final class StudioModel: ObservableObject, @unchecked Sendable {
         default:
             return false
         }
+        #endif
     }
 
     // MARK: step editors
@@ -561,13 +583,13 @@ final class StudioModel: ObservableObject, @unchecked Sendable {
 
     @MainActor
     func chooseOutputDirectory() {
-        let panel = NSOpenPanel()
-        panel.canChooseDirectories = true
-        panel.canChooseFiles = false
-        panel.canCreateDirectories = true
-        panel.prompt = L("選択")
-        panel.message = L("処理結果を保存するフォルダを選択してください")
-        if panel.runModal() == .OK, let url = panel.url { outputDirectory = url.path }
+        #if os(iOS)
+        useMobileOutputDirectory()  // (always the app's folder)
+        changed()
+        #else
+        FilePanel.open(message: L("処理結果を保存するフォルダを選択してください"), files: false, directories: true,
+                       createFolders: true, prompt: L("選択")) { urls in self.outputDirectory = urls[0].path }
+        #endif
     }
 
     // MARK: pipeline files
@@ -575,13 +597,13 @@ final class StudioModel: ObservableObject, @unchecked Sendable {
     @MainActor
     func savePipeline() {
         OpLog.write(L("処理"), L("処理フローを保存…"))
-        let panel = NSSavePanel()
-        panel.allowedContentTypes = [.json]
-        panel.nameFieldStringValue = L("処理フロー.astroflow.json")
-        guard panel.runModal() == .OK, let url = panel.url else { return }
+        guard let target = FilePanel.save(name: L("処理フロー.astroflow.json"), types: [.json],
+                                          message: "") else { return }
+        let url = target.url
         do {
             try core.toJSON().write(to: url, atomically: true, encoding: .utf8)
             statusText = L("保存しました: %@", url.lastPathComponent)
+            target.finish()
         } catch {
             statusText = L("保存できません: %@", error.localizedDescription)
         }
@@ -590,12 +612,15 @@ final class StudioModel: ObservableObject, @unchecked Sendable {
     @MainActor
     func openPipeline() {
         OpLog.write(L("処理"), L("処理フローを開く…"))
-        let panel = NSOpenPanel()
-        panel.allowedContentTypes = [.json]
-        guard panel.runModal() == .OK, let url = panel.url else { return }
+        FilePanel.open(message: "", types: [.json]) { urls in self.openPipeline(urls[0]) }
+    }
+
+    @MainActor
+    private func openPipeline(_ url: URL) {
         do {
             let json = try String(contentsOf: url, encoding: .utf8)
             try core.load(json: json)
+            useMobileOutputDirectory()
             reloadSteps()
             selection = steps.first?.id
             hasRunResults = false

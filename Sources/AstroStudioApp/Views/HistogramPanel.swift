@@ -65,9 +65,9 @@ struct HistogramView: View {
                 channelToggle("B", $showB, 2)
                 channelToggle(L("輝度"), $showL, 3)
                 Divider().frame(height: 14)
-                Toggle(L("対数"), isOn: $logScale).toggleStyle(.checkbox)
+                Toggle(L("対数"), isOn: $logScale).checkboxToggleStyle()
                     .help(L("縦軸（画素数）を対数で表示します。少ない画素数の部分も見えます"))
-                Toggle(L("ピーク"), isOn: $showPeaks).toggleStyle(.checkbox)
+                Toggle(L("ピーク"), isOn: $showPeaks).checkboxToggleStyle()
                     .help(L("最も多い明るさ（ふつうは空の背景）を表示します"))
             }
             .font(.caption)
@@ -105,7 +105,7 @@ struct HistogramView: View {
         Toggle(isOn: on) {
             Text(title).foregroundColor(c < 3 ? Self.colors[c] : .primary).fontWeight(.semibold)
         }
-        .toggleStyle(.checkbox)
+        .checkboxToggleStyle()
         .disabled(c < 3 && !(histogram?.isColor ?? true))
     }
 

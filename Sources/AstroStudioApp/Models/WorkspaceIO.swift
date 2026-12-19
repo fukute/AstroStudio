@@ -1,4 +1,8 @@
+#if os(macOS)
+#if os(macOS)
 import AppKit
+#endif
+#endif
 import Foundation
 import ImageIO
 import UniformTypeIdentifiers
@@ -87,17 +91,14 @@ extension WorkspaceModel {
 
     func chooseExportDestination(_ o: ExportOptions) {
         guard current != nil else { return }
-        let panel = NSSavePanel()
         let stem = ((documentTitle.isEmpty ? "image" : documentTitle) as NSString).deletingPathExtension
-        panel.nameFieldStringValue = stem + "_adjusted." + o.format.fileExtension
-        panel.allowedContentTypes = [o.format.contentType]
-        panel.canCreateDirectories = true
-        panel.message = o.format.label + L(" で書き出します")
-        guard panel.runModal() == .OK, let url = panel.url else { return }
-        export(o, to: url)
+        guard let target = FilePanel.save(name: stem + "_adjusted." + o.format.fileExtension, types: [o.format.contentType],
+                                          message: o.format.label + L(" で書き出します")) else { return }
+        export(o, to: target.url, finish: target.finish)
     }
 
-    func export(_ o: ExportOptions, to url: URL) {
+    /// finish: after a good write (iPhone / iPad: "ファイルに保存")
+    func export(_ o: ExportOptions, to url: URL, finish: @escaping () -> Void = {}) {
         OpLog.write(L("画像の調整"), L("書き出し: %@", url.path))
         guard let image = current?.image, !busy else { return }
         busy = true
@@ -121,6 +122,7 @@ extension WorkspaceModel {
                 self.status = failure.isEmpty ? L("書き出しました: ") + url.lastPathComponent : ""
                 self.message = failure
                 self.runIdleActions()
+                if failure.isEmpty { finish() }
             }
         }
     }
@@ -143,7 +145,7 @@ extension WorkspaceModel {
                 throw CoreError(message: L("画像を変換できません"))
             }
             if o.format == .bmp {
-                guard let data = NSBitmapImageRep(cgImage: cg).representation(using: .bmp, properties: [:]) else {
+                guard let data = ImageEncoding.bmp(cg) else {
                     throw CoreError(message: L("BMP に変換できません"))
                 }
                 try data.write(to: url, options: .atomic)
@@ -167,17 +169,17 @@ extension WorkspaceModel {
         OpLog.write(L("画像の調整"), saveAs ? L("別名で保存") : L("保存"))
         guard let orig = original?.image, !busy else { return }
         let url: URL
+        let finish: () -> Void
         if !saveAs, let p = documentPath {
             url = URL(fileURLWithPath: p)
+            finish = {}
         } else {
-            let panel = NSSavePanel()
             let stem = ((documentTitle.isEmpty ? "image" : documentTitle) as NSString).deletingPathExtension
-            panel.nameFieldStringValue = stem + ".astrostudio"
-            panel.allowedContentTypes = [WorkspaceModel.documentType]
-            panel.canCreateDirectories = true
-            panel.message = L("AstroStudio 形式：元の画像と調整（処理・マスク・レイヤー・切り抜き）をまとめて保存します。開くと再調整できます")
-            guard panel.runModal() == .OK, let u = panel.url else { return }
-            url = u
+            guard let target = FilePanel.save(name: stem + ".astrostudio", types: [WorkspaceModel.documentType],
+                                              message: L("AstroStudio 形式：元の画像と調整（処理・マスク・レイヤー・切り抜き）をまとめて保存します。開くと再調整できます"))
+            else { return }
+            url = target.url
+            finish = target.finish
         }
         let doc = WorkspaceDocument(title: documentTitle, source: sourcePath,
                                     saved: ISO8601DateFormatter().string(from: Date()), items: items,
@@ -218,7 +220,8 @@ extension WorkspaceModel {
                     self.status = L("保存しました: ") + url.lastPathComponent
                         + (missing.isEmpty ? "" : L("（画像が見つからないレイヤー「") + missing.joined(separator: L("」「"))
                             + L("」はファイルの場所だけを保存）"))
-                    NSDocumentController.shared.noteNewRecentDocumentURL(url)
+                    FilePanel.noteRecent(url)
+                    finish()
                 } else {
                     self.status = ""
                 }
@@ -248,7 +251,7 @@ extension WorkspaceModel {
                     if let d = doc.display.flatMap({ EditorDisplay(rawValue: $0) }), d != self.display { self.display = d }
                     let title = doc.title.isEmpty ? (path as NSString).lastPathComponent : doc.title
                     self.start(img, title: title, source: doc.source, items: doc.items, document: path, layers: layers)
-                    NSDocumentController.shared.noteNewRecentDocumentURL(URL(fileURLWithPath: path))
+                    FilePanel.noteRecent(URL(fileURLWithPath: path))
                 }
             } catch {
                 DispatchQueue.main.async {
@@ -271,18 +274,17 @@ extension WorkspaceModel {
                                        color: true, stretch: pv.displayStretch(color: true, stretch: .automatic)) else {
             return nil
         }
-        return NSBitmapImageRep(cgImage: cg).representation(using: .jpeg, properties: [.compressionFactor: 0.85])
+        return ImageEncoding.jpeg(cg, quality: 0.85)
     }
 
     // MARK: pixel map
 
     /// ピクセルマッピング: the map of the current settings as a text file
     func savePixelMap() {
-        let panel = NSSavePanel()
-        panel.nameFieldStringValue = "pixelmap.txt"
-        panel.allowedContentTypes = [.plainText]
-        panel.message = L("欠陥画素のマップを保存します（ピクセルマッピングの「マップファイル」で読み込めます）")
-        guard panel.runModal() == .OK, let url = panel.url else { return }
+        guard let target = FilePanel.save(name: "pixelmap.txt", types: [.plainText],
+                                          message: L("欠陥画素のマップを保存します（ピクセルマッピングの「マップファイル」で読み込めます）"))
+        else { return }
+        let url = target.url
         let p = params
         queue.async {
             var text = ""
@@ -296,6 +298,7 @@ extension WorkspaceModel {
             DispatchQueue.main.async {
                 self.status = text
                 self.message = failure
+                if failure.isEmpty { target.finish() }
             }
         }
     }
@@ -303,29 +306,27 @@ extension WorkspaceModel {
     // MARK: library files
 
     func exportSet(_ set: ProcessSet) {
-        let panel = NSSavePanel()
-        panel.nameFieldStringValue = set.name + ".astroset"
-        panel.allowedContentTypes = [UTType(filenameExtension: "astroset", conformingTo: .json) ?? .json]
-        panel.message = L("処理セットをファイルに書き出します（ほかの Mac の AstroStudio で読み込めます）")
-        guard panel.runModal() == .OK, let url = panel.url else { return }
+        guard let target = FilePanel.save(name: set.name + ".astroset",
+                                          types: [UTType(filenameExtension: "astroset", conformingTo: .json) ?? .json],
+                                          message: L("処理セットをファイルに書き出します（ほかの Mac の AstroStudio で読み込めます）"))
+        else { return }
+        let url = target.url
         do {
             try library.export(set, to: url)
             status = L("書き出しました: ") + url.lastPathComponent
+            target.finish()
         } catch {
             message = error.localizedDescription
         }
     }
 
     func importSet() {
-        let panel = NSOpenPanel()
-        panel.allowsMultipleSelection = true
-        panel.canChooseDirectories = false
-        panel.message = L("処理セットのファイル（.astroset）を選んでください")
-        guard panel.runModal() == .OK else { return }
-        var names: [String] = []
-        for url in panel.urls {
-            do { names.append(try library.importSet(from: url).name) } catch { message = error.localizedDescription }
+        FilePanel.open(message: L("処理セットのファイル（.astroset）を選んでください"), multiple: true) { urls in
+            var names: [String] = []
+            for url in urls {
+                do { names.append(try self.library.importSet(from: url).name) } catch { self.message = error.localizedDescription }
+            }
+            if !names.isEmpty { self.status = L("ライブラリに追加しました: ") + names.joined(separator: L("、")) }
         }
-        if !names.isEmpty { status = L("ライブラリに追加しました: ") + names.joined(separator: L("、")) }
     }
 }

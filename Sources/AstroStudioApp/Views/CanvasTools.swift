@@ -1,4 +1,6 @@
+#if os(macOS)
 import AppKit
+#endif
 import SwiftUI
 
 // Tools drawn over the image in the workspace:
@@ -12,11 +14,11 @@ private func strokePath(_ ctx: CGContext, _ path: CGPath, scale: CGFloat, dashed
     ctx.saveGState()
     ctx.addPath(path)
     ctx.setLineWidth((width + 1.6) / scale)
-    ctx.setStrokeColor(NSColor.black.withAlphaComponent(0.55).cgColor)
+    ctx.setStrokeColor(PlatformColor.black.withAlphaComponent(0.55).cgColor)
     ctx.strokePath()
     ctx.addPath(path)
     ctx.setLineWidth(width / scale)
-    ctx.setStrokeColor(NSColor.white.withAlphaComponent(0.95).cgColor)
+    ctx.setStrokeColor(PlatformColor.white.withAlphaComponent(0.95).cgColor)
     if dashed { ctx.setLineDash(phase: 0, lengths: [5 / scale, 4 / scale]) }
     ctx.strokePath()
     ctx.restoreGState()
@@ -26,9 +28,9 @@ private func handle(_ ctx: CGContext, _ p: CGPoint, scale: CGFloat, filled: Bool
     let r = size / scale
     let rect = CGRect(x: p.x - r, y: p.y - r, width: 2 * r, height: 2 * r)
     ctx.saveGState()
-    ctx.setFillColor((filled ? NSColor.white : NSColor.black.withAlphaComponent(0.4)).cgColor)
+    ctx.setFillColor((filled ? PlatformColor.white : PlatformColor.black.withAlphaComponent(0.4)).cgColor)
     ctx.fillEllipse(in: rect)
-    ctx.setStrokeColor(filled ? NSColor.black.withAlphaComponent(0.7).cgColor : NSColor.white.cgColor)
+    ctx.setStrokeColor(filled ? PlatformColor.black.withAlphaComponent(0.7).cgColor : PlatformColor.white.cgColor)
     ctx.setLineWidth(1.5 / scale)
     ctx.strokeEllipse(in: rect)
     ctx.restoreGState()
@@ -99,7 +101,7 @@ final class MaskShapeTool: CanvasTool {
         return CGPoint(x: dx * cos(t) + dy * sin(t), y: -dx * sin(t) + dy * cos(t))
     }
 
-    private func painting(_ modifiers: NSEvent.ModifierFlags) -> (on: Bool, erase: Bool) {
+    private func painting(_ modifiers: PlatformModifiers) -> (on: Bool, erase: Bool) {
         let op = model?.maskOperation ?? .shape
         let alt = modifiers.contains(.option)
         if brushOnly || shape == "brush" { return (true, (op == .erase) != alt) }
@@ -137,7 +139,7 @@ final class MaskShapeTool: CanvasTool {
             ctx.setLineCap(.round)
             ctx.setLineJoin(.round)
             ctx.setLineWidth(2 * brushRadius)
-            ctx.setStrokeColor((strokeErase ? NSColor.black : NSColor.systemRed).withAlphaComponent(0.25).cgColor)
+            ctx.setStrokeColor((strokeErase ? PlatformColor.black : PlatformColor.systemRed).withAlphaComponent(0.25).cgColor)
             ctx.strokePath()
             ctx.restoreGState()
         }
@@ -209,7 +211,7 @@ final class MaskShapeTool: CanvasTool {
 
     // MARK: mouse
 
-    override func mouseDown(at p: CGPoint, scale: CGFloat, modifiers: NSEvent.ModifierFlags) -> Bool {
+    override func mouseDown(at p: CGPoint, scale: CGFloat, modifiers: PlatformModifiers) -> Bool {
         guard let model else { return false }
         let paint = painting(modifiers)
         if paint.on {
@@ -243,7 +245,7 @@ final class MaskShapeTool: CanvasTool {
         return false
     }
 
-    override func mouseDragged(to p: CGPoint, scale: CGFloat, modifiers: NSEvent.ModifierFlags) {
+    override func mouseDragged(to p: CGPoint, scale: CGFloat, modifiers: PlatformModifiers) {
         guard let model, let drag else { return }
         let f = MaskShapeTool.fmt
         switch drag {
@@ -289,29 +291,29 @@ final class MaskShapeTool: CanvasTool {
         drag = nil
     }
 
-    override func hover(at p: CGPoint?, scale: CGFloat, modifiers: NSEvent.ModifierFlags) -> NSCursor? {
+    override func hover(at p: CGPoint?, scale: CGFloat, modifiers: PlatformModifiers) -> PlatformCursor? {
         let paint = painting(modifiers)
         if paint.on || shape == "brush" || brushOnly {
             hoverPoint = p
             redraw?()
-            return p == nil ? nil : NSCursor.crosshair
+            return p == nil ? nil : PlatformCursor.crosshair
         }
         if hoverPoint != nil { hoverPoint = nil; redraw?() }
         guard let p else { return nil }
         let hit = 8 / scale
         if shape == "linear" {
-            return dist(p, p1) <= hit || dist(p, p2) <= hit ? NSCursor.pointingHand
-                : (dist(p, CGPoint(x: (p1.x + p2.x) / 2, y: (p1.y + p2.y) / 2)) <= hit * 1.5 ? NSCursor.openHand : nil)
+            return dist(p, p1) <= hit || dist(p, p2) <= hit ? PlatformCursor.pointingHand
+                : (dist(p, CGPoint(x: (p1.x + p2.x) / 2, y: (p1.y + p2.y) / 2)) <= hit * 1.5 ? PlatformCursor.openHand : nil)
         }
         let a = radii.width, b = radii.height
-        if dist(p, world(0, -b - 26 / scale)) <= hit { return NSCursor.pointingHand }
+        if dist(p, world(0, -b - 26 / scale)) <= hit { return PlatformCursor.pointingHand }
         if dist(p, world(a, 0)) <= hit || dist(p, world(-a, 0)) <= hit || dist(p, world(0, b)) <= hit
             || dist(p, world(0, -b)) <= hit {
-            return NSCursor.crosshair
+            return PlatformCursor.crosshair
         }
         let l = local(p)
         let inside = shape == "rect" ? (abs(l.x) <= a && abs(l.y) <= b) : (pow(l.x / a, 2) + pow(l.y / b, 2) <= 1)
-        return inside ? NSCursor.openHand : nil
+        return inside ? PlatformCursor.openHand : nil
     }
 
     /// the painted area (スマート補修): earlier strokes, light red (erased parts dark)
@@ -337,7 +339,7 @@ final class MaskShapeTool: CanvasTool {
             ctx.setLineJoin(.round)
             ctx.setLineWidth(2 * CGFloat(r) * short)
             let erase = item.first == "-"
-            ctx.setStrokeColor((erase ? NSColor.black : NSColor.systemRed).withAlphaComponent(erase ? 0.25 : 0.22).cgColor)
+            ctx.setStrokeColor((erase ? PlatformColor.black : PlatformColor.systemRed).withAlphaComponent(erase ? 0.25 : 0.22).cgColor)
             ctx.strokePath()
             ctx.restoreGState()
         }
@@ -532,7 +534,7 @@ final class CropTool: CanvasTool {
         shade.addPath(frame)
         ctx.saveGState()
         ctx.addPath(shade)
-        ctx.setFillColor(NSColor.black.withAlphaComponent(0.55).cgColor)
+        ctx.setFillColor(PlatformColor.black.withAlphaComponent(0.55).cgColor)
         ctx.fillPath(using: .evenOdd)
         ctx.restoreGState()
         // rule of thirds
@@ -546,7 +548,7 @@ final class CropTool: CanvasTool {
         ctx.saveGState()
         ctx.addPath(grid)
         ctx.setLineWidth(0.8 / scale)
-        ctx.setStrokeColor(NSColor.white.withAlphaComponent(0.55).cgColor)
+        ctx.setStrokeColor(PlatformColor.white.withAlphaComponent(0.55).cgColor)
         ctx.strokePath()
         ctx.restoreGState()
         strokePath(ctx, frame, scale: scale, width: 1.5)
@@ -559,7 +561,7 @@ final class CropTool: CanvasTool {
         }
     }
 
-    override func mouseDown(at p: CGPoint, scale: CGFloat, modifiers: NSEvent.ModifierFlags) -> Bool {
+    override func mouseDown(at p: CGPoint, scale: CGFloat, modifiers: PlatformModifiers) -> Bool {
         guard let model else { return false }
         let r = model.cropRect
         let hit = 9 / scale
@@ -590,7 +592,7 @@ final class CropTool: CanvasTool {
         return false
     }
 
-    override func mouseDragged(to p: CGPoint, scale: CGFloat, modifiers: NSEvent.ModifierFlags) {
+    override func mouseDragged(to p: CGPoint, scale: CGFloat, modifiers: PlatformModifiers) {
         guard let model, let drag else { return }
         var r = model.cropRect
         let minSize: CGFloat = 16
@@ -638,19 +640,19 @@ final class CropTool: CanvasTool {
         drag = nil
     }
 
-    override func hover(at p: CGPoint?, scale: CGFloat, modifiers: NSEvent.ModifierFlags) -> NSCursor? {
+    override func hover(at p: CGPoint?, scale: CGFloat, modifiers: PlatformModifiers) -> PlatformCursor? {
         guard let model, let p else { return nil }
         let r = model.cropRect
         let hit = 9 / scale
         for (sx, sy) in [(-1.0, -1.0), (1.0, -1.0), (1.0, 1.0), (-1.0, 1.0)] where dist(p, r.corner(CGFloat(sx), CGFloat(sy))) <= hit {
-            return NSCursor.crosshair
+            return PlatformCursor.crosshair
         }
         for (sx, sy) in [(0.0, -1.0), (1.0, 0.0), (0.0, 1.0), (-1.0, 0.0)] where dist(p, r.corner(CGFloat(sx), CGFloat(sy))) <= hit {
-            return sx == 0 ? NSCursor.resizeUpDown : NSCursor.resizeLeftRight
+            return sx == 0 ? PlatformCursor.resizeUpDown : PlatformCursor.resizeLeftRight
         }
         let l = r.local(p)
-        if abs(l.x) <= r.size.width / 2 && abs(l.y) <= r.size.height / 2 { return NSCursor.openHand }
-        return NSCursor.pointingHand  // rotate
+        if abs(l.x) <= r.size.width / 2 && abs(l.y) <= r.size.height / 2 { return PlatformCursor.openHand }
+        return PlatformCursor.pointingHand  // rotate
     }
 }
 
@@ -695,7 +697,7 @@ final class GroundTool: CanvasTool {
             ground.closeSubpath()
             ctx.saveGState()
             ctx.addPath(ground)
-            ctx.setFillColor(NSColor.systemOrange.withAlphaComponent(0.28).cgColor)
+            ctx.setFillColor(PlatformColor.systemOrange.withAlphaComponent(0.28).cgColor)
             ctx.fillPath()
             ctx.restoreGState()
             let path = CGMutablePath()
@@ -716,7 +718,7 @@ final class GroundTool: CanvasTool {
         return best?.0
     }
 
-    override func mouseDown(at p: CGPoint, scale: CGFloat, modifiers: NSEvent.ModifierFlags) -> Bool {
+    override func mouseDown(at p: CGPoint, scale: CGFloat, modifiers: PlatformModifiers) -> Bool {
         guard let model else { return false }
         var pts = model.groundPoints
         if let k = hit(p, scale: scale) {
@@ -740,7 +742,7 @@ final class GroundTool: CanvasTool {
         return true
     }
 
-    override func mouseDragged(to p: CGPoint, scale: CGFloat, modifiers: NSEvent.ModifierFlags) {
+    override func mouseDragged(to p: CGPoint, scale: CGFloat, modifiers: PlatformModifiers) {
         guard let model, let k = dragging else { return }
         var pts = model.groundPoints
         guard k < pts.count else { return }
@@ -758,7 +760,7 @@ final class GroundTool: CanvasTool {
         redraw?()
     }
 
-    override func hover(at p: CGPoint?, scale: CGFloat, modifiers: NSEvent.ModifierFlags) -> NSCursor? {
+    override func hover(at p: CGPoint?, scale: CGFloat, modifiers: PlatformModifiers) -> PlatformCursor? {
         guard let p else { return nil }
         if hit(p, scale: scale) != nil { return modifiers.contains(.option) ? .disappearingItem : .openHand }
         return .crosshair

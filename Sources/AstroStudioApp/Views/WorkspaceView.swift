@@ -1,4 +1,6 @@
+#if os(macOS)
 import AppKit
+#endif
 import SwiftUI
 import UniformTypeIdentifiers
 
@@ -20,6 +22,34 @@ struct WorkspaceView: View {
     private var functionOpen: Bool { ws.panel != nil || ws.active != nil }
 
     var body: some View {
+        layout
+        .animation(.easeInOut(duration: 0.22), value: functionOpen)
+        .sheet(isPresented: $ws.showComposite) { CompositeSheet().environmentObject(ws) }
+        .sheet(isPresented: $ws.showExport) { ExportSheet().environmentObject(ws) }
+        .sheet(isPresented: $ws.showSaveSet) { SaveSetSheet().environmentObject(ws) }
+        .sheet(isPresented: $showChannels) { ChannelSheet().environmentObject(ws) }
+        .onReceive(NotificationCenter.default.publisher(for: .astroOpenChannelSheet)) { _ in showChannels = true }
+        .navigationTitle(ws.documentTitle.isEmpty ? L("画像の調整") : L("画像の調整 — ") + ws.documentTitle)
+    }
+
+    @ViewBuilder
+    private var layout: some View {
+        #if os(iOS)
+        // iPhone, iPad in a narrow window: the same parts, arranged for the screen
+        GeometryReader { geo in
+            if geo.size.width < 900 {
+                phoneLayout(upright: geo.size.height > geo.size.width, height: geo.size.height)
+            } else {
+                wideLayout
+            }
+        }
+        #else
+        wideLayout
+        #endif
+    }
+
+    /// the Mac (and iPad): rail | function panel | image | history
+    private var wideLayout: some View {
         HStack(spacing: 0) {
             ToolRail()
             Divider()
@@ -29,28 +59,63 @@ struct WorkspaceView: View {
                     .transition(.move(edge: .leading).combined(with: .opacity))
                 Divider()
             }
-            VStack(spacing: 0) {
-                topBar
-                viewBar
-                Divider()
-                imageArea
-                Divider()
-                statusBar
-            }
-            .frame(minWidth: 420, maxWidth: .infinity)
-            .clipped()
+            imageColumn
+                .frame(minWidth: 420, maxWidth: .infinity)
+                .clipped()
             PanelDivider(width: $rightWidth, range: 260...560)
             RightPanel()
                 .frame(width: CGFloat(rightWidth))
         }
-        .animation(.easeInOut(duration: 0.22), value: functionOpen)
-        .sheet(isPresented: $ws.showComposite) { CompositeSheet().environmentObject(ws) }
-        .sheet(isPresented: $ws.showExport) { ExportSheet().environmentObject(ws) }
-        .sheet(isPresented: $ws.showSaveSet) { SaveSetSheet().environmentObject(ws) }
-        .sheet(isPresented: $showChannels) { ChannelSheet().environmentObject(ws) }
-        .onReceive(NotificationCenter.default.publisher(for: .astroOpenChannelSheet)) { _ in showChannels = true }
-        .navigationTitle(ws.documentTitle.isEmpty ? L("画像の調整") : L("画像の調整 — ") + ws.documentTitle)
     }
+
+    private var imageColumn: some View {
+        VStack(spacing: 0) {
+            topBar
+            viewBar
+            Divider()
+            imageArea
+            Divider()
+            statusBar
+        }
+    }
+
+    #if os(iOS)
+    /// iPhone: upright, the image above and the rail with the panel (or the history) below; across, side by side
+    @ViewBuilder
+    private func phoneLayout(upright: Bool, height: CGFloat) -> some View {
+        let tools = HStack(spacing: 0) {
+            ToolRail()
+            Divider()
+            if functionOpen {
+                FunctionPanel()
+            } else {
+                RightPanel()  // the histogram and the history while no function is chosen
+            }
+        }
+        let image = VStack(spacing: 0) {
+            topBar.scrollsSidewaysOnPhone()
+            ScrollView(.horizontal, showsIndicators: false) { viewBar }
+            Divider()
+            imageArea
+            Divider()
+            statusBar
+        }
+        .clipped()
+        if upright {
+            VStack(spacing: 0) {
+                image.frame(height: max(280, height * 0.5))
+                Divider()
+                tools
+            }
+        } else {
+            HStack(spacing: 0) {
+                tools.frame(width: 368)
+                Divider()
+                image
+            }
+        }
+    }
+    #endif
 
     // MARK: bars
 
@@ -145,7 +210,7 @@ struct WorkspaceView: View {
     @ViewBuilder
     private var imageArea: some View {
         ZStack(alignment: .top) {
-            Color(nsColor: .underPageBackgroundColor)
+            Color.astroUnderPageBackground
             if let content = ws.content {
                 ZoomableImageView(content: content, mode: viewerMode,
                                   showOverlay: ws.showMask && ws.hasOverlay && !ws.isGeometryProcess, controller: viewer,
@@ -245,7 +310,7 @@ struct WorkspaceView: View {
     }
 
     /// two lines of caption text
-    private var statusLines: CGFloat { 2 * NSFont.preferredFont(forTextStyle: .caption1).boundingRectForFont.height + 2 }
+    private var statusLines: CGFloat { 2 * captionLineHeight() + 2 }
 
     private var pickHandler: ((CGPoint) -> Void)? {
         if let d = ws.active, d.id == "repair.pixelmap" {
@@ -318,7 +383,7 @@ private struct ToolRail: View {
             .padding(.horizontal, 5)
         }
         .frame(width: 48)
-        .background(Color(nsColor: .controlBackgroundColor).opacity(0.6))
+        .background(Color.astroControlBackground.opacity(0.6))
     }
 
     private func isOn(_ p: RailPanel) -> Bool {
@@ -424,7 +489,7 @@ struct CompositeSheet: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
             Label(L("複数ファイルの合成"), systemImage: "square.stack.3d.up").font(.title2.bold())
-            HStack(alignment: .top, spacing: 14) {
+            AdaptiveStack(spacing: 14) {
                 VStack(alignment: .leading, spacing: 6) {
                     Text(L("ファイル（%@ 枚）", files.count)).font(.headline)
                     List(selection: $selection) {
@@ -481,10 +546,10 @@ struct CompositeSheet: View {
                         .formStyle(.grouped)
                     }
                 }
-                .frame(minWidth: 340, maxWidth: showArea ? 360 : .infinity)
+                .frame(macMinWidth: 340, maxWidth: showArea ? 360 : .infinity)
                 if showArea {
                     MaskDrawPanel(model: area, legend: L("赤い部分 = 合成する範囲（それ以外は「範囲の外」の設定）"))
-                        .frame(minWidth: 560)
+                        .macMinWidth(560)
                 }
             }
             HStack {
@@ -510,7 +575,7 @@ struct CompositeSheet: View {
             }
         }
         .padding(18)
-        .frame(width: showArea ? 1240 : 780, height: showArea ? 720 : 560)
+        .macFrame(width: showArea ? 1240 : 780, height: showArea ? 720 : 560)
         .onChange(of: componentId) { _ in params = [:] }
         .onChange(of: files) { f in if let first = f.first { area.showFile(first) } }
         .onChange(of: useArea) { on in if on, let first = files.first { area.showFile(first) } }
@@ -521,11 +586,7 @@ struct CompositeSheet: View {
     }
 
     private func choose() {
-        let panel = NSOpenPanel()
-        panel.allowsMultipleSelection = true
-        panel.canChooseDirectories = false
-        panel.message = L("合成するファイルを選んでください")
-        if panel.runModal() == .OK { add(panel.urls.map(\.path)) }
+        FilePanel.open(message: L("合成するファイルを選んでください"), multiple: true) { urls in add(urls.map(\.path)) }
     }
 }
 
@@ -601,7 +662,7 @@ struct ChannelSheet: View {
             }
         }
         .padding(18)
-        .frame(width: 620, height: 640)
+        .macFrame(width: 620, height: 640)
     }
 }
 
@@ -614,23 +675,23 @@ struct ProcessMenuItems: View {
     @Environment(\.openWindow) private var openWindow
 
     var body: some View {
-        Button(L("画像の調整画面を開く")) { openWindow(id: "workspace") }
+        Button(L("画像の調整画面を開く")) { showWindow("workspace", openWindow) }
             .keyboardShortcut("e")
         Button(L("プレビュー中の画像を調整画面で開く")) {
-            openWindow(id: "workspace")
+            showWindow("workspace", openWindow)
             model.fetchImageForWorkspace { img, title in
                 if let img { workspace.open(image: img, title: title) }
             }
         }
         Button(L("ファイルを開いて調整…（画像・AstroStudio）")) {
-            openWindow(id: "workspace")
+            showWindow("workspace", openWindow)
             workspace.openFile()
         }
         Button(L("AstroStudio 形式で保存")) { workspace.saveDocument() }
             .keyboardShortcut("s", modifiers: [.command, .option])
             .disabled(!workspace.hasImage)
         Button(L("書き出し（JPEG・PNG・TIFF・BMP・FITS）…")) {
-            openWindow(id: "workspace")
+            showWindow("workspace", openWindow)
             workspace.showExport = true
         }
         .keyboardShortcut("e", modifiers: [.command, .shift])
@@ -639,7 +700,7 @@ struct ProcessMenuItems: View {
         Menu(L("効果")) {
             ForEach(EffectPresets.all) { set in
                 Button {
-                    openWindow(id: "workspace")
+                    showWindow("workspace", openWindow)
                     workspace.applySet(set)
                 } label: {
                     Label(set.name, systemImage: set.icon)
@@ -648,7 +709,7 @@ struct ProcessMenuItems: View {
             }
         }
         Button(L("切り抜き・回転")) {
-            openWindow(id: "workspace")
+            showWindow("workspace", openWindow)
             workspace.panel = nil
             workspace.selectCrop()
         }
@@ -656,7 +717,7 @@ struct ProcessMenuItems: View {
         Menu(L("マスク")) {
             ForEach(MaskKind.all) { k in
                 Button {
-                    openWindow(id: "workspace")
+                    showWindow("workspace", openWindow)
                     workspace.selectMask(k)
                 } label: {
                     Label(k.name, systemImage: k.icon)
@@ -668,7 +729,7 @@ struct ProcessMenuItems: View {
             Menu(g.title) {
                 ForEach(g.items) { d in
                     Button {
-                        openWindow(id: "workspace")
+                        showWindow("workspace", openWindow)
                         workspace.panel = .category(g.category)
                         workspace.select(d)
                     } label: {
@@ -680,11 +741,11 @@ struct ProcessMenuItems: View {
         }
         Divider()
         Button(L("複数ファイルの合成…")) {
-            openWindow(id: "workspace")
+            showWindow("workspace", openWindow)
             workspace.showComposite = true
         }
         Button(L("チャンネル合成（RGB・LRGB・ナローバンド）…")) {
-            openWindow(id: "workspace")
+            showWindow("workspace", openWindow)
             // the window may still be opening: give it a moment to listen
             DispatchQueue.main.asyncAfter(deadline: .now() + 0.4) {
                 NotificationCenter.default.post(name: .astroOpenChannelSheet, object: nil)

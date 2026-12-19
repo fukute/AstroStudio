@@ -1,11 +1,10 @@
-// Files on phones and tablets. The core reads and writes files by path; the file pickers of Android give documents
-// of other apps (content:// — the files of the device, Google Drive …) and iPhone / iPad have no dialog that saves
-// to a place the user chooses. So:
+// Files on Android phones and tablets. The core reads and writes files by path; the file pickers of Android give
+// documents of other apps (content:// — the files of the device, Google Drive …). So:
 //  - reading: a document of another app is copied into the app's storage first (in the background, with progress);
-//    files the core can open (desktop, the copies the iPhone / iPad picker makes) are used where they are
-//  - saving: written into the app's storage, then copied to the document the user chose (Android "保存先"),
-//    or offered with "ファイルに保存" of the system (iPhone / iPad; the app's folder is also in the Files app)
-// The desktop apps use their files directly, as before.
+//    files the core can open (desktop) are used where they are
+//  - saving: written into the app's storage, then copied to the document the user chose (Android "保存先")
+// The desktop apps use their files directly, as before. (iPhone / iPad are the SwiftUI app of the Mac.
+// ASTRO_FILES_TEST=ios still tests a picker without a save dialog: saved in the app's folder, then offered.)
 #pragma once
 
 #include <QJSValue>

@@ -1,4 +1,6 @@
+#if os(macOS)
 import AppKit
+#endif
 import Foundation
 
 /// The language of the app: its texts are written in Japanese; L("…") gives them in the language in use
@@ -55,13 +57,19 @@ enum AppLanguage: String, CaseIterable, Identifiable {
     static func choose(_ l: AppLanguage) {
         guard l != choice else { return }
         choice = l
+        #if os(macOS)
         let alert = NSAlert()
         alert.messageText = "Restart AstroStudio to change the language.\nAstroStudio を再起動すると言語が切り替わります。"
         alert.addButton(withTitle: "Restart / 再起動")
         alert.addButton(withTitle: "Later / あとで")
         if alert.runModal() == .alertFirstButtonReturn { relaunch() }
+        #else
+        // (an app of iPhone / iPad cannot start itself again)
+        PlatformAlert.show("Close AstroStudio and open it again to change the language.\nAstroStudio を閉じて開き直すと言語が切り替わります。")
+        #endif
     }
 
+    #if os(macOS)
     private static func relaunch() {
         let config = NSWorkspace.OpenConfiguration()
         config.createsNewApplicationInstance = true
@@ -69,6 +77,7 @@ enum AppLanguage: String, CaseIterable, Identifiable {
             DispatchQueue.main.async { NSApp.terminate(nil) }
         }
     }
+    #endif
 }
 
 /// a text of the app in the language in use. %@ in the text: the values, in order (%1$@ … in another order)

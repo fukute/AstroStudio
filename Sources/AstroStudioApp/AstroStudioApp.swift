@@ -1,5 +1,7 @@
-import AppKit
 import SwiftUI
+
+#if os(macOS)
+import AppKit
 
 final class AppDelegate: NSObject, NSApplicationDelegate {
     func applicationDidFinishLaunching(_ notification: Notification) {
@@ -138,3 +140,61 @@ struct AstroStudioApp: App {
         }
     }
 }
+#else
+import UIKit
+
+// iPhone / iPad: the same views in one window — the screens of the Mac's windows ("画像処理",
+// "画像の調整") are tabs, the adjustment window of a step is a sheet (MobileRootView)
+final class AppDelegate: NSObject, UIApplicationDelegate {
+    func application(_ application: UIApplication,
+                     didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]? = nil) -> Bool {
+        OpLog.startSession()
+        ComponentCatalog.setDisplayCameraWhiteBalance(UserDefaults.standard.object(forKey: "AstroStudio.cameraWBDisplay") as? Bool ?? true)
+        ComponentCatalog.setGPUEnabled(UserDefaults.standard.object(forKey: "AstroStudio.gpu") as? Bool ?? true)
+        return true
+    }
+
+    func applicationWillTerminate(_ application: UIApplication) {
+        OpLog.write(L("アプリ"), L("終了"))
+        OpLog.flush()
+    }
+}
+
+@main
+struct AstroStudioApp: App {
+    @UIApplicationDelegateAdaptor(AppDelegate.self) private var appDelegate
+    @StateObject private var model: StudioModel
+    @StateObject private var workspace = WorkspaceModel()
+
+    init() {
+        AppLanguage.start()  // the core's language, before the core is used
+        SecurityScopes.restore()  // the files and folders chosen before (a saved processing flow reads them)
+        _model = StateObject(wrappedValue: StudioModel())
+    }
+
+    var body: some Scene {
+        WindowGroup {
+            MobileRootView()
+                .environmentObject(model)
+                .environmentObject(workspace)
+        }
+        .commands {
+            // (iPad with a keyboard: the same shortcuts as the Mac)
+            CommandGroup(replacing: .newItem) {
+                Button(L("処理フローを開く…")) { model.openPipeline() }
+                    .keyboardShortcut("o")
+                Button(L("処理フローを保存…")) { model.savePipeline() }
+                    .keyboardShortcut("s")
+            }
+            CommandMenu(L("処理")) {
+                Button(L("実行")) { model.run() }
+                    .keyboardShortcut("r")
+                    .disabled(model.isRunning)
+                Button(L("中止")) { model.cancel() }
+                    .keyboardShortcut(".")
+                    .disabled(!model.isRunning)
+            }
+        }
+    }
+}
+#endif

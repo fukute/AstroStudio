@@ -1,4 +1,8 @@
+#if os(macOS)
+#if os(macOS)
 import AppKit
+#endif
+#endif
 import SwiftUI
 
 /// Generic editor for one component parameter (string-backed).
@@ -71,7 +75,7 @@ private struct CurveParamRow: View {
                 }
                 .frame(width: 44, height: 44)
                 .overlay(RoundedRectangle(cornerRadius: 3).stroke(Color.gray.opacity(0.4)))
-                Button(L("調整ウィンドウで編集…")) { openWindow(id: "step-editor", value: stepID) }
+                Button(L("調整ウィンドウで編集…")) { showWindow("step-editor", value: stepID, openWindow) }
             }
         }
     }
@@ -172,13 +176,9 @@ private struct PathField: View {
                     .foregroundStyle(value.isEmpty ? .secondary : .primary)
                     .help(value)
                 Button(L("選択…")) {
-                    let panel = NSOpenPanel()
-                    panel.canChooseDirectories = directory
-                    panel.canChooseFiles = !directory
-                    panel.allowsMultipleSelection = false
-                    if panel.runModal() == .OK, let url = panel.url {
-                        value = url.path
-                        if !directory { model.show(.file(url.path)) }
+                    FilePanel.open(message: "", files: !directory, directories: directory) { urls in
+                        value = urls[0].path
+                        if !directory { model.show(.file(urls[0].path)) }
                     }
                 }
                 if !directory && !value.isEmpty {

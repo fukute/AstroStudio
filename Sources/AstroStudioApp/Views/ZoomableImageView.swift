@@ -12,7 +12,9 @@
 //
 // Coordinates: the document view is flipped and 1 point = 1 image pixel at magnification 1.
 // "100 %" means 1 image pixel = 1 screen pixel (magnification = 1 / backingScaleFactor).
+#if os(macOS)
 import AppKit
+#endif
 import SwiftUI
 
 enum CompareMode: String, CaseIterable, Identifiable {
@@ -65,11 +67,11 @@ class CanvasTool {
 
     func draw(_ ctx: CGContext, scale: CGFloat) {}
     /// true: the tool handles this drag (otherwise the image is moved)
-    func mouseDown(at p: CGPoint, scale: CGFloat, modifiers: NSEvent.ModifierFlags) -> Bool { false }
-    func mouseDragged(to p: CGPoint, scale: CGFloat, modifiers: NSEvent.ModifierFlags) {}
+    func mouseDown(at p: CGPoint, scale: CGFloat, modifiers: PlatformModifiers) -> Bool { false }
+    func mouseDragged(to p: CGPoint, scale: CGFloat, modifiers: PlatformModifiers) {}
     func mouseUp(at p: CGPoint, scale: CGFloat) {}
     /// mouse over the image (nil: outside); returns the cursor to show
-    func hover(at p: CGPoint?, scale: CGFloat, modifiers: NSEvent.ModifierFlags) -> NSCursor? { nil }
+    func hover(at p: CGPoint?, scale: CGFloat, modifiers: PlatformModifiers) -> PlatformCursor? { nil }
 }
 
 // MARK: - controller (zoom bar <-> viewer)
@@ -142,8 +144,9 @@ struct ViewerZoomBar: View {
     }
 }
 
-// MARK: - SwiftUI wrapper
+// MARK: - SwiftUI wrapper (the Mac; iPhone / iPad: ZoomableImageViewIOS.swift)
 
+#if os(macOS)
 struct ZoomableImageView: NSViewRepresentable {
     let content: ViewerContent
     var mode: CompareMode = .after
@@ -471,7 +474,7 @@ final class ImageCanvasView: NSView {
 
     override func draw(_ dirtyRect: NSRect) {
         guard let ctx = NSGraphicsContext.current?.cgContext else { return }
-        NSColor.black.setFill()
+        PlatformColor.black.setFill()
         dirtyRect.fill()
         guard let content else { return }
         let full = CGRect(origin: .zero, size: content.imageSize)
@@ -490,7 +493,7 @@ final class ImageCanvasView: NSView {
             // split line (2 screen points wide) with a handle
             let mag = coordinator?.magnification ?? 1
             let w = 2 / mag
-            ctx.setFillColor(NSColor.white.withAlphaComponent(0.9).cgColor)
+            ctx.setFillColor(PlatformColor.white.withAlphaComponent(0.9).cgColor)
             ctx.fill(CGRect(x: x - w / 2, y: v.minY, width: w, height: v.height))
             let r = 7 / mag
             ctx.fillEllipse(in: CGRect(x: x - r, y: v.midY - r, width: 2 * r, height: 2 * r))
@@ -551,7 +554,7 @@ final class ImageCanvasView: NSView {
     /// a drag from here moves the divider: on it; anywhere when the picture cannot be moved (it fits) or with ⌥
     /// (without that, a drag beside the line moved the picture under the line, which stays put in the view: the
     /// divider seemed stuck)
-    private func grabsSplit(_ p: CGPoint, _ flags: NSEvent.ModifierFlags) -> Bool {
+    private func grabsSplit(_ p: CGPoint, _ flags: PlatformModifiers) -> Bool {
         guard mode == .split else { return false }
         if onSplitLine(p) { return true }
         return tool == nil && (!canPan || flags.contains(.option))
@@ -585,7 +588,7 @@ final class ImageCanvasView: NSView {
         if !dragging {
             guard hypot(dx, dy) >= 3 else { return }
             dragging = true
-            (draggingSplit ? NSCursor.resizeLeftRight : NSCursor.closedHand).push()
+            (draggingSplit ? PlatformCursor.resizeLeftRight : PlatformCursor.closedHand).push()
         }
         if draggingSplit {
             let p = convert(event.locationInWindow, from: nil)
@@ -611,7 +614,7 @@ final class ImageCanvasView: NSView {
             return
         }
         if dragging {
-            NSCursor.pop()
+            PlatformCursor.pop()
         } else {
             let p = convert(event.locationInWindow, from: nil)
             if event.clickCount == 2 {
@@ -649,15 +652,15 @@ final class ImageCanvasView: NSView {
             if onSplitLine(p) {
                 // the divider can be moved here: no brush outline, a resize cursor
                 _ = tool.hover(at: nil, scale: coordinator?.magnification ?? 1, modifiers: event.modifierFlags)
-                NSCursor.resizeLeftRight.set()
+                PlatformCursor.resizeLeftRight.set()
             } else {
                 let cursor = tool.hover(at: p, scale: coordinator?.magnification ?? 1, modifiers: event.modifierFlags)
-                if cursor != nil || inside { (cursor ?? NSCursor.arrow).set() }
+                if cursor != nil || inside { (cursor ?? PlatformCursor.arrow).set() }
             }
         } else if grabsSplit(p, event.modifierFlags) {
-            NSCursor.resizeLeftRight.set()
+            PlatformCursor.resizeLeftRight.set()
         } else {
-            NSCursor.arrow.set()
+            PlatformCursor.arrow.set()
         }
     }
 
@@ -669,7 +672,7 @@ final class ImageCanvasView: NSView {
         } else if mode == .split, let w = window {
             // ⌥: the divider can be dragged from anywhere
             let p = convert(w.mouseLocationOutsideOfEventStream, from: nil)
-            if visibleRect.contains(p) { (grabsSplit(p, event.modifierFlags) ? NSCursor.resizeLeftRight : NSCursor.arrow).set() }
+            if visibleRect.contains(p) { (grabsSplit(p, event.modifierFlags) ? PlatformCursor.resizeLeftRight : PlatformCursor.arrow).set() }
         }
         super.flagsChanged(with: event)
     }
@@ -678,7 +681,8 @@ final class ImageCanvasView: NSView {
         coordinator?.hovered(nil)
         if let tool {
             _ = tool.hover(at: nil, scale: coordinator?.magnification ?? 1, modifiers: event.modifierFlags)
-            NSCursor.arrow.set()
+            PlatformCursor.arrow.set()
         }
     }
 }
+#endif

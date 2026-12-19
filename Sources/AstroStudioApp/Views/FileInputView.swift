@@ -1,4 +1,8 @@
+#if os(macOS)
+#if os(macOS)
 import AppKit
+#endif
+#endif
 import SwiftUI
 import UniformTypeIdentifiers
 
@@ -57,14 +61,28 @@ struct FileListEditor: View {
                 ForEach(files, id: \.self) { path in
                     FileRow(path: path)
                         .tag(path)
+                        #if os(iOS)
+                        // (a list selects only in edit mode on iPhone / iPad: a tap selects and shows the file)
+                        .contentShape(Rectangle())
+                        .onTapGesture { selection = [path] }
+                        .listRowBackground(selection.contains(path) ? Color.accentColor.opacity(0.18) : nil)
+                        #endif
                 }
+                #if os(iOS)
+                .onDelete { rows in
+                    model.removeFiles(Set(rows.map { files[$0] }), from: stepID, key: key)
+                    selection.removeAll()
+                }
+                #endif
             }
             .frame(minHeight: 220)
             .overlay {
                 if files.isEmpty {
                     VStack(spacing: 6) {
                         Image(systemName: "tray.and.arrow.down").font(.title)
-                        Text(L("%@ファイルをここにドロップ\nまたは「追加…」", title)).multilineTextAlignment(.center)
+                        Text(isMobilePlatform ? L("「追加…」で%@ファイルを選びます", title)
+                                              : L("%@ファイルをここにドロップ\nまたは「追加…」", title))
+                            .multilineTextAlignment(.center)
                     }
                     .foregroundStyle(.secondary)
                 }
@@ -78,6 +96,10 @@ struct FileListEditor: View {
 
             HStack {
                 Button(L("追加…"), action: addFiles)
+                #if os(iOS)
+                // (the picker of iPhone / iPad chooses files or a folder, not both)
+                Button(L("フォルダを追加…"), action: addFolder)
+                #endif
                 Button(L("削除")) {
                     model.removeFiles(selection, from: stepID, key: key)
                     selection.removeAll()
@@ -95,12 +117,13 @@ struct FileListEditor: View {
     }
 
     private func addFiles() {
-        let panel = NSOpenPanel()
-        panel.allowsMultipleSelection = true
-        panel.canChooseDirectories = true
-        panel.canChooseFiles = true
-        panel.message = L("%@ファイル（またはフォルダ）を選択", title)
-        if panel.runModal() == .OK { model.addFiles(panel.urls, to: stepID, key: key) }
+        FilePanel.open(message: L("%@ファイル（またはフォルダ）を選択", title), multiple: true, files: true,
+                       directories: true) { urls in model.addFiles(urls, to: stepID, key: key) }
+    }
+
+    private func addFolder() {
+        FilePanel.open(message: L("%@ファイル（またはフォルダ）を選択", title), files: false,
+                       directories: true) { urls in model.addFiles(urls, to: stepID, key: key) }
     }
 
     private func handleDrop(_ providers: [NSItemProvider]) -> Bool {

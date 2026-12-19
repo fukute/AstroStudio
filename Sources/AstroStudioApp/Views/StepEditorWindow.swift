@@ -1,4 +1,6 @@
+#if os(macOS)
 import AppKit
+#endif
 import SwiftUI
 
 /// Formats a parameter value the same way everywhere (dot decimal separator, no trailing zeros)
@@ -363,38 +365,7 @@ struct StepEditorView: View {
             if let index = model.index(of: stepID), let desc = model.steps[index].descriptor {
                 // The settings panel has its own width, so it can never be pushed out of the window
                 // by the preview (a split view gave all the space to the wide preview toolbar).
-                HStack(spacing: 0) {
-                    VStack(spacing: 0) {
-                        toolbar
-                        zoomRow
-                        Divider()
-                        previewArea(desc)
-                        Divider()
-                        footer
-                    }
-                    .frame(minWidth: 360, maxWidth: .infinity, minHeight: 380)
-                    .clipped()
-
-                    PanelDivider(width: $panelWidth)
-
-                    ScrollView {
-                        VStack(alignment: .leading, spacing: 14) {
-                            VStack(alignment: .leading, spacing: 4) {
-                                Text("\(index + 1). \(desc.name)").font(.title3.bold())
-                                Text(desc.description).font(.caption).foregroundStyle(.secondary)
-                                    .fixedSize(horizontal: false, vertical: true)
-                            }
-                            editor(for: desc)
-                            HStack {
-                                Button(L("初期値に戻す")) { model.resetParams(stepID) }
-                                Spacer()
-                            }
-                        }
-                        .padding(14)
-                    }
-                    .frame(width: CGFloat(panelWidth))
-                    .disabled(model.isRunning)
-                }
+                editorLayout(index, desc)
                 .navigationTitle("\(index + 1). \(desc.name)")
                 .onAppear { preview.attach(model, stepID) }
                 .onDisappear { preview.detach() }
@@ -409,6 +380,73 @@ struct StepEditorView: View {
                 .padding(40)
             }
         }
+    }
+
+    @ViewBuilder
+    private func editorLayout(_ index: Int, _ desc: ComponentDescriptor) -> some View {
+        #if os(iOS)
+        // iPhone, iPad in a narrow window: the preview above, the settings below
+        GeometryReader { geo in
+            if geo.size.width < 760 {
+                VStack(spacing: 0) {
+                    previewColumn(desc)
+                        .frame(height: max(260, geo.size.height * 0.48))
+                        .clipped()
+                    Divider()
+                    settingsPanel(index, desc)
+                }
+            } else {
+                sideBySide(index, desc)
+            }
+        }
+        #else
+        sideBySide(index, desc)
+        #endif
+    }
+
+    /// The settings panel has its own width, so it can never be pushed out of the window
+    /// by the preview (a split view gave all the space to the wide preview toolbar).
+    private func sideBySide(_ index: Int, _ desc: ComponentDescriptor) -> some View {
+        HStack(spacing: 0) {
+            previewColumn(desc)
+                .frame(minWidth: 360, maxWidth: .infinity, minHeight: 380)
+                .clipped()
+
+            PanelDivider(width: $panelWidth)
+
+            settingsPanel(index, desc)
+                .frame(width: CGFloat(panelWidth))
+        }
+    }
+
+    private func previewColumn(_ desc: ComponentDescriptor) -> some View {
+        VStack(spacing: 0) {
+            toolbar.scrollsSidewaysOnPhone()
+            zoomRow
+            Divider()
+            previewArea(desc)
+            Divider()
+            footer
+        }
+    }
+
+    private func settingsPanel(_ index: Int, _ desc: ComponentDescriptor) -> some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 14) {
+                VStack(alignment: .leading, spacing: 4) {
+                    Text("\(index + 1). \(desc.name)").font(.title3.bold())
+                    Text(desc.description).font(.caption).foregroundStyle(.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+                editor(for: desc)
+                HStack {
+                    Button(L("初期値に戻す")) { model.resetParams(stepID) }
+                    Spacer()
+                }
+            }
+            .padding(14)
+        }
+        .disabled(model.isRunning)
     }
 
     private var toolbar: some View {
@@ -438,7 +476,8 @@ struct StepEditorView: View {
 
     private var zoomRow: some View {
         HStack {
-            Text(L("ドラッグで移動・ダブルクリックで等倍／全体・⌘＋スクロールやピンチで拡大縮小"))
+            Text(isMobilePlatform ? L("ドラッグで移動・ダブルタップで等倍／全体・2本の指で拡大縮小")
+                                  : L("ドラッグで移動・ダブルクリックで等倍／全体・⌘＋スクロールやピンチで拡大縮小"))
                 .font(.caption2).foregroundStyle(.tertiary)
                 .lineLimit(1)
                 .frame(minWidth: 0, idealWidth: 0, maxWidth: .infinity, alignment: .leading)
@@ -452,7 +491,7 @@ struct StepEditorView: View {
     @ViewBuilder
     private func previewArea(_ desc: ComponentDescriptor) -> some View {
         ZStack(alignment: .top) {
-            Color(nsColor: .underPageBackgroundColor)
+            Color.astroUnderPageBackground
             if let content = preview.content {
                 ZoomableImageView(content: content, mode: preview.isGeometryStep ? .before : mode,
                                   showOverlay: preview.showMask && preview.hasOverlay,
@@ -665,7 +704,7 @@ private func drawHistogram(_ ctx: inout GraphicsContext, size: CGSize, hist: [[U
 }
 
 private func drawGrid(_ ctx: inout GraphicsContext, size: CGSize) {
-    ctx.fill(Path(CGRect(origin: .zero, size: size)), with: .color(Color(nsColor: .textBackgroundColor)))
+    ctx.fill(Path(CGRect(origin: .zero, size: size)), with: .color(Color.astroTextBackground))
     var grid = Path()
     for k in 1..<4 {
         let f = CGFloat(k) / 4
@@ -967,7 +1006,7 @@ struct PanelDivider: View {
 
     var body: some View {
         Rectangle()
-            .fill(Color(nsColor: .separatorColor))
+            .fill(Color.astroSeparator)
             .frame(width: 1)
             .padding(.horizontal, 3)
             .frame(maxHeight: .infinity)
@@ -975,7 +1014,7 @@ struct PanelDivider: View {
             .onHover { inside in
                 guard inside != hovering else { return }
                 hovering = inside
-                if inside { NSCursor.resizeLeftRight.push() } else { NSCursor.pop() }
+                if inside { PlatformCursor.resizeLeftRight.push() } else { PlatformCursor.pop() }
             }
             .gesture(
                 DragGesture(minimumDistance: 1, coordinateSpace: .global)

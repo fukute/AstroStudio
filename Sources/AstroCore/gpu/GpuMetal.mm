@@ -8,6 +8,7 @@
 
 #import <Foundation/Foundation.h>
 #import <Metal/Metal.h>
+#include <TargetConditionals.h>
 
 #include <algorithm>
 #include <cstring>
@@ -149,6 +150,7 @@ struct Context {
 // integrated one; one with only a discrete GPU (Mac Pro, some iMacs) uses that.
 id<MTLDevice> pickDevice() {
     id<MTLDevice> chosen = nil;
+#if TARGET_OS_OSX
     NSArray<id<MTLDevice>>* all = MTLCopyAllDevices();
     for (id<MTLDevice> d in all) {
         if ([d hasUnifiedMemory] && ![d isRemovable]) {
@@ -160,6 +162,8 @@ id<MTLDevice> pickDevice() {
     if (chosen != nil) [chosen retain];
     [all release];
 #endif
+#endif
+    // (iPhone / iPad: their one GPU)
     if (chosen == nil) chosen = MTLCreateSystemDefaultDevice();
     return chosen;
 }

@@ -1533,3 +1533,10 @@ CPU %@ コア  メモリ %@ GB	CPU %@ cores  memory %@ GB
 （画面やほかのアプリも GPU のメモリを使います。ブラウザーなど GPU を使うアプリを閉じると、GPU で処理できることがあります）	 (the screen and other apps use the GPU memory too: closing apps that use the GPU, such as a web browser, may let the GPU do it)
 GPU のメモリが足りません	Not enough GPU memory
 \nメモリ：空き %@ GB（始め）・%@ GB（いちばん少ない時）、このアプリ %@ GB（いちばん多い時）	\nMemory: free %@ GB (at the start), %@ GB (at its lowest); this app %@ GB (at its most)
+フォルダを追加…	Add Folder…
+処理フロー	Processing flow
+「追加…」で%@ファイルを選びます	Choose the %@ files with "Add…"
+ドラッグで移動・ダブルタップで等倍／全体・2本の指で拡大縮小	Drag to move, double-tap for 100% / whole image, two fingers to zoom
+プレビュー	Preview
+画像をタップすると画素の値を表示します	Tap the image to see the pixel values
+操作ログを書き出す…	Export Operation Log…

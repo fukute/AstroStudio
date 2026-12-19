@@ -5,9 +5,11 @@ Run again after adding or removing source files:
     python3 tools/generate_xcodeproj.py
 
 Targets
-  AstroStudio   macOS app (SwiftUI + C++ core, bridging header)
-  core_tests    command line unit tests of the core
-  stack_stress  large frame count test (arguments: N width height [workdir])
+  AstroStudio      macOS app (SwiftUI + C++ core, bridging header)
+  AstroStudio iOS  the same app for iPhone / iPad (the same sources; for now without the screens of
+                   time-lapse, Moon & planets, live stacking and polar alignment)
+  core_tests       command line unit tests of the core
+  stack_stress     large frame count test (arguments: N width height [workdir])
 """
 import hashlib
 import os
@@ -57,6 +59,9 @@ def files_under(rel, exts):
 core_sources = files_under("Sources/AstroCore", {".cpp", ".mm"})
 core_headers = files_under("Sources/AstroCore", {".hpp", ".h", ".inc"})
 app_sources = files_under("Sources/AstroStudioApp", {".swift"})
+# iPhone / iPad: the screens with cameras and the time-lapse come later
+IOS_LATER = ("Timelapse", "Planetary", "LiveStack", "PolarAlign", "VideoFrameReader", "ObservingSites")
+ios_app_sources = [p for p in app_sources if not os.path.basename(p).startswith(IOS_LATER)]
 extra = ["Config/AstroStudio.xcconfig", "Config/AstroStudio-Bridging-Header.h", "README.md",
          "CMakeLists.txt", "Package.swift", "tools/generate_xcodeproj.py"]
 extra = [e for e in extra if os.path.exists(os.path.join(ROOT, e))]
@@ -83,6 +88,9 @@ for path in core_sources + core_headers + app_sources + extra + list(test_source
 
 products = {
     "AstroStudio": add("PBXFileReference", oid("product", "AstroStudio"), "AstroStudio.app", {
+        "isa": "PBXFileReference", "explicitFileType": "wrapper.application", "includeInIndex": 0,
+        "path": "AstroStudio.app", "sourceTree": "BUILT_PRODUCTS_DIR"}),
+    "AstroStudio iOS": add("PBXFileReference", oid("product", "AstroStudio iOS"), "AstroStudio.app", {
         "isa": "PBXFileReference", "explicitFileType": "wrapper.application", "includeInIndex": 0,
         "path": "AstroStudio.app", "sourceTree": "BUILT_PRODUCTS_DIR"}),
 }
@@ -201,6 +209,49 @@ app_settings = {
     "SWIFT_OBJC_BRIDGING_HEADER": "Config/AstroStudio-Bridging-Header.h",
     "SWIFT_EMIT_LOC_STRINGS": "NO",
 }
+# iPhone / iPad: everything that the project sets for the Mac is set again here
+ios_common = {
+    "PRODUCT_NAME": "AstroStudio",
+    "PRODUCT_BUNDLE_IDENTIFIER": "$(ASTRO_IOS_BUNDLE_ID)",
+    "MARKETING_VERSION": "0.5.0",
+    "CURRENT_PROJECT_VERSION": "1",
+    "SDKROOT": "iphoneos",
+    "SUPPORTED_PLATFORMS": "iphoneos iphonesimulator",
+    "SUPPORTS_MACCATALYST": "NO",
+    "TARGETED_DEVICE_FAMILY": "1,2",
+    "IPHONEOS_DEPLOYMENT_TARGET": "16.0",
+    "ARCHS": "$(ARCHS_STANDARD)",
+    "CODE_SIGN_STYLE": "Automatic",
+    "CODE_SIGN_IDENTITY": "Apple Development",
+    "DEVELOPMENT_TEAM": "$(ASTRO_IOS_TEAM)",
+    "ENABLE_HARDENED_RUNTIME": "NO",
+    "GENERATE_INFOPLIST_FILE": "YES",
+    "INFOPLIST_KEY_CFBundleDisplayName": "AstroStudio",
+    "INFOPLIST_KEY_NSHumanReadableCopyright": "Copyright © 2026 Junkski. MIT License.",
+    "INFOPLIST_KEY_UIApplicationSceneManifest_Generation": "YES",
+    "INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents": "YES",
+    "INFOPLIST_KEY_UILaunchScreen_Generation": "YES",
+    # the app's folder in the Files app (このiPhone内 → AstroStudio): results, saved files
+    "INFOPLIST_KEY_UIFileSharingEnabled": "YES",
+    "INFOPLIST_KEY_LSSupportsOpeningDocumentsInPlace": "YES",
+    "INFOPLIST_KEY_UISupportedInterfaceOrientations_iPhone":
+        "UIInterfaceOrientationPortrait UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight",
+    "INFOPLIST_KEY_UISupportedInterfaceOrientations_iPad":
+        "UIInterfaceOrientationPortrait UIInterfaceOrientationPortraitUpsideDown UIInterfaceOrientationLandscapeLeft "
+        "UIInterfaceOrientationLandscapeRight",
+    "HEADER_SEARCH_PATHS": ["$(SRCROOT)/Sources/AstroCore", "$(SRCROOT)/Sources/AstroCore/include",
+                            "$(SRCROOT)/ThirdParty/LibRaw-iOS/include"],
+    # LibRaw of tools/build_libraw.sh --ios: one for the devices, one for the simulator
+    "LIBRARY_SEARCH_PATHS": ["$(SRCROOT)/ThirdParty/LibRaw-iOS/$(PLATFORM_NAME)/lib"],
+    "OTHER_LDFLAGS": ["$(ASTRO_IOS_LIBRAW_LDFLAGS)", "$(ASTRO_ZLIB_LDFLAGS)", "$(ASTRO_METAL_LDFLAGS)"],
+    "LD_RUNPATH_SEARCH_PATHS": ["$(inherited)", "@executable_path/Frameworks"],
+    "SWIFT_OBJC_BRIDGING_HEADER": "Config/AstroStudio-Bridging-Header.h",
+    "SWIFT_EMIT_LOC_STRINGS": "NO",
+}
+ios_defines = ["$(ASTRO_IOS_LIBRAW_DEFINES)", "$(ASTRO_ZLIB_DEFINES)", "$(ASTRO_METAL_DEFINES)"]
+ios_debug = dict(ios_common, **{"ONLY_ACTIVE_ARCH": "YES", "GCC_PREPROCESSOR_DEFINITIONS": ["DEBUG=1"] + ios_defines})
+ios_release = dict(ios_common, **{"ONLY_ACTIVE_ARCH": "NO", "GCC_PREPROCESSOR_DEFINITIONS": ["NDEBUG=1"] + ios_defines})
+
 tool_settings = {
     "PRODUCT_NAME": "$(TARGET_NAME)",
     "HEADER_SEARCH_PATHS": header_paths + ["$(SRCROOT)/Tests/CoreTests"],
@@ -208,7 +259,7 @@ tool_settings = {
 
 
 # ---------------------------------------------------------------- targets
-def target(name, sources, product_type, settings):
+def target(name, sources, product_type, settings, release_settings=None):
     build_files = []
     for p in sources:
         build_files.append(add("PBXBuildFile", oid("build", name, p), os.path.basename(p) + " in Sources", {
@@ -224,14 +275,16 @@ def target(name, sources, product_type, settings):
         phases.append(add("PBXResourcesBuildPhase", oid("phase", name, "resources"), "Resources", {
             "isa": "PBXResourcesBuildPhase", "buildActionMask": 2147483647, "files": [],
             "runOnlyForDeploymentPostprocessing": 0}))
-    clist = config_list(name, [("Debug", dict(settings)), ("Release", dict(settings))])
+    clist = config_list(name, [("Debug", dict(settings)), ("Release", dict(release_settings or settings))])
     return add("PBXNativeTarget", oid("target", name), name, {
         "isa": "PBXNativeTarget", "buildConfigurationList": clist, "buildPhases": phases,
         "buildRules": [], "dependencies": [], "name": name, "productName": name,
         "productReference": products[name], "productType": product_type})
 
 
-targets = [target("AstroStudio", app_sources + core_sources, "com.apple.product-type.application", app_settings)]
+targets = [target("AstroStudio", app_sources + core_sources, "com.apple.product-type.application", app_settings),
+           target("AstroStudio iOS", ios_app_sources + core_sources, "com.apple.product-type.application",
+                  ios_debug, ios_release)]
 for t, src in test_sources.items():
     targets.append(target(t, [src] + core_sources, "com.apple.product-type.tool", tool_settings))
 
@@ -299,14 +352,14 @@ with open(os.path.join(PROJECT, "project.xcworkspace", "contents.xcworkspacedata
     f.write('<?xml version="1.0" encoding="UTF-8"?>\n<Workspace\n   version = "1.0">\n'
             '   <FileRef\n      location = "self:">\n   </FileRef>\n</Workspace>\n')
 
-# shared scheme for the app (so ⌘R runs the app, not a test tool)
+# shared schemes for the apps (so ⌘R runs the app, not a test tool)
 scheme_dir = os.path.join(PROJECT, "xcshareddata", "xcschemes")
 os.makedirs(scheme_dir, exist_ok=True)
-app_target = targets[0]
-ref = ('<BuildableReference BuildableIdentifier = "primary" BlueprintIdentifier = "%s" '
-       'BuildableName = "AstroStudio.app" BlueprintName = "AstroStudio" '
-       'ReferencedContainer = "container:AstroStudio.xcodeproj"></BuildableReference>' % app_target)
-scheme = f'''<?xml version="1.0" encoding="UTF-8"?>
+for app_target, blueprint in [(targets[0], "AstroStudio"), (targets[1], "AstroStudio iOS")]:
+    ref = ('<BuildableReference BuildableIdentifier = "primary" BlueprintIdentifier = "%s" '
+           'BuildableName = "AstroStudio.app" BlueprintName = "%s" '
+           'ReferencedContainer = "container:AstroStudio.xcodeproj"></BuildableReference>' % (app_target, blueprint))
+    scheme = f'''<?xml version="1.0" encoding="UTF-8"?>
 <Scheme LastUpgradeVersion = "1500" version = "1.7">
    <BuildAction parallelizeBuildables = "YES" buildImplicitDependencies = "YES">
       <BuildActionEntries>
@@ -333,8 +386,9 @@ scheme = f'''<?xml version="1.0" encoding="UTF-8"?>
    </ArchiveAction>
 </Scheme>
 '''
-with open(os.path.join(scheme_dir, "AstroStudio.xcscheme"), "w", encoding="utf-8") as f:
-    f.write(scheme)
+    with open(os.path.join(scheme_dir, blueprint + ".xcscheme"), "w", encoding="utf-8") as f:
+        f.write(scheme)
 
 print("wrote", PROJECT)
-print("  app sources:", len(app_sources), " core sources:", len(core_sources), " targets:", len(targets))
+print("  app sources:", len(app_sources), "(iOS", len(ios_app_sources), ")  core sources:", len(core_sources),
+      " targets:", len(targets))

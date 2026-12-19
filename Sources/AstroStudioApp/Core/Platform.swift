@@ -1,0 +1,568 @@
+// The parts that differ between the Mac app (AppKit) and the iPhone / iPad app (UIKit). The views and models
+// are the same for both; where the Mac uses AppKit (open and save panels, cursors, system colors, alerts,
+// windows), they call this file. On the Mac everything here is the AppKit call it replaced.
+//
+//  - files: FilePanel.open (NSOpenPanel / the document picker), FilePanel.save (NSSavePanel / a file in the
+//    app's folder, then "ファイルに保存"); on iPhone / iPad the files and folders chosen stay readable
+//    (security-scoped, remembered as bookmarks for the next start)
+//  - windows: showWindow — the Mac opens a window, iPhone / iPad switch the screen or show a sheet
+//  - colors, cursors, modifier keys and a few view styles that only the Mac has
+import ImageIO
+import SwiftUI
+import UniformTypeIdentifiers
+#if os(macOS)
+import AppKit
+
+typealias PlatformColor = NSColor
+typealias PlatformModifiers = NSEvent.ModifierFlags
+typealias PlatformCursor = NSCursor
+
+extension NSEvent.ModifierFlags {
+    /// the modifier keys held now
+    static var current: NSEvent.ModifierFlags { NSEvent.modifierFlags }
+}
+#else
+import UIKit
+
+typealias PlatformColor = UIColor
+
+/// the modifier keys of a hardware keyboard (iPad); none on a touch screen
+struct PlatformModifiers: OptionSet {
+    let rawValue: UInt
+    static let shift = PlatformModifiers(rawValue: 1 << 0)
+    static let control = PlatformModifiers(rawValue: 1 << 1)
+    static let option = PlatformModifiers(rawValue: 1 << 2)
+    static let command = PlatformModifiers(rawValue: 1 << 3)
+
+    init(rawValue: UInt) { self.rawValue = rawValue }
+    init(_ flags: UIKeyModifierFlags) {
+        var m: PlatformModifiers = []
+        if flags.contains(.shift) { m.insert(.shift) }
+        if flags.contains(.control) { m.insert(.control) }
+        if flags.contains(.alternate) { m.insert(.option) }
+        if flags.contains(.command) { m.insert(.command) }
+        self = m
+    }
+    /// (no way to ask the keyboard outside an event)
+    static var current: PlatformModifiers { [] }
+}
+
+/// cursors: there are none on a touch screen (the tools return them for the Mac)
+final class PlatformCursor {
+    static let arrow = PlatformCursor()
+    static let crosshair = PlatformCursor()
+    static let pointingHand = PlatformCursor()
+    static let openHand = PlatformCursor()
+    static let closedHand = PlatformCursor()
+    static let resizeLeftRight = PlatformCursor()
+    static let resizeUpDown = PlatformCursor()
+    static let disappearingItem = PlatformCursor()
+    func set() {}
+    func push() {}
+    static func pop() {}
+}
+#endif
+
+// MARK: - colors
+
+extension Color {
+    /// the background of a window (Mac) / of the screen
+    static var astroWindowBackground: Color {
+        #if os(macOS)
+        Color(nsColor: .windowBackgroundColor)
+        #else
+        Color(uiColor: .systemBackground)
+        #endif
+    }
+    /// the background of controls and boxes
+    static var astroControlBackground: Color {
+        #if os(macOS)
+        Color(nsColor: .controlBackgroundColor)
+        #else
+        Color(uiColor: .secondarySystemBackground)
+        #endif
+    }
+    /// around an image
+    static var astroUnderPageBackground: Color {
+        #if os(macOS)
+        Color(nsColor: .underPageBackgroundColor)
+        #else
+        Color(uiColor: .systemGray5)
+        #endif
+    }
+    /// the background of text and lists
+    static var astroTextBackground: Color {
+        #if os(macOS)
+        Color(nsColor: .textBackgroundColor)
+        #else
+        Color(uiColor: .systemBackground)
+        #endif
+    }
+    static var astroSeparator: Color {
+        #if os(macOS)
+        Color(nsColor: .separatorColor)
+        #else
+        Color(uiColor: .separator)
+        #endif
+    }
+}
+
+/// the height of a line of caption text
+func captionLineHeight() -> CGFloat {
+    #if os(macOS)
+    return NSFont.preferredFont(forTextStyle: .caption1).boundingRectForFont.height
+    #else
+    return UIFont.preferredFont(forTextStyle: .caption1).lineHeight
+    #endif
+}
+
+/// the name of the system for the operation log ("macOS", "iPadOS")
+var platformSystemName: String {
+    #if os(macOS)
+    return "macOS"
+    #else
+    return UIDevice.current.userInterfaceIdiom == .pad ? "iPadOS" : "iOS"
+    #endif
+}
+
+/// true on iPhone and iPad
+let isMobilePlatform: Bool = {
+    #if os(macOS)
+    return false
+    #else
+    return true
+    #endif
+}()
+
+// MARK: - view styles that only the Mac has
+
+#if os(iOS)
+/// the check box of the Mac on iPhone / iPad (a switch would be too large in the lists)
+struct CheckboxToggleStyle: ToggleStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        Button {
+            configuration.isOn.toggle()
+        } label: {
+            HStack(spacing: 6) {
+                Image(systemName: configuration.isOn ? "checkmark.square.fill" : "square")
+                    .foregroundStyle(configuration.isOn ? Color.accentColor : Color.secondary)
+                configuration.label
+            }
+        }
+        .buttonStyle(.plain)
+    }
+}
+#endif
+
+extension View {
+    /// .toggleStyle(.checkbox) of the Mac
+    @ViewBuilder func checkboxToggleStyle() -> some View {
+        #if os(macOS)
+        toggleStyle(.checkbox)
+        #else
+        toggleStyle(CheckboxToggleStyle())
+        #endif
+    }
+
+    /// .pickerStyle(.radioGroup) of the Mac (iPhone / iPad: the choices listed)
+    @ViewBuilder func radioGroupPickerStyle() -> some View {
+        #if os(macOS)
+        pickerStyle(.radioGroup)
+        #else
+        pickerStyle(.inline)
+        #endif
+    }
+
+    /// .menuStyle(.borderlessButton) of the Mac
+    @ViewBuilder func borderlessMenuStyle() -> some View {
+        #if os(macOS)
+        menuStyle(.borderlessButton)
+        #else
+        self
+        #endif
+    }
+
+    /// the delete key deletes (Mac)
+    @ViewBuilder func onDeleteKey(_ action: @escaping () -> Void) -> some View {
+        #if os(macOS)
+        onDeleteCommand(perform: action)
+        #else
+        self
+        #endif
+    }
+
+    /// can be focused with the keyboard (Mac)
+    @ViewBuilder func focusableOnMac() -> some View {
+        #if os(macOS)
+        focusable()
+        #else
+        self
+        #endif
+    }
+
+    /// .navigationSubtitle of the Mac
+    @ViewBuilder func navigationSubtitleOnMac(_ text: String) -> some View {
+        #if os(macOS)
+        navigationSubtitle(text)
+        #else
+        self
+        #endif
+    }
+
+    /// a fixed width on the Mac (dialogs); iPhone / iPad: as wide as the screen allows
+    @ViewBuilder func macWidth(_ width: CGFloat) -> some View {
+        #if os(macOS)
+        frame(width: width)
+        #else
+        frame(maxWidth: width)
+        #endif
+    }
+
+    /// a fixed size on the Mac (dialogs, sheets); iPhone / iPad: the size of the sheet
+    @ViewBuilder func macFrame(width: CGFloat, height: CGFloat) -> some View {
+        #if os(macOS)
+        frame(width: width, height: height)
+        #else
+        frame(maxWidth: .infinity, maxHeight: .infinity)
+        #endif
+    }
+
+    /// a smallest width on the Mac (iPhone: none, the screen is narrower)
+    @ViewBuilder func macMinWidth(_ width: CGFloat) -> some View {
+        #if os(macOS)
+        frame(minWidth: width)
+        #else
+        self
+        #endif
+    }
+
+    /// frame(minWidth:maxWidth:) of the Mac; iPhone / iPad without the smallest width
+    @ViewBuilder func frame(macMinWidth: CGFloat, maxWidth: CGFloat) -> some View {
+        #if os(macOS)
+        frame(minWidth: macMinWidth, maxWidth: maxWidth)
+        #else
+        frame(maxWidth: maxWidth)
+        #endif
+    }
+
+    /// a row of buttons that does not fit on a phone: moved sideways there (the Mac, iPad: as it is)
+    func scrollsSidewaysOnPhone() -> some View { modifier(SidewaysOnPhone()) }
+}
+
+struct SidewaysOnPhone: ViewModifier {
+    #if os(iOS)
+    @Environment(\.horizontalSizeClass) private var sizeClass
+    #endif
+
+    func body(content: Content) -> some View {
+        #if os(iOS)
+        if sizeClass == .compact {
+            ScrollView(.horizontal, showsIndicators: false) { content }
+        } else {
+            content
+        }
+        #else
+        content
+        #endif
+    }
+}
+
+/// Side by side on the Mac and on wide screens; one above the other on a phone (and iPad in a narrow window)
+struct AdaptiveStack<Content: View>: View {
+    let spacing: CGFloat?
+    let content: () -> Content
+    #if os(iOS)
+    @Environment(\.horizontalSizeClass) private var sizeClass
+    #endif
+
+    init(spacing: CGFloat? = nil, @ViewBuilder content: @escaping () -> Content) {
+        self.spacing = spacing
+        self.content = content
+    }
+
+    var body: some View {
+        #if os(iOS)
+        if sizeClass == .compact {
+            VStack(alignment: .leading, spacing: spacing, content: content)
+        } else {
+            HStack(alignment: .top, spacing: spacing, content: content)
+        }
+        #else
+        HStack(alignment: .top, spacing: spacing, content: content)
+        #endif
+    }
+}
+
+// MARK: - windows (Mac) / screens (iPhone, iPad)
+
+#if os(iOS)
+/// iPhone / iPad: one window; the screens of the Mac's windows are tabs, a step's adjustment window a sheet
+final class AppScreens: ObservableObject {
+    static let shared = AppScreens()
+
+    enum Screen: Hashable {
+        case processing, workspace
+    }
+
+    struct Editor: Identifiable {
+        let id: UUID
+    }
+
+    @Published var screen: Screen = .processing
+    @Published var editor: Editor?
+}
+#endif
+
+/// opens the Mac's window `id` (iPhone / iPad: shows that screen)
+func showWindow(_ id: String, value: UUID? = nil, _ openWindow: OpenWindowAction) {
+    #if os(macOS)
+    if let value { openWindow(id: id, value: value) } else { openWindow(id: id) }
+    #else
+    switch id {
+    case "workspace": AppScreens.shared.screen = .workspace
+    case "step-editor": if let value { AppScreens.shared.editor = AppScreens.Editor(id: value) }
+    default: break
+    }
+    #endif
+}
+
+// MARK: - alerts
+
+enum PlatformAlert {
+    /// a message with one button (iPhone / iPad: shown over the screen)
+    static func show(_ title: String, _ text: String = "") {
+        #if os(macOS)
+        let alert = NSAlert()
+        alert.messageText = title
+        alert.informativeText = text
+        alert.runModal()
+        #else
+        Task { @MainActor in
+            let a = UIAlertController(title: title, message: text.isEmpty ? nil : text, preferredStyle: .alert)
+            a.addAction(UIAlertAction(title: "OK", style: .default))  // i18n: key
+            topViewController()?.present(a, animated: true)
+        }
+        #endif
+    }
+}
+
+// MARK: - files
+
+enum FilePanel {
+    /// Files (or folders) to read. completion on the main thread, not called when cancelled.
+    /// iPhone / iPad: the document picker; files of any type can be chosen (the app checks them),
+    /// a folder only when `files` is false.
+        static func open(message: String, types: [UTType] = [], multiple: Bool = false, files: Bool = true,
+                     directories: Bool = false, createFolders: Bool = false, prompt: String? = nil,
+                     completion: @escaping ([URL]) -> Void) {
+        #if os(macOS)
+        let panel = NSOpenPanel()
+        panel.allowsMultipleSelection = multiple
+        panel.canChooseFiles = files
+        panel.canChooseDirectories = directories
+        if createFolders { panel.canCreateDirectories = true }
+        if !types.isEmpty { panel.allowedContentTypes = types }
+        if let prompt { panel.prompt = prompt }
+        if !message.isEmpty { panel.message = message }
+        guard panel.runModal() == .OK else { return }
+        let urls = multiple ? panel.urls : panel.url.map { [$0] } ?? []
+        if !urls.isEmpty { completion(urls) }
+        #else
+        let folder = directories && !files
+        Task { @MainActor in
+            let picker = UIDocumentPickerViewController(forOpeningContentTypes: folder ? [.folder] : [.item], asCopy: false)
+            picker.allowsMultipleSelection = multiple && !folder
+            PickerDelegate.start(picker) { urls in
+                for u in urls { SecurityScopes.remember(u) }
+                if !urls.isEmpty { completion(urls) }
+            }
+        }
+        #endif
+    }
+
+    /// where to save: the Mac asks with the save panel (nil: cancelled). iPhone / iPad: a new file in the
+    /// app's folder (the Files app: このiPhone内 → AstroStudio); after writing it, finish() offers
+    /// "ファイルに保存" to put a copy where the user wants.
+    struct SaveTarget {
+        let url: URL
+        let finish: () -> Void
+    }
+
+        static func save(name: String, types: [UTType] = [], message: String) -> SaveTarget? {
+        #if os(macOS)
+        let panel = NSSavePanel()
+        panel.nameFieldStringValue = name
+        if !types.isEmpty { panel.allowedContentTypes = types }
+        panel.canCreateDirectories = true
+        if !message.isEmpty { panel.message = message }
+        guard panel.runModal() == .OK, let url = panel.url else { return nil }
+        return SaveTarget(url: url, finish: {})
+        #else
+        let url = uniqueURL(in: documentsFolder, name: name)
+        return SaveTarget(url: url, finish: { exportCopy(url) })
+        #endif
+    }
+
+    /// the app's own folder for results (iPhone / iPad: shown in the Files app)
+    static var documentsFolder: URL {
+        FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0]
+    }
+
+    /// a name that is not taken yet in a folder ("image.tif", "image 2.tif" …)
+    static func uniqueURL(in folder: URL, name: String) -> URL {
+        let fm = FileManager.default
+        try? fm.createDirectory(at: folder, withIntermediateDirectories: true)
+        let stem = (name as NSString).deletingPathExtension, ext = (name as NSString).pathExtension
+        var url = folder.appendingPathComponent(name)
+        var n = 2
+        while fm.fileExists(atPath: url.path) {
+            url = folder.appendingPathComponent("\(stem) \(n)" + (ext.isEmpty ? "" : "." + ext))
+            n += 1
+        }
+        return url
+    }
+
+    /// shows a file: the Mac selects it in the Finder; iPhone / iPad offer to save a copy
+        static func reveal(_ url: URL, folder: URL? = nil) {
+        #if os(macOS)
+        if FileManager.default.fileExists(atPath: url.path) {
+            NSWorkspace.shared.activateFileViewerSelecting([url])
+        } else if let folder {
+            NSWorkspace.shared.open(folder)
+        }
+        #else
+        if FileManager.default.fileExists(atPath: url.path) { exportCopy(url) }
+        #endif
+    }
+
+    /// opens a file with its app (iPhone / iPad: offers to save a copy)
+        static func openExternally(_ url: URL) {
+        #if os(macOS)
+        NSWorkspace.shared.open(url)
+        #else
+        if FileManager.default.fileExists(atPath: url.path) { exportCopy(url) }
+        #endif
+    }
+
+    /// the Mac's list of recent documents
+    static func noteRecent(_ url: URL) {
+        #if os(macOS)
+        NSDocumentController.shared.noteNewRecentDocumentURL(url)
+        #endif
+    }
+
+    #if os(iOS)
+    /// "ファイルに保存": the system's picker that copies a file to a place the user chooses
+        static func exportCopy(_ url: URL) {
+        Task { @MainActor in
+            let picker = UIDocumentPickerViewController(forExporting: [url], asCopy: true)
+            PickerDelegate.start(picker) { _ in }
+        }
+    }
+    #endif
+}
+
+// MARK: - pictures
+
+enum ImageEncoding {
+    /// JPEG of a CGImage (quality 0…1)
+    static func jpeg(_ cg: CGImage, quality: Double) -> Data? {
+        #if os(macOS)
+        return NSBitmapImageRep(cgImage: cg).representation(using: .jpeg, properties: [.compressionFactor: quality])
+        #else
+        return encode(cg, .jpeg, [kCGImageDestinationLossyCompressionQuality: quality])
+        #endif
+    }
+
+    /// BMP of a CGImage
+    static func bmp(_ cg: CGImage) -> Data? {
+        #if os(macOS)
+        return NSBitmapImageRep(cgImage: cg).representation(using: .bmp, properties: [:])
+        #else
+        return encode(cg, .bmp, [:])
+        #endif
+    }
+
+    #if os(iOS)
+    private static func encode(_ cg: CGImage, _ type: UTType, _ props: [CFString: Any]) -> Data? {
+        let data = NSMutableData()
+        guard let dest = CGImageDestinationCreateWithData(data as CFMutableData, type.identifier as CFString, 1, nil) else {
+            return nil
+        }
+        CGImageDestinationAddImage(dest, cg, props as CFDictionary)
+        return CGImageDestinationFinalize(dest) ? data as Data : nil
+    }
+    #endif
+}
+
+// MARK: - iPhone / iPad: pickers, the files they give
+
+#if os(iOS)
+/// the view controller to present from (the front one of the active window)
+@MainActor
+func topViewController() -> UIViewController? {
+    let scenes = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }
+    let window = scenes.flatMap(\.windows).first { $0.isKeyWindow } ?? scenes.first?.windows.first
+    var top = window?.rootViewController
+    while let p = top?.presentedViewController { top = p }
+    return top
+}
+
+/// keeps the delegate of a document picker until it is closed
+@MainActor
+private final class PickerDelegate: NSObject, UIDocumentPickerDelegate {
+    static var current: PickerDelegate?
+    let done: ([URL]) -> Void
+
+    private init(_ done: @escaping ([URL]) -> Void) { self.done = done }
+
+    static func start(_ picker: UIDocumentPickerViewController, done: @escaping ([URL]) -> Void) {
+        let d = PickerDelegate(done)
+        current = d
+        picker.delegate = d
+        topViewController()?.present(picker, animated: true)
+    }
+
+    func documentPicker(_ controller: UIDocumentPickerViewController, didPickDocumentsAt urls: [URL]) {
+        done(urls)
+        PickerDelegate.current = nil
+    }
+
+    func documentPickerWasCancelled(_ controller: UIDocumentPickerViewController) {
+        PickerDelegate.current = nil
+    }
+}
+
+/// Files and folders outside the app chosen in the picker: readable while they are "accessed". They stay
+/// accessed while the app runs and are remembered as bookmarks, so a processing flow saved with them can read
+/// them again after the next start.
+enum SecurityScopes {
+    private static let key = "AstroStudio.bookmarks"
+    private static let maxCount = 400
+    private static var accessed: Set<String> = []
+
+    static func remember(_ url: URL) {
+        let path = url.standardizedFileURL.path
+        if !accessed.contains(path), url.startAccessingSecurityScopedResource() { accessed.insert(path) }
+        guard let data = try? url.bookmarkData() else { return }
+        var all = UserDefaults.standard.dictionary(forKey: key) as? [String: Data] ?? [:]
+        all[path] = data
+        if all.count > maxCount { all = Dictionary(uniqueKeysWithValues: all.suffix(maxCount).map { ($0.key, $0.value) }) }
+        UserDefaults.standard.set(all, forKey: key)
+    }
+
+    /// at the start: access the files and folders chosen before
+    static func restore() {
+        let all = UserDefaults.standard.dictionary(forKey: key) as? [String: Data] ?? [:]
+        var kept: [String: Data] = [:]
+        for (_, data) in all {
+            var stale = false
+            guard let url = try? URL(resolvingBookmarkData: data, bookmarkDataIsStale: &stale) else { continue }
+            let path = url.standardizedFileURL.path
+            if url.startAccessingSecurityScopedResource() { accessed.insert(path) }
+            kept[path] = stale ? ((try? url.bookmarkData()) ?? data) : data
+        }
+        UserDefaults.standard.set(kept, forKey: key)
+    }
+}
+#endif

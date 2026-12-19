@@ -3,9 +3,13 @@
 #include <algorithm>
 
 #if defined(__APPLE__)
+#include <TargetConditionals.h>
 #include <mach/mach.h>
 #include <sys/sysctl.h>
 #include <sys/types.h>
+#if TARGET_OS_IPHONE
+#include <os/proc.h>
+#endif
 #elif defined(_WIN32)
 #ifndef NOMINMAX
 #define NOMINMAX
@@ -66,7 +70,10 @@ uint64_t availableMemoryBytes() {
 }
 
 uint64_t memoryForWork() {
-#if defined(__APPLE__)
+#if defined(__APPLE__) && TARGET_OS_IPHONE
+    // iPhone / iPad: the system stops an app that uses more than its share; what it can still take
+    return uint64_t(os_proc_available_memory());
+#elif defined(__APPLE__)
     vm_statistics64_data_t vm;
     mach_msg_type_number_t n = HOST_VM_INFO64_COUNT;
     if (host_statistics64(mach_host_self(), HOST_VM_INFO64, reinterpret_cast<host_info64_t>(&vm), &n) != KERN_SUCCESS) return 0;
@@ -113,8 +120,15 @@ uint64_t processMemoryBytes() {
 }
 
 size_t autoMemoryBudget() {
-    const uint64_t phys = physicalMemoryBytes();
     const uint64_t gb = uint64_t(1) << 30;
+#if defined(__APPLE__) && TARGET_OS_IPHONE
+    {
+        // iPhone / iPad: half of what the app may use (its share of the memory, not the device's memory)
+        const uint64_t share = processMemoryBytes() + uint64_t(os_proc_available_memory());
+        if (share > 0) return static_cast<size_t>(std::max<uint64_t>(share / 2, gb / 2));
+    }
+#endif
+    const uint64_t phys = physicalMemoryBytes();
     uint64_t b = std::min<uint64_t>(phys * 6 / 10, phys > 4 * gb ? phys - 4 * gb : phys / 2);
     b = std::max<uint64_t>(b, gb);
     return static_cast<size_t>(b);

@@ -11,7 +11,7 @@ struct StepInspectorView: View {
             parameters
             Divider()
             HistogramPanel()
-                .background(Color(nsColor: .windowBackgroundColor))
+                .background(Color.astroWindowBackground)
         }
     }
 
@@ -25,7 +25,7 @@ struct StepInspectorView: View {
                             Text(desc.name).font(.title2.bold())
                             Spacer()
                             Button {
-                                openWindow(id: "step-editor", value: step.id)
+                                showWindow("step-editor", value: step.id, openWindow)
                             } label: {
                                 Label(L("調整ウィンドウ"), systemImage: "slider.horizontal.3")
                             }

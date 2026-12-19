@@ -15,6 +15,10 @@
 			isa = PBXBuildFile;
 			fileRef = 77E0134BF57672E99B9F6DFA /* Image.cpp */;
 		};
+		056E0BF81C61BFC949455A92 /* ParamGradients.swift in Sources */ = {
+			isa = PBXBuildFile;
+			fileRef = 6E5A01DB162276E3DC255C74 /* ParamGradients.swift */;
+		};
 		05D9E9CE84B671B990BCD393 /* Timelapse.cpp in Sources */ = {
 			isa = PBXBuildFile;
 			fileRef = 4EB4F31920EF52456C1021F2 /* Timelapse.cpp */;
@@ -30,6 +34,14 @@
 		06550D7AE6FA72310F5C1B34 /* Preview.cpp in Sources */ = {
 			isa = PBXBuildFile;
 			fileRef = AB6D38BDABE36AEA2797F672 /* Preview.cpp */;
+		};
+		06DE9EF2B0F295BE44BA2FA0 /* CalibrationComponents.cpp in Sources */ = {
+			isa = PBXBuildFile;
+			fileRef = 016FA80050076658FFA57BC9 /* CalibrationComponents.cpp */;
+		};
+		073F044FA0EDED3F05B7E181 /* GpuMetal.mm in Sources */ = {
+			isa = PBXBuildFile;
+			fileRef = C401AD07DA3527FF45BBB115 /* GpuMetal.mm */;
 		};
 		07739F8211DDAAF14BD3B5CB /* StretchComponents.cpp in Sources */ = {
 			isa = PBXBuildFile;
@@ -59,6 +71,10 @@
 			isa = PBXBuildFile;
 			fileRef = A4D0A85F769A8E142BC54DDB /* StackingComponents.cpp */;
 		};
+		1125D3A27CBB76B2BFCD4CCF /* Platform.swift in Sources */ = {
+			isa = PBXBuildFile;
+			fileRef = 956612A6EA5D25F1C2C89210 /* Platform.swift */;
+		};
 		119F194AF28DE63B03CED25B /* SystemInfo.cpp in Sources */ = {
 			isa = PBXBuildFile;
 			fileRef = 8D8811AFF5DA0629F639C0F4 /* SystemInfo.cpp */;
@@ -79,9 +95,17 @@
 			isa = PBXBuildFile;
 			fileRef = 63098B91F7C4EAE62867310D /* Astro.cpp */;
 		};
+		13FE3AAE39269CCBDA13D81A /* WorkspaceLayers.swift in Sources */ = {
+			isa = PBXBuildFile;
+			fileRef = 4BBEF89A3696EE12DC27E6FC /* WorkspaceLayers.swift */;
+		};
 		151E1995521C69EC825FB6B9 /* Localization_en.swift in Sources */ = {
 			isa = PBXBuildFile;
 			fileRef = F5F096A27CC15C202237A2D0 /* Localization_en.swift */;
+		};
+		161604985664E1861D01301F /* RawIO.cpp in Sources */ = {
+			isa = PBXBuildFile;
+			fileRef = C499785F8B1CEDC621FA3673 /* RawIO.cpp */;
 		};
 		163FF88516D71ABDABF931A3 /* Package.cpp in Sources */ = {
 			isa = PBXBuildFile;
@@ -115,13 +139,37 @@
 			isa = PBXBuildFile;
 			fileRef = E60D8BD46CB1972CCEA83BA6 /* BackgroundComponents.cpp */;
 		};
+		1BA52310528EA246E8DF0CA6 /* Registry.cpp in Sources */ = {
+			isa = PBXBuildFile;
+			fileRef = AFFC83986B655B38711450BB /* Registry.cpp */;
+		};
+		1BBD82D0865F2BE2B2595445 /* WorkspaceHistory.swift in Sources */ = {
+			isa = PBXBuildFile;
+			fileRef = 3A54ACCFCB8F682D878F49E3 /* WorkspaceHistory.swift */;
+		};
+		1DF16BC88BD4DA6C9FBFBFD7 /* ContentView.swift in Sources */ = {
+			isa = PBXBuildFile;
+			fileRef = A33E2548FC708BA4EFA00036 /* ContentView.swift */;
+		};
+		1E522742205634A6C1921C39 /* WorkspaceView.swift in Sources */ = {
+			isa = PBXBuildFile;
+			fileRef = F374D8589D7A7AB56AD989BF /* WorkspaceView.swift */;
+		};
 		203833F1ACF725C0ED073B86 /* ZoomableImageView.swift in Sources */ = {
 			isa = PBXBuildFile;
 			fileRef = 6DF72146176062C3FB45E036 /* ZoomableImageView.swift */;
 		};
+		21D8AC8533A5B0A9E802BD64 /* Platform.swift in Sources */ = {
+			isa = PBXBuildFile;
+			fileRef = 956612A6EA5D25F1C2C89210 /* Platform.swift */;
+		};
 		237A1D5A6BF9E06BDD6FC5A4 /* TimelapseView.swift in Sources */ = {
 			isa = PBXBuildFile;
 			fileRef = 065C255E4046802CBE1727C5 /* TimelapseView.swift */;
+		};
+		24BE97131C12CBF1376C6BED /* Snapshots.cpp in Sources */ = {
+			isa = PBXBuildFile;
+			fileRef = 061A1D721969B0539B83C9E9 /* Snapshots.cpp */;
 		};
 		24ECD501F507A925FDE37160 /* Simulator.cpp in Sources */ = {
 			isa = PBXBuildFile;
@@ -159,6 +207,22 @@
 			isa = PBXBuildFile;
 			fileRef = B2990573EAE724F536FD62C4 /* RepairComponents.cpp */;
 		};
+		2858DFA247654467C8EBF29D /* ToneCurve.cpp in Sources */ = {
+			isa = PBXBuildFile;
+			fileRef = BED9B081475E6C6E9080F9B6 /* ToneCurve.cpp */;
+		};
+		28DFD8403E5B67811B4D2E9B /* PolarAlign.cpp in Sources */ = {
+			isa = PBXBuildFile;
+			fileRef = 63D30BFFEA9FE145466CF39D /* PolarAlign.cpp */;
+		};
+		29CEC1E5D7796560F6AEC564 /* ColorComponents.cpp in Sources */ = {
+			isa = PBXBuildFile;
+			fileRef = 796DD253AE404F0D37B119A7 /* ColorComponents.cpp */;
+		};
+		2A678C6567E931F7A6C17AFD /* OpLog.swift in Sources */ = {
+			isa = PBXBuildFile;
+			fileRef = 027AB9A094DC783F423EBA5A /* OpLog.swift */;
+		};
 		2A80851EEDD732D79745783D /* VideoPixels.cpp in Sources */ = {
 			isa = PBXBuildFile;
 			fileRef = 5696F60264A58805E4F9ED2F /* VideoPixels.cpp */;
@@ -171,13 +235,37 @@
 			isa = PBXBuildFile;
 			fileRef = C499785F8B1CEDC621FA3673 /* RawIO.cpp */;
 		};
+		2BC43C58252CA23038C40833 /* MaskComponents.cpp in Sources */ = {
+			isa = PBXBuildFile;
+			fileRef = 22B6CF44A5F427B7A7D512E0 /* MaskComponents.cpp */;
+		};
 		2BC9FCF29FA37ADA8E7D2B55 /* InputComponents.cpp in Sources */ = {
 			isa = PBXBuildFile;
 			fileRef = 5BFA4F2871DF1AAE853762CA /* InputComponents.cpp */;
 		};
+		2C5282B6CF7409D2B13DDE7A /* Preview.cpp in Sources */ = {
+			isa = PBXBuildFile;
+			fileRef = AB6D38BDABE36AEA2797F672 /* Preview.cpp */;
+		};
 		2D8AEEBDFD5B589F0B935F11 /* Warp.cpp in Sources */ = {
 			isa = PBXBuildFile;
 			fileRef = C98ECFCD6E8E7E3A4D52A511 /* Warp.cpp */;
+		};
+		2E4D22E0D7E0654083C50FA3 /* ToneComponents.cpp in Sources */ = {
+			isa = PBXBuildFile;
+			fileRef = E209FEE3CA7E15B596EE6587 /* ToneComponents.cpp */;
+		};
+		2FD70391E31D8BFC1CA7666D /* StepInspectorView.swift in Sources */ = {
+			isa = PBXBuildFile;
+			fileRef = 471B8D3A3BF1DB21830CF908 /* StepInspectorView.swift */;
+		};
+		303E2EE180D27C075B1C62EA /* WorkspacePanels.swift in Sources */ = {
+			isa = PBXBuildFile;
+			fileRef = 794B575225C12235EEF878DC /* WorkspacePanels.swift */;
+		};
+		307BE27EC097E75A7F402F27 /* FileInputView.swift in Sources */ = {
+			isa = PBXBuildFile;
+			fileRef = FF39CBA2697772602D04D5BB /* FileInputView.swift */;
 		};
 		31FD6B6136658F1F4683E924 /* GpuOps.cpp in Sources */ = {
 			isa = PBXBuildFile;
@@ -186,6 +274,10 @@
 		3264BA11985CAF42A3DD6D17 /* Localization.swift in Sources */ = {
 			isa = PBXBuildFile;
 			fileRef = C7FC786AB644944E212DA5EA /* Localization.swift */;
+		};
+		329653C8DBA45DDAFB55C881 /* MaskDrawPanel.swift in Sources */ = {
+			isa = PBXBuildFile;
+			fileRef = 024C393B1B211CCB9EEBC1AD /* MaskDrawPanel.swift */;
 		};
 		32E5B16E4BFD1524382E065E /* Registration.cpp in Sources */ = {
 			isa = PBXBuildFile;
@@ -207,6 +299,14 @@
 			isa = PBXBuildFile;
 			fileRef = A4D0A85F769A8E142BC54DDB /* StackingComponents.cpp */;
 		};
+		34EDA52C26BEBF148F997232 /* ColorAdjustComponents.cpp in Sources */ = {
+			isa = PBXBuildFile;
+			fileRef = 992DC8407B88B80C38EB54DC /* ColorAdjustComponents.cpp */;
+		};
+		3692FD4B3047B42009B3E012 /* Json.cpp in Sources */ = {
+			isa = PBXBuildFile;
+			fileRef = 763BF6955BE6AB5D14919804 /* Json.cpp */;
+		};
 		378A87424FAFE18A3BA7BBB0 /* FitsIO.cpp in Sources */ = {
 			isa = PBXBuildFile;
 			fileRef = F3A85A336A29F8FBC4BA5137 /* FitsIO.cpp */;
@@ -222,6 +322,10 @@
 		3A2C9AEF10C0B4CB90A46B12 /* Wavelet.cpp in Sources */ = {
 			isa = PBXBuildFile;
 			fileRef = A6526CF26CF7B89EBC577284 /* Wavelet.cpp */;
+		};
+		3A61FE057ECEB5A546F68997 /* BackgroundComponents.cpp in Sources */ = {
+			isa = PBXBuildFile;
+			fileRef = E60D8BD46CB1972CCEA83BA6 /* BackgroundComponents.cpp */;
 		};
 		3CE512A2EB82AB50A5CAEFE4 /* Registry.cpp in Sources */ = {
 			isa = PBXBuildFile;
@@ -255,6 +359,10 @@
 			isa = PBXBuildFile;
 			fileRef = CFD091E193BFA7B8A714DB03 /* Context.cpp */;
 		};
+		447C1F635E6DE0ADD0F07372 /* OutputComponents.cpp in Sources */ = {
+			isa = PBXBuildFile;
+			fileRef = 279A21E7CD7AE7DF784F62F8 /* OutputComponents.cpp */;
+		};
 		449C87B7B87196F2847BBFFC /* Camera.cpp in Sources */ = {
 			isa = PBXBuildFile;
 			fileRef = F95EAC0D71B76FAF6E9F401B /* Camera.cpp */;
@@ -287,6 +395,30 @@
 			isa = PBXBuildFile;
 			fileRef = EB0D33B871F3A4B91EC4A80F /* Lucky.cpp */;
 		};
+		4C31E7338203AA6BD725E3DB /* Package.cpp in Sources */ = {
+			isa = PBXBuildFile;
+			fileRef = 579DBBD8FA375EBE1AC6313C /* Package.cpp */;
+		};
+		4C508DA6F39FDEF2948DE28A /* GpuReference.cpp in Sources */ = {
+			isa = PBXBuildFile;
+			fileRef = D7A48D6394FA05D238A5538E /* GpuReference.cpp */;
+		};
+		4E52924069282820B73BCB14 /* PoleCatalog.cpp in Sources */ = {
+			isa = PBXBuildFile;
+			fileRef = 992168731F23CED4F1BB2B98 /* PoleCatalog.cpp */;
+		};
+		4F1334E36E8F0293AABBAFC4 /* Stats.cpp in Sources */ = {
+			isa = PBXBuildFile;
+			fileRef = 5BFE92AA8573962D2A38E53D /* Stats.cpp */;
+		};
+		4F2FC976E7BFAF0C5D7DD9D3 /* ImageIO.cpp in Sources */ = {
+			isa = PBXBuildFile;
+			fileRef = 3A6C99AE2C0419511FFDEEAC /* ImageIO.cpp */;
+		};
+		4FEDE6715F68B22C97A9F805 /* Image.cpp in Sources */ = {
+			isa = PBXBuildFile;
+			fileRef = 77E0134BF57672E99B9F6DFA /* Image.cpp */;
+		};
 		505DB86CA797E9FC36FC2B86 /* I18n.cpp in Sources */ = {
 			isa = PBXBuildFile;
 			fileRef = 52574D3FCBDA8AE3EB38BC78 /* I18n.cpp */;
@@ -294,6 +426,10 @@
 		50BAD72EE28FFA3B8F5E9822 /* GpuReference.cpp in Sources */ = {
 			isa = PBXBuildFile;
 			fileRef = D7A48D6394FA05D238A5538E /* GpuReference.cpp */;
+		};
+		543DE7D3FFAA49F08E95F90F /* PipelineSidebar.swift in Sources */ = {
+			isa = PBXBuildFile;
+			fileRef = 4191CB6D474A981508007EFC /* PipelineSidebar.swift */;
 		};
 		544817F8F623ADF6D183B310 /* ColorComponents.cpp in Sources */ = {
 			isa = PBXBuildFile;
@@ -315,6 +451,14 @@
 			isa = PBXBuildFile;
 			fileRef = 579DBBD8FA375EBE1AC6313C /* Package.cpp */;
 		};
+		56075753BCE25F861A2036FD /* VideoSource.cpp in Sources */ = {
+			isa = PBXBuildFile;
+			fileRef = 063B45E367C41F3CE8946FFE /* VideoSource.cpp */;
+		};
+		5790ACE36851B371EC448EBD /* StarDetect.cpp in Sources */ = {
+			isa = PBXBuildFile;
+			fileRef = B4D9EDC4BF81D6B8659AF984 /* StarDetect.cpp */;
+		};
 		581FB478B64FD6FAFFB12054 /* Brush.cpp in Sources */ = {
 			isa = PBXBuildFile;
 			fileRef = 030991AFA4F9C9E9443A3961 /* Brush.cpp */;
@@ -322,6 +466,10 @@
 		58D7A5B1FF5519D7F759B6DA /* ColorAdjustComponents.cpp in Sources */ = {
 			isa = PBXBuildFile;
 			fileRef = 992DC8407B88B80C38EB54DC /* ColorAdjustComponents.cpp */;
+		};
+		5A1F5D8A94FEB7916834D92B /* Align.cpp in Sources */ = {
+			isa = PBXBuildFile;
+			fileRef = DB61B8284CB8F989BD3D1029 /* Align.cpp */;
 		};
 		5B9D8F22CD0423306D00CFAE /* FileInputView.swift in Sources */ = {
 			isa = PBXBuildFile;
@@ -359,6 +507,10 @@
 			isa = PBXBuildFile;
 			fileRef = F820D258B9CCCFE334A3A7FF /* DevelopComponents.cpp */;
 		};
+		605CBCA67886ABCCE7D62297 /* HistogramPanel.swift in Sources */ = {
+			isa = PBXBuildFile;
+			fileRef = F6978F93B57F9E48DE7866DF /* HistogramPanel.swift */;
+		};
 		60D6518AB94CBFF85D1551E4 /* VideoPixels.cpp in Sources */ = {
 			isa = PBXBuildFile;
 			fileRef = 5696F60264A58805E4F9ED2F /* VideoPixels.cpp */;
@@ -367,9 +519,21 @@
 			isa = PBXBuildFile;
 			fileRef = 0F7E9A18C403C55E3F8F9E30 /* TimelapseModel.swift */;
 		};
+		61D82FD2BB0ED6BC12329830 /* ProcessIcons.swift in Sources */ = {
+			isa = PBXBuildFile;
+			fileRef = 52DB43081B2759C69A198D22 /* ProcessIcons.swift */;
+		};
+		61DC172F88C209ACF654127B /* Lucky.cpp in Sources */ = {
+			isa = PBXBuildFile;
+			fileRef = EB0D33B871F3A4B91EC4A80F /* Lucky.cpp */;
+		};
 		62E8E1123E8CA1FCA00711F3 /* PolarAlignView.swift in Sources */ = {
 			isa = PBXBuildFile;
 			fileRef = 1D4EFB640B5E9E38EA131D97 /* PolarAlignView.swift */;
+		};
+		6330BFDB79C24F26BFBB636D /* ZoomableImageViewIOS.swift in Sources */ = {
+			isa = PBXBuildFile;
+			fileRef = 592BF0E3BCFD55184C12BF0F /* ZoomableImageViewIOS.swift */;
 		};
 		63CAF4C551A814F9396E395C /* Param.cpp in Sources */ = {
 			isa = PBXBuildFile;
@@ -379,9 +543,17 @@
 			isa = PBXBuildFile;
 			fileRef = DC30885C99F2175AE628A651 /* Indi.cpp */;
 		};
+		641A837555BE4AD7158DD12B /* Context.cpp in Sources */ = {
+			isa = PBXBuildFile;
+			fileRef = CFD091E193BFA7B8A714DB03 /* Context.cpp */;
+		};
 		6420D0FF79054896D5C9E384 /* ParamEditors.swift in Sources */ = {
 			isa = PBXBuildFile;
 			fileRef = 76D64A3E43B0C536B1C03486 /* ParamEditors.swift */;
+		};
+		6453C34EC1551E913D385612 /* ThumbnailCache.swift in Sources */ = {
+			isa = PBXBuildFile;
+			fileRef = FC044FC8616DC2594BD5B539 /* ThumbnailCache.swift */;
 		};
 		656901CE1D82A8D0A62DDDA8 /* MaskDrawPanel.swift in Sources */ = {
 			isa = PBXBuildFile;
@@ -395,6 +567,10 @@
 			isa = PBXBuildFile;
 			fileRef = F95EAC0D71B76FAF6E9F401B /* Camera.cpp */;
 		};
+		66CB6C72E5ACBB4945902888 /* PixelMath.cpp in Sources */ = {
+			isa = PBXBuildFile;
+			fileRef = 0FF68F2EDD33DE8E4D8D8C10 /* PixelMath.cpp */;
+		};
 		68E63CDF45A0AD33C1346BC0 /* StudioModel.swift in Sources */ = {
 			isa = PBXBuildFile;
 			fileRef = 2A400743BE416B4E4F5C1A08 /* StudioModel.swift */;
@@ -402,6 +578,10 @@
 		69B4167231E77493BC8FFD3A /* LiveStackView.swift in Sources */ = {
 			isa = PBXBuildFile;
 			fileRef = DF7EF92700DD332B195B7346 /* LiveStackView.swift */;
+		};
+		69B80F4801616054EF7E18BB /* GpuCommon.cpp in Sources */ = {
+			isa = PBXBuildFile;
+			fileRef = 8FF0EB90B32579F0FE7DB3B1 /* GpuCommon.cpp */;
 		};
 		6A55BE4C848547D22E53F4A2 /* LiveStack.cpp in Sources */ = {
 			isa = PBXBuildFile;
@@ -411,6 +591,10 @@
 			isa = PBXBuildFile;
 			fileRef = 4EB4F31920EF52456C1021F2 /* Timelapse.cpp */;
 		};
+		6B236ED7B3C4016ABFC4334A /* StretchComponents.cpp in Sources */ = {
+			isa = PBXBuildFile;
+			fileRef = 36B4C732102B3F6672BD1208 /* StretchComponents.cpp */;
+		};
 		6B7301CA6DBA6037EF21D18D /* ChannelComponents.cpp in Sources */ = {
 			isa = PBXBuildFile;
 			fileRef = 647D9A2E3936F910CB0F4F42 /* ChannelComponents.cpp */;
@@ -418,6 +602,10 @@
 		6C4EAB30426BFB9AC8BA8919 /* OutputComponents.cpp in Sources */ = {
 			isa = PBXBuildFile;
 			fileRef = 279A21E7CD7AE7DF784F62F8 /* OutputComponents.cpp */;
+		};
+		6FF58D69644251E7D98CCF75 /* GpuStub.cpp in Sources */ = {
+			isa = PBXBuildFile;
+			fileRef = B57B8C7C739ADB36D293D095 /* GpuStub.cpp */;
 		};
 		7042F1E365961621814B5863 /* WorkspaceIO.swift in Sources */ = {
 			isa = PBXBuildFile;
@@ -435,6 +623,10 @@
 			isa = PBXBuildFile;
 			fileRef = 7D2012DF8760934ABB235D7C /* CApi.cpp */;
 		};
+		711DAD79B549718F2AD78AD5 /* Warp.cpp in Sources */ = {
+			isa = PBXBuildFile;
+			fileRef = C98ECFCD6E8E7E3A4D52A511 /* Warp.cpp */;
+		};
 		712B160969CDAD802CB58F4C /* PoleCatalog.cpp in Sources */ = {
 			isa = PBXBuildFile;
 			fileRef = 992168731F23CED4F1BB2B98 /* PoleCatalog.cpp */;
@@ -450,6 +642,14 @@
 		73F5A9AA1DC6EBEF276EB78E /* Param.cpp in Sources */ = {
 			isa = PBXBuildFile;
 			fileRef = B953584A5DEAF981152384C9 /* Param.cpp */;
+		};
+		73FC2B3F1A57CFA8A68C5C09 /* TiffIO.cpp in Sources */ = {
+			isa = PBXBuildFile;
+			fileRef = BC0A66DF9A2072865BEECF82 /* TiffIO.cpp */;
+		};
+		742FCA5569B759B1BCB5FC04 /* Wavelet.cpp in Sources */ = {
+			isa = PBXBuildFile;
+			fileRef = A6526CF26CF7B89EBC577284 /* Wavelet.cpp */;
 		};
 		7574B657B6B8E0E95264EC8E /* CanvasTools.swift in Sources */ = {
 			isa = PBXBuildFile;
@@ -467,6 +667,10 @@
 			isa = PBXBuildFile;
 			fileRef = E209FEE3CA7E15B596EE6587 /* ToneComponents.cpp */;
 		};
+		7798AC667A72F203F20627E0 /* LiveStack.cpp in Sources */ = {
+			isa = PBXBuildFile;
+			fileRef = 490F3EBCD884FE0A55C6DF4F /* LiveStack.cpp */;
+		};
 		77D57E21958C21D7E3406BE8 /* PolarAlign.cpp in Sources */ = {
 			isa = PBXBuildFile;
 			fileRef = 63D30BFFEA9FE145466CF39D /* PolarAlign.cpp */;
@@ -478,6 +682,10 @@
 		795353B24C46AF75B0EB59AA /* Align.cpp in Sources */ = {
 			isa = PBXBuildFile;
 			fileRef = DB61B8284CB8F989BD3D1029 /* Align.cpp */;
+		};
+		7987B9B4227B1FBEBA789F84 /* Registration.cpp in Sources */ = {
+			isa = PBXBuildFile;
+			fileRef = 38F582BDE4EE61708BE63343 /* Registration.cpp */;
 		};
 		7ACEC30C215FE4C8ADB33C81 /* PixelMath.cpp in Sources */ = {
 			isa = PBXBuildFile;
@@ -507,6 +715,14 @@
 			isa = PBXBuildFile;
 			fileRef = C401AD07DA3527FF45BBB115 /* GpuMetal.mm */;
 		};
+		81E1501A973D4456C7D45587 /* Camera.cpp in Sources */ = {
+			isa = PBXBuildFile;
+			fileRef = F95EAC0D71B76FAF6E9F401B /* Camera.cpp */;
+		};
+		820B44B4822A11BB05B38784 /* Param.cpp in Sources */ = {
+			isa = PBXBuildFile;
+			fileRef = B953584A5DEAF981152384C9 /* Param.cpp */;
+		};
 		823210E07540DB920D0FBF62 /* DevelopComponents.cpp in Sources */ = {
 			isa = PBXBuildFile;
 			fileRef = F820D258B9CCCFE334A3A7FF /* DevelopComponents.cpp */;
@@ -514,6 +730,10 @@
 		836FB2FED16E1AA9115D5793 /* SystemInfo.cpp in Sources */ = {
 			isa = PBXBuildFile;
 			fileRef = 8D8811AFF5DA0629F639C0F4 /* SystemInfo.cpp */;
+		};
+		83A1AB5C5B711AB8208C44E0 /* Demosaic.cpp in Sources */ = {
+			isa = PBXBuildFile;
+			fileRef = C8B4954238F9270885AD7DAC /* Demosaic.cpp */;
 		};
 		83DA85D3B555C6057A8B778D /* Indi.cpp in Sources */ = {
 			isa = PBXBuildFile;
@@ -530,6 +750,10 @@
 		845C4747336D13E6830EDDB1 /* SharpenComponents.cpp in Sources */ = {
 			isa = PBXBuildFile;
 			fileRef = DA2A2CA16654D8676407C652 /* SharpenComponents.cpp */;
+		};
+		8563C0CEDB4979F0A14D98FC /* Inpaint.cpp in Sources */ = {
+			isa = PBXBuildFile;
+			fileRef = EDE4AD52C46FA0C7C5AFC8D3 /* Inpaint.cpp */;
 		};
 		85838801E0DD33185D0E3C0E /* BlendComponents.cpp in Sources */ = {
 			isa = PBXBuildFile;
@@ -555,6 +779,10 @@
 			isa = PBXBuildFile;
 			fileRef = 6E5A01DB162276E3DC255C74 /* ParamGradients.swift */;
 		};
+		8B1B6293D3206E5FE77F3E06 /* AstroStudioApp.swift in Sources */ = {
+			isa = PBXBuildFile;
+			fileRef = A861D13FF70BF1C54E34D11D /* AstroStudioApp.swift */;
+		};
 		8B2625DF45F344CAB7B7DFB6 /* ChannelComponents.cpp in Sources */ = {
 			isa = PBXBuildFile;
 			fileRef = 647D9A2E3936F910CB0F4F42 /* ChannelComponents.cpp */;
@@ -579,6 +807,22 @@
 			isa = PBXBuildFile;
 			fileRef = 63098B91F7C4EAE62867310D /* Astro.cpp */;
 		};
+		8D48925147DB80588657C79C /* Localization_en.swift in Sources */ = {
+			isa = PBXBuildFile;
+			fileRef = F5F096A27CC15C202237A2D0 /* Localization_en.swift */;
+		};
+		8E4996DE5C924F7DD7D6F2FD /* StudioModel.swift in Sources */ = {
+			isa = PBXBuildFile;
+			fileRef = 2A400743BE416B4E4F5C1A08 /* StudioModel.swift */;
+		};
+		8E9BCC4ECBDC1BB656CD44F9 /* VideoPixels.cpp in Sources */ = {
+			isa = PBXBuildFile;
+			fileRef = 5696F60264A58805E4F9ED2F /* VideoPixels.cpp */;
+		};
+		901D0DD22969B2D4E6BCD4BF /* WorkspaceModel.swift in Sources */ = {
+			isa = PBXBuildFile;
+			fileRef = 6BB0980DE1E5248BA5D57463 /* WorkspaceModel.swift */;
+		};
 		90AC00A7E06EE90ECDBD2701 /* Zwo.cpp in Sources */ = {
 			isa = PBXBuildFile;
 			fileRef = 66D3E4EA1CE0D84B86D4761F /* Zwo.cpp */;
@@ -595,9 +839,33 @@
 			isa = PBXBuildFile;
 			fileRef = BED9B081475E6C6E9080F9B6 /* ToneCurve.cpp */;
 		};
+		926AE0BAA4F3F2EFB51DC3A5 /* MobileRootView.swift in Sources */ = {
+			isa = PBXBuildFile;
+			fileRef = 58129086A555402AA766E093 /* MobileRootView.swift */;
+		};
+		92B375C5AD0B382557C4E87E /* Brush.cpp in Sources */ = {
+			isa = PBXBuildFile;
+			fileRef = 030991AFA4F9C9E9443A3961 /* Brush.cpp */;
+		};
 		931BA4169E3917A7838EBCF5 /* Simulator.cpp in Sources */ = {
 			isa = PBXBuildFile;
 			fileRef = E360268DA833618C0D1B03BB /* Simulator.cpp */;
+		};
+		93A0A237436C68EF1AD3401C /* Filters.cpp in Sources */ = {
+			isa = PBXBuildFile;
+			fileRef = A6F2C52E857FCC56AEAF266C /* Filters.cpp */;
+		};
+		93FFE05A380AEE8C695042CB /* Pipeline.cpp in Sources */ = {
+			isa = PBXBuildFile;
+			fileRef = 7D55A8264C8FC3A4EA7617A7 /* Pipeline.cpp */;
+		};
+		9517560CF1C9146D301D5FA8 /* GpuOpenCL.cpp in Sources */ = {
+			isa = PBXBuildFile;
+			fileRef = DDFAE982D885365087B51387 /* GpuOpenCL.cpp */;
+		};
+		95B98748C90F60D051CE3A0E /* DevelopComponents.cpp in Sources */ = {
+			isa = PBXBuildFile;
+			fileRef = F820D258B9CCCFE334A3A7FF /* DevelopComponents.cpp */;
 		};
 		95D7F728BB09B0554FEC7AA1 /* FrameStack.cpp in Sources */ = {
 			isa = PBXBuildFile;
@@ -619,13 +887,37 @@
 			isa = PBXBuildFile;
 			fileRef = 030991AFA4F9C9E9443A3961 /* Brush.cpp */;
 		};
+		98BC02FCBB72285615EC408D /* Localization.swift in Sources */ = {
+			isa = PBXBuildFile;
+			fileRef = C7FC786AB644944E212DA5EA /* Localization.swift */;
+		};
+		9909AD86E1353398CD83D531 /* GpuOps.cpp in Sources */ = {
+			isa = PBXBuildFile;
+			fileRef = 4D4DE5129ED32F75706A1843 /* GpuOps.cpp */;
+		};
 		99A17586FE97AF4B4D27FCB9 /* Combine.cpp in Sources */ = {
 			isa = PBXBuildFile;
 			fileRef = CE9A8398E83D2B499FDAA317 /* Combine.cpp */;
 		};
+		9A61ADA495F6A60F18DAD789 /* Astro.cpp in Sources */ = {
+			isa = PBXBuildFile;
+			fileRef = 63098B91F7C4EAE62867310D /* Astro.cpp */;
+		};
 		9A86832E5AA9B78D20D66CBB /* MasterComponents.cpp in Sources */ = {
 			isa = PBXBuildFile;
 			fileRef = 925777E57A998CF785181217 /* MasterComponents.cpp */;
+		};
+		9ACA1FB30B63741D273FBF9E /* ComposeComponents.cpp in Sources */ = {
+			isa = PBXBuildFile;
+			fileRef = 6B5D655416C4579E416552E3 /* ComposeComponents.cpp */;
+		};
+		9B3E46EB11E75AAE7EF0BC65 /* GpuOpenCL.cpp in Sources */ = {
+			isa = PBXBuildFile;
+			fileRef = DDFAE982D885365087B51387 /* GpuOpenCL.cpp */;
+		};
+		9DB479AC5589A8772A778CC3 /* ZoomableImageView.swift in Sources */ = {
+			isa = PBXBuildFile;
+			fileRef = 6DF72146176062C3FB45E036 /* ZoomableImageView.swift */;
 		};
 		9DB6D9D484A88F7325E003FE /* RepairComponents.cpp in Sources */ = {
 			isa = PBXBuildFile;
@@ -638,6 +930,14 @@
 		A2B301A40FB36BF51F2E9616 /* Resample.cpp in Sources */ = {
 			isa = PBXBuildFile;
 			fileRef = E44C2C7EE1074D2828FA4E61 /* Resample.cpp */;
+		};
+		A31AF57B5C189D150CC0BA6C /* RepairComponents.cpp in Sources */ = {
+			isa = PBXBuildFile;
+			fileRef = B2990573EAE724F536FD62C4 /* RepairComponents.cpp */;
+		};
+		A3FAD1FB15D7CE54F5ED1799 /* Zwo.cpp in Sources */ = {
+			isa = PBXBuildFile;
+			fileRef = 66D3E4EA1CE0D84B86D4761F /* Zwo.cpp */;
 		};
 		A5B949F7EA98999651AD41F8 /* MaskComponents.cpp in Sources */ = {
 			isa = PBXBuildFile;
@@ -654,6 +954,10 @@
 		A963AEB49431066ACD576B9A /* Timelapse.cpp in Sources */ = {
 			isa = PBXBuildFile;
 			fileRef = 4EB4F31920EF52456C1021F2 /* Timelapse.cpp */;
+		};
+		AA28D41E051D8B96A6394634 /* FitsIO.cpp in Sources */ = {
+			isa = PBXBuildFile;
+			fileRef = F3A85A336A29F8FBC4BA5137 /* FitsIO.cpp */;
 		};
 		AA501929AA97862046FA686D /* StepEditorWindow.swift in Sources */ = {
 			isa = PBXBuildFile;
@@ -683,6 +987,18 @@
 			isa = PBXBuildFile;
 			fileRef = 016FA80050076658FFA57BC9 /* CalibrationComponents.cpp */;
 		};
+		B39BFA448ECA4834EB5BF060 /* GpuOpenCL.cpp in Sources */ = {
+			isa = PBXBuildFile;
+			fileRef = DDFAE982D885365087B51387 /* GpuOpenCL.cpp */;
+		};
+		B5D6D455F59986C09C161072 /* ChannelComponents.cpp in Sources */ = {
+			isa = PBXBuildFile;
+			fileRef = 647D9A2E3936F910CB0F4F42 /* ChannelComponents.cpp */;
+		};
+		B61A2AD2A8B5F60A80A72381 /* GeometryComponents.cpp in Sources */ = {
+			isa = PBXBuildFile;
+			fileRef = 35573421B2C590776FB5F52B /* GeometryComponents.cpp */;
+		};
 		BA452070F4FD1331F124CC65 /* Stats.cpp in Sources */ = {
 			isa = PBXBuildFile;
 			fileRef = 5BFE92AA8573962D2A38E53D /* Stats.cpp */;
@@ -698,6 +1014,10 @@
 		BB1A3FAA58C3E29C91B83D4C /* LiveStack.cpp in Sources */ = {
 			isa = PBXBuildFile;
 			fileRef = 490F3EBCD884FE0A55C6DF4F /* LiveStack.cpp */;
+		};
+		BB71CE2320367F7A6CA44A6B /* I18n.cpp in Sources */ = {
+			isa = PBXBuildFile;
+			fileRef = 52574D3FCBDA8AE3EB38BC78 /* I18n.cpp */;
 		};
 		BBF2424B500E0D76F1434D19 /* Json.cpp in Sources */ = {
 			isa = PBXBuildFile;
@@ -719,6 +1039,10 @@
 			isa = PBXBuildFile;
 			fileRef = 7D55A8264C8FC3A4EA7617A7 /* Pipeline.cpp */;
 		};
+		BFF5BBD6546E8B5C77185581 /* BlendComponents.cpp in Sources */ = {
+			isa = PBXBuildFile;
+			fileRef = FDE0C3F1CD9AF50B96BAF147 /* BlendComponents.cpp */;
+		};
 		C1BD631C1F183B25B4427C66 /* Warp.cpp in Sources */ = {
 			isa = PBXBuildFile;
 			fileRef = C98ECFCD6E8E7E3A4D52A511 /* Warp.cpp */;
@@ -727,9 +1051,17 @@
 			isa = PBXBuildFile;
 			fileRef = 8D8811AFF5DA0629F639C0F4 /* SystemInfo.cpp */;
 		};
+		C4000CD3FA6ABC49FD5ED0B9 /* MasterComponents.cpp in Sources */ = {
+			isa = PBXBuildFile;
+			fileRef = 925777E57A998CF785181217 /* MasterComponents.cpp */;
+		};
 		C42DE2473ECAF9C23191557C /* StarDetect.cpp in Sources */ = {
 			isa = PBXBuildFile;
 			fileRef = B4D9EDC4BF81D6B8659AF984 /* StarDetect.cpp */;
+		};
+		C53477532A30015AD0E36496 /* WorkspaceIO.swift in Sources */ = {
+			isa = PBXBuildFile;
+			fileRef = B46B5F835B52C695C18E030B /* WorkspaceIO.swift */;
 		};
 		C594D8E9C12ADFF6F9FFE73C /* OutputComponents.cpp in Sources */ = {
 			isa = PBXBuildFile;
@@ -738,6 +1070,10 @@
 		C5FDE4BF4FA9D98A3CC67886 /* Registration.cpp in Sources */ = {
 			isa = PBXBuildFile;
 			fileRef = 38F582BDE4EE61708BE63343 /* Registration.cpp */;
+		};
+		C6C1241B8DC5B6661E6E441D /* InputComponents.cpp in Sources */ = {
+			isa = PBXBuildFile;
+			fileRef = 5BFA4F2871DF1AAE853762CA /* InputComponents.cpp */;
 		};
 		C7110E355B40A6DAE424E8E6 /* Zwo.cpp in Sources */ = {
 			isa = PBXBuildFile;
@@ -755,6 +1091,10 @@
 			isa = PBXBuildFile;
 			fileRef = E4E9B990A9A269A9B87DB135 /* Activity.cpp */;
 		};
+		CA26C7C769B15679D527A13E /* FrameStack.cpp in Sources */ = {
+			isa = PBXBuildFile;
+			fileRef = 3E79898EDF8A602A6E46F3BB /* FrameStack.cpp */;
+		};
 		CA3B5C35E316C0E2ECEE447C /* Json.cpp in Sources */ = {
 			isa = PBXBuildFile;
 			fileRef = 763BF6955BE6AB5D14919804 /* Json.cpp */;
@@ -771,9 +1111,17 @@
 			isa = PBXBuildFile;
 			fileRef = F374D8589D7A7AB56AD989BF /* WorkspaceView.swift */;
 		};
+		D0CFDEFCCEFDCF59639BFF2A /* CApi.cpp in Sources */ = {
+			isa = PBXBuildFile;
+			fileRef = 7D2012DF8760934ABB235D7C /* CApi.cpp */;
+		};
 		D10376D035F92D58C136F660 /* MaskComponents.cpp in Sources */ = {
 			isa = PBXBuildFile;
 			fileRef = 22B6CF44A5F427B7A7D512E0 /* MaskComponents.cpp */;
+		};
+		D171E655FC9096D80E972610 /* CanvasTools.swift in Sources */ = {
+			isa = PBXBuildFile;
+			fileRef = C3DE71233854E1FF97331CC3 /* CanvasTools.swift */;
 		};
 		D1D48D3E352A0E8167051986 /* ColorAdjustComponents.cpp in Sources */ = {
 			isa = PBXBuildFile;
@@ -791,6 +1139,10 @@
 			isa = PBXBuildFile;
 			fileRef = 77E0134BF57672E99B9F6DFA /* Image.cpp */;
 		};
+		D487A950AE3E3F8078B8238C /* PreviewPane.swift in Sources */ = {
+			isa = PBXBuildFile;
+			fileRef = 7177E69EF758BF010B9AF294 /* PreviewPane.swift */;
+		};
 		D4A6CFC77267E68BF3D906DB /* ColorComponents.cpp in Sources */ = {
 			isa = PBXBuildFile;
 			fileRef = 796DD253AE404F0D37B119A7 /* ColorComponents.cpp */;
@@ -803,6 +1155,10 @@
 			isa = PBXBuildFile;
 			fileRef = E60D8BD46CB1972CCEA83BA6 /* BackgroundComponents.cpp */;
 		};
+		D5B92DD184F5FAB3544F29AD /* StackingComponents.cpp in Sources */ = {
+			isa = PBXBuildFile;
+			fileRef = A4D0A85F769A8E142BC54DDB /* StackingComponents.cpp */;
+		};
 		D6F796D0E4EA3206C7AA1319 /* BackgroundComponents.cpp in Sources */ = {
 			isa = PBXBuildFile;
 			fileRef = E60D8BD46CB1972CCEA83BA6 /* BackgroundComponents.cpp */;
@@ -811,17 +1167,33 @@
 			isa = PBXBuildFile;
 			fileRef = 7D2012DF8760934ABB235D7C /* CApi.cpp */;
 		};
+		D91DAF26E69B303DDDFAE1B3 /* Resample.cpp in Sources */ = {
+			isa = PBXBuildFile;
+			fileRef = E44C2C7EE1074D2828FA4E61 /* Resample.cpp */;
+		};
 		DB2F888F9C6382C45CB461C5 /* CalibrationComponents.cpp in Sources */ = {
 			isa = PBXBuildFile;
 			fileRef = 016FA80050076658FFA57BC9 /* CalibrationComponents.cpp */;
+		};
+		DCA3E812FC24BF54828A824C /* TiffRead.cpp in Sources */ = {
+			isa = PBXBuildFile;
+			fileRef = CFDDC116E8D773861DFB106B /* TiffRead.cpp */;
 		};
 		DD12FBB747AE03F4DEDED530 /* LiveStackModel.swift in Sources */ = {
 			isa = PBXBuildFile;
 			fileRef = E68E59EBBE58283FF406B28C /* LiveStackModel.swift */;
 		};
+		DD4B1508E834C4D93CD3E534 /* Activity.cpp in Sources */ = {
+			isa = PBXBuildFile;
+			fileRef = E4E9B990A9A269A9B87DB135 /* Activity.cpp */;
+		};
 		DD571E22BA2351D3EE2A4BE2 /* LiveStack.cpp in Sources */ = {
 			isa = PBXBuildFile;
 			fileRef = 490F3EBCD884FE0A55C6DF4F /* LiveStack.cpp */;
+		};
+		DD6AD9C949E62822E94BEB6A /* ParamEditors.swift in Sources */ = {
+			isa = PBXBuildFile;
+			fileRef = 76D64A3E43B0C536B1C03486 /* ParamEditors.swift */;
 		};
 		DF6780092281FFC7C7FE35CA /* PlanetaryView.swift in Sources */ = {
 			isa = PBXBuildFile;
@@ -883,6 +1255,10 @@
 			isa = PBXBuildFile;
 			fileRef = 4BBEF89A3696EE12DC27E6FC /* WorkspaceLayers.swift */;
 		};
+		E9C2D323BB0A080551EF2CD4 /* Timelapse.cpp in Sources */ = {
+			isa = PBXBuildFile;
+			fileRef = 4EB4F31920EF52456C1021F2 /* Timelapse.cpp */;
+		};
 		EA453A82C2AAFC46F45BF8E6 /* CApi.cpp in Sources */ = {
 			isa = PBXBuildFile;
 			fileRef = 7D2012DF8760934ABB235D7C /* CApi.cpp */;
@@ -890,6 +1266,10 @@
 		EAC9D21AC35F02CDEB4A1C32 /* Filters.cpp in Sources */ = {
 			isa = PBXBuildFile;
 			fileRef = A6F2C52E857FCC56AEAF266C /* Filters.cpp */;
+		};
+		EB32579F1332DCCE612452D5 /* Simulator.cpp in Sources */ = {
+			isa = PBXBuildFile;
+			fileRef = E360268DA833618C0D1B03BB /* Simulator.cpp */;
 		};
 		EB5BEC8C46DE1501C869F3CF /* PolarAlign.cpp in Sources */ = {
 			isa = PBXBuildFile;
@@ -915,6 +1295,10 @@
 			isa = PBXBuildFile;
 			fileRef = 6BB0980DE1E5248BA5D57463 /* WorkspaceModel.swift */;
 		};
+		EF038DAED8CEBED6A621F8CD /* Combine.cpp in Sources */ = {
+			isa = PBXBuildFile;
+			fileRef = CE9A8398E83D2B499FDAA317 /* Combine.cpp */;
+		};
 		EF4DE68F9E902F714877FF9A /* Image.cpp in Sources */ = {
 			isa = PBXBuildFile;
 			fileRef = 77E0134BF57672E99B9F6DFA /* Image.cpp */;
@@ -939,13 +1323,25 @@
 			isa = PBXBuildFile;
 			fileRef = CFDDC116E8D773861DFB106B /* TiffRead.cpp */;
 		};
+		F018ABA86FD2D535E486734F /* Indi.cpp in Sources */ = {
+			isa = PBXBuildFile;
+			fileRef = DC30885C99F2175AE628A651 /* Indi.cpp */;
+		};
 		F21BCA8635F34B5410446F5F /* Package.cpp in Sources */ = {
 			isa = PBXBuildFile;
 			fileRef = 579DBBD8FA375EBE1AC6313C /* Package.cpp */;
 		};
+		F26D4D4F4648454CAD8E1E10 /* ZoomableImageViewIOS.swift in Sources */ = {
+			isa = PBXBuildFile;
+			fileRef = 592BF0E3BCFD55184C12BF0F /* ZoomableImageViewIOS.swift */;
+		};
 		F26F0F663FBE9081E7019F78 /* Filters.cpp in Sources */ = {
 			isa = PBXBuildFile;
 			fileRef = A6F2C52E857FCC56AEAF266C /* Filters.cpp */;
+		};
+		F3C68217B55AD8C1B09A3D1B /* StepEditorWindow.swift in Sources */ = {
+			isa = PBXBuildFile;
+			fileRef = 1DD888ADD3DDB2C5F1A143BF /* StepEditorWindow.swift */;
 		};
 		F53A0CF7EE6961491C82D611 /* ImageIO.cpp in Sources */ = {
 			isa = PBXBuildFile;
@@ -955,9 +1351,21 @@
 			isa = PBXBuildFile;
 			fileRef = CFDDC116E8D773861DFB106B /* TiffRead.cpp */;
 		};
+		F603B0680DE83CE62DA9B6C2 /* AstroCoreBridge.swift in Sources */ = {
+			isa = PBXBuildFile;
+			fileRef = CC976E1DEFA1B89B264DFDA6 /* AstroCoreBridge.swift */;
+		};
 		F607F194CF94A0CEDA7AE04B /* WorkspaceHistory.swift in Sources */ = {
 			isa = PBXBuildFile;
 			fileRef = 3A54ACCFCB8F682D878F49E3 /* WorkspaceHistory.swift */;
+		};
+		F85FEAE9BD7B109F348A49D8 /* SystemInfo.cpp in Sources */ = {
+			isa = PBXBuildFile;
+			fileRef = 8D8811AFF5DA0629F639C0F4 /* SystemInfo.cpp */;
+		};
+		F877BC95F42775F67FEC4201 /* GpuOpenCL.cpp in Sources */ = {
+			isa = PBXBuildFile;
+			fileRef = DDFAE982D885365087B51387 /* GpuOpenCL.cpp */;
 		};
 		F938470C282FD5E7E9716805 /* ToneComponents.cpp in Sources */ = {
 			isa = PBXBuildFile;
@@ -970,6 +1378,10 @@
 		FB7E8BC68709D7D44D71AC7B /* AstroCoreBridge.swift in Sources */ = {
 			isa = PBXBuildFile;
 			fileRef = CC976E1DEFA1B89B264DFDA6 /* AstroCoreBridge.swift */;
+		};
+		FBC9191626F6DF2A5555123C /* MobileRootView.swift in Sources */ = {
+			isa = PBXBuildFile;
+			fileRef = 58129086A555402AA766E093 /* MobileRootView.swift */;
 		};
 		FC97F5DB7E17ECD066B566AB /* Demosaic.cpp in Sources */ = {
 			isa = PBXBuildFile;
@@ -986,6 +1398,10 @@
 		FCF1175D7DCC56C8960F97E1 /* ComposeComponents.cpp in Sources */ = {
 			isa = PBXBuildFile;
 			fileRef = 6B5D655416C4579E416552E3 /* ComposeComponents.cpp */;
+		};
+		FD9A9A0E1E97E358CDFEAE27 /* SharpenComponents.cpp in Sources */ = {
+			isa = PBXBuildFile;
+			fileRef = DA2A2CA16654D8676407C652 /* SharpenComponents.cpp */;
 		};
 		FF415BC5A086F428D09F0502 /* FitsIO.cpp in Sources */ = {
 			isa = PBXBuildFile;
@@ -1453,11 +1869,25 @@
 			path = Sources/AstroCore/io/Package.cpp;
 			sourceTree = SOURCE_ROOT;
 		};
+		58129086A555402AA766E093 /* MobileRootView.swift */ = {
+			isa = PBXFileReference;
+			lastKnownFileType = sourcecode.swift;
+			name = MobileRootView.swift;
+			path = Sources/AstroStudioApp/Views/MobileRootView.swift;
+			sourceTree = SOURCE_ROOT;
+		};
 		586BB5E1FE876FF6C0448E1D /* Stats.hpp */ = {
 			isa = PBXFileReference;
 			lastKnownFileType = sourcecode.cpp.h;
 			name = Stats.hpp;
 			path = Sources/AstroCore/core/Stats.hpp;
+			sourceTree = SOURCE_ROOT;
+		};
+		592BF0E3BCFD55184C12BF0F /* ZoomableImageViewIOS.swift */ = {
+			isa = PBXFileReference;
+			lastKnownFileType = sourcecode.swift;
+			name = ZoomableImageViewIOS.swift;
+			path = Sources/AstroStudioApp/Views/ZoomableImageViewIOS.swift;
 			sourceTree = SOURCE_ROOT;
 		};
 		5BFA4F2871DF1AAE853762CA /* InputComponents.cpp */ = {
@@ -1719,6 +2149,13 @@
 			path = Sources/AstroCore/algo/Align.hpp;
 			sourceTree = SOURCE_ROOT;
 		};
+		956612A6EA5D25F1C2C89210 /* Platform.swift */ = {
+			isa = PBXFileReference;
+			lastKnownFileType = sourcecode.swift;
+			name = Platform.swift;
+			path = Sources/AstroStudioApp/Core/Platform.swift;
+			sourceTree = SOURCE_ROOT;
+		};
 		992168731F23CED4F1BB2B98 /* PoleCatalog.cpp */ = {
 			isa = PBXFileReference;
 			lastKnownFileType = sourcecode.cpp.cpp;
@@ -1851,6 +2288,13 @@
 			name = Inpaint.hpp;
 			path = Sources/AstroCore/algo/Inpaint.hpp;
 			sourceTree = SOURCE_ROOT;
+		};
+		B0FE9D1A6F43F5C2F38AC0C2 /* AstroStudio.app */ = {
+			isa = PBXFileReference;
+			explicitFileType = wrapper.application;
+			includeInIndex = 0;
+			path = AstroStudio.app;
+			sourceTree = BUILT_PRODUCTS_DIR;
 		};
 		B2990573EAE724F536FD62C4 /* RepairComponents.cpp */ = {
 			isa = PBXFileReference;
@@ -2074,6 +2518,13 @@
 			lastKnownFileType = sourcecode.cpp.h;
 			name = SyntheticSky.hpp;
 			path = Tests/CoreTests/SyntheticSky.hpp;
+			sourceTree = SOURCE_ROOT;
+		};
+		DDFAE982D885365087B51387 /* GpuOpenCL.cpp */ = {
+			isa = PBXFileReference;
+			lastKnownFileType = sourcecode.cpp.cpp;
+			name = GpuOpenCL.cpp;
+			path = Sources/AstroCore/gpu/GpuOpenCL.cpp;
 			sourceTree = SOURCE_ROOT;
 		};
 		DE644E211CE8014445F38960 /* PolarAlign.hpp */ = {
@@ -2303,6 +2754,13 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		FF81951CDF04A1BC78914DD7 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 /* End PBXFrameworksBuildPhase section */
 
 /* Begin PBXGroup section */
@@ -2348,6 +2806,7 @@
 			isa = PBXGroup;
 			children = (
 				E2B84DCDD7FA96A74C8C6309 /* AstroStudio.app */,
+				B0FE9D1A6F43F5C2F38AC0C2 /* AstroStudio.app */,
 				F4CC4E6CE1F38F0E9C3B6AB9 /* core_tests */,
 				8C19D6AF5F5C6445AECABEB8 /* stack_stress */,
 			);
@@ -2374,6 +2833,7 @@
 				A1E53931B58C352C6167BD96 /* GpuDevice.hpp */,
 				FBBA69E8E5D310D4794631E9 /* GpuKernels.inc */,
 				C401AD07DA3527FF45BBB115 /* GpuMetal.mm */,
+				DDFAE982D885365087B51387 /* GpuOpenCL.cpp */,
 				4D4DE5129ED32F75706A1843 /* GpuOps.cpp */,
 				BC8ECD2F9B8FF4B64C3C86F7 /* GpuOps.hpp */,
 				016BF12EEFC0F75EEC9EDD04 /* GpuParams.inc */,
@@ -2506,6 +2966,7 @@
 				F6978F93B57F9E48DE7866DF /* HistogramPanel.swift */,
 				DF7EF92700DD332B195B7346 /* LiveStackView.swift */,
 				024C393B1B211CCB9EEBC1AD /* MaskDrawPanel.swift */,
+				58129086A555402AA766E093 /* MobileRootView.swift */,
 				B754FD1CFDEF07224172A1BF /* ObservingSitesView.swift */,
 				76D64A3E43B0C536B1C03486 /* ParamEditors.swift */,
 				6E5A01DB162276E3DC255C74 /* ParamGradients.swift */,
@@ -2520,6 +2981,7 @@
 				794B575225C12235EEF878DC /* WorkspacePanels.swift */,
 				F374D8589D7A7AB56AD989BF /* WorkspaceView.swift */,
 				6DF72146176062C3FB45E036 /* ZoomableImageView.swift */,
+				592BF0E3BCFD55184C12BF0F /* ZoomableImageViewIOS.swift */,
 			);
 			name = Views;
 			sourceTree = "<group>";
@@ -2612,6 +3074,7 @@
 				C7FC786AB644944E212DA5EA /* Localization.swift */,
 				F5F096A27CC15C202237A2D0 /* Localization_en.swift */,
 				027AB9A094DC783F423EBA5A /* OpLog.swift */,
+				956612A6EA5D25F1C2C89210 /* Platform.swift */,
 			);
 			name = Core;
 			sourceTree = "<group>";
@@ -2682,6 +3145,23 @@
 /* End PBXGroup section */
 
 /* Begin PBXNativeTarget section */
+		04F3FEE720AF945864C602F5 /* AstroStudio iOS */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = B28AAF4C3E431C6E744946D8 /* Build configuration list for AstroStudio iOS */;
+			buildPhases = (
+				0D0AAB29E1A634721B3EF7BA /* Sources */,
+				FF81951CDF04A1BC78914DD7 /* Frameworks */,
+				1D575483C55FA760E3B3C22F /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			name = "AstroStudio iOS";
+			productName = "AstroStudio iOS";
+			productReference = B0FE9D1A6F43F5C2F38AC0C2 /* AstroStudio.app */;
+			productType = "com.apple.product-type.application";
+		};
 		90110395DBEAF34165146C49 /* stack_stress */ = {
 			isa = PBXNativeTarget;
 			buildConfigurationList = 15F5DB5AC76ABE886468914B /* Build configuration list for stack_stress */;
@@ -2741,6 +3221,9 @@
 				LastSwiftUpdateCheck = 1500;
 				LastUpgradeCheck = 1500;
 				TargetAttributes = {
+					04F3FEE720AF945864C602F5 = {
+						CreatedOnToolsVersion = 15.0;
+					};
 					90110395DBEAF34165146C49 = {
 						CreatedOnToolsVersion = 15.0;
 					};
@@ -2767,6 +3250,7 @@
 			projectRoot = "";
 			targets = (
 				F3644D41044B1D06B6471D02 /* AstroStudio */,
+				04F3FEE720AF945864C602F5 /* AstroStudio iOS */,
 				C40B7A32E20BC8EBE7E14EE9 /* core_tests */,
 				90110395DBEAF34165146C49 /* stack_stress */,
 			);
@@ -2781,9 +3265,121 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		1D575483C55FA760E3B3C22F /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 /* End PBXResourcesBuildPhase section */
 
 /* Begin PBXSourcesBuildPhase section */
+		0D0AAB29E1A634721B3EF7BA /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				8B1B6293D3206E5FE77F3E06 /* AstroStudioApp.swift in Sources */,
+				F603B0680DE83CE62DA9B6C2 /* AstroCoreBridge.swift in Sources */,
+				98BC02FCBB72285615EC408D /* Localization.swift in Sources */,
+				8D48925147DB80588657C79C /* Localization_en.swift in Sources */,
+				2A678C6567E931F7A6C17AFD /* OpLog.swift in Sources */,
+				21D8AC8533A5B0A9E802BD64 /* Platform.swift in Sources */,
+				8E4996DE5C924F7DD7D6F2FD /* StudioModel.swift in Sources */,
+				6453C34EC1551E913D385612 /* ThumbnailCache.swift in Sources */,
+				1BBD82D0865F2BE2B2595445 /* WorkspaceHistory.swift in Sources */,
+				C53477532A30015AD0E36496 /* WorkspaceIO.swift in Sources */,
+				13FE3AAE39269CCBDA13D81A /* WorkspaceLayers.swift in Sources */,
+				901D0DD22969B2D4E6BCD4BF /* WorkspaceModel.swift in Sources */,
+				D171E655FC9096D80E972610 /* CanvasTools.swift in Sources */,
+				1DF16BC88BD4DA6C9FBFBFD7 /* ContentView.swift in Sources */,
+				307BE27EC097E75A7F402F27 /* FileInputView.swift in Sources */,
+				605CBCA67886ABCCE7D62297 /* HistogramPanel.swift in Sources */,
+				329653C8DBA45DDAFB55C881 /* MaskDrawPanel.swift in Sources */,
+				926AE0BAA4F3F2EFB51DC3A5 /* MobileRootView.swift in Sources */,
+				DD6AD9C949E62822E94BEB6A /* ParamEditors.swift in Sources */,
+				056E0BF81C61BFC949455A92 /* ParamGradients.swift in Sources */,
+				543DE7D3FFAA49F08E95F90F /* PipelineSidebar.swift in Sources */,
+				D487A950AE3E3F8078B8238C /* PreviewPane.swift in Sources */,
+				61D82FD2BB0ED6BC12329830 /* ProcessIcons.swift in Sources */,
+				F3C68217B55AD8C1B09A3D1B /* StepEditorWindow.swift in Sources */,
+				2FD70391E31D8BFC1CA7666D /* StepInspectorView.swift in Sources */,
+				303E2EE180D27C075B1C62EA /* WorkspacePanels.swift in Sources */,
+				1E522742205634A6C1921C39 /* WorkspaceView.swift in Sources */,
+				9DB479AC5589A8772A778CC3 /* ZoomableImageView.swift in Sources */,
+				F26D4D4F4648454CAD8E1E10 /* ZoomableImageViewIOS.swift in Sources */,
+				5A1F5D8A94FEB7916834D92B /* Align.cpp in Sources */,
+				92B375C5AD0B382557C4E87E /* Brush.cpp in Sources */,
+				EF038DAED8CEBED6A621F8CD /* Combine.cpp in Sources */,
+				83A1AB5C5B711AB8208C44E0 /* Demosaic.cpp in Sources */,
+				93A0A237436C68EF1AD3401C /* Filters.cpp in Sources */,
+				CA26C7C769B15679D527A13E /* FrameStack.cpp in Sources */,
+				8563C0CEDB4979F0A14D98FC /* Inpaint.cpp in Sources */,
+				66CB6C72E5ACBB4945902888 /* PixelMath.cpp in Sources */,
+				7987B9B4227B1FBEBA789F84 /* Registration.cpp in Sources */,
+				D91DAF26E69B303DDDFAE1B3 /* Resample.cpp in Sources */,
+				5790ACE36851B371EC448EBD /* StarDetect.cpp in Sources */,
+				2858DFA247654467C8EBF29D /* ToneCurve.cpp in Sources */,
+				711DAD79B549718F2AD78AD5 /* Warp.cpp in Sources */,
+				742FCA5569B759B1BCB5FC04 /* Wavelet.cpp in Sources */,
+				81E1501A973D4456C7D45587 /* Camera.cpp in Sources */,
+				F018ABA86FD2D535E486734F /* Indi.cpp in Sources */,
+				EB32579F1332DCCE612452D5 /* Simulator.cpp in Sources */,
+				A3FAD1FB15D7CE54F5ED1799 /* Zwo.cpp in Sources */,
+				D0CFDEFCCEFDCF59639BFF2A /* CApi.cpp in Sources */,
+				3A61FE057ECEB5A546F68997 /* BackgroundComponents.cpp in Sources */,
+				BFF5BBD6546E8B5C77185581 /* BlendComponents.cpp in Sources */,
+				06DE9EF2B0F295BE44BA2FA0 /* CalibrationComponents.cpp in Sources */,
+				B5D6D455F59986C09C161072 /* ChannelComponents.cpp in Sources */,
+				34EDA52C26BEBF148F997232 /* ColorAdjustComponents.cpp in Sources */,
+				29CEC1E5D7796560F6AEC564 /* ColorComponents.cpp in Sources */,
+				9ACA1FB30B63741D273FBF9E /* ComposeComponents.cpp in Sources */,
+				95B98748C90F60D051CE3A0E /* DevelopComponents.cpp in Sources */,
+				B61A2AD2A8B5F60A80A72381 /* GeometryComponents.cpp in Sources */,
+				C6C1241B8DC5B6661E6E441D /* InputComponents.cpp in Sources */,
+				2BC43C58252CA23038C40833 /* MaskComponents.cpp in Sources */,
+				C4000CD3FA6ABC49FD5ED0B9 /* MasterComponents.cpp in Sources */,
+				447C1F635E6DE0ADD0F07372 /* OutputComponents.cpp in Sources */,
+				A31AF57B5C189D150CC0BA6C /* RepairComponents.cpp in Sources */,
+				FD9A9A0E1E97E358CDFEAE27 /* SharpenComponents.cpp in Sources */,
+				D5B92DD184F5FAB3544F29AD /* StackingComponents.cpp in Sources */,
+				6B236ED7B3C4016ABFC4334A /* StretchComponents.cpp in Sources */,
+				2E4D22E0D7E0654083C50FA3 /* ToneComponents.cpp in Sources */,
+				DD4B1508E834C4D93CD3E534 /* Activity.cpp in Sources */,
+				4FEDE6715F68B22C97A9F805 /* Image.cpp in Sources */,
+				24BE97131C12CBF1376C6BED /* Snapshots.cpp in Sources */,
+				4F1334E36E8F0293AABBAFC4 /* Stats.cpp in Sources */,
+				F85FEAE9BD7B109F348A49D8 /* SystemInfo.cpp in Sources */,
+				69B80F4801616054EF7E18BB /* GpuCommon.cpp in Sources */,
+				073F044FA0EDED3F05B7E181 /* GpuMetal.mm in Sources */,
+				F877BC95F42775F67FEC4201 /* GpuOpenCL.cpp in Sources */,
+				9909AD86E1353398CD83D531 /* GpuOps.cpp in Sources */,
+				4C508DA6F39FDEF2948DE28A /* GpuReference.cpp in Sources */,
+				6FF58D69644251E7D98CCF75 /* GpuStub.cpp in Sources */,
+				BB71CE2320367F7A6CA44A6B /* I18n.cpp in Sources */,
+				AA28D41E051D8B96A6394634 /* FitsIO.cpp in Sources */,
+				4F2FC976E7BFAF0C5D7DD9D3 /* ImageIO.cpp in Sources */,
+				4C31E7338203AA6BD725E3DB /* Package.cpp in Sources */,
+				161604985664E1861D01301F /* RawIO.cpp in Sources */,
+				73FC2B3F1A57CFA8A68C5C09 /* TiffIO.cpp in Sources */,
+				DCA3E812FC24BF54828A824C /* TiffRead.cpp in Sources */,
+				7798AC667A72F203F20627E0 /* LiveStack.cpp in Sources */,
+				641A837555BE4AD7158DD12B /* Context.cpp in Sources */,
+				3692FD4B3047B42009B3E012 /* Json.cpp in Sources */,
+				820B44B4822A11BB05B38784 /* Param.cpp in Sources */,
+				93FFE05A380AEE8C695042CB /* Pipeline.cpp in Sources */,
+				1BA52310528EA246E8DF0CA6 /* Registry.cpp in Sources */,
+				61DC172F88C209ACF654127B /* Lucky.cpp in Sources */,
+				56075753BCE25F861A2036FD /* VideoSource.cpp in Sources */,
+				9A61ADA495F6A60F18DAD789 /* Astro.cpp in Sources */,
+				28DFD8403E5B67811B4D2E9B /* PolarAlign.cpp in Sources */,
+				4E52924069282820B73BCB14 /* PoleCatalog.cpp in Sources */,
+				2C5282B6CF7409D2B13DDE7A /* Preview.cpp in Sources */,
+				E9C2D323BB0A080551EF2CD4 /* Timelapse.cpp in Sources */,
+				8E9BCC4ECBDC1BB656CD44F9 /* VideoPixels.cpp in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 		5DFC45483A05023610A07A79 /* Sources */ = {
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
@@ -2793,6 +3389,7 @@
 				3264BA11985CAF42A3DD6D17 /* Localization.swift in Sources */,
 				151E1995521C69EC825FB6B9 /* Localization_en.swift in Sources */,
 				EF9FFCB73DCC18509F0CEEC7 /* OpLog.swift in Sources */,
+				1125D3A27CBB76B2BFCD4CCF /* Platform.swift in Sources */,
 				DD12FBB747AE03F4DEDED530 /* LiveStackModel.swift in Sources */,
 				8A8F906B933D5B5084525F52 /* ObservingSites.swift in Sources */,
 				E044DB1711196EFDBECEE63C /* PlanetaryModel.swift in Sources */,
@@ -2815,6 +3412,7 @@
 				C7E3D43BD6E417C1CF7DD6BB /* HistogramPanel.swift in Sources */,
 				69B4167231E77493BC8FFD3A /* LiveStackView.swift in Sources */,
 				656901CE1D82A8D0A62DDDA8 /* MaskDrawPanel.swift in Sources */,
+				FBC9191626F6DF2A5555123C /* MobileRootView.swift in Sources */,
 				3FBA4BD34DC4D55EF8B75E4D /* ObservingSitesView.swift in Sources */,
 				6420D0FF79054896D5C9E384 /* ParamEditors.swift in Sources */,
 				8AE975D3BC1B31F249D65B4E /* ParamGradients.swift in Sources */,
@@ -2829,6 +3427,7 @@
 				E0E1732F44658688FC1B5D4C /* WorkspacePanels.swift in Sources */,
 				CCDFE5870ADF655B5E42AFD3 /* WorkspaceView.swift in Sources */,
 				203833F1ACF725C0ED073B86 /* ZoomableImageView.swift in Sources */,
+				6330BFDB79C24F26BFBB636D /* ZoomableImageViewIOS.swift in Sources */,
 				18ECD5B894B5DB81862C7DD6 /* Align.cpp in Sources */,
 				98664E17B7FEE1696AEDFC79 /* Brush.cpp in Sources */,
 				55472131A73FA24F9B524872 /* Combine.cpp in Sources */,
@@ -2873,6 +3472,7 @@
 				836FB2FED16E1AA9115D5793 /* SystemInfo.cpp in Sources */,
 				E64225083211E905D3F96CEF /* GpuCommon.cpp in Sources */,
 				BEAC8246D87C5C4DE449715D /* GpuMetal.mm in Sources */,
+				B39BFA448ECA4834EB5BF060 /* GpuOpenCL.cpp in Sources */,
 				48EB0A56CC0D6A08C05BA74D /* GpuOps.cpp in Sources */,
 				A6A50A9B24E026D4EA1BC932 /* GpuReference.cpp in Sources */,
 				9676F54566E1E0328E43FA3B /* GpuStub.cpp in Sources */,
@@ -2949,6 +3549,7 @@
 				119F194AF28DE63B03CED25B /* SystemInfo.cpp in Sources */,
 				5EEC5BE98E9E0E09EFD649E8 /* GpuCommon.cpp in Sources */,
 				80FA91809157B20DB46B6167 /* GpuMetal.mm in Sources */,
+				9517560CF1C9146D301D5FA8 /* GpuOpenCL.cpp in Sources */,
 				250287D6138887E408292D0F /* GpuOps.cpp in Sources */,
 				BEF5B5CB7D91C3AACC372370 /* GpuReference.cpp in Sources */,
 				0D9071B6262AEF129E9410C5 /* GpuStub.cpp in Sources */,
@@ -3025,6 +3626,7 @@
 				C3849C8592D324A8127F1412 /* SystemInfo.cpp in Sources */,
 				40364F85F48F0A43712A52D5 /* GpuCommon.cpp in Sources */,
 				960AD201F2AE9954425E2FA2 /* GpuMetal.mm in Sources */,
+				9B3E46EB11E75AAE7EF0BC65 /* GpuOpenCL.cpp in Sources */,
 				31FD6B6136658F1F4683E924 /* GpuOps.cpp in Sources */,
 				50BAD72EE28FFA3B8F5E9822 /* GpuReference.cpp in Sources */,
 				12FD37A34B2C8E2334425C7A /* GpuStub.cpp in Sources */,
@@ -3104,6 +3706,62 @@
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SWIFT_EMIT_LOC_STRINGS = NO;
 				SWIFT_OBJC_BRIDGING_HEADER = "Config/AstroStudio-Bridging-Header.h";
+			};
+			name = Release;
+		};
+		50A3217F46F3D9B1C0EEB6DD /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ARCHS = "$(ARCHS_STANDARD)";
+				CODE_SIGN_IDENTITY = "Apple Development";
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				DEVELOPMENT_TEAM = "$(ASTRO_IOS_TEAM)";
+				ENABLE_HARDENED_RUNTIME = NO;
+				GCC_PREPROCESSOR_DEFINITIONS = (
+					"NDEBUG=1",
+					"$(ASTRO_IOS_LIBRAW_DEFINES)",
+					"$(ASTRO_ZLIB_DEFINES)",
+					"$(ASTRO_METAL_DEFINES)",
+				);
+				GENERATE_INFOPLIST_FILE = YES;
+				HEADER_SEARCH_PATHS = (
+					"$(SRCROOT)/Sources/AstroCore",
+					"$(SRCROOT)/Sources/AstroCore/include",
+					"$(SRCROOT)/ThirdParty/LibRaw-iOS/include",
+				);
+				INFOPLIST_KEY_CFBundleDisplayName = AstroStudio;
+				INFOPLIST_KEY_LSSupportsOpeningDocumentsInPlace = YES;
+				INFOPLIST_KEY_NSHumanReadableCopyright = "Copyright © 2026 Junkski. MIT License.";
+				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
+				INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents = YES;
+				INFOPLIST_KEY_UIFileSharingEnabled = YES;
+				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
+				INFOPLIST_KEY_UISupportedInterfaceOrientations_iPad = "UIInterfaceOrientationPortrait UIInterfaceOrientationPortraitUpsideDown UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";
+				INFOPLIST_KEY_UISupportedInterfaceOrientations_iPhone = "UIInterfaceOrientationPortrait UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";
+				IPHONEOS_DEPLOYMENT_TARGET = 16.0;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				LIBRARY_SEARCH_PATHS = (
+					"$(SRCROOT)/ThirdParty/LibRaw-iOS/$(PLATFORM_NAME)/lib",
+				);
+				MARKETING_VERSION = 0.5.0;
+				ONLY_ACTIVE_ARCH = NO;
+				OTHER_LDFLAGS = (
+					"$(ASTRO_IOS_LIBRAW_LDFLAGS)",
+					"$(ASTRO_ZLIB_LDFLAGS)",
+					"$(ASTRO_METAL_LDFLAGS)",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = "$(ASTRO_IOS_BUNDLE_ID)";
+				PRODUCT_NAME = AstroStudio;
+				SDKROOT = iphoneos;
+				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
+				SUPPORTS_MACCATALYST = NO;
+				SWIFT_EMIT_LOC_STRINGS = NO;
+				SWIFT_OBJC_BRIDGING_HEADER = "Config/AstroStudio-Bridging-Header.h";
+				TARGETED_DEVICE_FAMILY = "1,2";
 			};
 			name = Release;
 		};
@@ -3258,6 +3916,62 @@
 			};
 			name = Debug;
 		};
+		E993F31B52BE7584C7B238A4 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ARCHS = "$(ARCHS_STANDARD)";
+				CODE_SIGN_IDENTITY = "Apple Development";
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				DEVELOPMENT_TEAM = "$(ASTRO_IOS_TEAM)";
+				ENABLE_HARDENED_RUNTIME = NO;
+				GCC_PREPROCESSOR_DEFINITIONS = (
+					"DEBUG=1",
+					"$(ASTRO_IOS_LIBRAW_DEFINES)",
+					"$(ASTRO_ZLIB_DEFINES)",
+					"$(ASTRO_METAL_DEFINES)",
+				);
+				GENERATE_INFOPLIST_FILE = YES;
+				HEADER_SEARCH_PATHS = (
+					"$(SRCROOT)/Sources/AstroCore",
+					"$(SRCROOT)/Sources/AstroCore/include",
+					"$(SRCROOT)/ThirdParty/LibRaw-iOS/include",
+				);
+				INFOPLIST_KEY_CFBundleDisplayName = AstroStudio;
+				INFOPLIST_KEY_LSSupportsOpeningDocumentsInPlace = YES;
+				INFOPLIST_KEY_NSHumanReadableCopyright = "Copyright © 2026 Junkski. MIT License.";
+				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
+				INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents = YES;
+				INFOPLIST_KEY_UIFileSharingEnabled = YES;
+				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
+				INFOPLIST_KEY_UISupportedInterfaceOrientations_iPad = "UIInterfaceOrientationPortrait UIInterfaceOrientationPortraitUpsideDown UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";
+				INFOPLIST_KEY_UISupportedInterfaceOrientations_iPhone = "UIInterfaceOrientationPortrait UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";
+				IPHONEOS_DEPLOYMENT_TARGET = 16.0;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				LIBRARY_SEARCH_PATHS = (
+					"$(SRCROOT)/ThirdParty/LibRaw-iOS/$(PLATFORM_NAME)/lib",
+				);
+				MARKETING_VERSION = 0.5.0;
+				ONLY_ACTIVE_ARCH = YES;
+				OTHER_LDFLAGS = (
+					"$(ASTRO_IOS_LIBRAW_LDFLAGS)",
+					"$(ASTRO_ZLIB_LDFLAGS)",
+					"$(ASTRO_METAL_LDFLAGS)",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = "$(ASTRO_IOS_BUNDLE_ID)";
+				PRODUCT_NAME = AstroStudio;
+				SDKROOT = iphoneos;
+				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
+				SUPPORTS_MACCATALYST = NO;
+				SWIFT_EMIT_LOC_STRINGS = NO;
+				SWIFT_OBJC_BRIDGING_HEADER = "Config/AstroStudio-Bridging-Header.h";
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Debug;
+		};
 /* End XCBuildConfiguration section */
 
 /* Begin XCConfigurationList section */
@@ -3284,6 +3998,15 @@
 			buildConfigurations = (
 				D48F58F8CA231B2301441318 /* Debug */,
 				6AFE22E70BE079CBB63426F8 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		B28AAF4C3E431C6E744946D8 /* Build configuration list for AstroStudio iOS */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				E993F31B52BE7584C7B238A4 /* Debug */,
+				50A3217F46F3D9B1C0EEB6DD /* Release */,
 			);
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Release;

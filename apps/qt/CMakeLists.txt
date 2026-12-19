@@ -4,9 +4,6 @@ cmake_minimum_required(VERSION 3.21)
 
 find_package(Qt6 6.4 REQUIRED COMPONENTS Core Gui Network Qml Quick QuickControls2 Concurrent)
 qt_standard_project_setup()
-if(IOS)
-    enable_language(OBJCXX)  # (src/FileAccessIos.mm)
-endif()
 
 qt_add_executable(AstroStudio WIN32 MACOSX_BUNDLE
     src/main.cpp
@@ -97,19 +94,6 @@ if(ANDROID)
         QT_ANDROID_TARGET_SDK_VERSION 35
         QT_ANDROID_VERSION_NAME "0.5.0"
         QT_ANDROID_VERSION_CODE 5)
-elseif(IOS)
-    set_target_properties(AstroStudio PROPERTIES
-        MACOSX_BUNDLE_GUI_IDENTIFIER "io.github.fukute.AstroStudio"
-        MACOSX_BUNDLE_BUNDLE_NAME "AstroStudio"
-        MACOSX_BUNDLE_SHORT_VERSION_STRING "0.5.0"
-        MACOSX_BUNDLE_BUNDLE_VERSION "5"
-        XCODE_ATTRIBUTE_PRODUCT_BUNDLE_IDENTIFIER "io.github.fukute.AstroStudio"
-        XCODE_ATTRIBUTE_TARGETED_DEVICE_FAMILY "1,2"  # iPhone, iPad
-        # Qt's template with the app's folder in the Files app (Qt fills in the launch screen, CMake the names)
-        MACOSX_BUNDLE_INFO_PLIST "${CMAKE_CURRENT_SOURCE_DIR}/platform/ios/Info.plist.in")
-    # "ファイルに保存" (the system's export picker)
-    target_sources(AstroStudio PRIVATE src/FileAccessIos.mm)
-    target_link_libraries(AstroStudio PRIVATE "-framework UIKit")
 endif()
 
 if(NOT ANDROID)

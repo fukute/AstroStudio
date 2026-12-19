@@ -1,4 +1,6 @@
+#if os(macOS)
 import AppKit
+#endif
 import SwiftUI
 
 // Panels of the image workspace: the slide-out function panel (lists and settings), the history
@@ -30,7 +32,7 @@ struct FunctionPanel: View {
                 }
             }
         }
-        .background(Color(nsColor: .windowBackgroundColor))
+        .background(Color.astroWindowBackground)
     }
 
     private func header(_ text: String, icon: String) -> some View {
@@ -111,7 +113,7 @@ private struct CategoryList: View {
                         Spacer(minLength: 0)
                     }
                     .padding(8)
-                    .background(RoundedRectangle(cornerRadius: 7).fill(Color(nsColor: .controlBackgroundColor)))
+                    .background(RoundedRectangle(cornerRadius: 7).fill(Color.astroControlBackground))
                     .overlay(RoundedRectangle(cornerRadius: 7).stroke(stepColor(d.id).opacity(0.35), lineWidth: 1))
                     .contentShape(Rectangle())
                 }
@@ -160,7 +162,7 @@ private struct MaskList: View {
                     Spacer(minLength: 0)
                 }
                 .padding(8)
-                .background(RoundedRectangle(cornerRadius: 7).fill(Color(nsColor: .controlBackgroundColor)))
+                .background(RoundedRectangle(cornerRadius: 7).fill(Color.astroControlBackground))
                 .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
@@ -265,7 +267,7 @@ private struct LayerList: View {
                 Spacer(minLength: 0)
             }
             .padding(8)
-            .background(RoundedRectangle(cornerRadius: 7).fill(Color(nsColor: .controlBackgroundColor)))
+            .background(RoundedRectangle(cornerRadius: 7).fill(Color.astroControlBackground))
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
@@ -312,7 +314,7 @@ struct LayerMaskMenu: View {
             Image(systemName: layer.layerMask == nil ? "theatermasks" : (layer.layerMaskOn ? "theatermasks.fill" : "theatermasks"))
                 .foregroundStyle(layer.layerMask == nil ? Color.secondary : stepColor("mask.shape"))
         }
-        .menuStyle(.borderlessButton)
+        .borderlessMenuStyle()
         .menuIndicator(.hidden)
         .fixedSize()
         .disabled(ws.busy)
@@ -384,7 +386,7 @@ private struct EffectsList: View {
                     }
                     .frame(maxWidth: .infinity, minHeight: 86)
                     .padding(6)
-                    .background(RoundedRectangle(cornerRadius: 8).fill(Color(nsColor: .controlBackgroundColor)))
+                    .background(RoundedRectangle(cornerRadius: 8).fill(Color.astroControlBackground))
                     .overlay(RoundedRectangle(cornerRadius: 8).stroke(Color.orange.opacity(0.35), lineWidth: 1))
                     .contentShape(Rectangle())
                 }
@@ -431,7 +433,7 @@ private struct LibraryList: View {
                         .disabled(!ws.hasImage)
                 }
                 .padding(8)
-                .background(RoundedRectangle(cornerRadius: 7).fill(Color(nsColor: .controlBackgroundColor)))
+                .background(RoundedRectangle(cornerRadius: 7).fill(Color.astroControlBackground))
                 .contextMenu {
                     Button(L("適用")) { ws.applySet(set) }
                     Button(L("名前を変更…")) { newName = set.name; renaming = set }
@@ -947,7 +949,7 @@ struct HistoryPanel: View {
                 } label: {
                     Image(systemName: "ellipsis.circle")
                 }
-                .menuStyle(.borderlessButton)
+                .borderlessMenuStyle()
                 .fixedSize()
             }
             ScrollView {
@@ -987,10 +989,10 @@ struct HistoryPanel: View {
                 }
                 .padding(.vertical, 2)
             }
-            .focusable()
+            .focusableOnMac()
             .focused($focused)
-            .onDeleteCommand { ws.delete(ws.selection) }
-            .background(RoundedRectangle(cornerRadius: 6).fill(Color(nsColor: .textBackgroundColor).opacity(0.5)))
+            .onDeleteKey { ws.delete(ws.selection) }
+            .background(RoundedRectangle(cornerRadius: 6).fill(Color.astroTextBackground.opacity(0.5)))
             HStack(spacing: 8) {
                 Button {
                     if let id = ws.selection.first, ws.selection.count == 1 { ws.edit(id) }
@@ -1019,7 +1021,7 @@ struct HistoryPanel: View {
     /// click selection (⌘: add / remove, ⇧: range)
     private func select(_ id: UUID) {
         focused = true
-        let flags = NSEvent.modifierFlags
+        let flags = PlatformModifiers.current
         if flags.contains(.command) {
             if ws.selection.contains(id) { ws.selection.remove(id) } else { ws.selection.insert(id) }
         } else if flags.contains(.shift), let anchor = ws.selection.first, let a = flatIDs.firstIndex(of: anchor),
@@ -1061,7 +1063,7 @@ private struct HistoryRow: View {
                 .help(item.enabled ? L("このレイヤーを非表示にする") : L("このレイヤーを表示する"))
             } else {
                 Toggle("", isOn: Binding(get: { item.enabled }, set: { _ in ws.toggle(item.id) }))
-                    .toggleStyle(.checkbox)
+                    .checkboxToggleStyle()
                     .labelsHidden()
                     .help(item.isMask ? L("このマスク（と中の処理）の有効／無効") : L("この処理の有効／無効"))
             }
@@ -1210,7 +1212,7 @@ private struct LayerMaskRow: View {
         HStack(spacing: 6) {
             Image(systemName: "line.3.horizontal").font(.caption).hidden()  // (not moved: it belongs to the layer)
             Toggle("", isOn: Binding(get: { layer.layerMaskOn }, set: { ws.setLayerMaskOn(layer.id, $0) }))
-                .toggleStyle(.checkbox)
+                .checkboxToggleStyle()
                 .labelsHidden()
                 .disabled(layer.layerMask == nil || editing || ws.busy)
                 .help(L("レイヤーマスクのオン／オフ（オフ：レイヤーを画像全体に重ねる）"))
@@ -1237,7 +1239,7 @@ private struct LayerMaskRow: View {
                 } primaryAction: {
                     ws.editLayerMask(layer.id)
                 }
-                .menuStyle(.borderlessButton)
+                .borderlessMenuStyle()
                 .menuIndicator(.hidden)
                 .fixedSize()
                 .disabled(ws.busy)
@@ -1352,7 +1354,7 @@ struct ExportSheet: View {
                         Text(L("表示どおり（リニア画像は自動で引き伸ばす）")).tag(true)
                         Text(L("値のまま（リニアのデータ・後処理用）")).tag(false)
                     }
-                    .pickerStyle(.radioGroup)
+                    .radioGroupPickerStyle()
                 } else {
                     Text(L("画面の表示どおり（sRGB）で書き出します")).font(.caption).foregroundStyle(.secondary)
                 }
@@ -1387,7 +1389,7 @@ struct ExportSheet: View {
             }
         }
         .padding(18)
-        .frame(width: 560)
+        .macWidth(560)
         .onAppear { depth = format.defaultDepth }
         .onChange(of: formatRaw) { _ in depth = format.defaultDepth }
     }
@@ -1412,7 +1414,7 @@ struct SaveSetSheet: View {
                     Text(L("有効な処理すべて（%@ 件）", ws.items.filter(\.enabled).count)).tag(false)
                     Text(L("選択した処理（%@ 件）", ws.selection.count)).tag(true)
                 }
-                .pickerStyle(.radioGroup)
+                .radioGroupPickerStyle()
                 .disabled(ws.selection.isEmpty)
             }
             .formStyle(.grouped)
@@ -1431,7 +1433,7 @@ struct SaveSetSheet: View {
             }
         }
         .padding(18)
-        .frame(width: 460)
+        .macWidth(460)
         .onAppear { selectedOnly = ws.selection.count > 0 && ws.selection.count < ws.items.allIDs.count }
     }
 }

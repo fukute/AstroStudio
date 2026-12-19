@@ -23,3 +23,13 @@ ASTRO_ZLIB_LDFLAGS = -lz
 // GPU (Metal): RCD colour development, blurs and resampling on the GPU (on / off in the app)
 ASTRO_METAL_DEFINES = ASTRO_HAVE_METAL=1
 ASTRO_METAL_LDFLAGS = -framework Metal -framework Foundation
+
+// iPhone / iPad（ターゲット「AstroStudio iOS」）
+// LibRaw：tools/build_libraw.sh --ios で ThirdParty/LibRaw-iOS に作ります（実機とシミュレーターの両方）。
+// 作っていない場合は下の2行の先頭に // を付けてください（FITS・TIFF だけで動きます）。
+ASTRO_IOS_LIBRAW_DEFINES = ASTRO_HAVE_LIBRAW=1
+ASTRO_IOS_LIBRAW_LDFLAGS = -lraw_r
+// 署名：Xcode の Signing & Capabilities でチームを選ぶか、ここに Team ID を書きます。
+// バンドル ID は Apple のアカウントで重ならないものにします（必要なら変えてください）。
+ASTRO_IOS_TEAM =
+ASTRO_IOS_BUNDLE_ID = io.github.fukute.AstroStudio

@@ -1,4 +1,8 @@
+#if os(macOS)
+#if os(macOS)
 import AppKit
+#endif
+#endif
 import Foundation
 import SwiftUI
 import UniformTypeIdentifiers
@@ -176,12 +180,10 @@ final class WorkspaceModel: ObservableObject {
     // MARK: open
 
     func openFile() {
-        let panel = NSOpenPanel()
-        panel.allowsMultipleSelection = false
-        panel.canChooseDirectories = false
-        panel.message = L("調整する画像（FITS・TIFF・カメラRAW・DNG）または AstroStudio ファイルを選んでください")
-        guard panel.runModal() == .OK, let url = panel.url else { return }
-        if url.pathExtension.lowercased() == "astrostudio" { openDocument(path: url.path) } else { open(path: url.path) }
+        FilePanel.open(message: L("調整する画像（FITS・TIFF・カメラRAW・DNG）または AstroStudio ファイルを選んでください")) { urls in
+            let url = urls[0]
+            if url.pathExtension.lowercased() == "astrostudio" { self.openDocument(path: url.path) } else { self.open(path: url.path) }
+        }
     }
 
     func open(path: String) {
@@ -890,13 +892,10 @@ final class WorkspaceModel: ObservableObject {
     }
 
     func chooseLayerFile() {
-        let panel = NSOpenPanel()
-        panel.allowsMultipleSelection = false
-        panel.canChooseDirectories = false
-        panel.message = L("レイヤーとして重ねる画像（FITS・TIFF・カメラRAW・DNG）を選んでください")
-        guard panel.runModal() == .OK, let url = panel.url else { return }
-        if active != nil { leaveActive() }
-        whenIdle { [weak self] in self?.newLayer(path: url.path) }
+        FilePanel.open(message: L("レイヤーとして重ねる画像（FITS・TIFF・カメラRAW・DNG）を選んでください")) { urls in
+            if self.active != nil { self.leaveActive() }
+            self.whenIdle { [weak self] in self?.newLayer(path: urls[0].path) }
+        }
     }
 
     /// reads the file of a layer (on the queue): whether it is a RAW mosaic (then カラー現像 goes into

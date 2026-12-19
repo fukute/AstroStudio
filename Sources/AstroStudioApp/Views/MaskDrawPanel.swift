@@ -1,4 +1,6 @@
+#if os(macOS)
 import AppKit
+#endif
 import SwiftUI
 
 // A mask (mask.shape parameters) drawn over a picture, outside the workspace:

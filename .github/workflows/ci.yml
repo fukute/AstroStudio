@@ -196,24 +196,29 @@ jobs:
           path: dist/*.apk
 
   ios:
-    name: Qt app for iPhone / iPad (build, not signed)
+    name: App for iPhone / iPad (SwiftUI, simulator screens)
     runs-on: macos-15
     steps:
       - uses: actions/checkout@v4
-      - name: Qt for iOS
-        uses: jurplel/install-qt-action@v4
+      - name: LibRaw for iPhone / iPad
+        run: tools/build_libraw.sh --ios
+      - name: Build (simulator)
+        run: |
+          xcodebuild -quiet -project AstroStudio.xcodeproj -scheme "AstroStudio iOS" -configuration Debug \
+            -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' -derivedDataPath build/ios \
+            CODE_SIGNING_ALLOWED=NO build
+      - name: Build (devices, not signed)
+        run: |
+          xcodebuild -quiet -project AstroStudio.xcodeproj -scheme "AstroStudio iOS" -configuration Release \
+            -sdk iphoneos -destination 'generic/platform=iOS' -derivedDataPath build/ios \
+            CODE_SIGNING_ALLOWED=NO build
+          test -d build/ios/Build/Products/Release-iphoneos/AstroStudio.app
+      - name: Screens (iPhone and iPad simulators)
+        run: |
+          python3 -m pip install --quiet --break-system-packages numpy || python3 -m pip install --quiet numpy
+          python3 tools/ios_screenshots.py build/ios/Build/Products/Debug-iphonesimulator/AstroStudio.app shots
+      - uses: actions/upload-artifact@v4
+        if: always()
         with:
-          version: '6.8.*'
-          host: mac
-          target: ios
-          arch: ios
-          cache: true
-      - name: Configure (Xcode project)
-        run: |
-          HOST="$(dirname "$QT_ROOT_DIR")/macos"
-          echo "Qt $QT_ROOT_DIR, host Qt $HOST"
-          "$QT_ROOT_DIR/bin/qt-cmake" -S . -B build/ios -G Xcode -DQT_HOST_PATH="$HOST"
-      - name: Build (iPhone / iPad, not signed)
-        run: |
-          cmake --build build/ios --config Release -- -quiet -sdk iphoneos CODE_SIGNING_ALLOWED=NO
-          find build/ios -name AstroStudio.app -maxdepth 5 -type d
+          name: screenshots-ios
+          path: shots/ios-*.png

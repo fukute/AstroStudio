@@ -316,6 +316,8 @@ enum ComponentCatalog {
         return String(cString: p)
     }
     static var autoMemoryBudgetMB: Int { Int(as_auto_memory_budget_mb()) }
+    /// what processing may still take now (iPhone / iPad: what is left of the app's share of the memory)
+    static var memoryForWorkMB: Int { Int(as_memory_for_work_mb()) }
     static var version: String { cstr(as_version()) }
 }
 

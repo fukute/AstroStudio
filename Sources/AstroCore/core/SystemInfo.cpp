@@ -46,7 +46,14 @@ uint64_t physicalMemoryBytes() {
 
 uint64_t availableMemoryBytes() {
 #if defined(__APPLE__)
+#if TARGET_OS_IPHONE
+    // iPhone / iPad: what this app may still take (the system stops an app beyond its share of the memory,
+    // about 2 GB on a 4 GB iPhone; 0 in the simulator, which has no share). The checks that use this (frames
+    // in memory, frames read at the same time) are off on the Mac, which swaps instead.
+    return uint64_t(os_proc_available_memory());
+#else
     return 0;
+#endif
 #elif defined(_WIN32)
     MEMORYSTATUSEX st;
     st.dwLength = sizeof(st);

@@ -105,7 +105,15 @@ final class WorkspaceModel: ObservableObject {
 
     static let previewSize = 1600
     /// memory for intermediate results of the history (the latest result is always kept)
-    static let cacheBudget = 1_600_000_000
+    static var cacheBudget: Int {
+        #if os(iOS)
+        // iPhone / iPad: the system stops the app beyond its share of the memory (about 2 GB on a 4 GB
+        // iPhone): a quarter of the share (the automatic budget is half of it)
+        return min(1_600_000_000, ComponentCatalog.autoMemoryBudgetMB / 2 * 1_048_576)
+        #else
+        return 1_600_000_000
+        #endif
+    }
 
     let library = ProcessLibrary()
     let layerImages = LayerImageStore()
@@ -471,7 +479,11 @@ final class WorkspaceModel: ObservableObject {
     /// keeps the most recently used results within the budget (the latest result is always kept)
     private func trimCache() {
         guard let any = cache.values.first else { return }
-        let keep = max(1, WorkspaceModel.cacheBudget / max(1, bytes(any)))
+        var keep = max(1, WorkspaceModel.cacheBudget / max(1, bytes(any)))
+        #if os(iOS)
+        // little of the share left: only the latest result
+        if ComponentCatalog.memoryForWorkMB < 600 { keep = 1 }
+        #endif
         let lastID = chain.last(where: { $0.active })?.key
         while cacheOrder.count > keep, let victim = cacheOrder.first(where: { $0 != lastID }) {
             dropCache(victim)

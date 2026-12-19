@@ -9,6 +9,9 @@
 #import <Foundation/Foundation.h>
 #import <Metal/Metal.h>
 #include <TargetConditionals.h>
+#if TARGET_OS_IPHONE
+#include <os/proc.h>
+#endif
 
 #include <algorithm>
 #include <cstring>
@@ -82,7 +85,12 @@ struct Pool {
     size_t bytes = 0;
     int active = 0;  // devices alive
     unsigned generation = 0;
+#if TARGET_OS_IPHONE
+    // iPhone / iPad: the buffers count in the app's share of the memory (about 2 GB on a 4 GB iPhone)
+    static constexpr size_t kMax = size_t(256) << 20;
+#else
     static constexpr size_t kMax = size_t(1536) << 20;
+#endif
 
     void* take(size_t len) {
         std::lock_guard<std::mutex> l(m);
@@ -120,6 +128,16 @@ struct Pool {
                        dispatch_get_global_queue(DISPATCH_QUEUE_PRIORITY_DEFAULT, 0), ^{
                            trim(g);
                        });
+    }
+    // all the kept buffers now (the memory is short)
+    void dropAll() {
+        std::multimap<size_t, void*> drop;
+        {
+            std::lock_guard<std::mutex> l(m);
+            drop.swap(free);
+            bytes = 0;
+        }
+        for (auto& kv : drop) AS_DROP(kv.second);
     }
     void trim(unsigned g) {
         std::multimap<size_t, void*> drop;
@@ -244,6 +262,16 @@ public:
         void* kept = c_.pool.take(len);
         size_t have = len;
         if (!kept) {
+#if TARGET_OS_IPHONE
+            // the system stops the app beyond its share: on the CPU instead when the buffer would leave less
+            // than this for the rest (the CPU's copies of the image, the screen)
+            const size_t reserve = size_t(384) << 20;
+            if (size_t left = os_proc_available_memory(); left > 0 && left < len + reserve) {
+                c_.pool.dropAll();
+                left = os_proc_available_memory();
+                if (left < len + reserve) throw OutOfMemory(tr("GPU のメモリが足りません"));
+            }
+#endif
             @autoreleasepool {
                 id<MTLBuffer> b = [c_.device newBufferWithLength:len options:MTLResourceStorageModeShared];
                 if (b != nil) kept = AS_KEEP_NEW(b);

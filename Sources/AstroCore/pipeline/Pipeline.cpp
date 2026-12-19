@@ -16,6 +16,10 @@
 #include "core/FrameMeasures.hpp"
 #include "i18n/I18n.hpp"
 
+#if defined(__APPLE__)
+#include <TargetConditionals.h>
+#endif
+
 namespace astro {
 
 int Pipeline::addStep(const std::string& componentId, int insertAt) {
@@ -254,7 +258,14 @@ void Pipeline::run(Progress& progress, int stopBefore) {
     }
     // 0 = automatic (share of physical RAM, but no more than is free now: other apps, the last results)
     ctx.memoryBudget = memoryBudgetMB > 0 ? static_cast<size_t>(memoryBudgetMB) << 20 : autoMemoryBudget();
-    if (memoryBudgetMB <= 0) {
+#if defined(__APPLE__) && TARGET_OS_IPHONE
+    // iPhone / iPad: the system stops the app beyond its share of the memory, so a set value too (a sequence
+    // made on a computer) is no more than what is free
+    constexpr bool capSetValue = true;
+#else
+    constexpr bool capSetValue = false;
+#endif
+    if (memoryBudgetMB <= 0 || capSetValue) {
         const uint64_t gb = uint64_t(1) << 30;
         const uint64_t avail = availableMemoryBytes();
         // room for the decode buffers, the result and the app itself

@@ -75,6 +75,16 @@ struct StepInspectorView: View {
 struct GlobalSettingsView: View {
     @EnvironmentObject var model: StudioModel
 
+    /// the most the setting allows
+    private var maxMemoryBudgetMB: Int {
+        #if os(iOS)
+        // iPhone / iPad: the app's share of the memory, not the device's (the automatic budget is half of it)
+        return max(1024, ComponentCatalog.autoMemoryBudgetMB * 2 / 1024 * 1024)
+        #else
+        return max(2048, ComponentCatalog.physicalMemoryMB)
+        #endif
+    }
+
     var body: some View {
         GroupBox(L("共通設定")) {
             VStack(alignment: .leading, spacing: 8) {
@@ -114,7 +124,7 @@ struct GlobalSettingsView: View {
                         #endif
                     } else {
                         Stepper(value: Binding(get: { model.memoryBudgetMB }, set: { model.memoryBudgetMB = max(1024, $0) }),
-                                in: 1024...max(2048, ComponentCatalog.physicalMemoryMB), step: 1024) {
+                                in: 1024...maxMemoryBudgetMB, step: 1024) {
                             Text("\(model.memoryBudgetMB / 1024) GB")
                         }
                     }

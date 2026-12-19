@@ -397,19 +397,19 @@ struct CropRect {
     }
 
     func corner(_ sx: CGFloat, _ sy: CGFloat) -> CGPoint {
-        let t = angle * .pi / 180
+        let t = CGFloat(angle * .pi / 180)
         let lx = sx * size.width / 2, ly = sy * size.height / 2
         return CGPoint(x: center.x + lx * cos(t) - ly * sin(t), y: center.y + lx * sin(t) + ly * cos(t))
     }
 
     func local(_ p: CGPoint) -> CGPoint {
-        let t = angle * .pi / 180
+        let t = CGFloat(angle * .pi / 180)
         let dx = p.x - center.x, dy = p.y - center.y
         return CGPoint(x: dx * cos(t) + dy * sin(t), y: -dx * sin(t) + dy * cos(t))
     }
 
     func world(_ l: CGPoint) -> CGPoint {
-        let t = angle * .pi / 180
+        let t = CGFloat(angle * .pi / 180)
         return CGPoint(x: center.x + l.x * cos(t) - l.y * sin(t), y: center.y + l.x * sin(t) + l.y * cos(t))
     }
 }

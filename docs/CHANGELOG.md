@@ -4,6 +4,10 @@
 
 ## 2026-12-20
 
+* 修正：iPhone・iPad でメモリの上限（4 GB の iPhone で約 2 GB）を超えてアプリが止められることがありました。
+  メモリの見積もりを端末の空きではなくアプリが使える分で行うようにしました（フレームをメモリに置く量・同時に読む枚数・
+  「指定」のメモリ上限）。「画像の調整」の途中結果のキャッシュ（Mac は 1.6 GB）はアプリが使える分の 4 分の 1 まで、
+  残りが少ないときは最新の結果だけにします。GPU のバッファーの取り置きは 256 MB まで、足りないときは CPU で処理します
 * 修正：Xcode 27 で Mac 用のスキーム「AstroStudio」にも iPhone を選べ、iPhone を選ぶと「No such module 'AppKit'」に
   なっていました。「AstroStudio」は Mac だけにしました（iPhone・iPad は「AstroStudio iOS」）
 * iPhone・iPad の署名の Team ID は `Config/AstroStudio.local.xcconfig`（Git に入らない）に書けるようにしました

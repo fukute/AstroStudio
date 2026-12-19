@@ -4,6 +4,11 @@
 
 ## 2026-12-20
 
+* Fixed: on iPhone and iPad the system could stop the app beyond its memory limit (about 2 GB on a 4 GB iPhone).
+  Memory is now reckoned from what the app may use, not what the device has free (frames kept in memory, frames read
+  at the same time, a set memory limit). The cache of intermediate results in Image Adjustment (1.6 GB on the Mac) is a
+  quarter of the app's share, only the latest result when little is left. GPU buffers kept for reuse: 256 MB at most,
+  and the CPU does the work when the memory is short
 * Fixed: in Xcode 27 the Mac's scheme "AstroStudio" also offered iPhone, and building it for an iPhone failed with
   "No such module 'AppKit'". "AstroStudio" is the Mac only now (iPhone and iPad: "AstroStudio iOS")
 * The Team ID for signing on iPhone and iPad can go in `Config/AstroStudio.local.xcconfig` (not in Git), because

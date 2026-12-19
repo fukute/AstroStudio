@@ -320,6 +320,8 @@ enum ComponentCatalog {
     static var memoryForWorkMB: Int { Int(as_memory_for_work_mb()) }
     /// what the app uses now (iPhone / iPad: what its share is measured against)
     static var processMemoryMB: Int { Int(as_process_memory_mb()) }
+    /// what the GPU holds for the app (part of processMemoryMB)
+    static var gpuMemoryMB: Int { Int(as_gpu_memory_mb()) }
     static var version: String { cstr(as_version()) }
 }
 

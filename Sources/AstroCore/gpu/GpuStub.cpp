@@ -13,6 +13,7 @@ std::string deviceName() { return std::string(); }
 std::string error() { return tr("この環境では GPU 処理（Metal）は使えません（CPU で処理します）"); }
 std::unique_ptr<Device> makeDevice() { return nullptr; }
 uint64_t memoryBytes() { return 0; }
+uint64_t allocatedBytes() { return 0; }
 
 }  // namespace platform
 }  // namespace gpu

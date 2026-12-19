@@ -4,9 +4,13 @@
 
 ## 2026-12-20
 
-* Improved: RCD colour development, and the alignment of Bayer frames stacked as Bayer (developed, then moved), work
-  in bands of rows. The result is the same (tested: not one pixel differs), and a 36 MP frame needs about 0.5 GB more
-  instead of about 1.6 GB. Stacking Nikon D810A RAW files on an iPhone ran out of memory
+* Improved: RCD colour development (in bands of rows) and the alignment of Bayer frames stacked as Bayer (developed,
+  then moved; in tiles of 1,024 pixels) work on parts of the image. The result is the same (tested: not one pixel
+  differs), and a 36 MP frame needs about 0.26 GB more (0.14 GB of it the result) instead of about 1.6 GB. Stacking
+  Nikon D810A RAW files on an iPhone ran out of memory
+* iPhone and iPad: on devices where the app may use less than 3 GB (a 4 GB iPhone, for one) the CPU does the work,
+  not the GPU (its working memory counts in the same limit). GPU buffers kept for reuse: 64 MB at most. The
+  operation log shows the GPU's memory too
 * Fixed: on iPhone and iPad the system could stop the app beyond its memory limit (about 2 GB on a 4 GB iPhone).
   Memory is now reckoned from what the app may use, not what the device has free (frames kept in memory, frames read
   at the same time, a set memory limit). The cache of intermediate results in Image Adjustment (1.6 GB on the Mac) is a

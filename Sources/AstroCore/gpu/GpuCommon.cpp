@@ -253,6 +253,8 @@ bool available() { return platform::available(); }
 
 std::string deviceName() { return platform::deviceName(); }
 
+uint64_t allocatedBytes() { return platform::available() ? platform::allocatedBytes() : 0; }
+
 std::unique_ptr<Device> makeDevice() { return platform::available() ? platform::makeDevice() : nullptr; }
 
 bool enabled() {

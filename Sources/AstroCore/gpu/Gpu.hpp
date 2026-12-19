@@ -26,6 +26,7 @@ void setEnabled(bool on);     // the user setting
 bool enabled();               // setting on, GPU available and self test passed (false on a CPUOnly thread)
 std::string deviceName();
 std::string status();         // for the app: device and self test result, or why the GPU is not used
+uint64_t allocatedBytes();    // what the GPU holds for this app now, its pool of buffers too (0: not known)
 
 bool demosaicRCD(const Image& cfa, Image& out, float shift = -1.0f);  // shift < 0: the image's own (rcdShift)
 bool gaussianBlurPlane(const float* src, float* dst, int w, int h, double sigma);

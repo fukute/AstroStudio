@@ -150,7 +150,12 @@ final class AppDelegate: NSObject, UIApplicationDelegate {
                      didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]? = nil) -> Bool {
         OpLog.startSession()
         ComponentCatalog.setDisplayCameraWhiteBalance(UserDefaults.standard.object(forKey: "AstroStudio.cameraWBDisplay") as? Bool ?? true)
-        ComponentCatalog.setGPUEnabled(UserDefaults.standard.object(forKey: "AstroStudio.gpu") as? Bool ?? true)
+        // the GPU's buffers count in the app's share of the memory: with a small share (about 2 GB on a 4 GB
+        // iPhone) the CPU does the work (slower, but the memory goes further)
+        let share = ComponentCatalog.processMemoryMB + ComponentCatalog.memoryForWorkMB
+        let gpuOn = UserDefaults.standard.object(forKey: "AstroStudio.gpu") as? Bool ?? (share >= 3000)
+        ComponentCatalog.setGPUEnabled(gpuOn)
+        OpLog.write(L("アプリ"), L("GPU（Metal）で処理する: ") + (gpuOn ? L("オン") : L("オフ")))
         return true
     }
 

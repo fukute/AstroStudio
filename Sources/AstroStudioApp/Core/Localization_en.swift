@@ -208,6 +208,7 @@ let kEnglishTexts: [String: String] = [
     "」「": "\", \"",
     "」はファイルの場所だけを保存）": "\" are saved with the file location only)",
     "〔メモリ 使用 %@ MB・残り %@ MB〕": "[memory: %@ MB used, %@ MB left]",
+    "〔メモリ 使用 %@ MB（GPU %@ MB）・残り %@ MB〕": "[memory: %@ MB used (GPU %@ MB), %@ MB left]",
     "いちばん明るい所が白になるように、そのまま明るくします（暗く撮った動画に）": "Brightens so that the brightest part becomes white (for videos taken dark)",
     "ここで選ぶマスクは、このレイヤーを重ねる範囲になります": "The mask chosen here becomes the area where this layer is overlaid",
     "ここに処理を追加する": "Add processes here",

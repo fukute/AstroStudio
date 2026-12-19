@@ -82,7 +82,10 @@ enum OpLog {
     #if os(iOS)
     /// the app's memory now: used and what is left of its share
     static var memoryText: String {
-        L("〔メモリ 使用 %@ MB・残り %@ MB〕", ComponentCatalog.processMemoryMB, ComponentCatalog.memoryForWorkMB)
+        let gpu = ComponentCatalog.gpuMemoryMB
+        return gpu > 0
+            ? L("〔メモリ 使用 %@ MB（GPU %@ MB）・残り %@ MB〕", ComponentCatalog.processMemoryMB, gpu, ComponentCatalog.memoryForWorkMB)
+            : L("〔メモリ 使用 %@ MB・残り %@ MB〕", ComponentCatalog.processMemoryMB, ComponentCatalog.memoryForWorkMB)
     }
     #endif
 

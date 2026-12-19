@@ -14,6 +14,7 @@
 #endif
 
 #include <algorithm>
+#include <atomic>
 #include <cstring>
 #include <map>
 #include <mutex>
@@ -87,7 +88,7 @@ struct Pool {
     unsigned generation = 0;
 #if TARGET_OS_IPHONE
     // iPhone / iPad: the buffers count in the app's share of the memory (about 2 GB on a 4 GB iPhone)
-    static constexpr size_t kMax = size_t(256) << 20;
+    static constexpr size_t kMax = size_t(64) << 20;
 #else
     static constexpr size_t kMax = size_t(1536) << 20;
 #endif
@@ -186,10 +187,13 @@ id<MTLDevice> pickDevice() {
     return chosen;
 }
 
+std::atomic<bool> gStarted{false};  // the context was made (the GPU was used or asked about)
+
 Context& context() {
     static Context ctx;
     static std::once_flag once;
     std::call_once(once, [] {
+        gStarted = true;
         @autoreleasepool {
             ctx.device = pickDevice();
             if (ctx.device == nil) {
@@ -400,6 +404,15 @@ std::unique_ptr<Device> makeDevice() {
     Context& c = context();
     if (!c.ok) return nullptr;
     return std::unique_ptr<Device>(new MetalDevice(c));
+}
+
+uint64_t allocatedBytes() {
+    if (!gStarted.load()) return 0;  // (not made only to say how much it holds)
+    Context& c = context();
+    if (!c.ok) return 0;
+    @autoreleasepool {
+        return uint64_t([c.device currentAllocatedSize]);
+    }
 }
 
 uint64_t memoryBytes() {

@@ -556,6 +556,7 @@ std::string error() {
 }
 
 uint64_t memoryBytes() { return shared().ok ? shared().memory : 0; }
+uint64_t allocatedBytes() { return 0; }
 
 std::unique_ptr<Device> makeDevice() {
     Context& c = shared();

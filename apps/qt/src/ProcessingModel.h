@@ -113,6 +113,9 @@ public:
     Q_INVOKABLE void show(const QString& key);  // "result", "master:<role>", "light:<index>", "file:<path>"
     Q_INVOKABLE void hover(int x, int y);
     Q_INVOKABLE void refreshPreview();
+    // another screen is shown: the frames the last run kept in memory are let go when memory is short (they hold
+    // gigabytes; Image Adjustment of the result ran out of memory on an 8 GB computer)
+    Q_INVOKABLE void pageLeft();
 
 signals:
     void stepsChanged();
@@ -149,6 +152,7 @@ private:
     int selected_ = -1;
     int revision_ = 0;
     bool running_ = false;
+    bool releaseWanted_ = false;  // pageLeft while an image was being read: when it is done
     double progress_ = 0;
     QString status_;
     QVariantList log_;

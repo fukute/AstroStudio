@@ -120,6 +120,12 @@ public:
     std::string outputPath(const std::string& name, bool folder) const;
 
     void reset();
+    // lets go of the frames a run kept in memory (processed and decoded): they hold gigabytes another screen
+    // may need (Image Adjustment …). A new run starts again from the files, a run that reuses the stacked
+    // image starts after the frames; only a processed frame shown after the run is no longer there (loadFrame
+    // says so instead of showing the unprocessed file). Returns the bytes let go.
+    size_t releaseFrameMemory() noexcept;
+    bool framesReleased() const { return framesReleased_; }
     void info(const std::string& m) { if (progress) progress->info(m); }
     void warn(const std::string& m) {
         warnings.push_back(m);
@@ -131,6 +137,7 @@ private:
     void freeMemory(size_t bytes);
     std::mutex memMutex_;
     size_t memoryUsed_ = 0;
+    bool framesReleased_ = false;  // releaseFrameMemory since the last reset
     std::deque<std::future<void>> pendingWrites_;
 };
 

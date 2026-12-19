@@ -293,7 +293,10 @@ again alone once the others have finished (from then on one frame fewer at a tim
 * Exceptions do not end the program: one thrown in a thread of `parallelFor` is thrown again on the calling thread (left in
   the thread it would call `std::terminate`). No exception leaves a function of the C API: it returns its failure value
   (`nullptr`, 0, -1, `AS_RUN_ERROR`; functions with an error text say "Not enough memory" and the like). The core tests
-  "parallel loop" and "out of memory in the C API" check it
+  "parallel loop" and "out of memory in the C API" check it. `as_last_out_of_memory()` tells whether a process failed
+  for lack of memory (Image Adjustment then lets its kept intermediate images go and tries once more). The frames a
+  processing run keeps in memory are let go with `as_pipeline_frames_memory_kb` / `as_pipeline_release_frames` (Qt:
+  when another screen is shown and less than half the physical memory is free)
 * `ASTRO_FAIL_ALLOC=n` (or `as_test_fail_allocations(n)`): every n-th picture of 1 MB or more fails to be allocated (not in a
   frame done again alone). The core test "time-lapse frames out of memory" renders 12 frames on 4 threads with it and checks
   they are all the same. The apps take it too (Qt: exporting with `ASTRO_FAIL_ALLOC=25`, the report shows "Done again (out of memory)")

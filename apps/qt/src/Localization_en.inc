@@ -592,6 +592,7 @@
     {"写真全体を表示して、山の稜線をなぞって地上の範囲を指定します。スターエンハンスとカブリ補正は地上を処理しません", "Shows the whole photo to trace the ridge of the mountains and mark the ground. Star enhance and gradient removal leave the ground alone"},
     {"処理", "Process"},
     {"処理 %@ 件", "%@ processes"},
+    {"処理したフレーム（%@ MB）を、ほかの画面のためにメモリから外しました（もう一度実行すると見られます）", "The processed frames (%@ MB) were taken out of memory for another screen (run again to see them)"},
     {"処理できません", "Cannot process"},
     {"処理できませんでした", "Could not be processed"},
     {"処理なし", "no processes"},

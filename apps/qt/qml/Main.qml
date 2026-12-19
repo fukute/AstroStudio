@@ -14,6 +14,8 @@ ApplicationWindow {
     title: "AstroStudio"
 
     property int page: 0
+    // another screen: the frames of the last processing run let go when memory is short
+    onPageChanged: if (page !== 0) Studio.pageLeft()
     readonly property var adjustPage: adjustPageItem
     readonly property var timelapsePage: timelapsePageItem
     readonly property var livePage: livePageItem

@@ -75,11 +75,14 @@ int copyOut(const std::string& s, char* buf, int len) {
 
 void setErr(char* err, int len, const std::string& msg) { copyOut(msg, err, len); }
 
+thread_local bool tlsOutOfMemory = false;  // as_last_out_of_memory
+
 // the text of the exception being handled (out of memory in the user's words)
 std::string failureText() {
     try {
         throw;
     } catch (const std::bad_alloc&) {
+        tlsOutOfMemory = true;
         return tr("メモリが足りません");
     } catch (const std::exception& e) {
         return e.what();
@@ -215,6 +218,14 @@ const char* as_supported_extensions(void) {
 }
 
 int as_physical_memory_mb(void) { return static_cast<int>(physicalMemoryBytes() >> 20); }
+int as_memory_for_work_mb(void) {
+    try {
+        return static_cast<int>(std::min<uint64_t>(memoryForWork() >> 20, uint64_t(1) << 30));
+    } catch (...) {
+        return 0;
+    }
+}
+int as_last_out_of_memory(void) { return tlsOutOfMemory ? 1 : 0; }
 int as_auto_memory_budget_mb(void) { return static_cast<int>(autoMemoryBudget() >> 20); }
 
 // ---------------------------------------------------------------- registry
@@ -1381,6 +1392,12 @@ int as_pipeline_next_run_number(ASPipeline* p) { return p ? p->pipeline.nextRunN
 
 void as_pipeline_set_memory_budget(ASPipeline* p, int mb) { if (p) p->pipeline.memoryBudgetMB = mb; }
 int as_pipeline_get_memory_budget(ASPipeline* p) { return p ? p->pipeline.memoryBudgetMB : 0; }
+int as_pipeline_frames_memory_kb(ASPipeline* p) {
+    return p ? static_cast<int>(std::min<size_t>(p->pipeline.context.memoryUsed() >> 10, 1u << 30)) : 0;
+}
+int as_pipeline_release_frames(ASPipeline* p) {
+    return p ? static_cast<int>(std::min<size_t>(p->pipeline.context.releaseFrameMemory() >> 10, 1u << 30)) : 0;
+}
 
 int as_pipeline_load_preset(ASPipeline* p, const char* name) {
     try {
@@ -1591,6 +1608,7 @@ int as_component_changes_geometry(const char* componentId) {
 
 ASImage* as_component_make_mask(const char* componentId, const char* paramsJson, const ASImage* input, char* err,
                                 int errLen) {
+    tlsOutOfMemory = false;
     if (!input) { setErr(err, errLen, tr("入力画像がありません")); return nullptr; }
     try {
         std::string e;
@@ -1605,8 +1623,8 @@ ASImage* as_component_make_mask(const char* componentId, const char* paramsJson,
         c->prepare(ctx);
         if (c->active) c->apply(work, ctx);
         return ctx.mask ? new ASImage{ctx.mask} : nullptr;
-    } catch (const std::exception& ex) {
-        setErr(err, errLen, ex.what());
+    } catch (...) {
+        setErr(err, errLen, failureText());
         return nullptr;
     }
 }
@@ -1628,6 +1646,7 @@ char* as_component_last_messages(void) {
 ASImage* as_component_apply_masked(const char* componentId, const char* paramsJson, const ASImage* input,
                                    const ASImage* mask, char* err, int errLen) {
     tlsApplyMessages.clear();
+    tlsOutOfMemory = false;
     if (!input) { setErr(err, errLen, tr("入力画像がありません")); return nullptr; }
     try {
         std::string e;
@@ -1666,8 +1685,8 @@ ASImage* as_component_apply_masked(const char* componentId, const char* paramsJs
             }
         }
         return newImage(out);
-    } catch (const std::exception& ex) {
-        setErr(err, errLen, ex.what());
+    } catch (...) {
+        setErr(err, errLen, failureText());
         return nullptr;
     }
 }

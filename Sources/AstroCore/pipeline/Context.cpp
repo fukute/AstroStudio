@@ -55,6 +55,25 @@ void ProcessContext::freeMemory(size_t bytes) {
     memoryUsed_ = memoryUsed_ > bytes ? memoryUsed_ - bytes : 0;
 }
 
+size_t ProcessContext::releaseFrameMemory() noexcept {
+    std::lock_guard<std::mutex> lock(memMutex_);
+    size_t bytes = 0;
+    for (auto& l : frames)
+        for (FrameRef& f : l) {
+            if (f.cached) {
+                bytes += f.cached->byteSize();
+                f.cached.reset();
+                framesReleased_ = true;
+            }
+            if (f.decoded) {
+                bytes += f.decoded->size() * sizeof(uint16_t);
+                f.decoded.reset();
+            }
+        }
+    memoryUsed_ = 0;
+    return bytes;
+}
+
 void ProcessContext::releaseFrameCache(FrameRef& f) {
     if (f.decoded) {
         freeMemory(f.decoded->size() * sizeof(uint16_t));
@@ -65,6 +84,9 @@ void ProcessContext::releaseFrameCache(FrameRef& f) {
 ImagePtr ProcessContext::loadFrame(FrameRef& f) {
     ImagePtr img;
     size_t applied = 0;
+    // the processed frame was let go (releaseFrameMemory): the file would be the frame before processing
+    if (framesReleased_ && !f.cached && f.workPath.empty())
+        throw ProcessError(tr("処理したフレームは、ほかの画面のメモリを空けるためにメモリから外しました（もう一度実行すると見られます）"));
     if (f.cached) {
         if (f.appliedDeferred >= deferred.size()) return f.cached;
         img = std::make_shared<Image>(*f.cached);  // keep the cached state untouched
@@ -268,6 +290,7 @@ void ProcessContext::reset() {
     imageStage = false;
     warnings.clear();
     memoryUsed_ = 0;
+    framesReleased_ = false;
 }
 
 }  // namespace astro

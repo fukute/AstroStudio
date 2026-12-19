@@ -408,6 +408,25 @@ void ProcessingModel::applyStatuses() {
     emit stepsChanged();
 }
 
+void ProcessingModel::pageLeft() {
+    releaseWanted_ = false;
+    if (running_) return;  // (the run needs them; it is let go of at the next page change)
+    if (previewLoading_) {  // an image of the pipeline is being read: after it
+        releaseWanted_ = true;
+        return;
+    }
+    const int keptMB = as_pipeline_frames_memory_kb(core_) / 1024;
+    if (keptMB < 256) return;
+    // short: less free than half of the memory (the frames of a run are allowed most of what was free)
+    const int freeMB = as_memory_for_work_mb();
+    if (freeMB > 0 && freeMB > Catalog::instance().physicalMemoryMB() / 2) return;
+    const int letGo = as_pipeline_release_frames(core_) / 1024;
+    if (letGo <= 0) return;
+    log_ << QVariantMap{{"level", 0},
+                        {"text", L("処理したフレーム（%@ MB）を、ほかの画面のためにメモリから外しました（もう一度実行すると見られます）", letGo)}};
+    emit logChanged();
+}
+
 void ProcessingModel::startRun() {
     running_ = true;
     cancel_ = false;
@@ -653,6 +672,7 @@ void ProcessingModel::refreshPreview() {
                 self->previewLoading_ = false;
                 emit self->previewLoadingChanged();
                 emit self->previewChanged();
+                if (self->releaseWanted_) self->pageLeft();  // the page was left while it was read
             },
             Qt::QueuedConnection);
     });

@@ -789,6 +789,27 @@ void testColorPipeline(const fs::path& base) {
             CHECK(std::fabs(cor / cen - 1.0) < 0.04, "rgb vignetting ch %d ratio %.4f", ch, cor / cen);
         }
         as_image_free(fr);
+        // the frames kept in memory let go (another screen needs the memory): the result stays, a processed
+        // light says it is no longer there (not the frame before processing)
+        const int keptKB = as_pipeline_frames_memory_kb(c);
+        ASImage* res0 = as_pipeline_get_image(c, AS_TARGET_RESULT, 0, e, sizeof(e));
+        const int letGoKB = as_pipeline_release_frames(c);
+        ASImage* gone = as_pipeline_get_image(c, AS_ROLE_LIGHT, 0, e, sizeof(e));
+        const std::string why = e;
+        ASImage* res = as_pipeline_get_image(c, AS_TARGET_RESULT, 0, e, sizeof(e));
+        std::printf("    frames in memory %d KB, let go %d KB, then %d KB; a light: %s\n", keptKB, letGoKB,
+                    as_pipeline_frames_memory_kb(c), gone ? "still there" : why.c_str());
+        CHECK(keptKB > 0 && letGoKB > 0 && as_pipeline_frames_memory_kb(c) == 0 && !gone && !why.empty() &&
+                  (res != nullptr) == (res0 != nullptr),
+              "frames let go: no memory kept, the result stays, a light is no longer shown");
+        if (gone) as_image_free(gone);
+        if (res0) as_image_free(res0);
+        if (res) as_image_free(res);
+        LogCtx l3;
+        rc = as_pipeline_run(c, progressCb, logCb, &l3, e, sizeof(e));
+        ASImage* back = as_pipeline_get_image(c, AS_ROLE_LIGHT, 0, e, sizeof(e));
+        CHECK(rc == AS_RUN_OK && back, "after the next run the processed lights are shown again");
+        if (back) as_image_free(back);
     } else {
         CHECK(false, "no light %s", e);
     }

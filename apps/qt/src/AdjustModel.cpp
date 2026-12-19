@@ -1853,13 +1853,29 @@ CoreImage AdjustModel::run(const std::vector<Step>& steps, const CoreImage& sour
             const QByteArray id = s.id.toUtf8(), js = json(s.params).toUtf8();
             char err[1024] = {0};
             const QString name = Catalog::instance().name(s.id);
+            // out of memory: the kept images of the earlier stages are let go (computed again when they are
+            // needed) and the process is tried once more
+            auto again = [&]() {
+                if (!as_last_out_of_memory()) return false;
+                for (Stage& sg : chain.stages) {
+                    sg.image.reset();
+                    sg.layerMask.reset();
+                }
+                err[0] = 0;
+                return true;
+            };
             if (as_component_is_mask_operation(id.constData()) == 1) {
                 // a mask from the image as it is here ("mask.clear": no mask)
                 st.mask = wrapImage(as_component_make_mask(id.constData(), js.constData(), st.image.get(), err, sizeof err));
+                if (!st.mask && err[0] && again())
+                    st.mask = wrapImage(as_component_make_mask(id.constData(), js.constData(), st.image.get(), err, sizeof err));
                 if (!st.mask && err[0]) notes << name + QStringLiteral(": ") + QString::fromUtf8(err);
             } else {
                 CoreImage out = wrapImage(
                     as_component_apply_masked(id.constData(), js.constData(), st.image.get(), st.mask.get(), err, sizeof err));
+                if (!out && again())
+                    out = wrapImage(as_component_apply_masked(id.constData(), js.constData(), st.image.get(), st.mask.get(), err,
+                                                              sizeof err));
                 const QString m = lastMessages();
                 if (!m.isEmpty()) notes << (m.startsWith(name) ? m : name + QStringLiteral(": ") + m);
                 if (out) {
@@ -1894,7 +1910,11 @@ void AdjustModel::compute() {
     const CoreImage preview = originalPreview_, full = original_;
     const RunContext pctx{sizeOf(full), sizeOf(preview), layers_}, fctx{sizeOf(full), sizeOf(full), layers_};
     std::shared_ptr<Chain> pchain = previewChain_, fchain = fullChain_;
-    const size_t budget = size_t(std::clamp(Catalog::instance().physicalMemoryMB() / 4, 512, 6144)) << 20;
+    // the images kept to compute again from the middle: a quarter of the memory, but no more than a third of
+    // what is free now (the result of 画像処理, other apps …)
+    int keepMB = Catalog::instance().physicalMemoryMB() / 4;
+    if (const int freeMB = as_memory_for_work_mb(); freeMB > 0) keepMB = std::min(keepMB, freeMB / 3);
+    const size_t budget = size_t(std::clamp(keepMB, 256, 6144)) << 20;
     const QString display = display_, activeId = activeId_;
     const QHash<QString, QString> params = params_;
     const Mode md = mode();

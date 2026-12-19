@@ -20,6 +20,13 @@
   A click on the map moves the site there; drag to pan, wheel or buttons to zoom. The map is GSI Tiles (standard,
   pale, photo; with the credit) and the search is GSI's place name and address search (Japan). Coordinates
   ("35.36, 138.73") move the site there
+* Improved: Image Adjustment after Image Processing could run out of memory (star enhance and the like on an 8 GB
+  computer).
+  - A processing run keeps its processed frames in memory to show them (up to about half the memory). On Windows and
+    Linux they are let go when another screen is shown and free memory is short (the result stays; run again to see a
+    processed light; the log says so)
+  - Image Adjustment keeps intermediate images up to a third of the free memory, and when memory still runs out it lets
+    them go and tries once more. If that is not enough the process says "Not enough memory" (no crash)
 * Fix: the app could **crash** ("Fatal program exit requested"), for example when memory ran out. An error in a thread
   of the parallel processing (out of memory, a GPU error …) did not leave that thread and ended the program. Such
   errors now go back to the caller, and only that process fails (with a message). No function of the core (C API)

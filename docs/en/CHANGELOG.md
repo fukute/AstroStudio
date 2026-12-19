@@ -20,6 +20,10 @@
   A click on the map moves the site there; drag to pan, wheel or buttons to zoom. The map is GSI Tiles (standard,
   pale, photo; with the credit) and the search is GSI's place name and address search (Japan). Coordinates
   ("35.36, 138.73") move the site there
+* Fix (building on Windows): with a Japanese Visual Studio and "Open Folder" (Ninja), an update that changed a header
+  did not rebuild the sources using it, and the app could crash at start (an access violation in
+  `as_pipeline_create`). The presets now make the compiler print English (`VSLANG=1033`). Delete the CMake cache and
+  configure again once, then build all
 * Improved: Image Adjustment after Image Processing could run out of memory (star enhance and the like on an 8 GB
   computer).
   - A processing run keeps its processed frames in memory to show them (up to about half the memory). On Windows and

@@ -187,6 +187,11 @@ CI（`.github/workflows/ci.yml`）は push のたびにビルドとテストを�
   `CMakePresets.json` の **windows**（「フォルダーを開く」用の Ninja。VS 2022・2026 のどちらでも）・**windows-vs2026**・
   **windows-vs2022**（その版の .sln）、Linux は **linux**。vcpkg は `vcpkg.json` の `builtin-baseline`（vcpkg 2026.10.16）の版を使います
   （Visual Studio に付いている vcpkg はこれがないと動きません）
+* プリセットは `VSLANG=1033`（コンパイラーの出力を英語に）にしています。日本語の Visual Studio の cl は `/showIncludes` を
+  「メモ: インクルード ファイル:」と出し、Ninja がそれを読めないと、ヘッダーを変えてもそれを使うソースが作り直されず、古い
+  オブジェクトが残って起動時に落ちます（`as_pipeline_create` の中など）。プリセットを使わずに構成して cl の出力が英語でないときは、
+  構成の時に警告が出ます。直すには、VSLANG=1033 で **CMake のキャッシュを削除して再構成**（Visual Studio：プロジェクト →
+  「CMake キャッシュの削除と再構成」）してから、すべてビルドします
 * 依存：`vcpkg.json`（LibRaw・zlib、triplet `x64-windows-static-md` で exe に静的にリンク）、Qt は `QTDIR`
   （または `CMAKE_PREFIX_PATH`）。Windows ではビルドのたびに windeployqt で Qt の DLL を exe の隣にコピーします
   （`ASTRO_WINDEPLOYQT`）

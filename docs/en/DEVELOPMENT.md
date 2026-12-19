@@ -225,6 +225,11 @@ interface made with **Qt 6** (C++).
   presets of `CMakePresets.json`: **windows** (Ninja for "Open Folder", with Visual Studio 2022 or 2026),
   **windows-vs2026** and **windows-vs2022** (a .sln for that version); on Linux **linux**. vcpkg uses the versions of
   the `builtin-baseline` in `vcpkg.json` (vcpkg 2026.10.16; the vcpkg that comes with Visual Studio requires it)
+* The presets set `VSLANG=1033` (English output of the compiler). A Visual Studio in Japanese prints the
+  `/showIncludes` lines of cl translated; when Ninja cannot read them, a changed header rebuilds none of the sources
+  that use it, old objects stay and the program crashes at start (in `as_pipeline_create` …). Configuring without
+  the presets with cl printing another language gives a warning. To repair: **delete the CMake cache and configure
+  again** with VSLANG=1033 (Visual Studio: Project > Delete Cache and Reconfigure), then build all
 * Dependencies: `vcpkg.json` (LibRaw and zlib, linked statically into the exe with the triplet
   `x64-windows-static-md`); Qt from `QTDIR` (or `CMAKE_PREFIX_PATH`). On Windows every build copies the Qt DLLs next
   to the exe with windeployqt (`ASTRO_WINDEPLOYQT`)

@@ -38,6 +38,18 @@ if(CMAKE_GENERATOR MATCHES "Ninja")
 endif()
 message(STATUS "Compilers at a time: ${ASTRO_COMPILE_JOBS} (memory ${ASTRO_MEMORY_MB} MB, ${ASTRO_CORES} cores)")
 
+# Ninja learns which headers a source uses from the "Note: including file:" lines of cl /showIncludes. A Visual
+# Studio in another language prints them translated ("メモ: インクルード ファイル:") and in a code page Ninja may not
+# match: then a changed header rebuilds nothing that uses it, old objects with another layout of a class stay, and
+# the program crashes (at start: as_pipeline_create). The presets set VSLANG=1033 (English output of cl).
+set(_astro_show_includes "${CMAKE_CXX_CL_SHOWINCLUDES_PREFIX}${CMAKE_CL_SHOWINCLUDES_PREFIX}")
+if(MSVC AND CMAKE_GENERATOR MATCHES "Ninja" AND _astro_show_includes MATCHES "[^ -~]")
+    message(WARNING "cl prints /showIncludes in another language (${_astro_show_includes}): Ninja may not "
+                    "rebuild the sources of a changed header, and the program can crash. Configure again with the "
+                    "environment variable VSLANG=1033 (the presets of CMakePresets.json set it), after deleting the "
+                    "CMake cache (Visual Studio: Project > Delete Cache and Reconfigure).")
+endif()
+
 option(ASTRO_WITH_LIBRAW "Enable camera RAW / DNG support via LibRaw" ON)
 option(ASTRO_BUILD_TESTS "Build unit tests" ON)
 option(ASTRO_BUILD_APP "Build the Qt app (apps/qt): required on Windows, when Qt 6 is found elsewhere" ON)

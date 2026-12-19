@@ -105,7 +105,13 @@ struct GlobalSettingsView: View {
                     .pickerStyle(.segmented)
                     .fixedSize()
                     if model.memoryBudgetMB == 0 {
+                        #if os(iOS)
+                        // (iPhone / iPad: less than a few GB, so with a decimal)
+                        Text(L("%@ GB（搭載 %@ GB）", String(format: "%.1f", Double(ComponentCatalog.autoMemoryBudgetMB) / 1024),
+                               ComponentCatalog.physicalMemoryMB / 1024))
+                        #else
                         Text(L("%@ GB（搭載 %@ GB）", ComponentCatalog.autoMemoryBudgetMB / 1024, ComponentCatalog.physicalMemoryMB / 1024))
+                        #endif
                     } else {
                         Stepper(value: Binding(get: { model.memoryBudgetMB }, set: { model.memoryBudgetMB = max(1024, $0) }),
                                 in: 1024...max(2048, ComponentCatalog.physicalMemoryMB), step: 1024) {

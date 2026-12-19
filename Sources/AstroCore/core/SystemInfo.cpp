@@ -70,10 +70,12 @@ uint64_t availableMemoryBytes() {
 }
 
 uint64_t memoryForWork() {
-#if defined(__APPLE__) && TARGET_OS_IPHONE
+#if defined(__APPLE__)
+#if TARGET_OS_IPHONE
     // iPhone / iPad: the system stops an app that uses more than its share; what it can still take
-    return uint64_t(os_proc_available_memory());
-#elif defined(__APPLE__)
+    // (0 in the simulator, which has no share: then the free memory of the computer)
+    if (const uint64_t left = uint64_t(os_proc_available_memory())) return left;
+#endif
     vm_statistics64_data_t vm;
     mach_msg_type_number_t n = HOST_VM_INFO64_COUNT;
     if (host_statistics64(mach_host_self(), HOST_VM_INFO64, reinterpret_cast<host_info64_t>(&vm), &n) != KERN_SUCCESS) return 0;
@@ -124,8 +126,8 @@ size_t autoMemoryBudget() {
 #if defined(__APPLE__) && TARGET_OS_IPHONE
     {
         // iPhone / iPad: half of what the app may use (its share of the memory, not the device's memory)
-        const uint64_t share = processMemoryBytes() + uint64_t(os_proc_available_memory());
-        if (share > 0) return static_cast<size_t>(std::max<uint64_t>(share / 2, gb / 2));
+        const uint64_t left = uint64_t(os_proc_available_memory());  // (0: the simulator)
+        if (left > 0) return static_cast<size_t>(std::max<uint64_t>((processMemoryBytes() + left) / 2, gb / 2));
     }
 #endif
     const uint64_t phys = physicalMemoryBytes();

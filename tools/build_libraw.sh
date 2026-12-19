@@ -26,6 +26,23 @@ IOS=0
 [ "${1:-}" = "--ios" ] && IOS=1
 
 if [ "$IOS" = 1 ]; then
+    # xcode-select may point at the Command Line Tools (no iPhone SDK): then use Xcode.app itself
+    if ! xcrun --sdk iphoneos --show-sdk-path >/dev/null 2>&1; then
+        for DEV in /Applications/Xcode.app/Contents/Developer /Applications/Xcode*.app/Contents/Developer; do
+            if [ -d "$DEV/Platforms/iPhoneOS.platform" ]; then
+                export DEVELOPER_DIR="$DEV"
+                echo "Using $DEV (xcode-select: $(xcode-select -p 2>/dev/null))"
+                break
+            fi
+        done
+    fi
+    for SDK in iphoneos iphonesimulator; do
+        if ! xcrun --sdk "$SDK" --show-sdk-path >/dev/null 2>&1; then
+            echo "No $SDK SDK. Install iOS in Xcode (Settings > Components), or: sudo xcode-select -s /Applications/Xcode.app/Contents/Developer" >&2
+            echo "$SDK の SDK がありません。Xcode の設定 > Components で iOS を入れるか、sudo xcode-select -s /Applications/Xcode.app/Contents/Developer を実行してください" >&2
+            exit 1
+        fi
+    done
     OUT="$ROOT/ThirdParty/LibRaw-iOS"
     JOBS="$(sysctl -n hw.ncpu)"
     MIN_IOS="${IPHONEOS_DEPLOYMENT_TARGET:-16.0}"

@@ -243,6 +243,9 @@ GPU のメモリが別にある OpenCL では、`data()` で CPU に写したバ
 メモリ不足（`std::bad_alloc`、LibRaw の `LIBRAW_UNSUFFICIENT_MEMORY`）になった写真はほかの写真が終わってから 1 枚だけでやり直します
 （以後は同時に 1 枚少なく）。確かめ方は 2 つです。
 
+* 例外がプログラムを終わらせないように：`parallelFor` のスレッドで投げられた例外は、呼んだスレッドで投げ直します（スレッドに残すと
+  `std::terminate` で終了）。C API の関数は例外を外に出さず、失敗の値（`nullptr`・0・-1・`AS_RUN_ERROR`、エラー文のある関数は
+  「メモリが足りません」など）を返します。コアのテスト「parallel loop」「out of memory in the C API」が確かめます
 * `ASTRO_FAIL_ALLOC=n`（または `as_test_fail_allocations(n)`）：1 MB 以上の画像の確保を n 回に 1 回失敗させます（1 枚だけでやり直す
   写真は失敗させません）。コアのテスト「time-lapse frames out of memory」がこれで 4 スレッド・12 枚を処理し、全部が同じ結果になることを確かめます。
   アプリでも使えます（Qt：`ASTRO_FAIL_ALLOC=25` で書き出すと、報告に「メモリ不足でやり直し」が出ます）

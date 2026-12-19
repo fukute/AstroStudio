@@ -222,7 +222,11 @@ int ProcessContext::loadFramesParallel(std::vector<FrameRef>& list,
         }
     }
     std::vector<std::thread> pool;
-    for (int t = 1; t < threads; ++t) pool.emplace_back(worker);
+    try {
+        for (int t = 1; t < threads; ++t) pool.emplace_back(worker);
+    } catch (...) {
+        // no more threads now (memory, system limits): the started ones do the work
+    }
     worker();
     for (auto& th : pool) th.join();
     if (noMemory.load()) throw std::bad_alloc();

@@ -180,8 +180,17 @@ bool orderedParallel(int count, int limit, const Cancel& cancel, const std::func
             }
             Result r;
             if (!cancel->load()) {
-                r.value = produce(i, &r.error);
-                r.ok = r.error.isEmpty();
+                // (an exception left in this thread would end the program)
+                try {
+                    r.value = produce(i, &r.error);
+                    r.ok = r.error.isEmpty();
+                } catch (const std::bad_alloc&) {
+                    r.error = L("メモリが足りません");
+                } catch (const std::exception& e) {
+                    r.error = QString::fromUtf8(e.what());
+                } catch (...) {
+                    r.error = L("処理できませんでした");
+                }
             } else {
                 r.error = L("中止しました");
             }
@@ -191,8 +200,18 @@ bool orderedParallel(int count, int limit, const Cancel& cancel, const std::func
         }
     };
     std::vector<std::thread> threads;
-    for (int k = 0; k < std::min(limit, count); ++k) threads.emplace_back(worker);
+    try {
+        for (int k = 0; k < std::min(limit, count); ++k) threads.emplace_back(worker);
+    } catch (...) {
+        // no more threads now: the started ones do the work
+    }
+    if (threads.empty()) {
+        if (error) *error = L("メモリが足りません");
+        return false;
+    }
     bool ok = true;
+    // (the threads are joined below whatever happens here)
+    try {
     for (int i = 0; i < count && ok; ++i) {
         Result r;
         {
@@ -217,6 +236,13 @@ bool orderedParallel(int count, int limit, const Cancel& cancel, const std::func
             break;
         }
         if (!consume(i, r.value, error)) ok = false;
+    }
+    } catch (const std::bad_alloc&) {
+        ok = false;
+        if (error) *error = L("メモリが足りません");
+    } catch (const std::exception& e) {
+        ok = false;
+        if (error) *error = QString::fromUtf8(e.what());
     }
     {
         std::lock_guard<std::mutex> l(m);

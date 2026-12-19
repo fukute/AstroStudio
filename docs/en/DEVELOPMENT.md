@@ -290,6 +290,10 @@ Environment: `ASTRO_OPENCL=off` (not used), `ASTRO_OPENCL_DEVICE=part of the nam
 the free memory can take it, and a frame that runs out of memory (`std::bad_alloc`, LibRaw's `LIBRAW_UNSUFFICIENT_MEMORY`) is done
 again alone once the others have finished (from then on one frame fewer at a time). Two ways to check it:
 
+* Exceptions do not end the program: one thrown in a thread of `parallelFor` is thrown again on the calling thread (left in
+  the thread it would call `std::terminate`). No exception leaves a function of the C API: it returns its failure value
+  (`nullptr`, 0, -1, `AS_RUN_ERROR`; functions with an error text say "Not enough memory" and the like). The core tests
+  "parallel loop" and "out of memory in the C API" check it
 * `ASTRO_FAIL_ALLOC=n` (or `as_test_fail_allocations(n)`): every n-th picture of 1 MB or more fails to be allocated (not in a
   frame done again alone). The core test "time-lapse frames out of memory" renders 12 frames on 4 threads with it and checks
   they are all the same. The apps take it too (Qt: exporting with `ASTRO_FAIL_ALLOC=25`, the report shows "Done again (out of memory)")

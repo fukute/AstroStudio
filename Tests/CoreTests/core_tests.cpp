@@ -50,6 +50,7 @@
 #include "timelapse/TimelapseDetail.hpp"
 #include "SyntheticSky.hpp"
 #include "core/Activity.hpp"
+#include "core/Parallel.hpp"
 #include "core/FrameMeasures.hpp"
 #include "planetary/Lucky.hpp"
 #include "livestack/LiveStack.hpp"
@@ -4128,6 +4129,39 @@ void testTimelapse(const fs::path& base) {
         for (ASImage* o : out)
             if (o) as_image_free(o);
         if (ref) as_image_free(ref);
+    }
+    // --- an exception in a thread of the parallel loop is thrown again on the calling thread (left in its own
+    //     thread it ended the program: std::terminate); out of memory in the C API gives its failure value
+    {
+        bool caught = false;
+        std::atomic<int> ran{0};
+        try {
+            parallelFor(0, 4000, [&](int i) {
+                ++ran;
+                if (i == 1777) throw std::runtime_error("row 1777");
+            }, 8);
+        } catch (const std::runtime_error& ex) {
+            caught = std::string(ex.what()) == "row 1777";
+        }
+        std::printf("    parallel loop: exception %s, %d of 4000 run\n", caught ? "caught on the caller" : "LOST", ran.load());
+        CHECK(caught && ran.load() < 4000, "parallel loop: an exception in a thread is thrown on the calling thread");
+        Image big(2400, 1600, 3);
+        for (int y = 0; y < big.height; ++y)
+            for (int x = 0; x < big.width; ++x)
+                for (int c = 0; c < 3; ++c) big.at(x, y, c) = float(0.1 + 0.3 * x / big.width);
+        const fs::path bp = base / "oom_big.fits";
+        writeFits(bp.string(), big, -32, err);
+        ASImage* bi = as_image_load(bp.string().c_str(), e, sizeof(e));
+        as_test_fail_allocations(1);  // every allocation of an image fails
+        ASImage* pv = as_image_preview(bi, 800);
+        ASImage* ex = as_image_resize(bi, 1200, 800);
+        as_test_fail_allocations(0);
+        ASImage* pv2 = as_image_preview(bi, 800);
+        std::printf("    out of memory in the C API: image %d, preview %d, resize %d, preview again %d\n", bi != nullptr,
+                    pv != nullptr, ex != nullptr, pv2 != nullptr);
+        CHECK(bi && !pv && !ex && pv2, "out of memory in the C API: no image (and no end of the program), then it works again");
+        for (ASImage* x : {bi, pv, ex, pv2})
+            if (x) as_image_free(x);
     }
     // --- time-lapse render: steps, exposure offset, crop, output size
     {

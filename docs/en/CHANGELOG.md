@@ -20,6 +20,11 @@
   A click on the map moves the site there; drag to pan, wheel or buttons to zoom. The map is GSI Tiles (standard,
   pale, photo; with the credit) and the search is GSI's place name and address search (Japan). Coordinates
   ("35.36, 138.73") move the site there
+* Fix: the app could **crash** ("Fatal program exit requested"), for example when memory ran out. An error in a thread
+  of the parallel processing (out of memory, a GPU error …) did not leave that thread and ended the program. Such
+  errors now go back to the caller, and only that process fails (with a message). No function of the core (C API)
+  lets an error out either; the threads of the time-lapse export likewise. The map of observing sites loads nothing
+  until it is opened
 * Fix: on Windows / Linux the result of Moon & Planets opened in Image Adjustment ("Open in Image Adjustment")
   was shown **saturated white** (the "Auto" display stretched it like a deep sky image). As on the Mac, a stacked
   planet is now shown with its values. The original image in the history is named after the video and the number

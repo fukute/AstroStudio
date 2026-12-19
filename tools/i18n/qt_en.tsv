@@ -172,3 +172,5 @@ CPU %@ スレッド  メモリ %@ GB	CPU %@ threads  memory %@ GB
 検索：国土地理院（日本の地名・住所）	Search: GSI Japan (place names and addresses in Japan)
 緯度・経度	Latitude, longitude
 見つかりませんでした（日本の地名・住所を探します）	Nothing found (place names and addresses in Japan are searched)
+メモリが足りません	Not enough memory
+処理できませんでした	Could not be processed

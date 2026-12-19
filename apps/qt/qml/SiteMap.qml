@@ -77,7 +77,8 @@ Rectangle {
     property var tiles: []
     property string tileRange: ""
     function updateTiles() {
-        if (width <= 0 || height <= 0) return
+        // (nothing is loaded while the map is not shown: the dialog that holds it exists from the start)
+        if (!visible || width <= 0 || height <= 0) return
         const n = Math.pow(2, zoom)
         const x0 = Math.floor((cx - width / 2) / tile), x1 = Math.floor((cx + width / 2) / tile)
         const y0 = Math.max(0, Math.floor((cy - height / 2) / tile)), y1 = Math.min(n - 1, Math.floor((cy + height / 2) / tile))
@@ -93,6 +94,7 @@ Rectangle {
     onCyChanged: updateTiles()
     onWidthChanged: updateTiles()
     onHeightChanged: updateTiles()
+    onVisibleChanged: updateTiles()
     Connections { target: Maps; function onStyleChanged() { map.updateTiles() } }
     Component.onCompleted: { setCenter(latitude, longitude); updateTiles() }
 

@@ -35,12 +35,13 @@ struct WorkspaceView: View {
     @ViewBuilder
     private var layout: some View {
         #if os(iOS)
-        // iPhone, iPad in a narrow window: the same parts, arranged for the screen
+        // the Mac's layout needs about 1150 points; narrower: the same parts arranged for the screen —
+        // iPad upright and iPhone across: rail | panel (or the history) | image; iPhone upright: the image above
         GeometryReader { geo in
-            if geo.size.width < 900 {
-                phoneLayout(upright: geo.size.height > geo.size.width, height: geo.size.height)
-            } else {
+            if geo.size.width >= 1150 {
                 wideLayout
+            } else {
+                phoneLayout(upright: geo.size.width < 700, height: geo.size.height)
             }
         }
         #else
@@ -93,7 +94,7 @@ struct WorkspaceView: View {
             }
         }
         let image = VStack(spacing: 0) {
-            topBar.scrollsSidewaysOnPhone()
+            ScrollView(.horizontal, showsIndicators: false) { topBar }
             ScrollView(.horizontal, showsIndicators: false) { viewBar }
             Divider()
             imageArea

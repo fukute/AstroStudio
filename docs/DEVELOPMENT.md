@@ -167,7 +167,8 @@ cmake --build build -j
 CI（`.github/workflows/ci.yml`）は push のたびにビルドとテストをします：Linux（コアのテスト・翻訳の検査・Qt のアプリを
 英語と日本語で起動して画面を撮る）、Windows（Visual Studio 2022・コアのテスト・Qt のアプリの起動と、Artifacts
 **AstroStudio-windows-x64** への配布用フォルダ）、macOS（コアのテストと Xcode でのアプリのビルド）、Android（APK を
-Artifacts **AstroStudio-android-arm64** に）、iOS（署名なしのビルド）。Linux ではスマートフォンの大きさの画面も撮ります。
+Artifacts **AstroStudio-android-arm64** に）、iPhone・iPad（SwiftUI のアプリをシミュレーターと実機（署名なし）でビルドし、
+シミュレーターで画面を撮る）。Linux ではスマートフォンの大きさの画面も撮ります。
 
 ## 移植の計画
 
@@ -180,7 +181,7 @@ Artifacts **AstroStudio-android-arm64** に）、iOS（署名なしのビルド�
 | 2 | Windows（Visual Studio） | コアを MSVC でビルド（カメラの通信は Winsock、ZWO の SDK は LoadLibrary、パスは UTF-8 → `_wfopen`）、vcpkg で LibRaw・zlib、Qt 6 の画面（`apps/qt`） | 進行中：画像処理の画面まで（2026-12-06） |
 | 3 | Linux | Windows と同じ Qt 6 の画面。CI（Ubuntu 24.04、Qt 6.4）でビルドと起動を確認 | 進行中：Windows と同時 |
 | 4 | Windows・Linux の残りの画面 | 画像の調整 → 月・惑星 → タイムラプス（動画の書き出し：Media Foundation／ffmpeg）→ ライブスタック・極軸合わせ（ZWO の Windows 用 SDK、INDI） | すべての画面（2026-12-12）、画像の調整のレイヤー・撮影場所の地図（2026-12-19） |
-| 5 | iPhone・iPad・Android | Qt 6 の画面を小さい画面・タッチ向けに（CI で APK と iOS のビルド）。載せる機能を選ぶ（例：極軸合わせ・ライブスタック・月と惑星） | 進行中：画像処理・画像の調整（2026-12-19） |
+| 5 | iPhone・iPad・Android | iPhone・iPad は Mac と同じ SwiftUI のアプリ、Android は Qt 6 の画面を、小さい画面・タッチ向けに（CI で iOS のビルドとシミュレーターの画面、APK）。載せる機能を選ぶ（例：極軸合わせ・ライブスタック・月と惑星） | 進行中：画像処理・画像の調整（2026-12-19） |
 
 ### Windows・Linux の画面（Qt 6、`apps/qt`）
 
@@ -234,9 +235,44 @@ Artifacts **AstroStudio-android-arm64** に）、iOS（署名なしのビルド�
   向けます（検索は国土地理院と同じ GeoJSON の配列）
 * Qt 6.4（Ubuntu 24.04）でも動くように、6.5 以降の機能（`loadFromModule` など）は使っていません
 
-### Android・iPhone・iPad（Qt 6）
+### iPhone・iPad（SwiftUI）
 
-Windows・Linux と同じ `apps/qt` を、Qt for Android・Qt for iOS（6.8）の `qt-cmake` で構成します。今は「画像処理」と
+Mac と同じ `Sources/AstroStudioApp` の SwiftUI のアプリを、`AstroStudio.xcodeproj` のターゲット「AstroStudio iOS」
+（`tools/generate_xcodeproj.py` が作る。iOS・iPadOS 16 以降、iPhone と iPad）でビルドします。今は「画像処理」と「画像の調整」で、
+タイムラプス・月・惑星・ライブスタック・極軸合わせのファイル（`IOS_LATER`）はまだ入れていません。
+
+```bash
+tools/build_libraw.sh --ios      # ThirdParty/LibRaw-iOS（実機 arm64 とシミュレーター arm64・x86_64）
+open AstroStudio.xcodeproj       # スキーム「AstroStudio iOS」、Signing & Capabilities でチームを選んで端末で実行
+# 署名なしのビルドの確認（CI と同じ）
+xcodebuild -project AstroStudio.xcodeproj -scheme "AstroStudio iOS" -sdk iphoneos CODE_SIGNING_ALLOWED=NO build
+```
+
+* Mac と違うところは `Core/Platform.swift` に集め、ほかのファイルはそれを呼びます（Mac ではそれぞれが元の AppKit の呼び出し）：
+  - `FilePanel.open`：Mac は NSOpenPanel、iPhone・iPad は UIDocumentPickerViewController（コピーしない）。選んだファイル・
+    フォルダーは security-scoped のままアクセスを続け、ブックマークに残して次の起動でも読めるようにします（`SecurityScopes`）
+  - `FilePanel.save`：Mac は NSSavePanel。iPhone・iPad はアプリの Documents に書いてから、`finish()` で「ファイルに保存」
+    （書き出しのピッカー）を出します。Documents は「ファイル」App に出ます（`UIFileSharingEnabled`・`LSSupportsOpeningDocumentsInPlace`）
+  - `showWindow`：Mac は `openWindow`、iPhone・iPad は `AppScreens`（タブの切り替え、処理の調整ウインドウは全画面で表示）
+  - 色（`Color.astroWindowBackground` …）、カーソル・修飾キー（`PlatformCursor`・`PlatformModifiers`）、Mac にしかない
+    スタイル（`checkboxToggleStyle()`・`radioGroupPickerStyle()` …）、警告（`PlatformAlert`）、JPEG・BMP（`ImageEncoding`）
+* 画像の表示：Mac は `ZoomableImageView.swift`（NSScrollView）、iPhone・iPad は `ZoomableImageViewIOS.swift`。同じ
+  `ViewerContent`・`DetailTile`・`ViewerController`・`CanvasTool` を使い、UIScrollView が拡大・移動し、画像はその中のレイヤー
+  （概観・フル解像度の部分・マスク。比較はマスクのレイヤーで切る）、境界線とツールの描画は上の UIView に画素の座標で描きます。
+  指が境界線の上か、ツールが使ったときは、その指では画像を動かしません
+* 画面の並び：iPad は Mac と同じ（`ContentView` の NavigationSplitView、`WorkspaceView` の HStack）。幅が狭いとき（iPhone）は
+  `CompactProcessingView`（処理フロー／設定／プレビュー）、`WorkspaceView` と `StepEditorView` は同じ部品を縦（横置きは横）に
+  並べ直します（`MobileRootView.swift`）
+* コア：Metal は iPhone・iPad の GPU（`MTLCopyAllDevices` は Mac だけ）。メモリは、アプリが使える量（`os_proc_available_memory`）
+  から計り、自動のメモリ上限はアプリに使える量の半分です（`SystemInfo.cpp`）
+* CI（`ios` のジョブ）：LibRaw を作り、シミュレーターと実機（署名なし）でビルドし、iPhone と iPad のシミュレーターで画面を撮ります
+  （`tools/ios_screenshots.py`、Artifacts の screenshots-ios）。画面はアプリの起動引数で開きます：`-AstroDemoOpen ファイル`
+  （画像の調整で開く）、`-AstroDemoScreen workspace`、`-AstroDemoPart 0…2`（iPhone の画像処理の部分）、`-AstroDemoPanel effects`、
+  `-AstroDemoEditor 1`（`DemoLaunch`）
+
+### Android（Qt 6）
+
+Windows・Linux と同じ `apps/qt` を、Qt for Android（6.8）の `qt-cmake` で構成します。今は「画像処理」と
 「画像の調整」だけを出します（`Main.qml` の `mobile`。カメラを使う画面は後で）。
 
 ```bash
@@ -244,38 +280,29 @@ Windows・Linux と同じ `apps/qt` を、Qt for Android・Qt for iOS（6.8）�
 $QT_ANDROID/bin/qt-cmake -S . -B build/android -G Ninja -DCMAKE_BUILD_TYPE=Release \
   -DANDROID_SDK_ROOT=$ANDROID_SDK_ROOT -DANDROID_NDK_ROOT=$ANDROID_NDK_ROOT -DQT_HOST_PATH=$QT_DESKTOP
 cmake --build build/android --target apk      # build/android/apps/qt/android-build/…/*.apk（署名なし）
-# iPhone・iPad（Xcode）
-$QT_IOS/bin/qt-cmake -S . -B build/ios -G Xcode
-open build/ios/AstroStudio.xcodeproj         # 署名のチーム（Signing & Capabilities）を選んで端末で実行
 ```
 
-* CI（`android`・`ios` のジョブ）が同じ手順で作ります。APK はテスト用の鍵（ジョブで毎回作る）で署名して
-  Artifacts **AstroStudio-android-arm64** に、iOS は署名なし（`CODE_SIGNING_ALLOWED=NO`）でビルドだけ確かめます
+* CI（`android` のジョブ）が同じ手順で作ります。APK はテスト用の鍵（ジョブで毎回作る）で署名して
+  Artifacts **AstroStudio-android-arm64** に置きます
 * スマートフォンでは `ASTRO_MOBILE`：LibRaw はソースから（`ASTRO_LIBRAW_FROM_SOURCE`、FetchContent の
-  `ASTRO_LIBRAW_VERSION`）、コアのテストは作らず、GPU は使いません（Android・iOS とも CPU で計算。`GpuStub`）。iOS は外部の
-  プロセスを起動できないので ffmpeg の書き出しはありません（`QT_CONFIG(process)`）
-* iOS の Info.plist は `apps/qt/platform/ios/Info.plist.in`（Qt 6.8 の雛形に `UIFileSharingEnabled`・
-  `LSSupportsOpeningDocumentsInPlace` を足したもの。アプリのフォルダーが「ファイル」App に出ます）
+  `ASTRO_LIBRAW_VERSION`）、コアのテストは作らず、GPU は使いません（CPU で計算。`GpuStub`）
 * ファイル（`src/FileAccess`、QML では `Files`）：コアはパスで読み書きするので、
   - Android のファイル選択は `content://` の書類を返します。読むときは `FileAccess::readable` がアプリのキャッシュ
     （`imported/<URL・大きさ・日時のハッシュ>/<表示名>`）へコピーし（同じ書類は再利用）、`importImages` はこれを別スレッドで
     進み具合（`Files.busyText`）付きで行います。フォルダー（ツリーの URI）は Qt の `QDir` で一覧します。起動時に、保存した
     設定（`QSettings`）のどこにも出てこない取り込みを消します（`cleanImports`）
-  - 保存は `FileAccess::output` のパスに書いてから `finish` で選んだ書類へコピーします（上書きの時は長さも切り詰め）。
-    iPhone・iPad には保存先を選ぶダイアログがないので（Qt の保存ダイアログは使えない）、QML は `Files.newOutput(名前)`
-    （アプリの Documents の新しいファイル）に保存させ、`finish` が「ファイルに保存」（`UIDocumentPickerViewController` の
-    書き出し、`FileAccessIos.mm`）を出します
+  - 保存は `FileAccess::output` のパスに書いてから `finish` で選んだ書類へコピーします（上書きの時は長さも切り詰め）
   - ファイル選択の絞り込み（`nameFilters`）は、スマートフォンでは使いません（FITS・RAW を知らないピッカーで選べなくなるため）。
     読み込みの時に拡張子で外します
-  - 画像処理の出力はアプリのフォルダーの `Processing`（Android は `Android/data/<パッケージ>/files/Documents`）に固定
+  - 画像処理の出力はアプリのフォルダーの `Processing`（`Android/data/<パッケージ>/files/Documents`）に固定
 * 画面：`Main.qml` の `compact`（スマートフォン・タブレットの縦置き）で、メニューバーの代わりに上のツールバーと「…」の
   メニュー（同じ `Action`）、画面は下のタブ（横置きは上）。`ProcessingPage` はタブ（`Loader` で並べ替え）、`AdjustPage` は
   `GridLayout` の行・列を変えて同じ部品を並べ直します。`ImageView` はタッチを自分で扱います（1 本で移動・タップ・ダブルタップ、
   2 本で拡大と移動）
-* パソコンでの確認：`ASTRO_FILES_TEST=android`（または `ios`）でスマートフォンのつもりで動きます。URL
-  `astrotest:///パス` がほかのアプリの書類の代わり（取り込み・書き出しのコピーを通ります）、`ASTRO_FILES_DOCS=フォルダ` が
-  アプリのフォルダーです。`ASTRO_EVAL="width = 412; height = 860"` でスマートフォンの大きさ（CI で
-  linux-phone-*.png を撮っています）
+* パソコンでの確認：`ASTRO_FILES_TEST=android` でスマートフォンのつもりで動きます。URL `astrotest:///パス` がほかのアプリの
+  書類の代わり（取り込み・書き出しのコピーを通ります）、`ASTRO_FILES_DOCS=フォルダ` がアプリのフォルダーです
+  （`ASTRO_FILES_TEST=ios` は保存のダイアログがないピッカーの確かめ）。`ASTRO_EVAL="width = 412; height = 860"` で
+  スマートフォンの大きさ（CI で linux-phone-*.png を撮っています）
 
 ### GPU
 

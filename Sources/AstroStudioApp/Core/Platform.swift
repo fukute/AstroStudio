@@ -245,21 +245,16 @@ extension View {
         #endif
     }
 
-    /// a row of buttons that does not fit on a phone: moved sideways there (the Mac, iPad: as it is)
+    /// a row of buttons that does not fit (iPhone, iPad upright): moved sideways (the Mac: as it is)
     func scrollsSidewaysOnPhone() -> some View { modifier(SidewaysOnPhone()) }
 }
 
 struct SidewaysOnPhone: ViewModifier {
-    #if os(iOS)
-    @Environment(\.horizontalSizeClass) private var sizeClass
-    #endif
-
     func body(content: Content) -> some View {
         #if os(iOS)
-        if sizeClass == .compact {
-            ScrollView(.horizontal, showsIndicators: false) { content }
-        } else {
+        ViewThatFits(in: .horizontal) {
             content
+            ScrollView(.horizontal, showsIndicators: false) { content }
         }
         #else
         content

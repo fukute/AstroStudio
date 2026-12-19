@@ -12,8 +12,18 @@ struct ContentView: View {
         if sizeClass == .compact {
             CompactProcessingView()
         } else {
-            columns
-                .navigationSplitViewStyle(.balanced)
+            // iPad: the three columns of the Mac side by side (a split view hides two of them when upright)
+            GeometryReader { geo in
+                HStack(spacing: 0) {
+                    PipelineSidebar()
+                        .frame(width: geo.size.width < 1100 ? 250 : 280)
+                    Divider()
+                    StepInspectorView()
+                        .frame(width: geo.size.width < 1100 ? 370 : 460)
+                    Divider()
+                    PreviewPane()
+                }
+            }
         }
         #else
         columns

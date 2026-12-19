@@ -4,21 +4,34 @@
 
 ## 2026-12-19
 
-* New: **Android, iPhone and iPad** can use Image Processing and Image Adjustment (the same Qt interface as Windows and
-  Linux; the screens with cameras follow). CI makes the Android APK (artifact **AstroStudio-android-arm64**, signed for
-  testing) and builds the iPhone / iPad app (not signed, to check the build)
+* Changed: **iPhone and iPad use the SwiftUI app of the Mac** (the Qt version for iPhone / iPad is dropped; Android
+  stays Qt). The same sources as the Mac, with its screens and controls (Image Processing and Image Adjustment for
+  now). Xcode scheme "AstroStudio iOS" (after building LibRaw with `tools/build_libraw.sh --ios`)
+  - iPad has the layout of the Mac; iPhone arranges the same parts for its screen (Image Processing: Processing flow,
+    Settings, Preview; Image Adjustment: the image above, the rail and the panel below, side by side when held across).
+    The two windows of the Mac are tabs at the bottom, the adjustment window of a step opens over the whole screen
+  - The image viewer for touch (two fingers zoom, one moves, a double tap for 100% / whole image, a tap shows the
+    pixel values; the divider of the comparison, the brush and shapes of masks and the crop frame with a finger)
+  - Files are chosen in the Files app (read where they are, also after the next start); saving writes into the app's
+    folder, then "Save to Files". The outputs of Image Processing are in the app's folder (Files app: AstroStudio →
+    Processing)
+  - The GPU (Metal) is used on iPhone / iPad too; memory is measured from what the app may use
+  - The Mac app does not change (what differs from the Mac — choosing and saving files, colors, cursors … — is in one
+    place)
+  - CI builds the iPhone / iPad app and photographs its screens in the simulator (screenshots-ios)
+
+* New: **Android** can use Image Processing and Image Adjustment (the same Qt interface as Windows and Linux; the
+  screens with cameras follow). CI makes the APK (artifact **AstroStudio-android-arm64**, signed for testing)
   - On phones (and tablets upright) Image Processing has the tabs Steps, Settings and Preview (choosing a step opens its
     settings, a run shows the preview and the log), and Image Adjustment has the image above and the rail with the
     panel (or, when nothing is chosen, the history and the histogram) below. Held across, the rail, the panel and the
     image are side by side. The screens are tabs at the bottom (across: at the top), the menus are behind "…" at the top right
   - Touch: one finger moves, two fingers zoom, a double tap switches between 100% and the whole image, a tap shows the
     values of that pixel (also on touch screens of Windows and Linux)
-  - Files: chosen with the system's picker (Android: the device, SD cards, Google Drive …, also folders; iPhone / iPad:
-    the Files app; several files at once). Documents of other apps (Android) are first copied into the app (with
-    progress; copies no longer used go at the next start). Exports and saves: on Android the system's dialog to choose
-    the place, on iPhone / iPad saved in the app's folder and then offered with "Save to Files". The outputs of
-    Image Processing are in the app's folder (iPhone / iPad: Files app, "On My iPhone" → AstroStudio; Android: on a
-    computer connected with USB, Android/data/io.github.fukute.astrostudio/files/Documents)
+  - Files: chosen with the system's picker (the device, SD cards, Google Drive …, also folders; several files at once).
+    Documents of other apps are first copied into the app (with progress; copies no longer used go at the next start).
+    Exports and saves use the system's dialog to choose the place. The outputs of Image Processing are in the app's
+    folder (on a computer connected with USB, Android/data/io.github.fukute.astrostudio/files/Documents)
   - The back button of Android goes back: the tabs of Image Processing, the panel of Image Adjustment, the first screen
 * Improved: the buttons above the image of Image Adjustment and the row of view settings scroll sideways in a narrow
   window (the parts that did not fit can be used)

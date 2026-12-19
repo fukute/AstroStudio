@@ -10,8 +10,8 @@ stacking and polar alignment in one app.
 > (Anthropic's Claude). The author directed the features and tested the app with real equipment and data.
 
 All image processing is in a portable C++17 core (`Sources/AstroCore`); the user interface only calls its C API
-(`Sources/AstroCore/include/AstroCore.h`). The macOS interface is SwiftUI, the Windows and Linux interface is
-Qt 6 (`apps/qt`), and Android, iPhone and iPad use the same core and Qt interface (Image Processing and Image
+(`Sources/AstroCore/include/AstroCore.h`). The macOS, iPhone and iPad interface is SwiftUI (the same sources), the
+Windows, Linux and Android interface is Qt 6 (`apps/qt`) (iPhone, iPad and Android have Image Processing and Image
 Adjustment for now; [porting plan](docs/en/DEVELOPMENT.md#porting-plan)).
 
 ## Features
@@ -45,12 +45,13 @@ rebuild the tables with `python3 tools/i18n_core.py table`, `python3 tools/i18n_
 * macOS 13 or later on Apple silicon or Intel Macs (Xcode 15 or later to build)
 * Windows 10 / 11, 64-bit (Visual Studio 2022 or 2026, Qt 6.8 or later and vcpkg to build)
 * Linux (Qt 6.4 or later; tested on Ubuntu 24.04)
-* Android 9 or later (64-bit ARM), iOS / iPadOS 16 or later (Qt 6.8 for Android / iOS to build)
+* iPhone and iPad (iOS / iPadOS 16 or later; Xcode 15 or later to build)
+* Android 9 or later (64-bit ARM; Qt 6.8 for Android to build)
 
 The Windows and Linux versions have all screens (Image Processing, Image Adjustment, Moon & Planets, Time-lapse,
-Live Stack, Polar Alignment). Android, iPhone and iPad are being ported and have Image Processing and Image Adjustment
-for now ([usage](docs/en/MANUAL.md#phones-and-tablets-android-iphone-ipad), building in the
-[developer notes](docs/en/DEVELOPMENT.md#android-iphone-ipad-qt-6)).
+Live Stack, Polar Alignment). iPhone, iPad and Android are being ported and have Image Processing and Image Adjustment
+for now ([usage](docs/en/MANUAL.md#phones-and-tablets-android-iphone-ipad); building in the developer notes:
+[iPhone and iPad](docs/en/DEVELOPMENT.md#iphone-and-ipad-swiftui), [Android](docs/en/DEVELOPMENT.md#android-qt-6)).
 
 ## Building (macOS)
 

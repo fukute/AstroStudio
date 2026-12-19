@@ -120,7 +120,8 @@ ColumnLayout {
         Label {
             anchors.centerIn: parent
             visible: root.files.length === 0
-            text: I18n.t("%@ファイルをここにドロップ\nまたは「追加…」", [root.title])
+            text: Files.mobile ? I18n.t("「追加…」で%@ファイルを選びます", [root.title])
+                               : I18n.t("%@ファイルをここにドロップ\nまたは「追加…」", [root.title])
             horizontalAlignment: Text.AlignHCenter
             opacity: 0.55
         }

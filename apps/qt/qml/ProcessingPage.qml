@@ -9,25 +9,60 @@ import AstroCore
 Item {
     id: page
 
-    SplitView {
-        anchors.fill: parent
-        orientation: Qt.Horizontal
+    // phones: the three parts one at a time (工程 / 設定 / プレビュー)
+    readonly property bool compact: ApplicationWindow.window !== null && ApplicationWindow.window.compact === true
+    property int section: 0
 
-        StepList {
-            onOutputFolderRequested: page.chooseOutputFolder()
-            SplitView.preferredWidth: 270
-            SplitView.minimumWidth: 230
-            SplitView.maximumWidth: 420
+    Loader {
+        anchors.fill: parent
+        active: !page.compact
+        sourceComponent: SplitView {
+            orientation: Qt.Horizontal
+
+            StepList {
+                onOutputFolderRequested: page.chooseOutputFolder()
+                SplitView.preferredWidth: 270
+                SplitView.minimumWidth: 230
+                SplitView.maximumWidth: 420
+            }
+            Inspector {
+                onOutputFolderRequested: page.chooseOutputFolder()
+                SplitView.preferredWidth: 430
+                SplitView.minimumWidth: 360
+            }
+            PreviewPane {
+                SplitView.fillWidth: true
+                SplitView.minimumWidth: 320
+            }
         }
-        Inspector {
-            onOutputFolderRequested: page.chooseOutputFolder()
-            SplitView.preferredWidth: 430
-            SplitView.minimumWidth: 360
+    }
+    Loader {
+        anchors.fill: parent
+        active: page.compact
+        sourceComponent: ColumnLayout {
+            spacing: 0
+            TabBar {
+                Layout.fillWidth: true
+                currentIndex: page.section
+                TabButton { text: I18n.t("工程"); implicitHeight: 40; onClicked: page.section = 0 }
+                TabButton { text: I18n.t("設定"); implicitHeight: 40; onClicked: page.section = 1 }
+                TabButton { text: I18n.t("プレビュー"); implicitHeight: 40; onClicked: page.section = 2 }
+            }
+            StackLayout {
+                Layout.fillWidth: true
+                Layout.fillHeight: true
+                currentIndex: page.section
+                StepList { onStepClicked: page.section = 1 }
+                Inspector {}
+                PreviewPane {}
+            }
         }
-        PreviewPane {
-            SplitView.fillWidth: true
-            SplitView.minimumWidth: 320
-        }
+    }
+    // phones: a run → the preview and the log
+    Connections {
+        target: Studio
+        enabled: page.compact
+        function onRunningChanged() { if (Studio.running) page.section = 2 }
     }
 
     // no output folder yet: choose one, then run

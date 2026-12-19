@@ -352,7 +352,8 @@ ColumnLayout {
         Item { Layout.fillWidth: true }
     }
     Label {
-        text: I18n.t("ダブルクリックで再調整、チェックで有効／無効（レイヤーは目のアイコン）、行の左端をドラッグして順番を変更（マスク・レイヤーの中へも移動できます）。")
+        text: Files.mobile ? I18n.t("ダブルタップで再調整、チェックで有効／無効（レイヤーは目のアイコン）、行の左端をドラッグして順番を変更（マスク・レイヤーの中へも移動できます）。")
+                           : I18n.t("ダブルクリックで再調整、チェックで有効／無効（レイヤーは目のアイコン）、行の左端をドラッグして順番を変更（マスク・レイヤーの中へも移動できます）。")
         color: Theme.secondary
         font.pixelSize: 10
         wrapMode: Text.WordWrap

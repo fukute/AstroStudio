@@ -316,6 +316,18 @@ void FileAccess::importFile(const QUrl& url, const QJSValue& done) {
     });
 }
 
+void FileAccess::importImageFiles(const QVariantList& urls, const QJSValue& done) {
+    // (the QJSValue stays on the QML thread: importImages calls back on it)
+    auto cb = std::make_shared<QJSValue>(done);
+    importImages(urls, this, [this, cb](const QStringList& paths) {
+        QJSEngine* engine = qjsEngine(this);  // (the engine QML called this with)
+        if (!cb->isCallable() || !engine) return;
+        QJSValue list = engine->newArray(uint(paths.size()));
+        for (int i = 0; i < paths.size(); ++i) list.setProperty(quint32(i), paths[i]);
+        cb->call({list});
+    });
+}
+
 void FileAccess::cleanImports(const QStringList& keepTexts) {
     QDir(outFolder()).removeRecursively();  // (unfinished saves)
     const QDir root(importFolder());

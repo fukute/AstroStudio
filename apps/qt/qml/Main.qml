@@ -7,7 +7,12 @@ import AstroCore
 ApplicationWindow {
     id: window
     // Android, iPhone / iPad: Image Processing and Image Adjustment for now (the screens with cameras later)
-    readonly property bool mobile: Qt.platform.os === "android" || Qt.platform.os === "ios"
+    // (Files.mobile: also the tests on the desktop, ASTRO_FILES_TEST)
+    readonly property bool mobile: Qt.platform.os === "android" || Qt.platform.os === "ios" || Files.mobile
+    // phones (and tablets upright): the screens one above the other, the screens as tabs at the bottom, the
+    // menus behind "…" (tablets across: the desktop layout)
+    readonly property bool compact: mobile && (width < 1000 || height < 560)
+    readonly property bool compactLow: compact && height < 560  // (phones across: the screens in the header)
     width: 1440
     height: 900
     minimumWidth: mobile ? 0 : 980
@@ -18,6 +23,24 @@ ApplicationWindow {
     property int page: 0
     // another screen: the frames of the last processing run let go when memory is short
     onPageChanged: if (page !== 0) Studio.pageLeft()
+
+    // Android: the back button goes back (the steps of the processing, the panel of the adjustment, the first
+    // screen) before it closes the app
+    onClosing: function(close) {
+        if (Qt.platform.os !== "android") return
+        if (page === 0 && compact && processingPage.section > 0) {
+            processingPage.section = 0
+        } else if (page === 1 && (Adjust.activeId !== "" || adjustPage.panel !== "")) {
+            if (Adjust.activeId !== "") Adjust.leaveActive()
+            adjustPage.panel = ""
+        } else if (page !== 0) {
+            page = 0
+        } else {
+            return
+        }
+        close.accepted = false
+    }
+    readonly property var processingPage: processingPageItem
     readonly property var adjustPage: adjustPageItem
     readonly property var timelapsePage: timelapsePageItem
     readonly property var livePage: livePageItem
@@ -63,19 +86,61 @@ ApplicationWindow {
     palette.disabled.buttonText: palOff.buttonText
     palette.disabled.button: palOff.button
 
+    // the commands of the menus (the menu bar; phones: the "…" menu)
+    Action {
+        id: openFlowAction
+        text: I18n.t("処理フローを開く…")
+        shortcut: StandardKey.Open
+        onTriggered: flowDialogs.openFlow()
+    }
+    Action {
+        id: saveFlowAction
+        text: I18n.t("処理フローを保存…")
+        shortcut: StandardKey.Save
+        onTriggered: flowDialogs.saveFlow()
+    }
+    Action {
+        id: runAction
+        text: I18n.t("実行")
+        shortcut: "Ctrl+R"
+        enabled: !Studio.running
+        onTriggered: { window.page = 0; Studio.run() }
+    }
+    Action {
+        id: cancelAction
+        text: I18n.t("中止")
+        shortcut: "Ctrl+."
+        enabled: Studio.running
+        onTriggered: Studio.cancel()
+    }
+    Action {
+        id: aboutAction
+        text: I18n.t("AstroStudio について")
+        onTriggered: aboutDialog.open()
+    }
+    readonly property var languages: [
+        { id: "system", title: "System / システム" },  // i18n: key
+        { id: "ja", title: "日本語" },                  // i18n: key
+        { id: "en", title: "English" }                  // i18n: key
+    ]
+    readonly property var appearances: [
+        { id: "system", title: I18n.t("外観: システムに合わせる") },
+        { id: "light", title: I18n.t("外観: ライト") },
+        { id: "dark", title: I18n.t("外観: ダーク") }
+    ]
+    function chooseLanguage(id) {
+        if (I18n.choice !== id) {
+            I18n.choose(id)
+            restartDialog.open()
+        }
+    }
+
     menuBar: MenuBar {
+        visible: !window.compact
         Menu {
             title: I18n.t("ファイル")
-            Action {
-                text: I18n.t("処理フローを開く…")
-                shortcut: StandardKey.Open
-                onTriggered: flowDialogs.openFlow()
-            }
-            Action {
-                text: I18n.t("処理フローを保存…")
-                shortcut: StandardKey.Save
-                onTriggered: flowDialogs.saveFlow()
-            }
+            MenuItem { action: openFlowAction }
+            MenuItem { action: saveFlowAction }
             Menu {
                 id: presetMenu
                 title: I18n.t("プリセットに置き換える")
@@ -98,38 +163,19 @@ ApplicationWindow {
         }
         Menu {
             title: I18n.t("処理")
-            Action {
-                text: I18n.t("実行")
-                shortcut: "Ctrl+R"
-                enabled: !Studio.running
-                onTriggered: { window.page = 0; Studio.run() }
-            }
-            Action {
-                text: I18n.t("中止")
-                shortcut: "Ctrl+."
-                enabled: Studio.running
-                onTriggered: Studio.cancel()
-            }
+            MenuItem { action: runAction }
+            MenuItem { action: cancelAction }
         }
         Menu {
             id: languageMenu
             title: "Language / 言語" // i18n: key
             Instantiator {
-                model: [
-                    { id: "system", title: "System / システム" },  // i18n: key
-                    { id: "ja", title: "日本語" },                  // i18n: key
-                    { id: "en", title: "English" }                  // i18n: key
-                ]
+                model: window.languages
                 delegate: MenuItem {
                     text: modelData.title
                     checkable: true
                     checked: I18n.choice === modelData.id
-                    onTriggered: {
-                        if (I18n.choice !== modelData.id) {
-                            I18n.choose(modelData.id)
-                            restartDialog.open()
-                        }
-                    }
+                    onTriggered: window.chooseLanguage(modelData.id)
                 }
                 onObjectAdded: function(index, object) { languageMenu.insertItem(index, object) }
                 onObjectRemoved: function(index, object) { languageMenu.removeItem(object) }
@@ -139,11 +185,7 @@ ApplicationWindow {
             id: appearanceMenu
             title: I18n.t("表示")
             Instantiator {
-                model: [
-                    { id: "system", title: I18n.t("外観: システムに合わせる") },
-                    { id: "light", title: I18n.t("外観: ライト") },
-                    { id: "dark", title: I18n.t("外観: ダーク") }
-                ]
+                model: window.appearances
                 delegate: MenuItem {
                     text: modelData.title
                     checkable: true
@@ -156,9 +198,95 @@ ApplicationWindow {
         }
         Menu {
             title: I18n.t("ヘルプ")
-            Action {
-                text: I18n.t("AstroStudio について")
-                onTriggered: aboutDialog.open()
+            MenuItem { action: aboutAction }
+        }
+    }
+
+    // phones: the screen's name, "実行" of the processing, the menus behind "…"
+    header: ToolBar {
+        visible: window.compact
+        RowLayout {
+            anchors.fill: parent
+            anchors.leftMargin: 12
+            anchors.rightMargin: 4
+            Label {
+                visible: !window.compactLow
+                text: window.pages[window.page].title
+                font.bold: true
+                font.pixelSize: 16
+                elide: Text.ElideRight
+                Layout.fillWidth: true
+            }
+            Repeater {  // (phones across: the screens here, not as tabs at the bottom)
+                model: window.compactLow ? window.pages.slice(0, 2) : []
+                ToolButton {
+                    text: modelData.title
+                    checked: window.page === index
+                    font.bold: checked
+                    onClicked: window.page = index
+                }
+            }
+            Item { visible: window.compactLow; Layout.fillWidth: true }
+            ToolButton {
+                visible: window.page === 0
+                text: Studio.running ? I18n.t("中止") : "▶ " + I18n.t("実行")
+                onClicked: Studio.running ? Studio.cancel() : Studio.run()
+            }
+            ToolButton {
+                text: "⋯" // i18n: key
+                font.pixelSize: 20
+                onClicked: compactMenu.popup()
+                Menu {
+                    id: compactMenu
+                    MenuItem { action: openFlowAction }
+                    MenuItem { action: saveFlowAction }
+                    Menu {
+                        id: compactPresetMenu
+                        title: I18n.t("プリセットに置き換える")
+                        Instantiator {
+                            model: Studio.presets
+                            delegate: MenuItem {
+                                text: modelData.title
+                                onTriggered: Studio.loadPreset(modelData.id)
+                            }
+                            onObjectAdded: function(index, object) { compactPresetMenu.insertItem(index, object) }
+                            onObjectRemoved: function(index, object) { compactPresetMenu.removeItem(object) }
+                        }
+                    }
+                    MenuSeparator {}
+                    Menu {
+                        id: compactLanguageMenu
+                        title: "Language / 言語" // i18n: key
+                        Instantiator {
+                            model: window.languages
+                            delegate: MenuItem {
+                                text: modelData.title
+                                checkable: true
+                                checked: I18n.choice === modelData.id
+                                onTriggered: window.chooseLanguage(modelData.id)
+                            }
+                            onObjectAdded: function(index, object) { compactLanguageMenu.insertItem(index, object) }
+                            onObjectRemoved: function(index, object) { compactLanguageMenu.removeItem(object) }
+                        }
+                    }
+                    Menu {
+                        id: compactAppearanceMenu
+                        title: I18n.t("表示")
+                        Instantiator {
+                            model: window.appearances
+                            delegate: MenuItem {
+                                text: modelData.title
+                                checkable: true
+                                checked: Theme.appearance === modelData.id
+                                onTriggered: Theme.appearance = modelData.id
+                            }
+                            onObjectAdded: function(index, object) { compactAppearanceMenu.insertItem(index, object) }
+                            onObjectRemoved: function(index, object) { compactAppearanceMenu.removeItem(object) }
+                        }
+                    }
+                    MenuSeparator {}
+                    MenuItem { action: aboutAction }
+                }
             }
         }
     }
@@ -167,8 +295,9 @@ ApplicationWindow {
         anchors.fill: parent
         spacing: 0
 
-        // the screens
+        // the screens (phones: the tabs at the bottom)
         Rectangle {
+            visible: !window.compact
             Layout.fillHeight: true
             Layout.preferredWidth: 124
             color: Theme.sidebar
@@ -219,7 +348,7 @@ ApplicationWindow {
             Layout.fillWidth: true
             Layout.fillHeight: true
             currentIndex: window.page
-            ProcessingPage {}
+            ProcessingPage { id: processingPageItem }
             AdjustPage { id: adjustPageItem }
             PlanetaryPage {}
             TimelapsePage { id: timelapsePageItem }
@@ -228,20 +357,39 @@ ApplicationWindow {
         }
     }
 
-    footer: ToolBar {
-        RowLayout {
-            anchors.fill: parent
-            anchors.leftMargin: 10
-            anchors.rightMargin: 10
-            Label {
-                text: Studio.statusText
-                elide: Text.ElideRight
-                Layout.fillWidth: true
+    footer: ColumnLayout {
+        spacing: 0
+        ToolBar {
+            visible: !window.compact || window.page === 0  // (phones: the processing's status on its screen)
+            Layout.fillWidth: true
+            RowLayout {
+                anchors.fill: parent
+                anchors.leftMargin: 10
+                anchors.rightMargin: 10
+                Label {
+                    text: Studio.statusText
+                    elide: Text.ElideRight
+                    Layout.fillWidth: true
+                }
+                ProgressBar {
+                    visible: Studio.running
+                    value: Studio.progress
+                    Layout.preferredWidth: window.compact ? 100 : 220
+                }
             }
-            ProgressBar {
-                visible: Studio.running
-                value: Studio.progress
-                Layout.preferredWidth: 220
+        }
+        // phones: the screens
+        TabBar {
+            visible: window.compact && !window.compactLow
+            Layout.fillWidth: true
+            currentIndex: window.page
+            Repeater {
+                model: window.pages.slice(0, 2)
+                TabButton {
+                    text: modelData.title
+                    implicitHeight: 44  // (a finger)
+                    onClicked: window.page = index
+                }
             }
         }
     }

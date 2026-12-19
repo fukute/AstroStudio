@@ -75,6 +75,11 @@ protected:
     void mouseDoubleClickEvent(QMouseEvent* e) override;
     void hoverMoveEvent(QHoverEvent* e) override;
     void hoverLeaveEvent(QHoverEvent* e) override;
+    // phones, tablets, touch screens: one finger moves (a tap: the pixel's values, a double tap: 100% / whole
+    // image), two fingers zoom and move
+    void touchEvent(QTouchEvent* e) override;
+    void mouseUngrabEvent() override;
+    void touchUngrabEvent() override;
 
 private:
     double dpr() const;
@@ -84,6 +89,12 @@ private:
     QPointF toImage(QPointF itemPoint) const;
     void viewMoved();
     void requestDetail();
+    // the pointer (mouse or one finger)
+    void pointerPress(QPointF p);
+    void pointerMove(QPointF p);
+    void pointerRelease(QPointF p, bool touch);
+    void toggleZoom(QPointF p);  // double click / double tap
+    void endPointer();
 
     QPointer<ImageHandle> image_, compare_, overlay_;
     QImage overlayImage_;  // the mask as red with alpha
@@ -97,6 +108,11 @@ private:
     bool fitting_ = true;
     bool dragging_ = false;
     QPointF dragStart_, originStart_;
+    bool pinching_ = false;   // two fingers (until all are lifted)
+    QPointF pinchMid_;
+    double pinchDistance_ = 0;
+    qint64 lastTapTime_ = 0;  // double taps
+    QPointF lastTapPos_;
     QImage detail_;
     QRectF detailRect_;     // image rect of detail_
     double detailScale_ = 0;

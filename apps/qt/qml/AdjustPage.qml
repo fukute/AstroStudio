@@ -18,51 +18,79 @@ Item {
     readonly property bool geometry: Adjust.activeId === "geometry.crop"
     readonly property bool maskProcess: Adjust.activeId === "mask.shape" || Adjust.activeId === "mask.create"
     readonly property string viewerMode: geometry || maskProcess ? "before" : (Adjust.activeId === "" ? "after" : Adjust.compare)
+    // phones (tablets upright): upright — the image above, the rail and the panel (or the history) below;
+    // across — the rail, the panel (or the history), the image
+    readonly property bool compact: ApplicationWindow.window !== null && ApplicationWindow.window.compact === true
+    readonly property bool upright: compact && height > width
+    readonly property int imageColumn: compact ? (upright ? 0 : 4) : 4
 
-    RowLayout {
+    GridLayout {
         anchors.fill: parent
-        spacing: 0
+        rowSpacing: 0
+        columnSpacing: 0
 
         ToolRail {
+            Layout.row: page.upright ? 1 : 0
+            Layout.column: 0
             Layout.fillHeight: true
+            historyButton: page.compact
             panel: page.panel
             groups: page.groups
             onPanelChosen: function(p) { page.panel = p }
             onChannelsRequested: channelDialog.open()
             onCompositeRequested: compositeDialog.open()
         }
-        Rectangle { Layout.fillHeight: true; implicitWidth: 1; color: Theme.separator }
+        Rectangle { Layout.row: page.upright ? 1 : 0; Layout.column: 1; Layout.fillHeight: true; implicitWidth: 1; color: Theme.separator }
 
         FunctionPanel {
+            Layout.row: page.upright ? 1 : 0
+            Layout.column: 2
             Layout.fillHeight: true
-            Layout.preferredWidth: page.panelOpen ? 340 : 0
+            Layout.fillWidth: page.upright
+            Layout.preferredWidth: page.compact ? (page.panelOpen ? (page.upright ? 300 : 320) : 0) : (page.panelOpen ? 340 : 0)
             visible: Layout.preferredWidth > 0
             clip: true
             panel: page.panel
             groups: page.groups
             onCloseRequested: page.panel = ""
             onSaveSetRequested: saveSetDialog.open()
-            Behavior on Layout.preferredWidth { NumberAnimation { duration: 160; easing.type: Easing.OutCubic } }
+            Behavior on Layout.preferredWidth { enabled: !page.compact; NumberAnimation { duration: 160; easing.type: Easing.OutCubic } }
         }
-        Rectangle { visible: page.panelOpen; Layout.fillHeight: true; implicitWidth: 1; color: Theme.separator }
+        Rectangle {
+            visible: page.panelOpen && !page.upright || page.compact && !page.upright
+            Layout.row: 0
+            Layout.column: 3
+            Layout.fillHeight: true
+            implicitWidth: 1
+            color: Theme.separator
+        }
 
         // ---------------------------------------------------------------- the image
         ColumnLayout {
+            Layout.row: 0
+            Layout.column: page.imageColumn
+            Layout.columnSpan: page.upright ? 3 : 1
             Layout.fillWidth: true
-            Layout.fillHeight: true
-            Layout.minimumWidth: 420
+            Layout.fillHeight: !page.upright
+            Layout.preferredHeight: page.upright ? Math.max(260, page.height * 0.5) : -1
+            Layout.minimumWidth: page.compact ? 0 : 420
             spacing: 0
 
-            // open / save / export / composites (cut off at the right in a narrow window)
-            Item {
+            // open / save / export / composites (a narrow window: moved sideways)
+            Flickable {
+                id: topFlick
                 Layout.fillWidth: true
                 Layout.topMargin: 6
                 implicitHeight: topBar.implicitHeight
+                contentWidth: topBar.implicitWidth + 20
+                interactive: contentWidth > width
+                flickableDirection: Flickable.HorizontalFlick
+                boundsBehavior: Flickable.StopAtBounds
                 clip: true
             RowLayout {
                 id: topBar
                 x: 10
-                width: Math.max(implicitWidth, parent.width - 20)
+                width: Math.max(implicitWidth, topFlick.width - 20)
                 spacing: 4
                 IconButton {
                     iconName: "folder"
@@ -126,13 +154,20 @@ Item {
                 Layout.preferredHeight: 34
                 Layout.fillHeight: false
                 spacing: 8
-                Item {  // the view settings (cut off in a narrow window; the zoom bar stays)
+                Flickable {  // the view settings (a narrow window: moved sideways; the zoom bar stays)
+                    id: viewFlick
                     Layout.fillWidth: true
                     Layout.fillHeight: true
+                    contentWidth: viewRow.implicitWidth
+                    contentHeight: height
+                    interactive: contentWidth > width
+                    flickableDirection: Flickable.HorizontalFlick
+                    boundsBehavior: Flickable.StopAtBounds
                     clip: true
                 RowLayout {
+                    id: viewRow
                     anchors.verticalCenter: parent.verticalCenter
-                    width: Math.max(implicitWidth, parent.width)
+                    width: Math.max(implicitWidth, viewFlick.width)
                     spacing: 8
                 Segmented {
                     visible: Adjust.activeId !== "" && !page.geometry && !page.maskProcess
@@ -386,6 +421,9 @@ Item {
 
         // ---------------------------------------------------------------- the right column
         Rectangle {  // drag to change the width of the right column
+            visible: !page.compact
+            Layout.row: 0
+            Layout.column: 5
             Layout.fillHeight: true
             implicitWidth: 1
             color: Theme.separator
@@ -403,10 +441,15 @@ Item {
                 }
             }
         }
+        // (phones: in the place of the panel when none is open)
         ColumnLayout {
+            visible: !page.compact || !page.panelOpen
+            Layout.row: page.upright ? 1 : 0
+            Layout.column: page.compact ? 2 : 6
             Layout.fillHeight: true
-            Layout.preferredWidth: page.rightWidth
-            Layout.maximumWidth: page.rightWidth
+            Layout.fillWidth: page.upright
+            Layout.preferredWidth: page.compact ? (page.upright ? 300 : 320) : page.rightWidth
+            Layout.maximumWidth: page.upright ? Number.POSITIVE_INFINITY : (page.compact ? 320 : page.rightWidth)
             spacing: 0
             Histogram {
                 Layout.fillWidth: true

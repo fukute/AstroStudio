@@ -71,6 +71,8 @@ public:
     Q_INVOKABLE QUrl toUrl(const QString& path) const { return QUrl::fromLocalFile(path); }
     // a file for QML (ParamEditor, layer image): done(path) when it can be read ("" when not)
     Q_INVOKABLE void importFile(const QUrl& url, const QJSValue& done);
+    // image files for QML (folders: their image files): done([paths]) when they can be read
+    Q_INVOKABLE void importImageFiles(const QVariantList& urls, const QJSValue& done);
 
     // image files of the URLs (folders: their image files) as paths the core reads; documents of other apps
     // are copied in the background, done() is called on the thread of `context` (right away when nothing is

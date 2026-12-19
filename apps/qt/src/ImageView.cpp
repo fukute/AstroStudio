@@ -1,5 +1,7 @@
 #include "ImageView.h"
 
+#include <QDateTime>
+#include <QLineF>
 #include <QPainter>
 #include <QQuickWindow>
 #include <QTimer>
@@ -9,6 +11,7 @@
 ImageView::ImageView(QQuickItem* parent) : QQuickPaintedItem(parent) {
     setAcceptedMouseButtons(Qt::LeftButton);
     setAcceptHoverEvents(true);
+    setAcceptTouchEvents(true);
     setAntialiasing(false);
     setFillColor(QColor(24, 24, 26));
     detailTimer_ = new QTimer(this);
@@ -256,53 +259,142 @@ void ImageView::wheelEvent(QWheelEvent* e) {
 }
 
 void ImageView::mousePressEvent(QMouseEvent* e) {
+    pointerPress(e->position());
+    e->accept();
+}
+
+void ImageView::mouseMoveEvent(QMouseEvent* e) { pointerMove(e->position()); }
+
+void ImageView::mouseReleaseEvent(QMouseEvent* e) { pointerRelease(e->position(), false); }
+
+void ImageView::mouseDoubleClickEvent(QMouseEvent* e) { toggleZoom(e->position()); }
+
+void ImageView::mouseUngrabEvent() { endPointer(); }
+
+void ImageView::touchUngrabEvent() {
+    endPointer();
+    pinching_ = false;
+}
+
+void ImageView::endPointer() {
+    draggingSplit_ = false;
+    dragging_ = false;
+    unsetCursor();
+}
+
+void ImageView::pointerPress(QPointF p) {
     // the comparison line can be grabbed ±12 px around it; in the whole view (nothing to move) anywhere
-    if (compare_ && split_ >= 0 && (std::abs(e->position().x() - split_ * width()) <= 12 || fitting_)) {
+    if (compare_ && split_ >= 0 && (std::abs(p.x() - split_ * width()) <= 12 || fitting_)) {
         draggingSplit_ = true;
-        setSplit(std::clamp(e->position().x() / std::max(1.0, width()), 0.0, 1.0));
-        e->accept();
+        setSplit(std::clamp(p.x() / std::max(1.0, width()), 0.0, 1.0));
         return;
     }
     dragging_ = true;
     moved_ = false;
-    pressPos_ = e->position();
-    dragStart_ = e->position();
+    pressPos_ = p;
+    dragStart_ = p;
     originStart_ = origin_;
     setCursor(Qt::ClosedHandCursor);
-    e->accept();
 }
 
-void ImageView::mouseMoveEvent(QMouseEvent* e) {
+void ImageView::pointerMove(QPointF p) {
     if (draggingSplit_) {
-        setSplit(std::clamp(e->position().x() / std::max(1.0, width()), 0.0, 1.0));
+        setSplit(std::clamp(p.x() / std::max(1.0, width()), 0.0, 1.0));
         return;
     }
     if (!dragging_ || !image_) return;
-    if ((e->position() - pressPos_).manhattanLength() > 3) moved_ = true;
+    if ((p - pressPos_).manhattanLength() > 3) moved_ = true;
     if (!moved_) return;
     const double d = dpr();
-    const QPointF delta = e->position() - dragStart_;
+    const QPointF delta = p - dragStart_;
     origin_ = originStart_ - QPointF(delta.x() * d / scale_, delta.y() * d / scale_);
     fitting_ = false;
     clampOffset();
     viewMoved();
 }
 
-void ImageView::mouseReleaseEvent(QMouseEvent* e) {
+void ImageView::pointerRelease(QPointF p, bool touch) {
     const bool click = dragging_ && !moved_;
-    draggingSplit_ = false;
-    dragging_ = false;
-    unsetCursor();
+    endPointer();
     if (click && image_) {
-        const QPointF ip = toImage(e->position());
+        const QPointF ip = toImage(p);
         const int x = int(std::floor(ip.x())), y = int(std::floor(ip.y()));
-        if (x >= 0 && y >= 0 && x < image_->width() && y < image_->height()) emit clicked(x, y);
+        if (x >= 0 && y >= 0 && x < image_->width() && y < image_->height()) {
+            if (touch) emit hovered(x, y);  // (no pointer to hover with: the values of the pixel tapped)
+            emit clicked(x, y);
+        }
     }
 }
 
-void ImageView::mouseDoubleClickEvent(QMouseEvent* e) {
-    if (fitting_) zoomAround(e->position(), dpr() / scale_);
+void ImageView::toggleZoom(QPointF p) {
+    if (fitting_) zoomAround(p, dpr() / scale_);
     else fit();
+}
+
+void ImageView::touchEvent(QTouchEvent* e) {
+    const QList<QEventPoint>& points = e->points();
+    int down = 0;
+    for (const QEventPoint& pt : points)
+        if (pt.state() != QEventPoint::State::Released) ++down;
+    if (e->type() == QEvent::TouchCancel) {
+        endPointer();
+        pinching_ = false;
+        e->accept();
+        return;
+    }
+    if (points.size() >= 2 && down >= 2) {
+        // two fingers: zoom around their middle, move with it
+        const QPointF a = points[0].position(), b = points[1].position();
+        const QPointF mid = (a + b) / 2;
+        const double distance = QLineF(a, b).length();
+        if (!pinching_) {
+            endPointer();  // (the move of one finger before)
+            pinching_ = true;
+        } else if (image_) {
+            if (pinchDistance_ > 8 && distance > 8) zoomAround(mid, distance / pinchDistance_);
+            const double d = dpr();
+            const QPointF delta = mid - pinchMid_;
+            origin_ -= QPointF(delta.x() * d / scale_, delta.y() * d / scale_);
+            fitting_ = false;
+            clampOffset();
+            viewMoved();
+        }
+        pinchMid_ = mid;
+        pinchDistance_ = distance;
+        e->accept();
+        return;
+    }
+    if (pinching_) {  // the fingers of a zoom are lifted one by one: nothing moves until all are
+        if (e->type() == QEvent::TouchEnd || down == 0) pinching_ = false;
+        e->accept();
+        return;
+    }
+    if (points.isEmpty()) return;
+    const QPointF p = points[0].position();
+    switch (e->type()) {
+    case QEvent::TouchBegin:
+        pointerPress(p);
+        break;
+    case QEvent::TouchUpdate:
+        pointerMove(p);
+        break;
+    case QEvent::TouchEnd: {
+        const bool tap = dragging_ && !moved_;
+        pointerRelease(p, true);
+        const qint64 now = QDateTime::currentMSecsSinceEpoch();
+        if (tap && now - lastTapTime_ < 350 && QLineF(p, lastTapPos_).length() < 40) {
+            toggleZoom(p);
+            lastTapTime_ = 0;
+        } else if (tap) {
+            lastTapTime_ = now;
+            lastTapPos_ = p;
+        }
+        break;
+    }
+    default:
+        break;
+    }
+    e->accept();
 }
 
 void ImageView::hoverMoveEvent(QHoverEvent* e) {

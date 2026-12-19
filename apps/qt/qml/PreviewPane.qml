@@ -212,7 +212,7 @@ Pane {
                         Layout.fillWidth: true
                     }
                     Label {
-                        text: Studio.hoverText !== "" ? Studio.hoverText : I18n.t("画像の上にマウスを置くと画素の値を表示します")
+                        text: Studio.hoverText !== "" ? Studio.hoverText : (Files.mobile ? I18n.t("画像をタップすると画素の値を表示します") : I18n.t("画像の上にマウスを置くと画素の値を表示します"))
                         opacity: Studio.hoverText !== "" ? 1 : 0.5
                         font.pixelSize: 11
                         font.family: "monospace"
@@ -228,7 +228,8 @@ Pane {
                         Layout.fillWidth: true
                     }
                     Label {
-                        text: I18n.t("ドラッグで移動・ダブルクリックで等倍／全体・ホイールで拡大縮小")
+                        text: Files.mobile ? I18n.t("ドラッグで移動・ダブルタップで等倍／全体・2本の指で拡大縮小")
+                                           : I18n.t("ドラッグで移動・ダブルクリックで等倍／全体・ホイールで拡大縮小")
                         font.pixelSize: 10
                         opacity: 0.4
                         Layout.fillWidth: true

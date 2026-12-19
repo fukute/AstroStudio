@@ -9,6 +9,7 @@ Rectangle {
     id: root
     property string panel: ""        // the open panel (FunctionPanel)
     property var groups: []
+    property bool historyButton: false  // phones: "履歴" first (the history in the place of the panel)
     signal panelChosen(string panel)
     signal channelsRequested()
     signal compositeRequested()
@@ -69,6 +70,22 @@ Rectangle {
             y: 8
             width: 36
             spacing: 4
+            IconButton {
+                visible: root.historyButton
+                Layout.alignment: Qt.AlignHCenter
+                implicitWidth: 36
+                implicitHeight: 32
+                iconSize: 17
+                iconName: "clock"
+                tint: Theme.text
+                on: root.panel === "" && Adjust.activeId === ""
+                tip: I18n.t("履歴")
+                onClicked: {
+                    if (Adjust.activeId !== "") Adjust.leaveActive()
+                    root.panelChosen("")
+                }
+            }
+            Divider { visible: root.historyButton }
             RailButton { panelId: "effects"; iconName: "sparkles"; tint: "#ff9500"; tip: I18n.t("効果（ビビッド・暖かい …）") }
             RailButton { panelId: "library"; iconName: "books"; tint: "#a2845e"; tip: I18n.t("ライブラリ（保存した処理セット）") }
             Divider {}

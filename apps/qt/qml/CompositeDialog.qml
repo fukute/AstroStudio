@@ -24,25 +24,31 @@ Dialog {
 
     ParamStore { id: store; componentId: "compose.blend" }
 
+    // (phones: documents of other apps are copied into the app's storage first)
     function add(urls) {
-        let list = root.files.slice()
-        for (const u of urls) {
-            const p = decodeURIComponent(String(u).replace(/^file:\/\/(\/(?=[A-Za-z]:))?/, ""))
-            if (list.indexOf(p) < 0) list.push(p)
-        }
-        root.files = list
+        Files.importImageFiles(urls, function(paths) {
+            let list = root.files.slice()
+            for (const p of paths) if (list.indexOf(p) < 0) list.push(p)
+            root.files = list
+        })
     }
+    // phones: the files above the settings
+    readonly property bool narrow: width < 620
 
     ColumnLayout {
         anchors.fill: parent
         spacing: 10
-        RowLayout {
+        GridLayout {
             Layout.fillWidth: true
             Layout.fillHeight: true
-            spacing: 14
+            columns: root.narrow ? 1 : 2
+            columnSpacing: 14
+            rowSpacing: 10
             ColumnLayout {
-                Layout.preferredWidth: 320
-                Layout.fillHeight: true
+                Layout.preferredWidth: root.narrow ? -1 : 320
+                Layout.fillWidth: root.narrow
+                Layout.fillHeight: !root.narrow
+                Layout.preferredHeight: root.narrow ? 190 : -1
                 spacing: 6
                 Label { text: I18n.t("ファイル（%@ 枚）", [root.files.length]); font.bold: true }
                 Rectangle {
@@ -92,7 +98,7 @@ Dialog {
                         }
                     }
                 }
-                Label { text: I18n.t("ドラッグ＆ドロップでも追加できます"); color: Theme.secondary; font.pixelSize: 11 }
+                Label { visible: !Files.mobile; text: I18n.t("ドラッグ＆ドロップでも追加できます"); color: Theme.secondary; font.pixelSize: 11 }
             }
             ScrollView {
                 id: settingsScroll
@@ -186,6 +192,7 @@ Dialog {
         title: I18n.t("合成するファイルを選んでください")
         fileMode: FileDialog.OpenFiles
         nameFilters: {
+            if (!Files.nameFilters) return []  // (phones: the pickers know few of the formats)
             const exts = Catalog.extensions
             return [I18n.t("画像ファイル") + " (" + exts.map(e => "*." + e).concat(exts.map(e => "*." + e.toUpperCase())).join(" ") + ")",
                     I18n.t("すべてのファイル") + " (*)"]

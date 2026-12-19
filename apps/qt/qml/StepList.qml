@@ -7,6 +7,7 @@ import AstroCore
 Pane {
     id: root
     signal outputFolderRequested()
+    signal stepClicked()  // (phones: then the settings of the step)
     padding: 0
 
     SystemPalette { id: pal }
@@ -116,7 +117,7 @@ Pane {
                     readonly property bool selected: Studio.selected === index
                     readonly property int status: modelData.status
                     function tinted(a) { return Qt.rgba(box.tint.r, box.tint.g, box.tint.b, a) }
-                    onClicked: Studio.selected = index
+                    onClicked: { Studio.selected = index; root.stepClicked() }
                     onPressAndHold: stepMenu.popup()
                     // the boxes of the macOS app: a stripe and a number in the color of the process, the state as fill
                     background: Rectangle {

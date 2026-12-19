@@ -1,5 +1,5 @@
-// The saved observing sites (ObservingSitesView of the macOS app, without the map): a list, and the chosen one's
-// name, latitude, longitude, elevation and note
+// The saved observing sites (ObservingSitesView of the macOS app): a list, and the chosen one on a map (click to
+// move it, search by place name or address) with its name, latitude, longitude, elevation and note
 import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
@@ -9,13 +9,13 @@ Dialog {
     id: root
     modal: true
     title: I18n.t("撮影場所")
-    width: Math.min(760, parent ? parent.width - 40 : 760)
-    height: Math.min(520, parent ? parent.height - 40 : 520)
+    width: Math.min(900, parent ? parent.width - 40 : 900)
+    height: Math.min(700, parent ? parent.height - 40 : 700)
     standardButtons: Dialog.NoButton
     property int selected: 0
     property var draft: ({})
 
-    function select(i) {
+    function select(i, keepMap) {
         selected = Math.max(0, Math.min(Sites.sites.length - 1, i))
         draft = Object.assign({}, Sites.sites[selected])
         nameField.text = draft.name
@@ -23,6 +23,14 @@ Dialog {
         lonField.text = Number(draft.longitude).toFixed(6)
         elevField.text = Number(draft.elevation).toFixed(0)
         noteField.text = draft.note || ""
+        if (!keepMap) siteMap.show(draft.latitude, draft.longitude)  // (a click on the map leaves it where it is)
+    }
+    // the map / a search result moved the site: its latitude and longitude, saved
+    function moveTo(lat, lon, name) {
+        latField.text = Number(Math.max(-90, Math.min(90, lat))).toFixed(6)
+        lonField.text = Number(siteMap.wrapLon(lon)).toFixed(6)
+        if (name) nameField.text = name
+        commit()
     }
     // the fields read into the draft and saved (false when an angle cannot be read)
     function commit() {
@@ -36,10 +44,10 @@ Dialog {
         if (!isNaN(e)) d.elevation = e
         d.note = noteField.text
         Sites.update(selected, d)
-        select(selected)
+        select(selected, true)
         return !isNaN(lat) && !isNaN(lon)
     }
-    onAboutToShow: select(Sites.currentIndex)
+    onAboutToShow: { Maps.clearResults(); select(Sites.currentIndex) }
 
     ColumnLayout {
         anchors.fill: parent
@@ -82,10 +90,10 @@ Dialog {
                     IconButton {
                         iconName: "plus"
                         tint: Theme.text
-                        tip: I18n.t("今の場所の位置で新しい場所を追加")
+                        tip: I18n.t("今の地図の位置で新しい場所を追加")
                         onClicked: {
-                            Sites.add({ name: I18n.t("新しい場所"), latitude: root.draft.latitude, longitude: root.draft.longitude,
-                                        elevation: root.draft.elevation, note: "" })
+                            Sites.add({ name: I18n.t("新しい場所"), latitude: siteMap.centerLat, longitude: siteMap.centerLon,
+                                        elevation: 0, note: "" })
                             root.select(Sites.sites.length - 1)
                         }
                     }
@@ -99,34 +107,104 @@ Dialog {
                 }
             }
             Rectangle { Layout.fillHeight: true; implicitWidth: 1; color: Theme.separator }
-            // the chosen one
-            GridLayout {
+            // the chosen one: search, map, fields
+            ColumnLayout {
                 Layout.fillWidth: true
-                Layout.alignment: Qt.AlignTop
-                columns: 2
-                columnSpacing: 10
-                rowSpacing: 8
-                Label { text: I18n.t("名前") }
-                TextField { id: nameField; Layout.fillWidth: true; onAccepted: root.commit() }
-                Label { text: I18n.t("緯度") }
+                Layout.fillHeight: true
+                spacing: 6
                 RowLayout {
-                    TextField { id: latField; implicitWidth: 160; placeholderText: I18n.t("35.6812（南緯は −）"); onAccepted: root.commit() }
-                    Label { text: root.draft.latitudeText || ""; color: Theme.secondary; font.pixelSize: 11 }
+                    Layout.fillWidth: true
+                    TextField {
+                        id: searchField
+                        Layout.fillWidth: true
+                        placeholderText: I18n.t("地名・住所で探す（例：富士山 五合目）")
+                        onAccepted: Maps.search(text, root.draft.latitude, root.draft.longitude)
+                    }
+                    Button {
+                        text: I18n.t("探す")
+                        enabled: searchField.text.trim() !== "" && !Maps.searching
+                        onClicked: Maps.search(searchField.text, root.draft.latitude, root.draft.longitude)
+                    }
+                    BusyIndicator { visible: Maps.searching; running: visible; implicitWidth: 22; implicitHeight: 22 }
                 }
-                Label { text: I18n.t("経度") }
-                RowLayout {
-                    TextField { id: lonField; implicitWidth: 160; placeholderText: I18n.t("139.7671（西経は −）"); onAccepted: root.commit() }
-                    Label { text: root.draft.longitudeText || ""; color: Theme.secondary; font.pixelSize: 11 }
+                // the results: a click moves the site there (and names it)
+                ListView {
+                    id: resultList
+                    visible: Maps.results.length > 0
+                    Layout.fillWidth: true
+                    Layout.preferredHeight: Math.min(contentHeight, 132)
+                    clip: true
+                    model: Maps.results
+                    ScrollBar.vertical: ScrollBar {}
+                    delegate: ItemDelegate {
+                        width: ListView.view.width - 8
+                        topPadding: 3
+                        bottomPadding: 3
+                        onClicked: {
+                            root.moveTo(modelData.latitude, modelData.longitude, modelData.name)
+                            siteMap.show(modelData.latitude, modelData.longitude)
+                            Maps.clearResults()
+                        }
+                        contentItem: ColumnLayout {
+                            spacing: 0
+                            Label { text: modelData.name; elide: Text.ElideRight; Layout.fillWidth: true }
+                            Label { text: modelData.detail; color: Theme.secondary; font.pixelSize: 10; elide: Text.ElideRight; Layout.fillWidth: true }
+                        }
+                    }
                 }
-                Label { text: I18n.t("標高") }
-                RowLayout {
-                    TextField { id: elevField; implicitWidth: 90; horizontalAlignment: Text.AlignRight; onAccepted: root.commit() }
-                    Label { text: "m"; font.pixelSize: 11 }
+                Label {
+                    visible: Maps.searchMessage !== "" || Maps.results.length > 0
+                    text: Maps.searchMessage !== "" ? Maps.searchMessage : Maps.searchSource
+                    color: Maps.searchMessage !== "" ? Theme.warning : Theme.secondary
+                    font.pixelSize: 10
+                    wrapMode: Text.WordWrap
+                    Layout.fillWidth: true
                 }
-                Label { text: I18n.t("メモ") }
-                TextField { id: noteField; Layout.fillWidth: true; placeholderText: I18n.t("駐車場・電源・方角の見え方など"); onAccepted: root.commit() }
-                Item { implicitWidth: 1 }
+                SiteMap {
+                    id: siteMap
+                    Layout.fillWidth: true
+                    Layout.fillHeight: true
+                    Layout.minimumHeight: 220
+                    radius: 6
+                    latitude: root.draft.latitude !== undefined ? root.draft.latitude : 35.6812
+                    longitude: root.draft.longitude !== undefined ? root.draft.longitude : 139.7671
+                    others: Sites.sites.filter((s, i) => i !== root.selected)
+                    onPicked: function(lat, lon) { root.moveTo(lat, lon, "") }
+                }
+                Label {
+                    text: I18n.t("地図をクリックした所に場所を移します（ドラッグで移動、ホイールで拡大）")
+                    color: Theme.secondary
+                    font.pixelSize: 10
+                }
+                GridLayout {
+                    Layout.fillWidth: true
+                    columns: 4
+                    columnSpacing: 8
+                    rowSpacing: 6
+                    Label { text: I18n.t("名前") }
+                    TextField { id: nameField; Layout.fillWidth: true; Layout.columnSpan: 3; onAccepted: root.commit() }
+                    Label { text: I18n.t("緯度") }
+                    ColumnLayout {
+                        spacing: 0
+                        TextField { id: latField; implicitWidth: 160; placeholderText: I18n.t("35.6812（南緯は −）"); onAccepted: root.commit() }
+                        Label { text: root.draft.latitudeText || ""; color: Theme.secondary; font.pixelSize: 10 }
+                    }
+                    Label { text: I18n.t("経度") }
+                    ColumnLayout {
+                        spacing: 0
+                        TextField { id: lonField; implicitWidth: 160; placeholderText: I18n.t("139.7671（西経は −）"); onAccepted: root.commit() }
+                        Label { text: root.draft.longitudeText || ""; color: Theme.secondary; font.pixelSize: 10 }
+                    }
+                    Label { text: I18n.t("標高") }
+                    RowLayout {
+                        TextField { id: elevField; implicitWidth: 90; horizontalAlignment: Text.AlignRight; onAccepted: root.commit() }
+                        Label { text: "m"; font.pixelSize: 11 }
+                    }
+                    Label { text: I18n.t("メモ") }
+                    TextField { id: noteField; Layout.fillWidth: true; placeholderText: I18n.t("駐車場・電源・方角の見え方など"); onAccepted: root.commit() }
+                }
                 RowLayout {
+                    Layout.fillWidth: true
                     Button {
                         text: I18n.t("この場所を使う")
                         highlighted: true
@@ -134,12 +212,12 @@ Dialog {
                         onClicked: { root.commit(); Sites.currentIndex = root.selected }
                     }
                     Button { text: I18n.t("変更を保存"); onClicked: root.commit() }
-                }
-                Item { implicitWidth: 1 }
-                Label {
-                    text: I18n.t("緯度・経度は 35°40′52″ の形でも入力できます")
-                    color: Theme.secondary
-                    font.pixelSize: 10
+                    Item { Layout.fillWidth: true }
+                    Label {
+                        text: I18n.t("緯度・経度は 35°40′52″ の形でも入力できます")
+                        color: Theme.secondary
+                        font.pixelSize: 10
+                    }
                 }
             }
         }

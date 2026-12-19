@@ -20,6 +20,7 @@
 #include "LiveStackModel.h"
 #include "PolarAlignModel.h"
 #include "Sites.h"
+#include "MapService.h"
 #include "ProcessingModel.h"
 #include "Theme.h"
 
@@ -48,6 +49,7 @@ int main(int argc, char* argv[]) {
     auto* live = new LiveStackModel(&app);
     qmlRegisterSingletonInstance("AstroCore", 1, 0, "Live", live);
     qmlRegisterSingletonInstance("AstroCore", 1, 0, "Sites", &Sites::instance());
+    qmlRegisterSingletonInstance("AstroCore", 1, 0, "Maps", &MapService::instance());
     auto* polar = new PolarAlignModel(&app);
     qmlRegisterSingletonInstance("AstroCore", 1, 0, "Polar", polar);
     qmlRegisterType<ImageView>("AstroCore", 1, 0, "AstroImageView");
@@ -56,6 +58,8 @@ int main(int argc, char* argv[]) {
     qmlRegisterAnonymousType<ImageHandle>("AstroCore", 1);
 
     QQmlApplicationEngine engine;
+    AstroNetworkFactory networkFactory;  // the map tiles: the app's User-Agent, a disk cache
+    engine.setNetworkAccessManagerFactory(&networkFactory);
     engine.addImageProvider(QStringLiteral("tlvideo"), timelapse->imageProvider());
     engine.addImageProvider(QStringLiteral("polar"), polar->imageProvider());  // (the engine owns it)
     QObject::connect(
@@ -82,6 +86,8 @@ int main(int argc, char* argv[]) {
             context->setContextProperty(QStringLiteral("Timelapse"), timelapse);
             context->setContextProperty(QStringLiteral("Live"), live);
             context->setContextProperty(QStringLiteral("Polar"), polar);
+            context->setContextProperty(QStringLiteral("Sites"), &Sites::instance());
+            context->setContextProperty(QStringLiteral("Maps"), &MapService::instance());
             QQmlExpression expr(context, root, eval);
             expr.evaluate();
             if (expr.hasError()) qWarning("ASTRO_EVAL: %s", qPrintable(expr.error().toString()));

@@ -497,6 +497,9 @@ ZWO はカメラがない環境で作ったので、ASICamera2.h のとおりの
 
 * **撮影場所**：名前・緯度・経度・標高・メモを保存して選べます（「編集…」：地図をクリック、地名・住所で検索、35°40′52″ の形でも入力）。
   極軸合わせ・FITS の SITELAT / SITELONG・シミュレーターがこの場所を使います
+  - Windows・Linux 版の地図は[地理院タイル](https://maps.gsi.go.jp/development/ichiran.html)（国土地理院：標準地図・淡色地図・写真。
+    日本の外は縮尺の小さい地図を拡大して表示）、検索は国土地理院の地名・住所検索で、日本の地名・住所を探します（「35.36, 138.73」
+    のような緯度・経度も可）。ホイールで拡大・縮小、ドラッグで移動。地図の画像はパソコンに一時保存し、同じ所は読み直しません
 * **大気差**：オン（初期値）は赤道儀の軸を本当の天の極へ、オフは見かけの極（北極星が見える位置に合わせる極軸望遠鏡と同じ）へ。極の高さ（緯度 35° で約 1.4′）の差です
 * 星表：Hipparcos の赤緯 ±70° より極側・10.5 等までの 6,693 星（d3-celestial の stars.14.json より。BSD 3-Clause、© 2015 Olaf Frohn）。
   位置は日付の視位置（歳差・章動・年周光行差）。画角 3〜20° くらいの極軸カメラ向き（2° でも、極の近くなら解けます）
@@ -526,6 +529,5 @@ Linux：`~/.local/share/AstroStudio/AstroStudio/logs`。約 1 MB で `timelapse.
 
 * 富士フイルム X-Trans、Foveon、4色CFA は未対応
 * ダーク係数の自動最適化、バッドカラム補正は未実装
-* Windows・Linux 版は、撮影場所の地図・地名での検索がまだありません（[移植の計画](DEVELOPMENT.md#移植の計画)）。
-  タイムラプスの動画は、Windows では MP4（H.264・HEVC）を Windows の機能で作り、MOV・ProRes には ffmpeg（`ffmpeg.exe` を PATH か
+* Windows・Linux 版の撮影場所の検索は日本の地名・住所だけです（Mac 版は世界）。タイムラプスの動画は、Windows では MP4（H.264・HEVC）を Windows の機能で作り、MOV・ProRes には ffmpeg（`ffmpeg.exe` を PATH か
   AstroStudio.exe の隣に）が要ります。Linux の動画は ffmpeg で作ります（連番画像はなくても作れます）。GPU は OpenCL です

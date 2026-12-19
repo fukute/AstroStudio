@@ -162,3 +162,13 @@ CPU %@ スレッド  メモリ %@ GB	CPU %@ threads  memory %@ GB
 ダブルクリックで再調整、チェックで有効／無効（レイヤーは目のアイコン）、行の左端をドラッグして順番を変更（マスク・レイヤーの中へも移動できます）。	Double-click to readjust, check box (a layer: the eye) to turn on / off, drag the left end of a row to change the order (also into a mask or layer).
 画像全体（重ねたあと）	Whole image (after the layers)
 （いまのレイヤーマスクは置き換わります。描き直すには履歴の「レイヤーマスク」の行の編集ボタン）。	 (it replaces the current layer mask; to redraw that one, use the edit button of its row in the history).
+出典：	Source: 
+地理院タイル	GSI Tiles
+標準地図	Standard map
+淡色地図	Pale map
+地図をクリックした所に場所を移します（ドラッグで移動、ホイールで拡大）	Click on the map to move the site there (drag to pan, wheel to zoom)
+撮影場所を中央に	Center on the site
+検索できませんでした（%@）。緯度・経度を直接入力するか、地図をクリックしてください	The search did not work (%@). Enter the latitude and longitude, or click on the map
+検索：国土地理院（日本の地名・住所）	Search: GSI Japan (place names and addresses in Japan)
+緯度・経度	Latitude, longitude
+見つかりませんでした（日本の地名・住所を探します）	Nothing found (place names and addresses in Japan are searched)

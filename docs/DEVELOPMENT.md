@@ -178,7 +178,7 @@ CI（`.github/workflows/ci.yml`）は push のたびにビルドとテストを�
 | 1 | Intel Mac | LibRaw をソースから両対応で作る（`tools/build_libraw.sh`）、両対応のアプリ（`tools/build_mac_app.sh`）、Intel Mac の GPU の選び方 | 済（2026-12-05） |
 | 2 | Windows（Visual Studio） | コアを MSVC でビルド（カメラの通信は Winsock、ZWO の SDK は LoadLibrary、パスは UTF-8 → `_wfopen`）、vcpkg で LibRaw・zlib、Qt 6 の画面（`apps/qt`） | 進行中：画像処理の画面まで（2026-12-06） |
 | 3 | Linux | Windows と同じ Qt 6 の画面。CI（Ubuntu 24.04、Qt 6.4）でビルドと起動を確認 | 進行中：Windows と同時 |
-| 4 | Windows・Linux の残りの画面 | 画像の調整 → 月・惑星 → タイムラプス（動画の書き出し：Media Foundation／ffmpeg）→ ライブスタック・極軸合わせ（ZWO の Windows 用 SDK、INDI） | すべての画面（2026-12-12）、画像の調整のレイヤー（2026-12-19）。残り：撮影場所の地図 |
+| 4 | Windows・Linux の残りの画面 | 画像の調整 → 月・惑星 → タイムラプス（動画の書き出し：Media Foundation／ffmpeg）→ ライブスタック・極軸合わせ（ZWO の Windows 用 SDK、INDI） | すべての画面（2026-12-12）、画像の調整のレイヤー・撮影場所の地図（2026-12-19） |
 | 5 | iPhone・iPad・Android | Qt 6 の画面を小さい画面・タッチ向けに。載せる機能を選ぶ（例：極軸合わせ・ライブスタック・月と惑星） | 予定 |
 
 ### Windows・Linux の画面（Qt 6、`apps/qt`）
@@ -222,6 +222,10 @@ CI（`.github/workflows/ci.yml`）は push のたびにビルドとテストを�
   （起動時に処理を実行）、`ASTRO_EVAL="Studio.selected = 9"`（起動後に JavaScript を実行）。`QT_QPA_PLATFORM=offscreen`
   と組み合わせると画面なしで確認でき、CI ではこれで英語・日本語の画面を撮っています（Artifacts の screenshots-*、
   `tools/check_screenshot.py` で空でないことを確認）
+* 撮影場所の地図（`MapService`・`SiteMap.qml`）：地理院タイルを Web メルカトルで並べ、無いタイルは縮尺の小さいタイルを拡大します。
+  QML の通信はアプリの User-Agent とディスクキャッシュ付き（`AstroNetworkFactory`）。ネットワークなしで確かめるときは
+  `ASTRO_MAP_TILES=http://127.0.0.1:8765/{z}/{x}/{y}.png`・`ASTRO_MAP_SEARCH=http://127.0.0.1:8765/search` で手元のサーバーに
+  向けます（検索は国土地理院と同じ GeoJSON の配列）
 * Qt 6.4（Ubuntu 24.04）でも動くように、6.5 以降の機能（`loadFromModule` など）は使っていません
 
 ### GPU

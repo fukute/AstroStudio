@@ -632,6 +632,10 @@ drawn over it, ×2 to ×8 zoom); right: the method.
 * **Observing sites**: name, latitude, longitude, elevation and notes are saved and can be chosen ("Edit…": click on
   the map, search for place names and addresses, or type 35°40′52″ and the like). Polar alignment, SITELAT /
   SITELONG in FITS and the simulator use this site
+  - On Windows and Linux the map is [GSI Tiles](https://maps.gsi.go.jp/development/ichiran.html) (Geospatial
+    Information Authority of Japan: standard, pale and photo maps; outside Japan a smaller scale is enlarged) and the
+    search is GSI's place name and address search, for places in Japan (coordinates such as "35.36, 138.73" work
+    too). Wheel to zoom, drag to pan. The map images are kept on the computer and not loaded again
 * **Refraction**: on (default) aligns the mount's axis to the true celestial pole, off to the apparent pole (like a
   polar scope aligned to where Polaris appears). The difference is the refraction at the pole's altitude (about 1.4′
   at latitude 35°)
@@ -669,7 +673,7 @@ free memory during the export (at the start and at its lowest) and the most memo
 
 * Fujifilm X-Trans, Foveon and four-color CFAs are not supported
 * Automatic optimization of the dark scale and bad column correction are not implemented
-* The Windows and Linux versions do not have the map and place search of the observing sites yet (see the
-  [porting plan](DEVELOPMENT.md#porting-plan)). Time-lapse video: on Windows MP4
+* On Windows and Linux the search of observing sites finds places in Japan only (worldwide on the Mac). Time-lapse
+  video: on Windows MP4
   (H.264, HEVC) is made with Windows itself; MOV and ProRes need ffmpeg (`ffmpeg.exe` on the PATH or next to
   AstroStudio.exe). On Linux video is made with ffmpeg (image sequences need nothing). The GPU is used through OpenCL

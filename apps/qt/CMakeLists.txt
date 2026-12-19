@@ -2,7 +2,7 @@
 # Built from the top-level CMakeLists.txt when Qt 6 is found (ASTRO_BUILD_APP).
 cmake_minimum_required(VERSION 3.21)
 
-find_package(Qt6 6.4 REQUIRED COMPONENTS Core Gui Qml Quick QuickControls2 Concurrent)
+find_package(Qt6 6.4 REQUIRED COMPONENTS Core Gui Network Qml Quick QuickControls2 Concurrent)
 qt_standard_project_setup()
 
 qt_add_executable(AstroStudio WIN32 MACOSX_BUNDLE
@@ -14,7 +14,7 @@ qt_add_executable(AstroStudio WIN32 MACOSX_BUNDLE
     src/Icon.h src/Icon.cpp src/ParamStore.h src/ParamStore.cpp
     src/Exif.h src/Exif.cpp src/TimelapseCore.h src/TimelapseCore.cpp src/TimelapseModel.h src/TimelapseModel.cpp
     src/VideoWriter.h src/VideoWriter.cpp
-    src/Sites.h src/Sites.cpp src/Camera.h src/Camera.cpp src/LiveStackModel.h src/LiveStackModel.cpp
+    src/Sites.h src/Sites.cpp src/MapService.h src/MapService.cpp src/Camera.h src/Camera.cpp src/LiveStackModel.h src/LiveStackModel.cpp
     src/PolarAlignModel.h src/PolarAlignModel.cpp
 )
 
@@ -27,7 +27,7 @@ qt_add_qml_module(AstroStudio
               qml/ParamEditor.qml qml/FileListEditor.qml qml/CurvesEditor.qml qml/PreviewPane.qml qml/FlowDialogs.qml
               qml/ComingSoon.qml qml/Section.qml qml/AdjustPage.qml qml/Histogram.qml qml/PlanetaryPage.qml qml/QualityGraph.qml
               qml/Segmented.qml qml/IconButton.qml qml/CurveDraw.js qml/LevelsEditor.qml qml/TransferCurve.qml
-              qml/HistoryPanel.qml qml/FunctionPanel.qml qml/ToolRail.qml qml/ImageOverlays.qml qml/LayerMaskMenu.qml
+              qml/HistoryPanel.qml qml/FunctionPanel.qml qml/ToolRail.qml qml/ImageOverlays.qml qml/LayerMaskMenu.qml qml/SiteMap.qml
               qml/CompositeDialog.qml qml/ChannelDialog.qml
               qml/TimelapsePage.qml qml/TLFrameTable.qml qml/TLGraph.qml qml/TLPreview.qml
         qml/TLGroundOverlay.qml qml/TLRecipePanel.qml
@@ -40,7 +40,7 @@ qt_add_qml_module(AstroStudio
 )
 
 target_include_directories(AstroStudio PRIVATE src ${CMAKE_SOURCE_DIR}/Sources/AstroCore/include)
-target_link_libraries(AstroStudio PRIVATE AstroCore Qt6::Core Qt6::Gui Qt6::Qml Qt6::Quick Qt6::QuickControls2
+target_link_libraries(AstroStudio PRIVATE AstroCore Qt6::Core Qt6::Gui Qt6::Network Qt6::Qml Qt6::Quick Qt6::QuickControls2
                       Qt6::Concurrent)
 if(WIN32)
     # time-lapse videos: Media Foundation (H.264 / HEVC encoders of Windows and the graphics card)

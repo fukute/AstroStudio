@@ -32,7 +32,7 @@ struct CoreError: LocalizedError {
 }
 
 private func withErrorBuffer<R>(_ body: (UnsafeMutablePointer<CChar>, Int32) -> R) -> (R, String) {
-    var err = [CChar](repeating: 0, count: 1024)
+    var err = [CChar](repeating: 0, count: 4096)  // (Japanese: 3 bytes a character; the advice after an error)
     let r = err.withUnsafeMutableBufferPointer { body($0.baseAddress!, Int32($0.count)) }
     let msg = String(decoding: err.prefix { $0 != 0 }.map { UInt8(bitPattern: $0) }, as: UTF8.self)
     return (r, msg)

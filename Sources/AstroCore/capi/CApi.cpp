@@ -67,6 +67,8 @@ namespace {
 int copyOut(const std::string& s, char* buf, int len) {
     if (buf && len > 0) {
         size_t n = std::min(s.size(), static_cast<size_t>(len - 1));
+        // a text cut short ends before a character, not inside one (UTF-8: no continuation byte first)
+        while (n > 0 && n < s.size() && (static_cast<unsigned char>(s[n]) & 0xC0) == 0x80) --n;
         std::memcpy(buf, s.data(), n);
         buf[n] = 0;
     }

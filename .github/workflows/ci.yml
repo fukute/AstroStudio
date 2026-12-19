@@ -150,10 +150,10 @@ jobs:
         uses: jurplel/install-qt-action@v4
         with:
           version: '6.8.*'
-          host: linux
+          host: all_os          # (Qt 6.7 and later: Android is listed for all hosts)
           target: android
           arch: android_arm64_v8a
-          autodesktop: true
+          extra: '--autodesktop'  # the desktop Qt of this host too (the tools of the build)
           cache: true
       - name: Configure
         run: |
@@ -198,7 +198,6 @@ jobs:
           host: mac
           target: ios
           arch: ios
-          autodesktop: true
           cache: true
       - name: Configure (Xcode project)
         run: |

@@ -51,6 +51,10 @@
 			isa = PBXBuildFile;
 			fileRef = 0FF68F2EDD33DE8E4D8D8C10 /* PixelMath.cpp */;
 		};
+		08F59A5C4FDCBEFC32BCA0A9 /* MemoryGuard.cpp in Sources */ = {
+			isa = PBXBuildFile;
+			fileRef = 91822D91122DF185E463471F /* MemoryGuard.cpp */;
+		};
 		094D0926211153229E78B4C4 /* Lucky.cpp in Sources */ = {
 			isa = PBXBuildFile;
 			fileRef = EB0D33B871F3A4B91EC4A80F /* Lucky.cpp */;
@@ -182,6 +186,10 @@
 		25C3C1ADA576C916804CD395 /* Inpaint.cpp in Sources */ = {
 			isa = PBXBuildFile;
 			fileRef = EDE4AD52C46FA0C7C5AFC8D3 /* Inpaint.cpp */;
+		};
+		260C18FA3DD6555B042709CE /* MemoryGuard.cpp in Sources */ = {
+			isa = PBXBuildFile;
+			fileRef = 91822D91122DF185E463471F /* MemoryGuard.cpp */;
 		};
 		2667D0F29E3C3863305BECD6 /* StretchComponents.cpp in Sources */ = {
 			isa = PBXBuildFile;
@@ -1219,6 +1227,10 @@
 			isa = PBXBuildFile;
 			fileRef = 6B5D655416C4579E416552E3 /* ComposeComponents.cpp */;
 		};
+		E2BBBDEB305D2B2A28F1E250 /* MemoryGuard.cpp in Sources */ = {
+			isa = PBXBuildFile;
+			fileRef = 91822D91122DF185E463471F /* MemoryGuard.cpp */;
+		};
 		E2D1309D9069F1EB05AEF779 /* CalibrationComponents.cpp in Sources */ = {
 			isa = PBXBuildFile;
 			fileRef = 016FA80050076658FFA57BC9 /* CalibrationComponents.cpp */;
@@ -1330,6 +1342,10 @@
 		F018ABA86FD2D535E486734F /* Indi.cpp in Sources */ = {
 			isa = PBXBuildFile;
 			fileRef = DC30885C99F2175AE628A651 /* Indi.cpp */;
+		};
+		F1EE7B572D57B96DDCA20F60 /* MemoryGuard.cpp in Sources */ = {
+			isa = PBXBuildFile;
+			fileRef = 91822D91122DF185E463471F /* MemoryGuard.cpp */;
 		};
 		F21BCA8635F34B5410446F5F /* Package.cpp in Sources */ = {
 			isa = PBXBuildFile;
@@ -2150,6 +2166,13 @@
 			path = Sources/AstroCore/gpu/GpuCommon.cpp;
 			sourceTree = SOURCE_ROOT;
 		};
+		91822D91122DF185E463471F /* MemoryGuard.cpp */ = {
+			isa = PBXFileReference;
+			lastKnownFileType = sourcecode.cpp.cpp;
+			name = MemoryGuard.cpp;
+			path = Sources/AstroCore/core/MemoryGuard.cpp;
+			sourceTree = SOURCE_ROOT;
+		};
 		925777E57A998CF785181217 /* MasterComponents.cpp */ = {
 			isa = PBXFileReference;
 			lastKnownFileType = sourcecode.cpp.cpp;
@@ -2942,6 +2965,7 @@
 				B019BAB8746A8D3DBA9C1A4C /* FrameMeasures.hpp */,
 				77E0134BF57672E99B9F6DFA /* Image.cpp */,
 				445D0A14F7C5AF4D5A650908 /* Image.hpp */,
+				91822D91122DF185E463471F /* MemoryGuard.cpp */,
 				7B8771D7FCDFDE08BAB08DEA /* Parallel.hpp */,
 				ABFD4DFE6D527D55B42A4E8A /* Progress.hpp */,
 				061A1D721969B0539B83C9E9 /* Snapshots.cpp */,
@@ -3364,6 +3388,7 @@
 				2E4D22E0D7E0654083C50FA3 /* ToneComponents.cpp in Sources */,
 				DD4B1508E834C4D93CD3E534 /* Activity.cpp in Sources */,
 				4FEDE6715F68B22C97A9F805 /* Image.cpp in Sources */,
+				F1EE7B572D57B96DDCA20F60 /* MemoryGuard.cpp in Sources */,
 				24BE97131C12CBF1376C6BED /* Snapshots.cpp in Sources */,
 				4F1334E36E8F0293AABBAFC4 /* Stats.cpp in Sources */,
 				F85FEAE9BD7B109F348A49D8 /* SystemInfo.cpp in Sources */,
@@ -3485,6 +3510,7 @@
 				778776BBC6E7F66907E4423F /* ToneComponents.cpp in Sources */,
 				8598C6D747052DB005D2298E /* Activity.cpp in Sources */,
 				024C7D631FB8932FFB9A6F44 /* Image.cpp in Sources */,
+				08F59A5C4FDCBEFC32BCA0A9 /* MemoryGuard.cpp in Sources */,
 				1262043997E6D9252D18E0E6 /* Snapshots.cpp in Sources */,
 				D42E65704A328C8D20D1621A /* Stats.cpp in Sources */,
 				836FB2FED16E1AA9115D5793 /* SystemInfo.cpp in Sources */,
@@ -3562,6 +3588,7 @@
 				F938470C282FD5E7E9716805 /* ToneComponents.cpp in Sources */,
 				C898A2A105841C3BDDAC4CC3 /* Activity.cpp in Sources */,
 				EF4DE68F9E902F714877FF9A /* Image.cpp in Sources */,
+				260C18FA3DD6555B042709CE /* MemoryGuard.cpp in Sources */,
 				39989788EB824817F8431329 /* Snapshots.cpp in Sources */,
 				91BFB23D9E60F26270C2616D /* Stats.cpp in Sources */,
 				119F194AF28DE63B03CED25B /* SystemInfo.cpp in Sources */,
@@ -3639,6 +3666,7 @@
 				E752B4244FFA8133161B1831 /* ToneComponents.cpp in Sources */,
 				5DAB3F662E29364711E90A5F /* Activity.cpp in Sources */,
 				D47E97FDF1C22E3282CF7363 /* Image.cpp in Sources */,
+				E2BBBDEB305D2B2A28F1E250 /* MemoryGuard.cpp in Sources */,
 				EC3818A900411F96BB8DA35C /* Snapshots.cpp in Sources */,
 				BA452070F4FD1331F124CC65 /* Stats.cpp in Sources */,
 				C3849C8592D324A8127F1412 /* SystemInfo.cpp in Sources */,

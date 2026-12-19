@@ -9,6 +9,11 @@
   at the same time, a set memory limit). The cache of intermediate results in Image Adjustment (1.6 GB on the Mac) is a
   quarter of the app's share, only the latest result when little is left. GPU buffers kept for reuse: 256 MB at most,
   and the CPU does the work when the memory is short
+* On iPhone and iPad a large block (a picture) that would go beyond what is left is refused at once, so the app says
+  "out of memory" instead of being stopped by the system. When reading frames runs out of memory, the rest are read
+  one at a time and the work goes on (on the Mac, Windows and Linux too). On the system's memory warning, what can be
+  made again (intermediate adjustment results, thumbnails) is let go. Every line of the operation log shows the
+  memory used and what is left
 * Fixed: in Xcode 27 the Mac's scheme "AstroStudio" also offered iPhone, and building it for an iPhone failed with
   "No such module 'AppKit'". "AstroStudio" is the Mac only now (iPhone and iPad: "AstroStudio iOS")
 * The Team ID for signing on iPhone and iPad can go in `Config/AstroStudio.local.xcconfig` (not in Git), because

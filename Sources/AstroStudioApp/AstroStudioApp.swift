@@ -177,6 +177,12 @@ struct AstroStudioApp: App {
             MobileRootView()
                 .environmentObject(model)
                 .environmentObject(workspace)
+                // the system warns before it stops an app that uses too much: what can be made again goes
+                .onReceive(NotificationCenter.default.publisher(for: UIApplication.didReceiveMemoryWarningNotification)) { _ in
+                    OpLog.write(L("アプリ"), L("メモリの警告（使っているメモリを減らします）"))
+                    workspace.memoryWarning()
+                    ThumbnailCache.shared.removeAll()
+                }
         }
         .commands {
             // (iPad with a keyboard: the same shortcuts as the Mac)

@@ -73,6 +73,8 @@ AS_API int as_physical_memory_mb(void);
 AS_API int as_auto_memory_budget_mb(void);
 /* memory that work can use now (free memory, within the process's limits), in MB */
 AS_API int as_memory_for_work_mb(void);
+/* memory this app uses now (the system's count: on iPhone / iPad what its share is measured against), in MB */
+AS_API int as_process_memory_mb(void);
 /* 1 when the last as_component_apply_masked / as_component_make_mask of this thread failed for lack of memory */
 AS_API int as_last_out_of_memory(void);
 

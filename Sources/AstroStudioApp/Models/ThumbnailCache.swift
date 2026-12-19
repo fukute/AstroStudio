@@ -26,6 +26,9 @@ final class ThumbnailCache {
 
     private func key(_ path: String, _ size: Int) -> String { "\(size)|\(path)" }
 
+    /// all of them (they are made again when shown)
+    func removeAll() { cache.removeAllObjects() }
+
     func cached(_ path: String, size: Int) -> CGImage? { cache.object(forKey: key(path, size) as NSString) }
 
     func image(for path: String, size: Int) async -> CGImage? {

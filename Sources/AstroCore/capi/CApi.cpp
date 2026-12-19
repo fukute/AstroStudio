@@ -226,6 +226,7 @@ int as_memory_for_work_mb(void) {
     }
 }
 int as_last_out_of_memory(void) { return tlsOutOfMemory ? 1 : 0; }
+int as_process_memory_mb(void) { return static_cast<int>(processMemoryBytes() >> 20); }
 int as_auto_memory_budget_mb(void) { return static_cast<int>(autoMemoryBudget() >> 20); }
 
 // ---------------------------------------------------------------- registry

@@ -198,6 +198,7 @@ int ProcessContext::loadFramesParallel(std::vector<FrameRef>& list,
     std::mutex errMutex;
     std::string error;
     std::atomic<bool> failed{false}, noMemory{false};
+    std::vector<char> loaded(size_t(n), 0);  // (each written by one thread, read after they end)
     auto worker = [&]() {
         for (;;) {
             if (failed.load() || (progress && progress->isCancelled())) return;
@@ -207,6 +208,7 @@ int ProcessContext::loadFramesParallel(std::vector<FrameRef>& list,
                 FrameRef& f = list[idx[k]];
                 ImagePtr img = loadFrame(f);
                 sink(k, f, std::move(img));
+                loaded[size_t(k)] = 1;
                 const int d = ++done;
                 if (progress)
                     progress->report(double(d) / n, label + tr(" 読み込み ") + std::to_string(d) + "/" + std::to_string(n));
@@ -251,8 +253,28 @@ int ProcessContext::loadFramesParallel(std::vector<FrameRef>& list,
     }
     worker();
     for (auto& th : pool) th.join();
-    if (noMemory.load()) throw std::bad_alloc();
     if (!error.empty()) throw ProcessError(error);
+    if (noMemory.load()) {
+        // out of memory with several at the same time: the rest one at a time (each frame's copies are free
+        // again); out of memory with one: the step fails
+        if (threads <= 1) throw std::bad_alloc();
+        info(tr("  メモリが足りなくなったため、残りは 1 枚ずつ読み込みます"));
+        // (tests that make allocations fail: the memory is free again now)
+        struct Spare {
+            Spare() { testing::spare(true); }
+            ~Spare() { testing::spare(false); }
+        } spare;
+        for (int k = 0; k < n; ++k) {
+            if (loaded[size_t(k)]) continue;
+            if (progress) progress->throwIfCancelled();
+            FrameRef& f = list[idx[k]];
+            ImagePtr img = loadFrame(f);
+            sink(k, f, std::move(img));
+            const int d = ++done;
+            if (progress)
+                progress->report(double(d) / n, label + tr(" 読み込み ") + std::to_string(d) + "/" + std::to_string(n));
+        }
+    }
     if (progress) progress->throwIfCancelled();
     return n;
 }

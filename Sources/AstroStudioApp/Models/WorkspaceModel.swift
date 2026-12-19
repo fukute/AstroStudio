@@ -476,6 +476,14 @@ final class WorkspaceModel: ObservableObject {
         cacheOrder.removeAll { $0 == id }
     }
 
+    #if os(iOS)
+    /// the system says the memory is short: of the intermediate results only the latest
+    func memoryWarning() {
+        let lastID = chain.last(where: { $0.active })?.key
+        for id in cacheOrder where id != lastID { dropCache(id) }
+    }
+    #endif
+
     /// keeps the most recently used results within the budget (the latest result is always kept)
     private func trimCache() {
         guard let any = cache.values.first else { return }

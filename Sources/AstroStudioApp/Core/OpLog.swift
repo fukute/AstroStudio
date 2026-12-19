@@ -42,6 +42,10 @@ enum OpLog {
 
     /// one event (detail: more lines, indented)
     static func write(_ area: String, _ text: String, detail: [String] = []) {
+        #if os(iOS)
+        // iPhone / iPad: the system stops the app beyond its share of the memory: how much each step left
+        let text = text + "  " + memoryText
+        #endif
         let date = Date()
         queue.async {
             flushPending()
@@ -53,6 +57,9 @@ enum OpLog {
     /// a value that changes many times in a row: only its last value is written (when it settles for
     /// 1.5 s, or something else is written)
     static func change(_ area: String, key: String, _ text: String) {
+        #if os(iOS)
+        let text = text + "  " + memoryText
+        #endif
         let date = Date()
         queue.async {
             if let p = pending, p.key != key { append(p.line) }
@@ -72,6 +79,13 @@ enum OpLog {
     }
 
     /// everything written to the file (before it is shown or opened)
+    #if os(iOS)
+    /// the app's memory now: used and what is left of its share
+    static var memoryText: String {
+        L("〔メモリ 使用 %@ MB・残り %@ MB〕", ComponentCatalog.processMemoryMB, ComponentCatalog.memoryForWorkMB)
+    }
+    #endif
+
     static func flush() {
         queue.sync {
             flushPending()

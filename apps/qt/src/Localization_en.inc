@@ -189,6 +189,7 @@
     {"この形式には ffmpeg が必要です（ffmpeg.exe を PATH の通った場所か AstroStudio.exe と同じフォルダに置いてください）。MP4（H.264・HEVC）は Windows の機能で作れます", "This format needs ffmpeg (put ffmpeg.exe in a folder on the PATH or next to AstroStudio.exe). MP4 (H.264, HEVC) is made with Windows itself"},
     {"この撮影では露出の設定が変わっていないので、補正はありません", "The exposure settings did not change in this capture, so there is no correction"},
     {"この画面は準備中です（macOS 版では使えます）。順に移植しています。", "This screen is not ready yet (it is available in the macOS version). The screens are being ported one by one."},
+    {"この端末では動画を書き出せません。連番画像で書き出してください", "Videos cannot be written on this device. Export an image sequence"},
     {"この結果を残す", "Keep this result"},
     {"この調整を他のキーフレームへコピー…", "Copy these adjustments to other keyframes…"},
     {"さらに処理（トーン・ノイズ低減・デコンボリューション・レイヤー…）を続けます", "Continue processing (tone, noise reduction, deconvolution, layers …)"},

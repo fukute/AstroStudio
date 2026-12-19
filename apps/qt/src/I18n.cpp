@@ -3,7 +3,10 @@
 #include <QCoreApplication>
 #include <QHash>
 #include <QLocale>
+#include <QtCore/qtcore-config.h>
+#if QT_CONFIG(process)
 #include <QProcess>
+#endif
 #include <QSettings>
 
 #include "AstroCore.h"
@@ -63,8 +66,10 @@ void I18n::choose(const QString& c) {
 }
 
 void I18n::restart() {
+#if QT_CONFIG(process)
     QProcess::startDetached(QCoreApplication::applicationFilePath(), QCoreApplication::arguments().mid(1));
-    QCoreApplication::quit();
+#endif
+    QCoreApplication::quit();  // (iOS, Android: the user opens the app again)
 }
 
 QString I18n::t(const QString& japanese, const QVariantList& args) const {

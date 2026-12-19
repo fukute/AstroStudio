@@ -5,8 +5,11 @@
 #include <QFile>
 #include <QFileInfo>
 #include <QImage>
-#include <QProcess>
 #include <QThread>
+#include <QtCore/qtcore-config.h>
+#if QT_CONFIG(process)
+#include <QProcess>  // (no processes on iOS: no ffmpeg there)
+#endif
 #include <QStandardPaths>
 #include <vector>
 
@@ -70,6 +73,7 @@ private:
     double quality_;
 };
 
+#if QT_CONFIG(process)
 // ---------------------------------------------------------------- ffmpeg (raw frames into its input)
 
 class FfmpegWriter : public FrameWriter {
@@ -162,6 +166,7 @@ private:
     QSize size_;
     bool tenBit_ = false;
 };
+#endif  // QT_CONFIG(process)
 
 #ifdef _WIN32
 // ---------------------------------------------------------------- Media Foundation (Windows)
@@ -315,6 +320,9 @@ bool viaMediaFoundation(const QString& f) {
 }  // namespace
 
 QString ffmpegPath() {
+#if !QT_CONFIG(process)
+    return QString();
+#endif
     const QString local = QDir(QCoreApplication::applicationDirPath()).filePath(
 #ifdef _WIN32
         QStringLiteral("ffmpeg.exe")
@@ -346,6 +354,7 @@ std::unique_ptr<FrameWriter> makeFrameWriter(const QString& path, const TLOutput
         return w;
     }
 #endif
+#if QT_CONFIG(process)
     const QString exe = ffmpegPath();
     if (exe.isEmpty()) {
         *error = formatUnavailable(output.format);
@@ -354,4 +363,9 @@ std::unique_ptr<FrameWriter> makeFrameWriter(const QString& path, const TLOutput
     auto w = std::make_unique<FfmpegWriter>();
     if (!w->start(exe, path, output, size, error)) return nullptr;
     return w;
+#else
+    Q_UNUSED(size);
+    *error = L("この端末では動画を書き出せません。連番画像で書き出してください");
+    return nullptr;
+#endif
 }

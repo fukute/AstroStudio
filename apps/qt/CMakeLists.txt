@@ -84,4 +84,25 @@ if(WIN32)
     endif()
 endif()
 
-install(TARGETS AstroStudio RUNTIME DESTINATION . BUNDLE DESTINATION .)
+# Android, iPhone / iPad (Qt for Android / iOS, configured with its qt-cmake): Image Processing and Image
+# Adjustment first (the screens with cameras later)
+if(ANDROID)
+    set_target_properties(AstroStudio PROPERTIES
+        QT_ANDROID_PACKAGE_NAME "io.github.fukute.astrostudio"
+        QT_ANDROID_APP_NAME "AstroStudio"
+        QT_ANDROID_TARGET_SDK_VERSION 35
+        QT_ANDROID_VERSION_NAME "0.5.0"
+        QT_ANDROID_VERSION_CODE 5)
+elseif(IOS)
+    set_target_properties(AstroStudio PROPERTIES
+        MACOSX_BUNDLE_GUI_IDENTIFIER "io.github.fukute.AstroStudio"
+        MACOSX_BUNDLE_BUNDLE_NAME "AstroStudio"
+        MACOSX_BUNDLE_SHORT_VERSION_STRING "0.5.0"
+        MACOSX_BUNDLE_BUNDLE_VERSION "5"
+        XCODE_ATTRIBUTE_PRODUCT_BUNDLE_IDENTIFIER "io.github.fukute.AstroStudio"
+        XCODE_ATTRIBUTE_TARGETED_DEVICE_FAMILY "1,2")  # iPhone, iPad
+endif()
+
+if(NOT ANDROID)
+    install(TARGETS AstroStudio RUNTIME DESTINATION . BUNDLE DESTINATION .)
+endif()

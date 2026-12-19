@@ -6,10 +6,12 @@ import AstroCore
 
 ApplicationWindow {
     id: window
+    // Android, iPhone / iPad: Image Processing and Image Adjustment for now (the screens with cameras later)
+    readonly property bool mobile: Qt.platform.os === "android" || Qt.platform.os === "ios"
     width: 1440
     height: 900
-    minimumWidth: 980
-    minimumHeight: 620
+    minimumWidth: mobile ? 0 : 980
+    minimumHeight: mobile ? 0 : 620
     visible: true
     title: "AstroStudio"
 
@@ -178,7 +180,8 @@ ApplicationWindow {
                     model: window.pages
                     delegate: ItemDelegate {
                         width: parent.width
-                        implicitHeight: 50
+                        implicitHeight: visible ? 50 : 0
+                        visible: !window.mobile || index <= 1
                         highlighted: window.page === index
                         onClicked: window.page = index
                         contentItem: Label {

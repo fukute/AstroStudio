@@ -177,3 +177,4 @@ CPU %@ スレッド  メモリ %@ GB	CPU %@ threads  memory %@ GB
 処理したフレーム（%@ MB）を、ほかの画面のためにメモリから外しました（もう一度実行すると見られます）	The processed frames (%@ MB) were taken out of memory for another screen (run again to see them)
 原寸で計算中：%@（%@ 秒）	Computing at full size: %@ (%@ s)
 原寸で計算中：%@	Computing at full size: %@
+この端末では動画を書き出せません。連番画像で書き出してください	Videos cannot be written on this device. Export an image sequence

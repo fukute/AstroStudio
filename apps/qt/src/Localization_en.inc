@@ -679,6 +679,8 @@
     {"区画ごとの補正の強さ", "Correction strength per area"},
     {"南へ", "southward"},
     {"南緯", "S"},
+    {"原寸で計算中：%@", "Computing at full size: %@"},
+    {"原寸で計算中：%@（%@ 秒）", "Computing at full size: %@ (%@ s)"},
     {"反映される所", "Where it shows"},
     {"反転", "inverted"},
     {"古い写真のような色", "Colors like an old photo"},

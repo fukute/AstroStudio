@@ -87,6 +87,7 @@ int main(int argc, char* argv[]) {
             context->setContextProperty(QStringLiteral("Live"), live);
             context->setContextProperty(QStringLiteral("Polar"), polar);
             context->setContextProperty(QStringLiteral("Sites"), &Sites::instance());
+            context->setContextProperty(QStringLiteral("Catalog"), &Catalog::instance());
             context->setContextProperty(QStringLiteral("Maps"), &MapService::instance());
             QQmlExpression expr(context, root, eval);
             expr.evaluate();

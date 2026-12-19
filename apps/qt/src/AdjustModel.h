@@ -16,13 +16,16 @@
 
 #include <QHash>
 #include <QObject>
+#include <QElapsedTimer>
 #include <QPointer>
+#include <QTimer>
 #include <QSize>
 #include <QStringList>
 #include <QUrl>
 #include <QUuid>
 #include <QVariantList>
 #include <atomic>
+#include <functional>
 #include <memory>
 #include <vector>
 
@@ -70,6 +73,8 @@ class AdjustModel : public QObject {
     Q_PROPERTY(QVariantList curves READ curves NOTIFY resultChanged)  // transfer curves [RGB, R, G, B] ([]: none)
     Q_PROPERTY(QString displayNote READ displayNote NOTIFY resultChanged)
     Q_PROPERTY(bool busy READ busy NOTIFY busyChanged)
+    // the process being computed at full size, and for how long ("原寸で計算中：スターエンハンス（12 秒）")
+    Q_PROPERTY(QString working READ working NOTIFY workingChanged)
     Q_PROPERTY(QString message READ message NOTIFY messageChanged)  // notes and errors (orange)
     Q_PROPERTY(QString hoverText READ hoverText NOTIFY hoverTextChanged)
     Q_PROPERTY(QString statusText READ statusText NOTIFY statusTextChanged)
@@ -187,6 +192,7 @@ public:
     Q_INVOKABLE void hover(int x, int y);
 
 signals:
+    void workingChanged();
     void imageChanged();
     void itemsChanged();
     void selectionChanged();
@@ -251,6 +257,7 @@ private:
         QSize original;  // the size of the original image (a file layer of that size gets the crops before it)
         QSize source;    // the image the chain starts from (smaller: the preview)
         std::shared_ptr<LayerStore> layers;
+        std::function<void(const QString&)> onStep;  // a process starts (its name; the full chain)
     };
     struct Chain {
         std::vector<Stage> stages;
@@ -278,6 +285,8 @@ private:
     void schedule();
     void compute();
     void setBusy(bool b);
+    QString working() const;
+    void setWorking(const QString& step);
     void setStatus(const QString& s);
     void setMessage(const QString& s);
     Mode mode() const;
@@ -310,6 +319,9 @@ private:
     std::vector<Item> items_;
     QString selection_, target_;
     QString editingLayerMask_;  // the mask of this layer is being drawn
+    QString workingStep_;        // the process being computed at full size
+    QElapsedTimer workingSince_;
+    QTimer* workingTimer_ = nullptr;  // (the seconds of working)
     std::shared_ptr<LayerStore> layers_;
     // the active process
     QString activeId_, editingId_, activeTitle_;

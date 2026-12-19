@@ -180,6 +180,14 @@ Item {
                     running: Adjust.busy
                     opacity: running ? 1 : 0
                 }
+                Label {  // the process computed at full size, and for how long
+                    visible: Adjust.busy && Adjust.working !== ""
+                    text: Adjust.working
+                    color: Theme.secondary
+                    font.pixelSize: 11
+                    elide: Text.ElideRight
+                    Layout.maximumWidth: 280
+                }
                 Item { Layout.fillWidth: true }
                 }
                 }

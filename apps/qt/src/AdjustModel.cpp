@@ -1853,6 +1853,7 @@ CoreImage AdjustModel::run(const std::vector<Step>& steps, const CoreImage& sour
             const QByteArray id = s.id.toUtf8(), js = json(s.params).toUtf8();
             char err[1024] = {0};
             const QString name = Catalog::instance().name(s.id);
+            if (ctx.onStep && s.id != QLatin1String("mask.clear")) ctx.onStep(name);
             // out of memory: the kept images of the earlier stages are let go (computed again when they are
             // needed) and the process is tried once more
             auto again = [&]() {
@@ -1908,7 +1909,15 @@ void AdjustModel::compute() {
     View view;
     const std::vector<Step> steps = buildChain(&view);
     const CoreImage preview = originalPreview_, full = original_;
-    const RunContext pctx{sizeOf(full), sizeOf(preview), layers_}, fctx{sizeOf(full), sizeOf(full), layers_};
+    QPointer<AdjustModel> me(this);
+    // (the full chain says which process it computes: a long one is not taken for a hang; also one of an
+    // earlier state, which the new one waits for)
+    auto onStep = [me](const QString& name) {
+        QMetaObject::invokeMethod(qApp, [me, name]() {
+            if (me && me->busy_) me->setWorking(name);
+        }, Qt::QueuedConnection);
+    };
+    const RunContext pctx{sizeOf(full), sizeOf(preview), layers_, {}}, fctx{sizeOf(full), sizeOf(full), layers_, onStep};
     std::shared_ptr<Chain> pchain = previewChain_, fchain = fullChain_;
     // the images kept to compute again from the middle: a quarter of the memory, but no more than a third of
     // what is free now (the result of 画像処理, other apps …)
@@ -2092,9 +2101,30 @@ void AdjustModel::publish(const Shown& s) {
 void AdjustModel::redisplay() { schedule(); }
 
 void AdjustModel::setBusy(bool b) {
+    if (!b) setWorking(QString());
     if (b == busy_) return;
     busy_ = b;
     emit busyChanged();
+}
+
+QString AdjustModel::working() const {
+    if (workingStep_.isEmpty()) return QString();
+    const qint64 sec = workingSince_.isValid() ? workingSince_.elapsed() / 1000 : 0;
+    return sec >= 2 ? L("原寸で計算中：%@（%@ 秒）", workingStep_, int(sec)) : L("原寸で計算中：%@", workingStep_);
+}
+
+void AdjustModel::setWorking(const QString& step) {
+    if (step == workingStep_ && !step.isEmpty()) return;
+    workingStep_ = step;
+    workingSince_.start();
+    if (!workingTimer_) {
+        workingTimer_ = new QTimer(this);
+        workingTimer_->setInterval(1000);
+        connect(workingTimer_, &QTimer::timeout, this, &AdjustModel::workingChanged);
+    }
+    if (step.isEmpty()) workingTimer_->stop();
+    else workingTimer_->start();
+    emit workingChanged();
 }
 
 void AdjustModel::setStatus(const QString& s) {
@@ -2162,7 +2192,7 @@ bool AdjustModel::exportImage(const QUrl& url, const QString& format, bool asSho
     View view;
     const std::vector<Step> steps = buildChain(&view);
     const CoreImage full = original_;
-    const RunContext ctx{sizeOf(full), sizeOf(full), layers_};
+    const RunContext ctx{sizeOf(full), sizeOf(full), layers_, {}};
     const CoreImage ready = afterIsFull_ && activeId_.isEmpty() ? afterImage_ : CoreImage();
     const QString display = display_;
     QPointer<AdjustModel> self(this);

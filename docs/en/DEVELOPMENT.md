@@ -203,7 +203,9 @@ compared):
 
 CI (`.github/workflows/ci.yml`) builds and tests on every push: Linux (core tests, translation checks, the Qt app
 started in English and Japanese with screenshots), Windows (Visual Studio 2022, core tests, the Qt app started and
-packaged as the artifact **AstroStudio-windows-x64**) and macOS (core tests and the Xcode build of the app).
+packaged as the artifact **AstroStudio-windows-x64**), macOS (core tests and the Xcode build of the app), Android (the
+APK as the artifact **AstroStudio-android-arm64**) and iOS (a build without signing). On Linux the phone layout is
+photographed too.
 
 ## Porting plan
 
@@ -217,7 +219,7 @@ interface made with **Qt 6** (C++).
 | 2 | Windows (Visual Studio) | The core built with MSVC (camera networking with Winsock, the ZWO SDK through LoadLibrary, UTF-8 paths → `_wfopen`), LibRaw and zlib from vcpkg, the Qt 6 interface (`apps/qt`) | In progress: up to the Image Processing screen (2026-12-06) |
 | 3 | Linux | The same Qt 6 interface as Windows; build and start checked in CI (Ubuntu 24.04, Qt 6.4) | In progress, together with Windows |
 | 4 | The other screens on Windows and Linux | Image Adjustment → Moon & Planets → Time-lapse (video export: Media Foundation / ffmpeg) → Live Stack and Polar Alignment (ZWO's Windows SDK, INDI) | All screens (2026-12-12), layers in Image Adjustment and the map of observing sites (2026-12-19) |
-| 5 | iPhone, iPad, Android | The Qt 6 interface adapted to small screens and touch, with a chosen set of features (e.g. polar alignment, live stacking, Moon and planets) | Planned |
+| 5 | iPhone, iPad, Android | The Qt 6 interface adapted to small screens and touch (CI builds the APK and the iOS app), with a chosen set of features (e.g. polar alignment, live stacking, Moon and planets) | In progress: Image Processing, Image Adjustment (2026-12-19) |
 
 ### The Windows and Linux interface (Qt 6, `apps/qt`)
 
@@ -277,6 +279,49 @@ interface made with **Qt 6** (C++).
   (`AstroNetworkFactory`). Without a network, `ASTRO_MAP_TILES=http://127.0.0.1:8765/{z}/{x}/{y}.png` and
   `ASTRO_MAP_SEARCH=http://127.0.0.1:8765/search` point it at a local server (the search returns GSI's GeoJSON array)
 * To run with Qt 6.4 (Ubuntu 24.04), features of Qt 6.5 and later (`loadFromModule` …) are not used
+
+### Android, iPhone, iPad (Qt 6)
+
+The same `apps/qt` as on Windows and Linux, configured with `qt-cmake` of Qt for Android and Qt for iOS (6.8). For now
+only Image Processing and Image Adjustment are shown (`mobile` in `Main.qml`; the screens with cameras follow).
+
+```bash
+# Android (Qt 6.8 android_arm64_v8a and the desktop Qt, Android SDK, NDK 26, JDK 17)
+$QT_ANDROID/bin/qt-cmake -S . -B build/android -G Ninja -DCMAKE_BUILD_TYPE=Release \
+  -DANDROID_SDK_ROOT=$ANDROID_SDK_ROOT -DANDROID_NDK_ROOT=$ANDROID_NDK_ROOT -DQT_HOST_PATH=$QT_DESKTOP
+cmake --build build/android --target apk      # build/android/apps/qt/android-build/…/*.apk (not signed)
+# iPhone, iPad (Xcode)
+$QT_IOS/bin/qt-cmake -S . -B build/ios -G Xcode
+open build/ios/AstroStudio.xcodeproj         # choose the signing team (Signing & Capabilities), run on the device
+```
+
+* CI (jobs `android` and `ios`) builds the same way. The APK is signed with a test key (made by the job each time) and
+  uploaded as the artifact **AstroStudio-android-arm64**; iOS is built without signing (`CODE_SIGNING_ALLOWED=NO`) to
+  check the build
+* On phones `ASTRO_MOBILE`: LibRaw from source (`ASTRO_LIBRAW_FROM_SOURCE`, FetchContent of `ASTRO_LIBRAW_VERSION`), no
+  core tests, no GPU (Android and iOS compute on the CPU; `GpuStub`). iOS cannot start other processes, so there is no export
+  through ffmpeg (`QT_CONFIG(process)`)
+* The Info.plist of iOS is `apps/qt/platform/ios/Info.plist.in` (Qt 6.8's template with `UIFileSharingEnabled` and
+  `LSSupportsOpeningDocumentsInPlace`: the app's folder appears in the Files app)
+* Files (`src/FileAccess`, `Files` in QML): the core reads and writes by path, so
+  - the picker of Android gives `content://` documents. `FileAccess::readable` copies one into the app's cache
+    (`imported/<hash of URL, size, time>/<display name>`, the same document is reused); `importImages` does this in a
+    thread with progress (`Files.busyText`). Folders (tree URIs) are listed with Qt's `QDir`. At the start, imports that
+    no saved setting (`QSettings`) mentions are deleted (`cleanImports`)
+  - saving writes to the path of `FileAccess::output` and `finish` copies it into the document chosen (and cuts the
+    length when writing over). iPhone and iPad have no dialog to choose where to save (Qt's save dialog cannot be
+    used), so QML saves into `Files.newOutput(name)` (a new file in the app's Documents) and `finish` offers "Save to
+    Files" (the export of `UIDocumentPickerViewController`, `FileAccessIos.mm`)
+  - the pickers get no `nameFilters` on phones (pickers that do not know FITS or RAW would not let them be chosen); the
+    extensions are checked when the files are read
+  - the outputs of Image Processing go to `Processing` in the app's folder (Android: `Android/data/<package>/files/Documents`)
+* Layout: `compact` in `Main.qml` (phones, tablets upright) replaces the menu bar with a tool bar and a "…" menu (the
+  same `Action`s); the screens are tabs at the bottom (across: at the top). `ProcessingPage` has tabs (a `Loader` of
+  each arrangement), `AdjustPage` changes the rows and columns of its `GridLayout` to arrange the same parts.
+  `ImageView` handles touch itself (one finger: move, tap, double tap; two: zoom and move)
+* Checks on a computer: `ASTRO_FILES_TEST=android` (or `ios`) behaves like that phone. URLs `astrotest:///path` stand
+  for documents of other apps (they go through the copies of importing and saving), `ASTRO_FILES_DOCS=folder` is the
+  app's folder. `ASTRO_EVAL="width = 412; height = 860"` gives the size of a phone (CI takes linux-phone-*.png)
 
 ### GPU
 

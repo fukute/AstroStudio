@@ -38,6 +38,7 @@ user interface.
   * [Moon and planets (its own screen)](#moon-and-planets-its-own-screen)
   * [Live stacking (its own screen)](#live-stacking-its-own-screen)
   * [Polar alignment (its own screen)](#polar-alignment-its-own-screen)
+* [Phones and tablets (Android, iPhone, iPad)](#phones-and-tablets-android-iphone-ipad)
 * [Operation log](#operation-log)
 * [Known limitations](#known-limitations)
 
@@ -649,6 +650,40 @@ drawn over it, ×2 to ×8 zoom); right: the method.
   the image; no false solutions on fields far from the pole or on dark frames; drift rate (0.3% from theory)
 
 
+## Phones and tablets (Android, iPhone, iPad)
+
+The same Qt interface as on Windows and Linux; Image Processing and Image Adjustment work now (the screens with
+cameras, like live stacking and polar alignment, follow).
+
+* **Installing**: on Android, the APK of the GitHub Actions artifact **AstroStudio-android-arm64** (signed for testing;
+  allow apps from unknown sources in the settings of the device; 64-bit ARM devices). On iPhone and iPad, sign and
+  install it with Xcode ([developer notes](DEVELOPMENT.md#android-iphone-ipad-qt-6))
+* **Screens**: on phones (and tablets upright) Image Processing switches with the tabs Steps, Settings and Preview at
+  the top (choosing a step opens its settings, a run shows the preview and the log; "▶ Run" at the top right). Image
+  Adjustment has the image above and the rail with the panel below; when nothing is chosen, the histogram and the
+  history are shown (the clock at the top of the rail is "History"). Held across, the rail, the panel and the image
+  are side by side. The screens are the tabs at the bottom (across: at the top); saving the processing flow, the
+  language and the appearance are behind "…" at the top right. An iPad held across has the layout of a computer
+* **Touch**: one finger moves, two fingers zoom, a double tap switches between 100% and the whole image, a tap shows
+  the values of the pixel. The back button of Android goes back: the tabs of Image Processing, the panel of Image
+  Adjustment, the first screen
+* **Opening files**: "Add…" and "Open" use the system's picker. Android: the device, SD cards, Google Drive …
+  ("Add Folder…" adds the images of a folder); iPhone / iPad: the Files app (several files at once; no folders).
+  Files of formats that are not supported can be chosen too, but are left out when they are read
+* **Importing**: a document of another app (Android) is first copied into the app ("Importing files… 3 / 40"). The
+  copies stay while they are used; the ones taken out of the processing flow go at the next start. The free space
+  needed is the size of the file plus 64 MB
+* **Saving and exporting**: Android shows the system's dialog to choose the place. iPhone / iPad save in the app's
+  folder and then show "Save to Files", where you choose the place (iCloud Drive …; closing it keeps the file in the
+  app's folder). **Save** of an AstroStudio file writes over the file opened (on iPhone / iPad a file opened from the
+  Files app is a copy, so it is saved as a new file)
+* **Outputs of Image Processing**: saved in Processing in the app's folder (the output folder cannot be chosen).
+  iPhone / iPad: Files app, "On My iPhone" ("On My iPad") → AstroStudio; Android: on a computer connected with USB,
+  Android/data/io.github.fukute.astrostudio/files/Documents. Results can be exported with "Open in Image Adjustment"
+* Memory: phones have less memory than computers, so stacking many large images can run out of memory ("Not enough
+  memory" is shown). Use fewer lights or a smaller memory limit in Image Processing
+
+
 ## Operation log
 
 Help → **Show Operation Log** (in the Finder) / **Open Operation Log**. `~/Library/Logs/AstroStudio/operations.log`
@@ -673,6 +708,8 @@ free memory during the export (at the start and at its lowest) and the most memo
 
 * Fujifilm X-Trans, Foveon and four-color CFAs are not supported
 * Automatic optimization of the dark scale and bad column correction are not implemented
+* Android, iPhone and iPad have Image Processing and Image Adjustment only (the other screens follow); iPhone and iPad
+  cannot choose whole folders
 * On Windows and Linux the search of observing sites finds places in Japan only (worldwide on the Mac). Time-lapse
   video: on Windows MP4
   (H.264, HEVC) is made with Windows itself; MOV and ProRes need ffmpeg (`ffmpeg.exe` on the PATH or next to

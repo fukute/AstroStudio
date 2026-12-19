@@ -4,6 +4,25 @@
 
 ## 2026-12-19
 
+* New: **Android, iPhone and iPad** can use Image Processing and Image Adjustment (the same Qt interface as Windows and
+  Linux; the screens with cameras follow). CI makes the Android APK (artifact **AstroStudio-android-arm64**, signed for
+  testing) and builds the iPhone / iPad app (not signed, to check the build)
+  - On phones (and tablets upright) Image Processing has the tabs Steps, Settings and Preview (choosing a step opens its
+    settings, a run shows the preview and the log), and Image Adjustment has the image above and the rail with the
+    panel (or, when nothing is chosen, the history and the histogram) below. Held across, the rail, the panel and the
+    image are side by side. The screens are tabs at the bottom (across: at the top), the menus are behind "…" at the top right
+  - Touch: one finger moves, two fingers zoom, a double tap switches between 100% and the whole image, a tap shows the
+    values of that pixel (also on touch screens of Windows and Linux)
+  - Files: chosen with the system's picker (Android: the device, SD cards, Google Drive …, also folders; iPhone / iPad:
+    the Files app; several files at once). Documents of other apps (Android) are first copied into the app (with
+    progress; copies no longer used go at the next start). Exports and saves: on Android the system's dialog to choose
+    the place, on iPhone / iPad saved in the app's folder and then offered with "Save to Files". The outputs of
+    Image Processing are in the app's folder (iPhone / iPad: Files app, "On My iPhone" → AstroStudio; Android: on a
+    computer connected with USB, Android/data/io.github.fukute.astrostudio/files/Documents)
+  - The back button of Android goes back: the tabs of Image Processing, the panel of Image Adjustment, the first screen
+* Improved: the buttons above the image of Image Adjustment and the row of view settings scroll sideways in a narrow
+  window (the parts that did not fit can be used)
+
 * New: **layers** in Image Adjustment on Windows and Linux (as on the Mac). A copy of the current image or an image
   file (FITS, TIFF, camera RAW, DNG; a RAW gets its Debayer first) is blended onto the image below with a blend mode
   (lighten, darken, screen …) and an opacity. Processes chosen on the left then apply to the layer's image only, and

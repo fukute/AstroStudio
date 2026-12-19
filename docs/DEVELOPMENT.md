@@ -166,7 +166,8 @@ cmake --build build -j
 
 CI（`.github/workflows/ci.yml`）は push のたびにビルドとテストをします：Linux（コアのテスト・翻訳の検査・Qt のアプリを
 英語と日本語で起動して画面を撮る）、Windows（Visual Studio 2022・コアのテスト・Qt のアプリの起動と、Artifacts
-**AstroStudio-windows-x64** への配布用フォルダ）、macOS（コアのテストと Xcode でのアプリのビルド）。
+**AstroStudio-windows-x64** への配布用フォルダ）、macOS（コアのテストと Xcode でのアプリのビルド）、Android（APK を
+Artifacts **AstroStudio-android-arm64** に）、iOS（署名なしのビルド）。Linux ではスマートフォンの大きさの画面も撮ります。
 
 ## 移植の計画
 
@@ -179,7 +180,7 @@ CI（`.github/workflows/ci.yml`）は push のたびにビルドとテストを�
 | 2 | Windows（Visual Studio） | コアを MSVC でビルド（カメラの通信は Winsock、ZWO の SDK は LoadLibrary、パスは UTF-8 → `_wfopen`）、vcpkg で LibRaw・zlib、Qt 6 の画面（`apps/qt`） | 進行中：画像処理の画面まで（2026-12-06） |
 | 3 | Linux | Windows と同じ Qt 6 の画面。CI（Ubuntu 24.04、Qt 6.4）でビルドと起動を確認 | 進行中：Windows と同時 |
 | 4 | Windows・Linux の残りの画面 | 画像の調整 → 月・惑星 → タイムラプス（動画の書き出し：Media Foundation／ffmpeg）→ ライブスタック・極軸合わせ（ZWO の Windows 用 SDK、INDI） | すべての画面（2026-12-12）、画像の調整のレイヤー・撮影場所の地図（2026-12-19） |
-| 5 | iPhone・iPad・Android | Qt 6 の画面を小さい画面・タッチ向けに。載せる機能を選ぶ（例：極軸合わせ・ライブスタック・月と惑星） | 予定 |
+| 5 | iPhone・iPad・Android | Qt 6 の画面を小さい画面・タッチ向けに（CI で APK と iOS のビルド）。載せる機能を選ぶ（例：極軸合わせ・ライブスタック・月と惑星） | 進行中：画像処理・画像の調整（2026-12-19） |
 
 ### Windows・Linux の画面（Qt 6、`apps/qt`）
 
@@ -232,6 +233,49 @@ CI（`.github/workflows/ci.yml`）は push のたびにビルドとテストを�
   `ASTRO_MAP_TILES=http://127.0.0.1:8765/{z}/{x}/{y}.png`・`ASTRO_MAP_SEARCH=http://127.0.0.1:8765/search` で手元のサーバーに
   向けます（検索は国土地理院と同じ GeoJSON の配列）
 * Qt 6.4（Ubuntu 24.04）でも動くように、6.5 以降の機能（`loadFromModule` など）は使っていません
+
+### Android・iPhone・iPad（Qt 6）
+
+Windows・Linux と同じ `apps/qt` を、Qt for Android・Qt for iOS（6.8）の `qt-cmake` で構成します。今は「画像処理」と
+「画像の調整」だけを出します（`Main.qml` の `mobile`。カメラを使う画面は後で）。
+
+```bash
+# Android（Qt 6.8 の android_arm64_v8a とデスクトップの Qt、Android SDK・NDK 26、JDK 17）
+$QT_ANDROID/bin/qt-cmake -S . -B build/android -G Ninja -DCMAKE_BUILD_TYPE=Release \
+  -DANDROID_SDK_ROOT=$ANDROID_SDK_ROOT -DANDROID_NDK_ROOT=$ANDROID_NDK_ROOT -DQT_HOST_PATH=$QT_DESKTOP
+cmake --build build/android --target apk      # build/android/apps/qt/android-build/…/*.apk（署名なし）
+# iPhone・iPad（Xcode）
+$QT_IOS/bin/qt-cmake -S . -B build/ios -G Xcode
+open build/ios/AstroStudio.xcodeproj         # 署名のチーム（Signing & Capabilities）を選んで端末で実行
+```
+
+* CI（`android`・`ios` のジョブ）が同じ手順で作ります。APK はテスト用の鍵（ジョブで毎回作る）で署名して
+  Artifacts **AstroStudio-android-arm64** に、iOS は署名なし（`CODE_SIGNING_ALLOWED=NO`）でビルドだけ確かめます
+* スマートフォンでは `ASTRO_MOBILE`：LibRaw はソースから（`ASTRO_LIBRAW_FROM_SOURCE`、FetchContent の
+  `ASTRO_LIBRAW_VERSION`）、コアのテストは作らず、GPU は使いません（Android・iOS とも CPU で計算。`GpuStub`）。iOS は外部の
+  プロセスを起動できないので ffmpeg の書き出しはありません（`QT_CONFIG(process)`）
+* iOS の Info.plist は `apps/qt/platform/ios/Info.plist.in`（Qt 6.8 の雛形に `UIFileSharingEnabled`・
+  `LSSupportsOpeningDocumentsInPlace` を足したもの。アプリのフォルダーが「ファイル」App に出ます）
+* ファイル（`src/FileAccess`、QML では `Files`）：コアはパスで読み書きするので、
+  - Android のファイル選択は `content://` の書類を返します。読むときは `FileAccess::readable` がアプリのキャッシュ
+    （`imported/<URL・大きさ・日時のハッシュ>/<表示名>`）へコピーし（同じ書類は再利用）、`importImages` はこれを別スレッドで
+    進み具合（`Files.busyText`）付きで行います。フォルダー（ツリーの URI）は Qt の `QDir` で一覧します。起動時に、保存した
+    設定（`QSettings`）のどこにも出てこない取り込みを消します（`cleanImports`）
+  - 保存は `FileAccess::output` のパスに書いてから `finish` で選んだ書類へコピーします（上書きの時は長さも切り詰め）。
+    iPhone・iPad には保存先を選ぶダイアログがないので（Qt の保存ダイアログは使えない）、QML は `Files.newOutput(名前)`
+    （アプリの Documents の新しいファイル）に保存させ、`finish` が「ファイルに保存」（`UIDocumentPickerViewController` の
+    書き出し、`FileAccessIos.mm`）を出します
+  - ファイル選択の絞り込み（`nameFilters`）は、スマートフォンでは使いません（FITS・RAW を知らないピッカーで選べなくなるため）。
+    読み込みの時に拡張子で外します
+  - 画像処理の出力はアプリのフォルダーの `Processing`（Android は `Android/data/<パッケージ>/files/Documents`）に固定
+* 画面：`Main.qml` の `compact`（スマートフォン・タブレットの縦置き）で、メニューバーの代わりに上のツールバーと「…」の
+  メニュー（同じ `Action`）、画面は下のタブ（横置きは上）。`ProcessingPage` はタブ（`Loader` で並べ替え）、`AdjustPage` は
+  `GridLayout` の行・列を変えて同じ部品を並べ直します。`ImageView` はタッチを自分で扱います（1 本で移動・タップ・ダブルタップ、
+  2 本で拡大と移動）
+* パソコンでの確認：`ASTRO_FILES_TEST=android`（または `ios`）でスマートフォンのつもりで動きます。URL
+  `astrotest:///パス` がほかのアプリの書類の代わり（取り込み・書き出しのコピーを通ります）、`ASTRO_FILES_DOCS=フォルダ` が
+  アプリのフォルダーです。`ASTRO_EVAL="width = 412; height = 860"` でスマートフォンの大きさ（CI で
+  linux-phone-*.png を撮っています）
 
 ### GPU
 

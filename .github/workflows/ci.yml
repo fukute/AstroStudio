@@ -43,6 +43,15 @@ jobs:
           done
           python3 -m pip install --quiet pillow
           python3 tools/check_screenshot.py linux-en.png linux-ja.png
+      - name: Phone layout (the app as on Android, a phone upright and across)
+        run: |
+          export QT_QPA_PLATFORM=offscreen ASTRO_FILES_TEST=android ASTRO_FILES_DOCS="$RUNNER_TEMP/phone-docs"
+          export XDG_CONFIG_HOME="$RUNNER_TEMP/en"
+          ASTRO_EVAL="width = 412; height = 860" ASTRO_SCREENSHOT="linux-phone-processing.png:2500" \
+            timeout 60 build/linux/apps/qt/AstroStudio
+          ASTRO_EVAL="width = 860; height = 412; page = 1" ASTRO_SCREENSHOT="linux-phone-adjust.png:2500" \
+            timeout 60 build/linux/apps/qt/AstroStudio
+          python3 tools/check_screenshot.py --min 400x400 linux-phone-processing.png linux-phone-adjust.png
       - uses: actions/upload-artifact@v4
         with:
           name: screenshots-linux

@@ -11,8 +11,8 @@
 
 画像処理はすべて移植できる C++17 のコア（`Sources/AstroCore`）にあり、画面は C API
 （`Sources/AstroCore/include/AstroCore.h`）を呼ぶだけです。macOS の画面は SwiftUI、Windows・Linux の画面は
-Qt 6（`apps/qt`、今は「画像処理」の画面まで）で、iPhone・iPad・Android へも同じコアと Qt の画面で移植していきます
-（[移植の計画](docs/DEVELOPMENT.md#移植の計画)）。
+Qt 6（`apps/qt`）で、Android・iPhone・iPad も同じコアと Qt の画面です（今は「画像処理」と「画像の調整」。
+[移植の計画](docs/DEVELOPMENT.md#移植の計画)）。
 
 ## 主な機能
 
@@ -45,9 +45,11 @@ Qt 6（`apps/qt`、今は「画像処理」の画面まで）で、iPhone・iPad
 * macOS 13 以降、Apple silicon と Intel の Mac（ビルドに Xcode 15 以降）
 * Windows 10・11（64 ビット）（ビルドに Visual Studio 2022 または 2026、Qt 6.8 以降、vcpkg）
 * Linux（Qt 6.4 以降。Ubuntu 24.04 で確認）
+* Android 9 以降（64 ビットの ARM）、iOS・iPadOS 16 以降（ビルドに Qt 6.8 for Android／iOS）
 
-Windows・Linux 版は移植の途中で、今は「画像処理」（キャリブレーション・位置合わせ・スタック・カラー現像・
-仕上げの処理フロー）・「画像の調整」・「月・惑星」の画面が使えます。ほかの画面は順に移植します。
+Windows・Linux 版はすべての画面（画像処理・画像の調整・月・惑星・タイムラプス・ライブスタック・極軸合わせ）が使えます。
+Android・iPhone・iPad は移植の途中で、今は「画像処理」と「画像の調整」です（[使い方](docs/MANUAL.md#スマートフォンタブレットandroidiphoneipad)、
+ビルドは[開発者向けメモ](docs/DEVELOPMENT.md#androidiphoneipadqt-6)）。
 
 ## ビルド（macOS）
 

@@ -951,6 +951,10 @@
 			isa = PBXBuildFile;
 			fileRef = D7A48D6394FA05D238A5538E /* GpuReference.cpp */;
 		};
+		A865F85CFDFEF325F8A52A22 /* ZoomableImageViewIOSDelegates.swift in Sources */ = {
+			isa = PBXBuildFile;
+			fileRef = 6DB63A84BD7A8F2AD6768D1F /* ZoomableImageViewIOSDelegates.swift */;
+		};
 		A963AEB49431066ACD576B9A /* Timelapse.cpp in Sources */ = {
 			isa = PBXBuildFile;
 			fileRef = 4EB4F31920EF52456C1021F2 /* Timelapse.cpp */;
@@ -1382,6 +1386,10 @@
 		FBC9191626F6DF2A5555123C /* MobileRootView.swift in Sources */ = {
 			isa = PBXBuildFile;
 			fileRef = 58129086A555402AA766E093 /* MobileRootView.swift */;
+		};
+		FBE3442FEA37B2E3435B0470 /* ZoomableImageViewIOSDelegates.swift in Sources */ = {
+			isa = PBXBuildFile;
+			fileRef = 6DB63A84BD7A8F2AD6768D1F /* ZoomableImageViewIOSDelegates.swift */;
 		};
 		FC97F5DB7E17ECD066B566AB /* Demosaic.cpp in Sources */ = {
 			isa = PBXBuildFile;
@@ -1965,6 +1973,13 @@
 			lastKnownFileType = sourcecode.swift;
 			name = WorkspaceModel.swift;
 			path = Sources/AstroStudioApp/Models/WorkspaceModel.swift;
+			sourceTree = SOURCE_ROOT;
+		};
+		6DB63A84BD7A8F2AD6768D1F /* ZoomableImageViewIOSDelegates.swift */ = {
+			isa = PBXFileReference;
+			lastKnownFileType = sourcecode.swift;
+			name = ZoomableImageViewIOSDelegates.swift;
+			path = Sources/AstroStudioApp/Views/ZoomableImageViewIOSDelegates.swift;
 			sourceTree = SOURCE_ROOT;
 		};
 		6DF72146176062C3FB45E036 /* ZoomableImageView.swift */ = {
@@ -2982,6 +2997,7 @@
 				F374D8589D7A7AB56AD989BF /* WorkspaceView.swift */,
 				6DF72146176062C3FB45E036 /* ZoomableImageView.swift */,
 				592BF0E3BCFD55184C12BF0F /* ZoomableImageViewIOS.swift */,
+				6DB63A84BD7A8F2AD6768D1F /* ZoomableImageViewIOSDelegates.swift */,
 			);
 			name = Views;
 			sourceTree = "<group>";
@@ -3308,6 +3324,7 @@
 				1E522742205634A6C1921C39 /* WorkspaceView.swift in Sources */,
 				9DB479AC5589A8772A778CC3 /* ZoomableImageView.swift in Sources */,
 				F26D4D4F4648454CAD8E1E10 /* ZoomableImageViewIOS.swift in Sources */,
+				FBE3442FEA37B2E3435B0470 /* ZoomableImageViewIOSDelegates.swift in Sources */,
 				5A1F5D8A94FEB7916834D92B /* Align.cpp in Sources */,
 				92B375C5AD0B382557C4E87E /* Brush.cpp in Sources */,
 				EF038DAED8CEBED6A621F8CD /* Combine.cpp in Sources */,
@@ -3428,6 +3445,7 @@
 				CCDFE5870ADF655B5E42AFD3 /* WorkspaceView.swift in Sources */,
 				203833F1ACF725C0ED073B86 /* ZoomableImageView.swift in Sources */,
 				6330BFDB79C24F26BFBB636D /* ZoomableImageViewIOS.swift in Sources */,
+				A865F85CFDFEF325F8A52A22 /* ZoomableImageViewIOSDelegates.swift in Sources */,
 				18ECD5B894B5DB81862C7DD6 /* Align.cpp in Sources */,
 				98664E17B7FEE1696AEDFC79 /* Brush.cpp in Sources */,
 				55472131A73FA24F9B524872 /* Combine.cpp in Sources */,

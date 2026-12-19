@@ -199,6 +199,7 @@ let kEnglishTexts: [String: String] = [
     "「%@」を適用しました（%@ 件。履歴から個別に再調整できます）": "\"%@\" applied (%@ items; each can be adjusted again in the history)",
     "「%@」を重ねる": "Overlay \"%@\"",
     "「%@」（見つかりません）": "\"%@\" (not found)",
+    "「ファイル」App の AstroStudio → Processing": "Files app: AstroStudio → Processing",
     "「明るさを測定」で明るさのグラフが表示されます": "\"Measure brightness\" shows the brightness graph",
     "「極軸の高度・方位のずれ」が赤道儀のねじの代わりです": "\"Polar axis altitude / azimuth error\" stands in for the mount's screws",
     "「現在の処理を保存」で、調整に使った処理（マスクを含む）に名前をつけて保存できます。保存したセットはどの画像にも適用できます。": "\"Save current processes\" saves the processes used (masks included) under a name. A saved set can be applied to any image.",

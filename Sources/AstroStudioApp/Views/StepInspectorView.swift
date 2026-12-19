@@ -80,11 +80,19 @@ struct GlobalSettingsView: View {
             VStack(alignment: .leading, spacing: 8) {
                 HStack {
                     Text(L("出力フォルダ")).frame(width: 110, alignment: .leading)
+                    #if os(iOS)
+                    // (iPhone / iPad: the app's folder, seen in the Files app)
+                    Text(L("「ファイル」App の AstroStudio → Processing"))
+                        .font(.callout)
+                        .fixedSize(horizontal: false, vertical: true)
+                    Spacer()
+                    #else
                     Text(model.outputDirectory.isEmpty ? L("未設定") : model.outputDirectory)
                         .lineLimit(1).truncationMode(.middle)
                         .foregroundStyle(model.outputDirectory.isEmpty ? Color.red : Color.primary)
                     Spacer()
                     Button(L("選択…")) { model.chooseOutputDirectory() }
+                    #endif
                 }
                 HStack {
                     Text(L("メモリ上限")).frame(width: 110, alignment: .leading)

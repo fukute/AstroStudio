@@ -353,9 +353,11 @@ private struct RunPanel: View {
                     .foregroundStyle(model.outputDirectory.isEmpty ? Color.orange : Color.primary)
                     .help(model.outputDirectory)
                 Spacer()
+                #if os(macOS)  // (iPhone / iPad: always the app's folder)
                 Button(L("変更…")) { model.chooseOutputDirectory() }
                     .controlSize(.small)
                     .disabled(model.isRunning)
+                #endif
             }
             .font(.caption)
             HStack(spacing: 6) {

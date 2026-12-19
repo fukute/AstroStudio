@@ -6,10 +6,12 @@
 #include <QQmlExpression>
 #include <QQuickStyle>
 #include <QQuickWindow>
+#include <QSettings>
 #include <QTimer>
 #include <QtQml>
 
 #include "CoreBridge.h"
+#include "FileAccess.h"
 #include "I18n.h"
 #include "Icon.h"
 #include "ImageView.h"
@@ -52,6 +54,13 @@ int main(int argc, char* argv[]) {
     qmlRegisterSingletonInstance("AstroCore", 1, 0, "Maps", &MapService::instance());
     auto* polar = new PolarAlignModel(&app);
     qmlRegisterSingletonInstance("AstroCore", 1, 0, "Polar", polar);
+    qmlRegisterSingletonInstance("AstroCore", 1, 0, "Files", &FileAccess::instance());
+    {   // phones: copies of documents of other apps that no saved setting uses any more go
+        QSettings settings;
+        QStringList texts;
+        for (const QString& k : settings.allKeys()) texts << settings.value(k).toString();
+        FileAccess::instance().cleanImports(texts);
+    }
     qmlRegisterType<ImageView>("AstroCore", 1, 0, "AstroImageView");
     qmlRegisterType<Icon>("AstroCore", 1, 0, "Icon");
     qmlRegisterType<ParamStore>("AstroCore", 1, 0, "ParamStore");
@@ -89,6 +98,7 @@ int main(int argc, char* argv[]) {
             context->setContextProperty(QStringLiteral("Sites"), &Sites::instance());
             context->setContextProperty(QStringLiteral("Catalog"), &Catalog::instance());
             context->setContextProperty(QStringLiteral("Maps"), &MapService::instance());
+            context->setContextProperty(QStringLiteral("Files"), &FileAccess::instance());
             QQmlExpression expr(context, root, eval);
             expr.evaluate();
             if (expr.hasError()) qWarning("ASTRO_EVAL: %s", qPrintable(expr.error().toString()));

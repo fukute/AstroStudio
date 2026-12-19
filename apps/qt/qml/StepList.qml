@@ -246,9 +246,12 @@ Pane {
                 RowLayout {
                     Layout.fillWidth: true
                     Label {
-                        text: Studio.outputDirectory === "" ? I18n.t("出力フォルダ未設定") : Studio.outputDirectory
-                        elide: Text.ElideMiddle
-                        opacity: Studio.outputDirectory === "" ? 0.6 : 1
+                        // (phones: the app's folder — open the results in Image Adjustment to save them elsewhere)
+                        text: Files.mobile ? Files.appFolderTitle
+                                           : Studio.outputDirectory === "" ? I18n.t("出力フォルダ未設定") : Studio.outputDirectory
+                        elide: Files.mobile ? Text.ElideNone : Text.ElideMiddle
+                        wrapMode: Files.mobile ? Text.Wrap : Text.NoWrap
+                        opacity: Studio.outputDirectory === "" || Files.mobile ? 0.6 : 1
                         Layout.fillWidth: true
                         ToolTip.visible: outHover.hovered && Studio.outputDirectory !== ""
                         ToolTip.text: Studio.outputDirectory
@@ -256,6 +259,7 @@ Pane {
                     }
                     Button {
                         text: I18n.t("変更…")
+                        visible: !Files.mobile
                         onClicked: root.outputFolderRequested()
                     }
                 }

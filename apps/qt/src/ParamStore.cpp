@@ -1,5 +1,7 @@
 #include "ParamStore.h"
 
+#include "FileAccess.h"
+
 #include "CoreBridge.h"
 
 void ParamStore::setComponentId(const QString& id) {
@@ -31,10 +33,13 @@ QStringList ParamStore::files(int, const QString& key) const {
 }
 
 void ParamStore::addFiles(int, const QString& key, const QVariantList& urls) {
-    QStringList list = files(0, key);
-    for (const QString& p : expandImageFiles(urls))
-        if (!list.contains(p)) list << p;
-    setValue(0, key, list.join(QLatin1Char('\n')));
+    // (documents of other apps on phones are copied first, in the background)
+    FileAccess::instance().importImages(urls, this, [this, key](const QStringList& paths) {
+        QStringList list = files(0, key);
+        for (const QString& p : paths)
+            if (!list.contains(p)) list << p;
+        setValue(0, key, list.join(QLatin1Char('\n')));
+    });
 }
 
 void ParamStore::removeFiles(int, const QString& key, const QStringList& paths) {

@@ -38,6 +38,8 @@ class AdjustModel : public QObject {
     Q_PROPERTY(QString title READ title NOTIFY imageChanged)
     Q_PROPERTY(QString imageInfo READ imageInfo NOTIFY imageChanged)
     Q_PROPERTY(QString documentPath READ documentPath NOTIFY imageChanged)  // .astrostudio ("": not saved)
+    // "保存" writes the document read or saved (not: iPhone / iPad copies of the picker — saved as a new file)
+    Q_PROPERTY(bool canSaveInPlace READ canSaveInPlace NOTIFY imageChanged)
     // the history: rows for the list (the processes of a mask follow it with depth 1)
     Q_PROPERTY(QVariantList rows READ rows NOTIFY itemsChanged)
     Q_PROPERTY(bool hasItems READ hasItems NOTIFY itemsChanged)
@@ -91,6 +93,7 @@ public:
     QString title() const { return title_; }
     QString imageInfo() const { return imageInfo_; }
     QString documentPath() const { return documentPath_; }
+    bool canSaveInPlace() const;
     QVariantList rows() const;
     bool hasItems() const { return !items_.empty(); }
     QString selection() const { return selection_; }
@@ -277,7 +280,9 @@ private:
     };
     enum class Mode { Result, Process, Mask, Geometry };
 
-    void start(CoreImage image, const QString& title, std::vector<Item> items, const QString& document);
+    // document: the .astrostudio read (shown); target: where "保存" writes (default: that file)
+    void start(CoreImage image, const QString& title, std::vector<Item> items, const QString& document,
+               const QUrl& target = QUrl());
     void begin(const QString& componentId, const QHash<QString, QString>& preset, const QString& title);
     void endActive();
     void changed();  // the settings of the active process changed
@@ -316,6 +321,7 @@ private:
 
     CoreImage original_, originalPreview_;
     QString title_, imageInfo_, source_, documentPath_;
+    QUrl documentTarget_;  // where "保存" writes (Android: the document of the picker)
     std::vector<Item> items_;
     QString selection_, target_;
     QString editingLayerMask_;  // the mask of this layer is being drawn

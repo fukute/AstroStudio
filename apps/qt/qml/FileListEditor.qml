@@ -29,6 +29,7 @@ ColumnLayout {
     }
 
     function imageFilters() {
+        if (!Files.nameFilters) return []  // (phones: the pickers know few of the formats — the app checks the files)
         const exts = Catalog.extensions
         const pattern = exts.map(e => "*." + e).concat(exts.map(e => "*." + e.toUpperCase())).join(" ")
         return [I18n.t("画像ファイル") + " (" + pattern + ")", I18n.t("すべてのファイル") + " (*)"]
@@ -143,6 +144,7 @@ ColumnLayout {
         }
         Button {
             text: I18n.t("フォルダを追加…")
+            visible: Files.folders
             onClicked: folderDialog.open()
         }
         Item { Layout.fillWidth: true }

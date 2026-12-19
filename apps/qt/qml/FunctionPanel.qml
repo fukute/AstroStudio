@@ -387,7 +387,11 @@ Rectangle {
                                 MenuItem { text: I18n.t("適用"); enabled: Adjust.hasImage; onTriggered: Adjust.applyLibrary(index) }
                                 MenuItem {
                                     text: I18n.t("ファイルに書き出す…")
-                                    onTriggered: { exportSetDialog.index = index; exportSetDialog.open() }
+                                    onTriggered: {
+                                        // (iPhone / iPad: saved in the app's folder, then "ファイルに保存")
+                                        if (!Files.saveDialogs) Adjust.exportLibrary(index, Files.newOutput(modelData.name + ".json"))
+                                        else { exportSetDialog.index = index; exportSetDialog.open() }
+                                    }
                                 }
                                 MenuSeparator {}
                                 MenuItem { text: I18n.t("削除"); onTriggered: Adjust.deleteFromLibrary(index) }
@@ -1026,15 +1030,18 @@ Rectangle {
         id: layerFileDialog
         title: I18n.t("レイヤーとして重ねる画像（FITS・TIFF・カメラRAW・DNG）を選んでください")
         fileMode: FileDialog.OpenFile
-        nameFilters: [I18n.t("画像") + " (" + Catalog.extensions.map(e => "*." + e).concat(Catalog.extensions.map(e => "*." + e.toUpperCase())).join(" ") + ")",
-                      I18n.t("すべてのファイル") + " (*)"]
-        onAccepted: Adjust.newLayer(selectedFile)
+        nameFilters: Files.nameFilters
+                     ? [I18n.t("画像") + " (" + Catalog.extensions.map(e => "*." + e).concat(Catalog.extensions.map(e => "*." + e.toUpperCase())).join(" ") + ")",
+                        I18n.t("すべてのファイル") + " (*)"]
+                     : []
+        // (phones: a document of another app is copied into the app's storage first)
+        onAccepted: Files.importFile(selectedFile, function(path) { Adjust.newLayer(Files.toUrl(path)) })
     }
     FileDialog {
         id: importDialog
         title: I18n.t("読み込み…")
         fileMode: FileDialog.OpenFile
-        nameFilters: [I18n.t("処理セット") + " (*.json *.astroset)", I18n.t("すべてのファイル") + " (*)"]
+        nameFilters: Files.nameFilters ? [I18n.t("処理セット") + " (*.json *.astroset)", I18n.t("すべてのファイル") + " (*)"] : []
         onAccepted: Adjust.importLibrary(selectedFile)
     }
     FileDialog {

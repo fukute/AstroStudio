@@ -136,13 +136,16 @@ Pane {
                     Layout.fillWidth: true
                     Label { text: I18n.t("出力フォルダ"); Layout.preferredWidth: 110 }
                     Label {
-                        text: Studio.outputDirectory === "" ? I18n.t("未設定") : Studio.outputDirectory
+                        text: Files.mobile ? Files.appFolderTitle
+                                           : Studio.outputDirectory === "" ? I18n.t("未設定") : Studio.outputDirectory
                         opacity: Studio.outputDirectory === "" ? 0.6 : 1
-                        elide: Text.ElideMiddle
+                        elide: Files.mobile ? Text.ElideNone : Text.ElideMiddle
+                        wrapMode: Files.mobile ? Text.Wrap : Text.NoWrap
                         Layout.fillWidth: true
                     }
                     Button {
                         text: I18n.t("選択…")
+                        visible: !Files.mobile
                         onClicked: root.outputFolderRequested()
                     }
                 }

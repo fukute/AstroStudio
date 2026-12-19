@@ -21,6 +21,7 @@
 #include <cmath>
 #include <functional>
 
+#include "FileAccess.h"
 #include "I18n.h"
 #include "Icon.h"
 
@@ -427,18 +428,28 @@ AdjustModel::~AdjustModel() {
 // ---------------------------------------------------------------- the image and documents
 
 void AdjustModel::openFile(const QUrl& url) {
-    const QString path = url.isLocalFile() ? url.toLocalFile() : url.toString();
-    if (path.isEmpty()) return;
+    if (url.isEmpty()) return;
     if (!activeId_.isEmpty()) leaveActive();
-    const bool document = QFileInfo(path).suffix().toLower() == QLatin1String("astrostudio");
-    setStatus(L("読み込み中…"));
+    const QString name = FileAccess::displayName(url);
+    const QString suffix = QFileInfo(name).suffix().toLower();
+    const bool document = suffix == QLatin1String("astrostudio");
+    const bool foreign = FileAccess::isForeign(url);
+    if (!document && !Catalog::instance().supportedExtensions().contains(suffix)) {  // (phones: any file can be chosen)
+        setMessage(L("対応していない形式です: %@", name));
+        return;
+    }
+    setStatus(foreign ? L("ファイルを取り込み中…") : L("読み込み中…"));
     setBusy(true);
     QPointer<AdjustModel> self(this);
-    (void)QtConcurrent::run([self, path, document]() {
+    (void)QtConcurrent::run([self, url, name, document, foreign]() {
         QString error, json;
         CoreImage img;
         QHash<QString, CoreImage> layers;
-        if (document) {
+        // (phones: a document of another app is copied into the app's storage first)
+        const QString path = FileAccess::readable(url, &error);
+        const bool unreadable = path.isEmpty();
+        if (unreadable) {
+        } else if (document) {
             char* text = nullptr;
             char err[1024] = {0};
             img = wrapImage(as_document_load(path.toUtf8().constData(), &text, err, sizeof err));
@@ -461,18 +472,18 @@ void AdjustModel::openFile(const QUrl& url) {
         }
         QMetaObject::invokeMethod(
             qApp,
-            [self, img, error, path, json, document, layers]() {
+            [self, img, error, path, json, document, layers, url, name, foreign, unreadable]() {
                 if (!self) return;
                 self->setBusy(false);
                 if (!img) {
                     self->setStatus(QString());
-                    self->setMessage(L("読み込めません: %@", error));
+                    self->setMessage(unreadable ? error : L("読み込めません: %@", error));
                     return;
                 }
                 if (!document) {
                     self->layers_->reset({});
-                    self->source_ = path;
-                    self->start(img, QFileInfo(path).fileName(), {}, QString());
+                    self->source_ = foreign ? name : path;
+                    self->start(img, name, {}, QString());
                     return;
                 }
                 const QJsonObject doc = QJsonDocument::fromJson(json.toUtf8()).object();
@@ -485,7 +496,8 @@ void AdjustModel::openFile(const QUrl& url) {
                     self->display_ = d;
                 self->source_ = doc.value("source").toString();
                 const QString title = doc.value("title").toString();
-                self->start(img, title.isEmpty() ? QFileInfo(path).fileName() : title, std::move(items), path);
+                self->start(img, title.isEmpty() ? name : title, std::move(items), foreign ? name : path,
+                            foreign ? url : QUrl::fromLocalFile(path));
             },
             Qt::QueuedConnection);
     });
@@ -499,8 +511,10 @@ void AdjustModel::openImage(ImageHandle* image, const QString& title) {
     start(image->image(), title, {}, QString());
 }
 
-void AdjustModel::start(CoreImage image, const QString& title, std::vector<Item> items, const QString& document) {
+void AdjustModel::start(CoreImage image, const QString& title, std::vector<Item> items, const QString& document,
+                        const QUrl& target) {
     ++generation_;
+    documentTarget_ = target.isEmpty() && !document.isEmpty() ? QUrl::fromLocalFile(document) : target;
     original_ = std::move(image);
     originalPreview_ = wrapImage(as_image_preview(original_.get(), kPreviewSize));
     if (!originalPreview_) originalPreview_ = original_;
@@ -545,11 +559,26 @@ QString AdjustModel::suggestedName(const QString& extension) const {
     return stem + QLatin1Char('.') + extension;
 }
 
+bool AdjustModel::canSaveInPlace() const {
+    if (documentTarget_.isEmpty()) return false;
+    if (!FileAccess::instance().mobile() || FileAccess::isForeign(documentTarget_)) return true;
+    // phones: files of the app's folder (iPhone / iPad: the picker gives copies — saved as new files)
+    const QString docs = QDir::cleanPath(FileAccess::documentsFolder()) + QLatin1Char('/');
+    return QDir::cleanPath(documentTarget_.toLocalFile()).startsWith(docs);
+}
+
 void AdjustModel::saveDocument(const QUrl& url) {
     if (!original_) return;
-    QString path = url.isEmpty() ? documentPath_ : (url.isLocalFile() ? url.toLocalFile() : url.toString());
-    if (path.isEmpty()) return;
-    if (!path.endsWith(QLatin1String(".astrostudio"), Qt::CaseInsensitive)) path += QStringLiteral(".astrostudio");
+    QUrl target = url.isEmpty() ? documentTarget_ : url;
+    if (target.isEmpty()) return;
+    if (!FileAccess::isForeign(target)) {  // (Android: the name is the one of the document chosen)
+        QString p = target.isLocalFile() ? target.toLocalFile() : target.toString();
+        if (!p.endsWith(QLatin1String(".astrostudio"), Qt::CaseInsensitive)) p += QStringLiteral(".astrostudio");
+        target = QUrl::fromLocalFile(p);
+    }
+    const FileAccess::Output out = FileAccess::output(target, suggestedName(QStringLiteral("astrostudio")));
+    const QString path = out.path;
+    const QString shownName = FileAccess::displayName(target);
     if (!activeId_.isEmpty()) leaveActive();
     QJsonArray list;
     for (const Item& it : items_) list.append(itemToJson(it));
@@ -599,18 +628,21 @@ void AdjustModel::saveDocument(const QUrl& url) {
             ip.push_back(images[k].get());
         }
         char err[1024] = {0};
-        const bool ok = as_document_save_with_images(path.toUtf8().constData(), json.constData(), orig.get(), np.data(),
-                                                     ip.data(), int(ip.size()),
-                                                     reinterpret_cast<const uint8_t*>(jpeg.constData()), int(jpeg.size()),
-                                                     err, sizeof err) == 1;
-        const QString error = QString::fromUtf8(err);
-        QMetaObject::invokeMethod(qApp, [self, ok, error, path]() {
+        bool ok = as_document_save_with_images(path.toUtf8().constData(), json.constData(), orig.get(), np.data(),
+                                               ip.data(), int(ip.size()),
+                                               reinterpret_cast<const uint8_t*>(jpeg.constData()), int(jpeg.size()),
+                                               err, sizeof err) == 1;
+        QString error = QString::fromUtf8(err);
+        // (Android: copied into the document chosen; iPhone / iPad: "ファイルに保存" for a new file)
+        if (ok) ok = FileAccess::finish(out, &error);
+        QMetaObject::invokeMethod(qApp, [self, ok, error, path, out, target, shownName]() {
             if (!self) return;
             self->setBusy(false);
             if (ok) {
-                self->documentPath_ = path;
+                self->documentPath_ = out.foreign ? shownName : path;
+                self->documentTarget_ = target;
                 emit self->imageChanged();
-                self->setStatus(L("保存しました: %@", QFileInfo(path).fileName()));
+                self->setStatus(L("保存しました: %@", shownName));
             } else {
                 self->setStatus(QString());
                 self->setMessage(L("保存できません: %@", error));
@@ -1106,7 +1138,12 @@ void AdjustModel::newLayer(const QUrl& file) {
     int n = 1;
     for (const Item& it : items_) n += isLayer(it.componentId) ? 1 : 0;
     QHash<QString, QString> p{{QStringLiteral("name"), L("レイヤー %@", n)}};
-    const QString path = file.isLocalFile() ? file.toLocalFile() : file.toString();
+    QString error;  // (QML copies documents of other apps first: Files.importFile)
+    const QString path = file.isEmpty() ? QString() : FileAccess::readable(file, &error);
+    if (!file.isEmpty() && path.isEmpty()) {
+        setMessage(error);
+        return;
+    }
     if (!path.isEmpty()) {
         p.insert(QStringLiteral("source"), QStringLiteral("file"));
         p.insert(QStringLiteral("path"), path);
@@ -1519,18 +1556,25 @@ bool AdjustModel::exportLibrary(int index, const QUrl& url) {
     o.remove("count");
     o.remove("processes");
     o.insert("format", "AstroStudio process set");
-    QFile f(url.toLocalFile());
+    const FileAccess::Output out = FileAccess::output(url, QStringLiteral("set.json"));
+    QFile f(out.path);
     if (!f.open(QIODevice::WriteOnly | QIODevice::Truncate)) return false;
     f.write(QJsonDocument(o).toJson(QJsonDocument::Indented));
+    f.close();
+    QString error;
+    if (!FileAccess::finish(out, &error)) {
+        setMessage(error);
+        return false;
+    }
     return true;
 }
 
 bool AdjustModel::importLibrary(const QUrl& url) {
-    QFile f(url.toLocalFile());
+    QFile f(FileAccess::fileNameOf(url));
     if (!f.open(QIODevice::ReadOnly)) return false;
     QJsonObject o = QJsonDocument::fromJson(f.readAll()).object();
     if (o.value("name").toString().isEmpty() || !o.value("items").isArray()) {
-        setMessage(L("処理セットのファイルではありません: ") + QFileInfo(f.fileName()).fileName());
+        setMessage(L("処理セットのファイルではありません: ") + FileAccess::displayName(url));
         return false;
     }
     o.insert("id", newUid());
@@ -1649,10 +1693,13 @@ QStringList AdjustModel::files(int, const QString& key) const {
 }
 
 void AdjustModel::addFiles(int, const QString& key, const QVariantList& urls) {
-    QStringList list = files(0, key);
-    for (const QString& p : expandImageFiles(urls))
-        if (!list.contains(p)) list << p;
-    setValue(0, key, list.join(QLatin1Char('\n')));
+    // (documents of other apps on phones are copied first, in the background)
+    FileAccess::instance().importImages(urls, this, [this, key](const QStringList& paths) {
+        QStringList list = files(0, key);
+        for (const QString& p : paths)
+            if (!list.contains(p)) list << p;
+        setValue(0, key, list.join(QLatin1Char('\n')));
+    });
 }
 
 void AdjustModel::removeFiles(int, const QString& key, const QStringList& paths) {
@@ -2186,7 +2233,10 @@ void AdjustModel::hover(int x, int y) {
 bool AdjustModel::exportImage(const QUrl& url, const QString& format, bool asShown) {
     if (!original_) return false;
     if (!activeId_.isEmpty()) leaveActive();
-    const QString path = url.isLocalFile() ? url.toLocalFile() : url.toString();
+    const QString ext = format.startsWith(QLatin1String("tiff")) ? QStringLiteral("tif") : format;
+    const FileAccess::Output out = FileAccess::output(url, suggestedName(ext));
+    const QString path = out.path;
+    const QString shownName = FileAccess::displayName(url);
     setStatus(L("書き出しています…"));
     setBusy(true);
     View view;
@@ -2216,14 +2266,18 @@ bool AdjustModel::exportImage(const QUrl& url, const QString& format, bool asSho
         } else {  // png / jpg / bmp: as shown, 8 bit
             ImageHandle h(img, AS_PREVIEW_COLOR, stretchFor(img, display), 16);
             const QImage q = h.renderRegion(0, 0, h.width(), h.height(), h.width(), h.height());
-            ok = !q.isNull() && q.convertToFormat(QImage::Format_RGB888).save(path, nullptr, 95);
-            if (!ok) error = L("保存できません: %@", path);
+            // (the format by name: the file of another app's document may have no extension)
+            const char* kind = format == QLatin1String("png") ? "PNG" : format == QLatin1String("bmp") ? "BMP" : "JPG";
+            ok = !q.isNull() && q.convertToFormat(QImage::Format_RGB888).save(path, kind, 95);
+            if (!ok) error = L("保存できません: %@", shownName);
         }
         if (!ok && error.isEmpty()) error = QString::fromUtf8(err);
-        QMetaObject::invokeMethod(qApp, [self, ok, error, path]() {
+        // (Android: copied into the document chosen; iPhone / iPad: "ファイルに保存")
+        if (ok) ok = FileAccess::finish(out, &error);
+        QMetaObject::invokeMethod(qApp, [self, ok, error, shownName]() {
             if (!self) return;
             self->setBusy(false);
-            if (ok) self->setStatus(L("保存しました: %@", QFileInfo(path).fileName()));
+            if (ok) self->setStatus(L("保存しました: %@", shownName));
             else {
                 self->setStatus(QString());
                 self->setMessage(L("エラー: %@", error));

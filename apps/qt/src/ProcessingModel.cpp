@@ -9,6 +9,8 @@
 #include <QMutex>
 #include <QQmlEngine>
 #include <QSettings>
+
+#include "FileAccess.h"
 #include <QThread>
 #include <QtConcurrent/QtConcurrent>
 #include <algorithm>
@@ -53,6 +55,12 @@ ProcessingModel::ProcessingModel(QObject* parent) : QObject(parent) {
     reloadSteps();
     selected_ = steps_.isEmpty() ? -1 : 0;
     status_ = L("準備完了");
+    // phones: the results in the app's folder (the folders of the pickers are other apps' documents)
+    if (FileAccess::instance().mobile()) {
+        const QString out = FileAccess::documentsFolder() + QStringLiteral("/Processing");
+        QDir().mkpath(out);
+        if (QDir::cleanPath(outputDirectory()) != QDir::cleanPath(out)) setOutputDirectory(out);
+    }
 }
 
 ProcessingModel::~ProcessingModel() {
@@ -304,11 +312,15 @@ QUrl ProcessingModel::pathToUrl(const QString& path) const { return QUrl::fromLo
 QString ProcessingModel::fileName(const QString& path) const { return QFileInfo(path).fileName(); }
 
 void ProcessingModel::addFiles(int step, const QString& key, const QVariantList& urls) {
-    QStringList list = files(step, key);
-    for (const QString& p : expandImageFiles(urls))
-        if (!list.contains(p)) list << p;
-    setValue(step, key, list.join(QLatin1Char('\n')));
-    loadHeaders(list);
+    // (documents of other apps on phones are copied first, in the background)
+    FileAccess::instance().importImages(urls, this, [this, step, key](const QStringList& paths) {
+        if (step < 0 || step >= steps_.size()) return;
+        QStringList list = files(step, key);
+        for (const QString& p : paths)
+            if (!list.contains(p)) list << p;
+        setValue(step, key, list.join(QLatin1Char('\n')));
+        loadHeaders(list);
+    });
 }
 
 void ProcessingModel::removeFiles(int step, const QString& key, const QStringList& paths) {
@@ -525,19 +537,26 @@ void ProcessingModel::startRun() {
 // ---------------------------------------------------------------- flow files
 
 bool ProcessingModel::saveFlow(const QUrl& url) {
-    QFile f(url.toLocalFile());
+    const FileAccess::Output out = FileAccess::output(url, QStringLiteral("flow.json"));
+    QFile f(out.path);
     if (!f.open(QIODevice::WriteOnly | QIODevice::Truncate)) {
         setStatus(L("保存できません: %@", f.errorString()));
         return false;
     }
     f.write(u8(fetch([this](char* b, int n) { return as_pipeline_to_json(core_, b, n); })));
-    setStatus(L("保存しました: %@", QFileInfo(f.fileName()).fileName()));
+    f.close();
+    QString error;
+    if (!FileAccess::finish(out, &error)) {
+        setStatus(L("保存できません: %@", error));
+        return false;
+    }
+    setStatus(L("保存しました: %@", FileAccess::displayName(url)));
     return true;
 }
 
 bool ProcessingModel::openFlow(const QUrl& url) {
     if (running_) return false;
-    QFile f(url.toLocalFile());
+    QFile f(FileAccess::fileNameOf(url));
     if (!f.open(QIODevice::ReadOnly)) {
         setStatus(L("読み込めません: %@", f.errorString()));
         return false;

@@ -453,8 +453,9 @@ Item {
     }
 
     function save(saveAs) {
-        if (!saveAs && Adjust.documentPath !== "") Adjust.saveDocument("")
-        else saveDocDialog.open()
+        if (!saveAs && Adjust.canSaveInPlace) Adjust.saveDocument("")
+        else if (Files.saveDialogs) saveDocDialog.open()
+        else Adjust.saveDocument(Files.newOutput(Adjust.suggestedName("astrostudio")))  // (iPhone / iPad: then "ファイルに保存")
     }
 
     FileDialog {
@@ -462,6 +463,7 @@ Item {
         title: I18n.t("ファイルを開く…")
         fileMode: FileDialog.OpenFile
         nameFilters: {
+            if (!Files.nameFilters) return []  // (phones: the pickers know few of the formats)
             const exts = Catalog.extensions.concat(["astrostudio"])
             return [I18n.t("画像・AstroStudio ファイル") + " (" + exts.map(e => "*." + e).concat(exts.map(e => "*." + e.toUpperCase())).join(" ") + ")",
                     I18n.t("すべてのファイル") + " (*)"]
@@ -508,7 +510,13 @@ Item {
                 model: [I18n.t("表示どおり（リニア画像は自動で引き伸ばす）"), I18n.t("値のまま（リニアのデータ・後処理用）")]
             }
         }
-        onAccepted: saveDialog.open()
+        onAccepted: {
+            if (Files.saveDialogs) saveDialog.open()
+            else {  // (iPhone / iPad: saved in the app's folder, then "ファイルに保存")
+                const f = formats[formatBox.currentIndex]
+                Adjust.exportImage(Files.newOutput(Adjust.suggestedName(f.ext)), f.id, valuesBox.currentIndex === 0)
+            }
+        }
     }
     FileDialog {
         id: saveDialog

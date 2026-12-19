@@ -248,6 +248,42 @@ ApplicationWindow {
 
     FlowDialogs { id: flowDialogs }
 
+    // phones: documents of other apps being copied into the app's storage, and what could not be read / saved
+    Popup {
+        id: filesBusy
+        parent: Overlay.overlay
+        anchors.centerIn: parent
+        modal: true
+        closePolicy: Popup.NoAutoClose
+        visible: Files.busyText !== ""
+        padding: 16
+        contentItem: RowLayout {
+            spacing: 12
+            BusyIndicator { running: filesBusy.visible; implicitWidth: 32; implicitHeight: 32 }
+            Label { text: Files.busyText }
+        }
+    }
+    Dialog {
+        id: filesMessage
+        property alias text: filesMessageText.text
+        anchors.centerIn: parent
+        width: Math.min(520, window.width - 32)
+        modal: true
+        title: "AstroStudio" // i18n: key
+        standardButtons: Dialog.Ok
+        contentItem: Label {
+            id: filesMessageText
+            wrapMode: Text.Wrap
+        }
+    }
+    Connections {
+        target: Files
+        function onMessage(text) {
+            filesMessage.text = text
+            filesMessage.open()
+        }
+    }
+
     // an image opened for adjustment (from the processing screen too): show that screen
     Connections {
         target: Adjust

@@ -178,3 +178,12 @@ CPU %@ スレッド  メモリ %@ GB	CPU %@ threads  memory %@ GB
 原寸で計算中：%@（%@ 秒）	Computing at full size: %@ (%@ s)
 原寸で計算中：%@	Computing at full size: %@
 この端末では動画を書き出せません。連番画像で書き出してください	Videos cannot be written on this device. Export an image sequence
+アプリのフォルダに書き込めません	Cannot write to the app's folder
+アプリのフォルダ（「ファイル」App の「このiPhone内」/「このiPad内」→ AstroStudio）	The app's folder (Files app: "On My iPhone" / "On My iPad" → AstroStudio)
+アプリのフォルダ（パソコンに USB でつなぐと Android/data/io.github.fukute.astrostudio/files/Documents）	The app's folder (on a computer connected with USB: Android/data/io.github.fukute.astrostudio/files/Documents)
+ファイルを取り込み中…	Importing files…
+ファイルを取り込み中… %@ / %@	Importing files… %@ / %@
+保存先に書き込めません: %@	Cannot write to the place chosen: %@
+対応していない形式です: %@	Not a supported format: %@
+対応している形式の画像ファイルがありません	No image files of a supported format
+空き容量が足りません（%@ 必要です）	Not enough free space (%@ needed)

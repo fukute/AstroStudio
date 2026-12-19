@@ -198,8 +198,11 @@ Item {
                 title: root.spec.label
                 fileMode: FileDialog.OpenFile
                 onAccepted: {
-                    root.set(Studio.urlToPath(selectedFile))
-                    Studio.show("file:" + root.value)
+                    // (phones: a document of another app is copied into the app's storage first)
+                    Files.importFile(selectedFile, function(path) {
+                        root.set(path)
+                        Studio.show("file:" + root.value)
+                    })
                 }
             }
             FolderDialog {

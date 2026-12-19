@@ -5,13 +5,17 @@ import AstroCore
 
 Item {
     function openFlow() { openDialog.open() }
-    function saveFlow() { saveDialog.open() }
+    // (iPhone / iPad: saved in the app's folder, then "ファイルに保存")
+    function saveFlow() {
+        if (Files.saveDialogs) saveDialog.open()
+        else Studio.saveFlow(Files.newOutput(I18n.t("処理フロー") + ".json"))
+    }
 
     FileDialog {
         id: openDialog
         title: I18n.t("処理フローを開く…")
         fileMode: FileDialog.OpenFile
-        nameFilters: [I18n.t("処理フロー") + " (*.json)", I18n.t("すべてのファイル") + " (*)"]
+        nameFilters: Files.nameFilters ? [I18n.t("処理フロー") + " (*.json)", I18n.t("すべてのファイル") + " (*)"] : []
         onAccepted: Studio.openFlow(selectedFile)
     }
     FileDialog {

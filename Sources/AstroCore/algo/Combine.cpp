@@ -4,6 +4,7 @@
 #include <atomic>
 #include <cmath>
 
+#include "core/SystemInfo.hpp"
 #include "core/Parallel.hpp"
 #include <mutex>
 #include "core/Stats.hpp"
@@ -158,7 +159,10 @@ Image combineFrameStack(const FrameStack& stack, const CombineParams& params, Pr
             }
     }
 
-    // ---- strip layout: only spilled frames need read buffers
+    // ---- strip layout: only spilled frames need read buffers (no more than a quarter of the memory free now:
+    // a phone's share, an old computer; smaller strips only mean more reads, the same result)
+    if (const uint64_t avail = availableMemoryBytes())
+        stripBudget = std::min<size_t>(stripBudget, std::max<size_t>(size_t(64) << 20, static_cast<size_t>(avail / 4)));
     std::vector<int> disk;
     size_t diskRowBytes = 0;
     for (int i = 0; i < n; ++i) {

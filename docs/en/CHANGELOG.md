@@ -4,6 +4,16 @@
 
 ## 2026-12-20
 
+* iPhone and iPad: Time-lapse, Moon & Planets, Live Stack and Polar Alignment (the screens of the Mac; tabs at the
+  bottom, under "More" on an iPhone). An iPad held across has the columns of the Mac, upright the left column stays and
+  the others are switched; an iPhone shows one column at a time (the buttons at the top or a sideways flick). On an
+  iPhone the photos of a time-lapse are listed in two lines each
+  * Cameras through an INDI server (a Raspberry Pi …) over Wi-Fi (USB cameras cannot be used on an iPhone or iPad), or
+    the simulator. Frames go to Captures in the app's folder unless a folder is chosen
+  * Time-lapse opens a folder in the Files app (a card reader too) or photos chosen in Photos; Moon & Planets also opens
+    videos from Photos. A time-lapse video can be saved to Photos from the share sheet after the export (no ProRes)
+  * The screen stays on during a capture, a live stack, polar alignment and an export. How many photos of a time-lapse
+    are worked on at once follows the memory the app has left
 * Fixed: saving FITS and TIFF made a copy of the whole picture to write (FITS made it again at double size at the end),
   so "Save Image" of a stack ran out of memory on an iPhone XS. They are written a part at a time (the same content)
 * iPhone and iPad: a file of iCloud Drive not yet on the device failed with "Input/output error"; such files are

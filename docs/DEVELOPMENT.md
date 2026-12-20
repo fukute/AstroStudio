@@ -238,8 +238,10 @@ Artifacts **AstroStudio-android-arm64** に）、iPhone・iPad（SwiftUI のア�
 ### iPhone・iPad（SwiftUI）
 
 Mac と同じ `Sources/AstroStudioApp` の SwiftUI のアプリを、`AstroStudio.xcodeproj` のターゲット「AstroStudio iOS」
-（`tools/generate_xcodeproj.py` が作る。iOS・iPadOS 16 以降、iPhone と iPad）でビルドします。今は「画像処理」と「画像の調整」で、
-タイムラプス・月・惑星・ライブスタック・極軸合わせのファイル（`IOS_LATER`）はまだ入れていません。
+（`tools/generate_xcodeproj.py` が作る。iOS・iPadOS 16 以降、iPhone と iPad）でビルドします。Mac のすべての画面のファイルが
+入り、Mac のウインドウは `MobileRootView` のタブ、ツールの画面の列は `ToolColumns`（Mac：HSplitView、iPad：並べる、iPhone：
+1 列ずつ）です。カメラは INDI とシミュレーター（ZWO の SDK は iOS にないので、ドライバーはカメラを見つけません）。Info.plist に
+ローカルネットワーク（INDI）と「写真」への追加（タイムラプスの動画）の説明を入れています。
 
 ```bash
 tools/build_libraw.sh --ios      # ThirdParty/LibRaw-iOS（実機 arm64 とシミュレーター arm64・x86_64）

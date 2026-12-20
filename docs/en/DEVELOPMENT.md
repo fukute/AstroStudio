@@ -284,9 +284,11 @@ interface made with **Qt 6** (C++).
 ### iPhone and iPad (SwiftUI)
 
 The SwiftUI app of the Mac (`Sources/AstroStudioApp`) is built with the target "AstroStudio iOS" of
-`AstroStudio.xcodeproj` (made by `tools/generate_xcodeproj.py`; iOS / iPadOS 16 or later, iPhone and iPad). For now it
-has Image Processing and Image Adjustment; the files of time-lapse, Moon & planets, live stacking and polar alignment
-(`IOS_LATER`) are not in it yet.
+`AstroStudio.xcodeproj` (made by `tools/generate_xcodeproj.py`; iOS / iPadOS 16 or later, iPhone and iPad). It has the
+files of all the Mac's screens: the Mac's windows are the tabs of `MobileRootView`, the columns of the tool screens are
+`ToolColumns` (Mac: HSplitView; iPad: side by side; iPhone: one at a time). Cameras: INDI and the simulator (ZWO's SDK
+does not exist for iOS, so that driver finds none). The Info.plist explains the local network (INDI) and adding to
+Photos (time-lapse videos).
 
 ```bash
 tools/build_libraw.sh --ios      # ThirdParty/LibRaw-iOS (devices arm64, simulator arm64 and x86_64)

@@ -661,8 +661,8 @@ drawn over it, ×2 to ×8 zoom); right: the method.
 
 ## Phones and tablets (Android, iPhone, iPad)
 
-Image Processing and Image Adjustment work now (live stacking and polar alignment with cameras, time-lapse, Moon and
-planets follow).
+An iPhone or iPad has all the screens of the Mac (Image Processing, Image Adjustment, Time-lapse, Moon & Planets, Live
+Stack, Polar Alignment). Android has Image Processing and Image Adjustment for now (the other screens follow).
 
 ### iPhone and iPad
 
@@ -682,13 +682,34 @@ The same SwiftUI app as on the Mac (the same sources), with the screens and the 
 * **Installing**: after `tools/build_libraw.sh --ios`, write `ASTRO_IOS_TEAM = (your Team ID)` in
   `Config/AstroStudio.local.xcconfig`, choose the scheme "AstroStudio iOS" in Xcode ("AstroStudio" is the Mac's) and run
   it on the device ([developer notes](DEVELOPMENT.md#iphone-and-ipad-swiftui))
-* **Screens**: the tabs at the bottom switch between Image Processing and Image Adjustment (the two windows of the
-  Mac). An iPad has the layout of the Mac (Image Processing: flow | settings | preview; Image Adjustment: rail |
+* **Screens**: the tabs at the bottom switch between Image Processing, Image Adjustment, Time-lapse, Moon & Planets, Live
+  Stack and Polar Alignment (the windows of the Mac; on an iPhone the fifth and later are under "More"). An iPad has the layout of the Mac (Image Processing: flow | settings | preview; Image Adjustment: rail |
   panel | image | histogram and history). An iPhone arranges the same parts for its screen: Image Processing switches
   with Processing flow, Settings and Preview at the top (choosing a box opens its settings, a run shows the preview
   and the log); Image Adjustment has, upright, the image above and the rail with the panel below (the histogram and
   the history when nothing is chosen), and held across the rail, the panel and the image side by side. The
   adjustment window of a step opens over the whole screen; "Close" goes back
+* **Time-lapse, Moon & Planets, Live Stack, Polar Alignment**: an iPad held across shows the three columns of the Mac
+  (two for Moon & Planets). Upright, the left column stays and the others are switched with the buttons at the top; an
+  iPhone shows one column at a time, switched with the buttons or a sideways flick (Time-lapse: photos | preview |
+  settings; Moon & Planets: settings | image; Live Stack: settings | image | frames; Polar Alignment: camera | image |
+  method; a capture, watching a folder or opening a video goes to the image). On an iPhone the photos of a time-lapse
+  are listed in two lines each (number, file, time; exposure, measured, result)
+  * **Cameras**: an iPhone or iPad cannot use USB cameras (ZWO …) directly. Connect over Wi-Fi to an INDI server (a
+    Raspberry Pi with StellarMate, Astroberry …; host and port in Live Stack's connection settings; allow the local
+    network the first time), or practise with the simulator. To watch the folder of a capture program, choose a folder
+    the Files app shows (iCloud Drive, external storage, a file server (SMB) …)
+  * **Where things go**: frames and masters go to Captures in the app's folder unless a folder is chosen; time-lapse
+    exports to Timelapse (numbered pictures in a folder of their own). After a video is written the share sheet offers
+    "Save Video" (to Photos) and "Save to Files". ProRes cannot be written (choose HEVC or H.264)
+  * **From Photos**: "Folder…" of Time-lapse can take photos chosen in Photos (copied to Photos/Photos_(date) in the
+    app's folder; an SD card in a card reader: "Choose a Folder in the Files App"). "Open…" of Moon & Planets can take a
+    video from Photos (a MOV taken through the telescope …)
+  * The screen stays on during a capture, a live stack, polar alignment and a time-lapse export. Switching to another
+    app or locking the screen makes iOS stop the app's work (it goes on when you come back; a frame being exposed may be
+    taken again)
+  * How many photos of a time-lapse are worked on at once follows the memory the app has left (one at a time with large
+    RAWs on a 4 GB iPhone)
 * **Touch**: one finger moves, two fingers zoom, a double tap switches between 100% and the whole image, a tap shows
   the values of the pixel. The white divider of the comparison is dragged with a finger; the brush and the shapes of
   masks and the crop frame work with a finger as with the Mac's mouse (while the brush is used, move with two
@@ -760,7 +781,8 @@ free memory during the export (at the start and at its lowest) and the most memo
 
 * Fujifilm X-Trans, Foveon and four-color CFAs are not supported
 * Automatic optimization of the dark scale and bad column correction are not implemented
-* Android, iPhone and iPad have Image Processing and Image Adjustment only (the other screens follow)
+* Android has Image Processing and Image Adjustment only (the other screens follow). An iPhone or iPad cannot use USB
+  cameras (INDI, the simulator)
 * On Windows and Linux the search of observing sites finds places in Japan only (worldwide on the Mac). Time-lapse
   video: on Windows MP4
   (H.264, HEVC) is made with Windows itself; MOV and ProRes need ffmpeg (`ffmpeg.exe` on the PATH or next to

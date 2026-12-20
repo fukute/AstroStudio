@@ -250,8 +250,17 @@ final class VideoFrameWriter: FrameWriter {
         ]
         guard writer.canApply(outputSettings: settings, forMediaType: .video) else {
             if pixels == .yuv10 {
+                #if os(macOS)
                 throw CoreError(message: L("この Mac では HEVC 10 bit の動画を作れません（%@×%@）。ProRes 422 なら 10 bit で書き出せます", w, h))
+                #else
+                throw CoreError(message: L("この iPhone・iPad では HEVC 10 bit の動画を作れません（%@×%@）。HEVC（8 bit）を選んでください", w, h))
+                #endif
             }
+            #if os(iOS)
+            if codec.hasPrefix("prores") {
+                throw CoreError(message: L("この iPhone・iPad では ProRes の動画を作れません。HEVC を選んでください"))
+            }
+            #endif
             throw CoreError(message: L("この形式・サイズの動画は作れません（%@×%@）", w, h))
         }
         input = AVAssetWriterInput(mediaType: .video, outputSettings: settings)

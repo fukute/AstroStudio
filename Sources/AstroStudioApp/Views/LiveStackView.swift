@@ -1,5 +1,4 @@
 import SwiftUI
-import AppKit
 import UniformTypeIdentifiers
 
 /// ライブスタック: frames taken with a camera, or saved by the capture program into a folder, stacked as they arrive
@@ -8,27 +7,36 @@ struct LiveStackView: View {
     @EnvironmentObject var ws: WorkspaceModel
     @Environment(\.openWindow) private var openWindow
     @StateObject private var viewer = ViewerController()
+    /// iPhone (and iPad upright): the column shown
+    @AppStorage("AstroStudio.live.part") private var part = 0
 
     var body: some View {
         VStack(spacing: 0) {
-            HSplitView {
+            ToolColumns(left: ToolPart(title: L("設定"), minWidth: 290, idealWidth: 310, maxWidth: 400, pad: 320),
+                        center: ToolPart(title: L("画像"), minWidth: 480),
+                        right: ToolPart(title: L("フレーム"), minWidth: 300, idealWidth: 360, maxWidth: 520, pad: 330),
+                        part: $part) {
                 LiveSettingsSidebar(openInWorkspace: {
                     lm.openInWorkspace(ws)
-                    openWindow(id: "workspace")
+                    showWindow("workspace", openWindow)
                 })
-                .frame(minWidth: 290, idealWidth: 310, maxWidth: 400)
+            } centerView: {
                 VStack(spacing: 0) {
                     viewBar
                     Divider()
                     viewerArea
                 }
-                .frame(minWidth: 480)
+            } rightView: {
                 LiveResultsPanel()
-                    .frame(minWidth: 300, idealWidth: 360, maxWidth: 520)
             }
             Divider()
             statusBar
         }
+        // iPhone: the picture once frames come
+        .onChange(of: lm.capturing) { on in if on { part = 1 } }
+        .onChange(of: lm.watching) { on in if on { part = 1 } }
+        // iPhone / iPad: the screen stays on while frames are taken or watched for
+        .onChange(of: lm.watching || lm.cameraBusy) { on in KeepAwake.set("livestack", on) }
         .onDrop(of: [.fileURL], isTargeted: nil) { providers in
             var urls: [URL] = []
             let group = DispatchGroup()
@@ -62,10 +70,10 @@ struct LiveStackView: View {
             Picker(L("表示"), selection: $lm.stretchMode) {
                 ForEach(StretchMode.allCases) { Text($0.label).tag($0) }
             }
-            .frame(width: 210)
+            .macWidth(210)
             .help(L("自動のときの見え方（重ねたデータはそのまま）。細かくは右の「表示の調整」で"))
             Toggle(L("自動"), isOn: Binding(get: { lm.display.auto }, set: { lm.display.auto = $0 }))
-                .toggleStyle(.checkbox)
+                .checkboxToggleStyle()
                 .help(L("オン：ブラック・ミッド・ホワイトを重ねた像から自動で決めます"))
             Spacer(minLength: 8)
             ViewThatFits(in: .horizontal) {
@@ -75,6 +83,7 @@ struct LiveStackView: View {
             .layoutPriority(1)
         }
         .padding(.horizontal, 10)
+        .scrollsSidewaysOnPhone()
         .frame(height: 34)
     }
 
@@ -191,7 +200,7 @@ private struct LiveSettingsSidebar: View {
                 Spacer()
                 Button(L("選ぶ…")) { lm.chooseFolder() }
             }
-            Text(lm.folder?.path ?? L("撮影ソフト（SharpCap・NINA・APT・ASIAIR など）の保存先"))
+            Text(lm.folder?.shownPath ?? L("撮影ソフト（SharpCap・NINA・APT・ASIAIR など）の保存先"))
                 .font(.caption).foregroundStyle(lm.folder == nil ? .secondary : .primary)
                 .lineLimit(3).truncationMode(.middle)
             Toggle(L("今あるファイルも重ねる"), isOn: $lm.includeExisting)
@@ -393,7 +402,7 @@ private struct LiveResultsPanel: View {
                         .onTapGesture { lm.selection = e.id }
                 }
             }
-            .listStyle(.inset(alternatesRowBackgrounds: true))
+            .alternatingRowsListStyle()
         }
     }
 }
@@ -568,6 +577,7 @@ private struct LiveCameraPanel: View {
                             .textFieldStyle(.roundedBorder).frame(width: 64)
                     }
                     .disabled(!lm.indiEnabled)
+                    #if os(macOS)
                     Text(L("ZWO ASI SDK（libASICamera2.dylib）")).font(.caption)
                     HStack {
                         TextField(L("自動（Application Support・/usr/local/lib など）"), text: $lm.zwoLibrary).textFieldStyle(.roundedBorder)
@@ -575,6 +585,10 @@ private struct LiveCameraPanel: View {
                     }
                     Text(L("ターミナルで tools/install_zwo_sdk.sh を実行すると入ります（Apple silicon・Intel の両対応、libusb も）。設定を変えたら ↻ で探し直します"))
                         .font(.caption2).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                    #else
+                    Text(L("iPhone・iPad では USB のカメラ（ZWO など）を直接は使えません。Raspberry Pi などの INDI サーバー（StellarMate・Astroberry など）に Wi-Fi でつなぐか、シミュレーターで試せます。設定を変えたら ↻ で探し直します"))
+                        .font(.caption2).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                    #endif
                 }
                 .padding(.top, 4)
             }
@@ -598,7 +612,7 @@ private struct LiveCameraPanel: View {
                     Button(Self.seconds(v) + L(" 秒")) { lm.exposureSeconds = v }
                 }
             } label: { Image(systemName: "clock") }
-                .menuStyle(.borderlessButton)
+                .borderlessMenuStyle()
                 .fixedSize()
             Spacer()
         }
@@ -632,17 +646,17 @@ private struct LiveCameraPanel: View {
                 .disabled(lm.cameraBusy)
                 .help(L("後で本格的に重ね直すときのために、1 枚ずつ保存します（対象名_日時 フォルダ / Light_0001.fits …）"))
             HStack {
-                Text(lm.captureFolder?.path ?? L("保存先：未設定")).font(.caption)
+                Text(lm.captureFolderText).font(.caption)
                     .foregroundStyle(lm.captureFolder == nil ? .secondary : .primary)
                     .lineLimit(2).truncationMode(.middle)
                 Spacer()
-                Button(L("選ぶ…")) { _ = lm.chooseCaptureFolder() }.disabled(lm.cameraBusy)
+                Button(L("選ぶ…")) { lm.chooseCaptureFolder() }.disabled(lm.cameraBusy)
             }
             if let f = lm.sessionFolder {
-                Button { NSWorkspace.shared.activateFileViewerSelecting([f]) } label: {
+                Button { FilePanel.reveal(f) } label: {
                     Label(f.lastPathComponent, systemImage: "folder").font(.caption)
                 }
-                .buttonStyle(.link)
+                .linkButtonStyle()
             }
             HStack {
                 if lm.capturing {
@@ -667,11 +681,7 @@ private struct LiveCameraPanel: View {
     }
 
     private func chooseLibrary() {
-        let p = NSOpenPanel()
-        p.title = "libASICamera2.dylib"
-        p.canChooseFiles = true
-        p.canChooseDirectories = false
-        if p.runModal() == .OK, let u = p.url { lm.zwoLibrary = u.path }
+        FilePanel.open(message: "libASICamera2.dylib") { urls in if let u = urls.first { lm.zwoLibrary = u.path } }  // i18n: key
     }
 
     static func driverLabel(_ d: String) -> String { CameraText.driver(d) }

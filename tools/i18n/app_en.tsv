@@ -1557,3 +1557,12 @@ GPU のメモリが足りません	Not enough GPU memory
 「写真」から開く…	Open from Photos…
 iCloud からダウンロード中… %@ / %@	Downloading from iCloud… %@ / %@
 iCloud からダウンロードします: %@ ファイル	Downloading from iCloud: %@ files
+この iPhone・iPad では HEVC 10 bit の動画を作れません（%@×%@）。HEVC（8 bit）を選んでください	This iPhone / iPad cannot make HEVC 10-bit videos (%@×%@). Choose HEVC (8 bit)
+この iPhone・iPad では ProRes の動画を作れません。HEVC を選んでください	This iPhone / iPad cannot make ProRes videos. Choose HEVC
+プロジェクトを開く	Open Project
+iPhone・iPad では USB のカメラ（ZWO など）を直接は使えません。Raspberry Pi などの INDI サーバー（StellarMate・Astroberry など）に Wi-Fi でつなぐか、シミュレーターで試せます。設定を変えたら ↻ で探し直します	iPhone and iPad cannot use USB cameras (ZWO etc.) directly. Connect over Wi-Fi to an INDI server (a Raspberry Pi with StellarMate, Astroberry …), or try the simulator. After changing the settings, search again with ↻
+場所の一覧	Sites
+地図	Map
+地図を長押しした所に場所を移します（ドラッグで移動、ピンチで拡大）	Press and hold on the map to move the site there (drag to move, pinch to zoom)
+合わせ方	Method
+「ファイル」App からフォルダを選ぶ	Choose a Folder in the Files App

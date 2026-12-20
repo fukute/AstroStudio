@@ -1,26 +1,34 @@
-import AppKit
 import SwiftUI
 
 /// 極軸合わせ: the camera's live picture with the solution drawn on it, and the methods
 struct PolarAlignView: View {
     @EnvironmentObject var pm: PolarAlignModel
+    /// iPhone (and iPad upright): the column shown
+    @AppStorage("AstroStudio.polar.part") private var part = 0
 
     var body: some View {
         VStack(spacing: 0) {
-            HSplitView {
+            ToolColumns(left: ToolPart(title: L("カメラ"), minWidth: 280, idealWidth: 300, maxWidth: 380, pad: 300),
+                        center: ToolPart(title: L("画像"), minWidth: 520),
+                        right: ToolPart(title: L("合わせ方"), minWidth: 340, idealWidth: 380, maxWidth: 500, pad: 350),
+                        part: $part) {
                 PolarSidebar(link: pm.link)
-                    .frame(minWidth: 280, idealWidth: 300, maxWidth: 380)
+            } centerView: {
                 VStack(spacing: 0) {
                     PolarImageBar()
                     Divider()
                     PolarImageArea(link: pm.link)
                 }
-                .frame(minWidth: 520)
+            } rightView: {
                 PolarMethodPanel(link: pm.link)
-                    .frame(minWidth: 340, idealWidth: 380, maxWidth: 500)
             }
             Divider()
             PolarStatusBar(link: pm.link)
+        }
+        // iPhone: the picture once the camera takes pictures; the screen stays on meanwhile
+        .onReceive(pm.link.$looping) { on in
+            if on && part == 0 { part = 1 }
+            KeepAwake.set("polar", on)
         }
     }
 }
@@ -114,7 +122,7 @@ private struct PolarSidebar: View {
                 Menu {
                     ForEach([0.2, 0.5, 1, 2, 3, 5], id: \.self) { v in Button(CameraText.seconds(v) + L(" 秒")) { link.exposure = v } }
                 } label: { Image(systemName: "clock") }
-                    .menuStyle(.borderlessButton)
+                    .borderlessMenuStyle()
                     .fixedSize()
             }
             .help(L("星が 30 個以上写る長さに（ふつう 0.5〜3 秒）。ねじを回している間も次々に撮ります"))
@@ -180,7 +188,7 @@ private struct PolarImageBar: View {
             .labelsHidden()
             .fixedSize()
             .help(L("拡大：軸（＋）・追いかけている星の付近"))
-            Toggle(L("星の名前"), isOn: $pm.showStars).toggleStyle(.checkbox)
+            Toggle(L("星の名前"), isOn: $pm.showStars).checkboxToggleStyle()
             Spacer()
             if let s = pm.solution, s.solved {
                 Text(String(format: L("星 %d 個  %.2f°  %.1f″/px  %.0f ms"), s.matched ?? 0, s.fov ?? 0, s.scale ?? 0, s.seconds * 1000))
@@ -188,6 +196,7 @@ private struct PolarImageBar: View {
             }
         }
         .padding(.horizontal, 10)
+        .scrollsSidewaysOnPhone()
         .frame(height: 34)
     }
 }
@@ -930,9 +939,9 @@ struct CaptureMenuItems: View {
     @Environment(\.openWindow) private var openWindow
 
     var body: some View {
-        Button(L("ライブスタックを開く")) { openWindow(id: "livestack") }
+        Button(L("ライブスタックを開く")) { showWindow("livestack", openWindow) }
             .keyboardShortcut("l", modifiers: [.command, .option])
-        Button(L("極軸合わせを開く")) { openWindow(id: "polar") }
+        Button(L("極軸合わせを開く")) { showWindow("polar", openWindow) }
             .keyboardShortcut("a", modifiers: [.command, .option])
     }
 }

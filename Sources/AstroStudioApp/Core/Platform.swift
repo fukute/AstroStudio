@@ -183,6 +183,24 @@ extension View {
         #endif
     }
 
+    /// a list with alternating rows (Mac); iPhone / iPad: a plain list
+    @ViewBuilder func alternatingRowsListStyle() -> some View {
+        #if os(macOS)
+        listStyle(.inset(alternatesRowBackgrounds: true))
+        #else
+        listStyle(.plain)
+        #endif
+    }
+
+    /// .buttonStyle(.link) of the Mac
+    @ViewBuilder func linkButtonStyle() -> some View {
+        #if os(macOS)
+        buttonStyle(.link)
+        #else
+        buttonStyle(.borderless)
+        #endif
+    }
+
     /// the delete key deletes (Mac)
     @ViewBuilder func onDeleteKey(_ action: @escaping () -> Void) -> some View {
         #if os(macOS)
@@ -225,6 +243,25 @@ extension View {
         frame(width: width, height: height)
         #else
         frame(maxWidth: .infinity, maxHeight: .infinity)
+        #endif
+    }
+
+    /// a smallest size on the Mac (a sheet); iPhone / iPad: the size of the sheet
+    @ViewBuilder func macMinSize(width: CGFloat, height: CGFloat) -> some View {
+        #if os(macOS)
+        frame(minWidth: width, minHeight: height)
+        #else
+        self
+        #endif
+    }
+
+    /// iPhone / iPad: a tap on the row does it (a list selects a row on a tap only while it is edited on some
+    /// systems); the Mac: the list's own selection
+    @ViewBuilder func onTapOnTouchScreen(_ action: @escaping () -> Void) -> some View {
+        #if os(macOS)
+        self
+        #else
+        contentShape(Rectangle()).onTapGesture(perform: action)
         #endif
     }
 
@@ -297,7 +334,7 @@ final class AppScreens: ObservableObject {
     static let shared = AppScreens()
 
     enum Screen: Hashable {
-        case processing, workspace
+        case processing, workspace, livestack, polar, timelapse, planetary
     }
 
     struct Editor: Identifiable {
@@ -316,6 +353,10 @@ func showWindow(_ id: String, value: UUID? = nil, _ openWindow: OpenWindowAction
     #else
     switch id {
     case "workspace": AppScreens.shared.screen = .workspace
+    case "livestack": AppScreens.shared.screen = .livestack
+    case "polar": AppScreens.shared.screen = .polar
+    case "timelapse": AppScreens.shared.screen = .timelapse
+    case "planetary": AppScreens.shared.screen = .planetary
     case "step-editor": if let value { AppScreens.shared.editor = AppScreens.Editor(id: value) }
     default: break
     }
@@ -351,9 +392,11 @@ enum FilePanel {
         /// photos: pictures are asked for — iPhone / iPad offer the Photos library too (PhotoImport)
         static func open(message: String, types: [UTType] = [], multiple: Bool = false, files: Bool = true,
                      directories: Bool = false, createFolders: Bool = false, prompt: String? = nil,
-                     photos: Bool = false, completion: @escaping ([URL]) -> Void) {
+                     photos: Bool = false, videos: Bool = false, directory: URL? = nil,
+                     completion: @escaping ([URL]) -> Void) {
         #if os(macOS)
         let panel = NSOpenPanel()
+        if let directory { panel.directoryURL = directory }
         panel.allowsMultipleSelection = multiple
         panel.canChooseFiles = files
         panel.canChooseDirectories = directories
@@ -382,7 +425,7 @@ enum FilePanel {
                                         preferredStyle: pad ? .alert : .actionSheet)
             ask.addAction(UIAlertAction(title: L("「ファイル」App から選ぶ"), style: .default) { _ in fromFiles() })
             ask.addAction(UIAlertAction(title: L("「写真」から選ぶ"), style: .default) { _ in
-                PhotoImport.pick(multiple: multiple) { urls in if !urls.isEmpty { completion(urls) } }
+                PhotoImport.pick(multiple: multiple, videos: videos) { urls in if !urls.isEmpty { completion(urls) } }
             })
             ask.addAction(UIAlertAction(title: L("キャンセル"), style: .cancel))
             topViewController()?.present(ask, animated: true)
@@ -398,10 +441,11 @@ enum FilePanel {
         let finish: () -> Void
     }
 
-        static func save(name: String, types: [UTType] = [], message: String) -> SaveTarget? {
+        static func save(name: String, types: [UTType] = [], message: String, directory: URL? = nil) -> SaveTarget? {
         #if os(macOS)
         let panel = NSSavePanel()
         panel.nameFieldStringValue = name
+        if let directory { panel.directoryURL = directory }
         if !types.isEmpty { panel.allowedContentTypes = types }
         panel.canCreateDirectories = true
         if !message.isEmpty { panel.message = message }
@@ -410,6 +454,61 @@ enum FilePanel {
         #else
         let url = uniqueURL(in: documentsFolder, name: name)
         return SaveTarget(url: url, finish: { exportCopy(url) })
+        #endif
+    }
+
+    /// A folder of pictures (time-lapse, the frames of a capture program). iPhone / iPad: a folder chosen in the
+    /// Files app, or pictures chosen in the Photos library (copied into a new folder of the app, which is given).
+    static func openFolder(message: String, photos: Bool = false, directory: URL? = nil,
+                           completion: @escaping (URL) -> Void) {
+        #if os(macOS)
+        FilePanel.open(message: message, files: false, directories: true, directory: directory) { urls in
+            if let u = urls.first { completion(u) }
+        }
+        #else
+        guard photos else {
+            FilePanel.open(message: message, files: false, directories: true) { urls in if let u = urls.first { completion(u) } }
+            return
+        }
+        Task { @MainActor in
+            let pad = UIDevice.current.userInterfaceIdiom == .pad
+            let ask = UIAlertController(title: message.isEmpty ? nil : message, message: nil,
+                                        preferredStyle: pad ? .alert : .actionSheet)
+            ask.addAction(UIAlertAction(title: L("「ファイル」App からフォルダを選ぶ"), style: .default) { _ in
+                FilePanel.open(message: message, files: false, directories: true) { urls in if let u = urls.first { completion(u) } }
+            })
+            ask.addAction(UIAlertAction(title: L("「写真」から選ぶ"), style: .default) { _ in
+                let f = DateFormatter()
+                f.dateFormat = "yyyyMMdd_HHmmss"
+                let folder = FilePanel.uniqueURL(in: PhotoImport.folder, name: "Photos_" + f.string(from: Date()))
+                try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+                PhotoImport.pick(multiple: true, into: folder) { urls in
+                    if urls.isEmpty { try? FileManager.default.removeItem(at: folder) } else { completion(folder) }
+                }
+            })
+            ask.addAction(UIAlertAction(title: L("キャンセル"), style: .cancel))
+            topViewController()?.present(ask, animated: true)
+        }
+        #endif
+    }
+
+    /// A finished result (a video, a picture): the Mac shows it in the Finder; iPhone / iPad offer the share
+    /// sheet (「ビデオを保存」/「画像を保存」 into Photos, 「"ファイル"に保存」, AirDrop …).
+    static func share(_ url: URL) {
+        #if os(macOS)
+        reveal(url)
+        #else
+        guard FileManager.default.fileExists(atPath: url.path) else { return }
+        Task { @MainActor in
+            guard let top = topViewController() else { return }
+            let sheet = UIActivityViewController(activityItems: [url], applicationActivities: nil)
+            if let pop = sheet.popoverPresentationController {  // iPad: from the middle of the screen
+                pop.sourceView = top.view
+                pop.sourceRect = CGRect(x: top.view.bounds.midX, y: top.view.bounds.midY, width: 1, height: 1)
+                pop.permittedArrowDirections = []
+            }
+            top.present(sheet, animated: true)
+        }
         #endif
     }
 
@@ -470,6 +569,54 @@ enum FilePanel {
         }
     }
     #endif
+}
+
+extension URL {
+    /// a file's place as shown to the user: the Mac its path; iPhone / iPad the place in the Files app
+    /// (このiPhone内 › AstroStudio › …), or the last folders of a place elsewhere
+    var shownPath: String {
+        #if os(macOS)
+        return path
+        #else
+        let docs = FilePanel.documentsFolder.resolvingSymlinksInPath().path
+        let p = resolvingSymlinksInPath().path
+        if p == docs || p.hasPrefix(docs + "/") {
+            let rest = String(p.dropFirst(docs.count)).split(separator: "/").map(String.init)
+            return (["AstroStudio"] + rest).joined(separator: " › ")
+        }
+        return pathComponents.suffix(3).joined(separator: " › ")
+        #endif
+    }
+}
+
+// MARK: - clipboard, screen
+
+enum Clipboard {
+    static func copy(_ text: String) {
+        #if os(macOS)
+        NSPasteboard.general.clearContents()
+        NSPasteboard.general.setString(text, forType: .string)
+        #else
+        UIPasteboard.general.string = text
+        #endif
+    }
+}
+
+/// iPhone / iPad: the screen stays on (and so the app keeps running) while a capture, a live stack or an export
+/// is going on; the Mac: nothing to do. Each user has its own key.
+enum KeepAwake {
+    #if os(iOS)
+    private static var keys = Set<String>()
+    #endif
+
+    static func set(_ key: String, _ on: Bool) {
+        #if os(iOS)
+        Task { @MainActor in
+            if on { keys.insert(key) } else { keys.remove(key) }
+            UIApplication.shared.isIdleTimerDisabled = !keys.isEmpty
+        }
+        #endif
+    }
 }
 
 // MARK: - pictures
@@ -565,14 +712,15 @@ enum PhotoImport {
     /// (one file at a time: unique names)
     private static let writing = NSLock()
 
-    static func pick(multiple: Bool, completion: @escaping ([URL]) -> Void) {
-        Task { @MainActor in present(multiple: multiple, completion: completion) }
+    /// videos: videos can be chosen too (kept as they are); into: the folder for the files (else Photos)
+    static func pick(multiple: Bool, videos: Bool = false, into: URL? = nil, completion: @escaping ([URL]) -> Void) {
+        Task { @MainActor in present(multiple: multiple, videos: videos, into: into ?? folder, completion: completion) }
     }
 
     @MainActor
-    private static func present(multiple: Bool, completion: @escaping ([URL]) -> Void) {
+    private static func present(multiple: Bool, videos: Bool, into folder: URL, completion: @escaping ([URL]) -> Void) {
         var config = PHPickerConfiguration(photoLibrary: .shared())
-        config.filter = .images
+        config.filter = videos ? .any(of: [.images, .videos]) : .images
         config.selectionLimit = multiple ? 0 : 1
         config.preferredAssetRepresentationMode = .current  // the original (a RAW as RAW), not a JPEG made from it
         let picker = PHPickerViewController(configuration: config)
@@ -584,7 +732,7 @@ enum PhotoImport {
             var found: [(Int, URL)] = []
             for (k, r) in results.enumerated() {
                 group.enter()
-                copy(r.itemProvider) { url in
+                copy(r.itemProvider, into: folder) { url in
                     if let url { lock.lock(); found.append((k, url)); lock.unlock() }
                     group.leave()
                 }
@@ -601,9 +749,9 @@ enum PhotoImport {
     }
 
     /// the picture as a file in the app's folder (nil: it could not be read)
-    private static func copy(_ p: NSItemProvider, done: @escaping (URL?) -> Void) {
+    private static func copy(_ p: NSItemProvider, into folder: URL, done: @escaping (URL?) -> Void) {
         let raw = UTType.rawImage.identifier
-        let keep = [raw, UTType.tiff.identifier, UTType.jpeg.identifier, UTType.png.identifier]
+        let keep = [UTType.movie.identifier, raw, UTType.tiff.identifier, UTType.jpeg.identifier, UTType.png.identifier]
             .first { p.hasItemConformingToTypeIdentifier($0) }
         let type = keep ?? UTType.image.identifier
         p.loadFileRepresentation(forTypeIdentifier: type) { url, _ in
@@ -614,18 +762,19 @@ enum PhotoImport {
             let base = (p.suggestedName ?? url.deletingPathExtension().lastPathComponent)
             if keep != nil {
                 let ext = url.pathExtension.isEmpty
-                    ? (keep == raw ? "dng" : keep == UTType.jpeg.identifier ? "jpg" : keep == UTType.png.identifier ? "png" : "tif")
+                    ? (keep == UTType.movie.identifier ? "mov" : keep == raw ? "dng" : keep == UTType.jpeg.identifier ? "jpg"
+                        : keep == UTType.png.identifier ? "png" : "tif")
                     : url.pathExtension
                 let dest = FilePanel.uniqueURL(in: folder, name: base + "." + ext)
                 do { try FileManager.default.copyItem(at: url, to: dest); done(dest) } catch { done(nil) }
             } else {
-                done(writeTIFF(from: url, name: base))
+                done(writeTIFF(from: url, name: base, into: folder))
             }
         }
     }
 
     /// HEIC, JPEG, PNG …: upright, as TIFF (16 bit when the picture has more than 8)
-    private static func writeTIFF(from url: URL, name: String) -> URL? {
+    private static func writeTIFF(from url: URL, name: String, into folder: URL) -> URL? {
         guard let src = CGImageSourceCreateWithURL(url as CFURL, nil),
               let props = CGImageSourceCopyPropertiesAtIndex(src, 0, nil) as? [CFString: Any] else { return nil }
         let w = props[kCGImagePropertyPixelWidth] as? Int ?? 0, h = props[kCGImagePropertyPixelHeight] as? Int ?? 0

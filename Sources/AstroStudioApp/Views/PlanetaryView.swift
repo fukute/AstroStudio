@@ -7,15 +7,21 @@ struct PlanetaryView: View {
     @EnvironmentObject var ws: WorkspaceModel
     @Environment(\.openWindow) private var openWindow
     @StateObject private var viewer = ViewerController()
+    /// iPhone: the column shown
+    @AppStorage("AstroStudio.planetary.part") private var part = 0
+    #if os(iOS)
+    @Environment(\.horizontalSizeClass) private var sizeClass
+    #endif
 
     var body: some View {
         VStack(spacing: 0) {
-            HSplitView {
+            ToolColumns(left: ToolPart(title: L("設定"), minWidth: 300, idealWidth: 330, maxWidth: 440, pad: 340),
+                        center: ToolPart(title: L("画像"), minWidth: 520), part: $part) {
                 PlanetarySidebar(openInWorkspace: {
                     pm.openInWorkspace(ws)
-                    openWindow(id: "workspace")
+                    showWindow("workspace", openWindow)
                 })
-                .frame(minWidth: 300, idealWidth: 330, maxWidth: 440)
+            } centerView: {
                 VStack(spacing: 0) {
                     viewBar
                     Divider()
@@ -28,11 +34,14 @@ struct PlanetaryView: View {
                     PlanetaryQualityGraph()
                         .frame(height: 118)
                 }
-                .frame(minWidth: 520)
             }
             Divider()
             statusBar
         }
+        // iPhone: the picture once a video is opened or a stack is made
+        .onChange(of: pm.sourceTitle) { _ in part = 1 }
+        .onChange(of: pm.stacked != nil) { made in if made { part = 1 } }
+        .onChange(of: pm.busy) { busy in KeepAwake.set("planetary", busy) }
         .onDrop(of: [.fileURL], isTargeted: nil) { providers in
             var urls: [URL] = []
             let group = DispatchGroup()
@@ -73,6 +82,7 @@ struct PlanetaryView: View {
                 .fixedSize()
                 .help(L("仕上げ（RGB のずれ補正・ウェーブレット）の前と後。比較：白い線をドラッグ（全体表示ではどこからでも、拡大中は線の上か ⌥ を押しながら）"))
                 Toggle(L("合わせる点"), isOn: $pm.showPoints)
+                    .checkboxToggleStyle()
                     .lineLimit(1)
                     .fixedSize()
                     .help(L("位置を合わせた点（枠の色：緑ほど多くのフレームを重ねた）"))
@@ -85,6 +95,7 @@ struct PlanetaryView: View {
             .layoutPriority(1)
         }
         .padding(.horizontal, 10)
+        .scrollsSidewaysOnPhone()
         .frame(height: 34)
     }
 
@@ -110,7 +121,50 @@ struct PlanetaryView: View {
         }
     }
 
-    private var scrubber: some View {
+    @ViewBuilder private var scrubber: some View {
+        #if os(iOS)
+        if sizeClass == .compact {
+            // iPhone: the buttons and the slider, the frame's numbers below
+            VStack(alignment: .leading, spacing: 2) {
+                HStack(spacing: 8) {
+                    scrubberButtons
+                    scrubberSlider
+                }
+                Text(pm.frameNote).font(.caption.monospacedDigit()).lineLimit(1)
+            }
+            .buttonStyle(.borderless)
+            .padding(.horizontal, 10)
+            .padding(.vertical, 5)
+        } else {
+            wideScrubber
+        }
+        #else
+        wideScrubber
+        #endif
+    }
+
+    private var scrubberSlider: some View {
+        Slider(value: Binding(get: { Double(pm.frameIndex) }, set: { pm.frameIndex = Int($0.rounded()) }),
+               in: 0...Double(max(1, pm.frameCount - 1)))
+    }
+
+    @ViewBuilder private var scrubberButtons: some View {
+        Button { pm.step(-1) } label: { Image(systemName: "chevron.left") }
+            .help(L("前のフレーム"))
+        Button { pm.step(1) } label: { Image(systemName: "chevron.right") }
+            .help(L("次のフレーム"))
+        Divider().frame(height: 16)
+        Button { pm.stepRank(-1) } label: { Image(systemName: "arrow.up.circle") }
+            .help(L("ひとつ良いフレーム"))
+            .disabled(pm.ranking.isEmpty)
+        Button { pm.stepRank(1) } label: { Image(systemName: "arrow.down.circle") }
+            .help(L("ひとつ悪いフレーム"))
+            .disabled(pm.ranking.isEmpty)
+        Button(L("最良")) { if let b = pm.ranking.first { pm.frameIndex = b } }
+            .disabled(pm.ranking.isEmpty)
+    }
+
+    private var wideScrubber: some View {
         HStack(spacing: 8) {
             Button { pm.step(-1) } label: { Image(systemName: "chevron.left") }
                 .help(L("前のフレーム"))
@@ -398,10 +452,10 @@ struct PlanetaryMenuItems: View {
     @Environment(\.openWindow) private var openWindow
 
     var body: some View {
-        Button(L("月・惑星の画面を開く")) { openWindow(id: "planetary") }
+        Button(L("月・惑星の画面を開く")) { showWindow("planetary", openWindow) }
             .keyboardShortcut("p", modifiers: [.command, .option])
         Button(L("動画・画像を開く…")) {
-            openWindow(id: "planetary")
+            showWindow("planetary", openWindow)
             planetary.chooseSource()
         }
     }

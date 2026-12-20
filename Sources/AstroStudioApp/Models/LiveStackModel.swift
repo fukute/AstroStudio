@@ -1,4 +1,3 @@
-import AppKit
 import Foundation
 import ImageIO
 import SwiftUI
@@ -241,31 +240,25 @@ final class LiveStackModel: ObservableObject, @unchecked Sendable {
 
     // MARK: - choosing
 
-    func chooseFolder() {
-        let p = NSOpenPanel()
-        p.title = L("撮影したフレームが保存されるフォルダ")
-        p.prompt = L("選択")
-        p.canChooseDirectories = true
-        p.canChooseFiles = false
-        p.allowsMultipleSelection = false
-        if let folder { p.directoryURL = folder }
-        guard p.runModal() == .OK, let url = p.url else { return }
-        if watching { stop() }
-        folder = url
-        status = L("フォルダ: %@", url.path)
+    /// then: called once a folder was chosen
+    func chooseFolder(then: (() -> Void)? = nil) {
+        FilePanel.openFolder(message: L("撮影したフレームが保存されるフォルダ"), directory: folder) { [weak self] url in
+            guard let self else { return }
+            if self.watching { self.stop() }
+            self.folder = url
+            self.status = L("フォルダ: %@", url.shownPath)
+            then?()
+        }
     }
 
     func chooseMaster(_ kind: MasterKind) {
-        let p = NSOpenPanel()
-        p.title = kind.label + L("（マスター）")
-        p.canChooseFiles = true
-        p.canChooseDirectories = false
-        p.allowsMultipleSelection = false
-        guard p.runModal() == .OK, let url = p.url else { return }
-        switch kind {
-        case .dark: dark = url
-        case .flat: flat = url
-        case .bias: bias = url
+        FilePanel.open(message: kind.label + L("（マスター）")) { [weak self] urls in
+            guard let self, let url = urls.first else { return }
+            switch kind {
+            case .dark: self.dark = url
+            case .flat: self.flat = url
+            case .bias: self.bias = url
+            }
         }
     }
 
@@ -273,7 +266,7 @@ final class LiveStackModel: ObservableObject, @unchecked Sendable {
 
     /// watching the folder begins; the first good frame becomes the reference
     func start() {
-        guard let folder else { chooseFolder(); if self.folder != nil { start() }; return }
+        guard let folder else { chooseFolder { [weak self] in self?.start() }; return }
         if stacker == nil {  // changed settings apply at リセット (the stack so far is kept)
             guard makeStacker() else { return }
         }
@@ -631,16 +624,14 @@ final class LiveStackModel: ObservableObject, @unchecked Sendable {
 
     func save() {
         guard let img = stackImage else { return }
-        let panel = NSSavePanel()
-        panel.title = L("重ねた像を保存")
-        panel.nameFieldStringValue = baseName + ".fits"
-        panel.allowedContentTypes = [UTType(filenameExtension: "fits") ?? .data, .tiff, .png, .jpeg]
-        panel.allowsOtherFileTypes = false
-        if let folder { panel.directoryURL = folder }
-        guard panel.runModal() == .OK, let url = panel.url else { return }
+        guard let target = FilePanel.save(name: baseName + ".fits",
+                                          types: [UTType(filenameExtension: "fits") ?? .data, .tiff, .png, .jpeg],
+                                          message: L("重ねた像を保存"), directory: folder) else { return }
+        let url = target.url
         do {
             try write(img, to: url)
             status = L("保存しました: %@", url.lastPathComponent)
+            target.finish()
         } catch {
             status = L("保存できません: %@", error.localizedDescription)
         }
@@ -774,16 +765,37 @@ final class LiveStackModel: ObservableObject, @unchecked Sendable {
         }
     }
 
+    /// the Mac: the folder chosen now (nil: cancelled). iPhone / iPad: chosen later (the picker), nil now.
+    @discardableResult
     func chooseCaptureFolder() -> URL? {
-        let p = NSOpenPanel()
-        p.title = L("撮影したフレームを保存するフォルダ")
-        p.prompt = L("選択")
-        p.canChooseDirectories = true
-        p.canChooseFiles = false
-        p.canCreateDirectories = true
-        guard p.runModal() == .OK, let url = p.url else { return nil }
-        captureFolder = url
-        return url
+        var chosen: URL?
+        FilePanel.open(message: L("撮影したフレームを保存するフォルダ"), files: false, directories: true, createFolders: true,
+                       prompt: L("選択")) { [weak self] urls in
+            guard let url = urls.first else { return }
+            chosen = url
+            self?.captureFolder = url
+        }
+        return chosen
+    }
+
+    /// where the frames and masters go: the folder chosen. The Mac asks when none was chosen; iPhone / iPad use
+    /// the app's folder (the Files app: このiPhone内 › AstroStudio › Captures).
+    private func captureBase() -> URL? {
+        #if os(macOS)
+        return captureFolder ?? chooseCaptureFolder()
+        #else
+        if let f = captureFolder, FileManager.default.fileExists(atPath: f.path) { return f }
+        return FilePanel.documentsFolder.appendingPathComponent("Captures", isDirectory: true)
+        #endif
+    }
+
+    var captureFolderText: String {
+        #if os(macOS)
+        return captureFolder?.path ?? L("保存先：未設定")
+        #else
+        if let f = captureFolder, FileManager.default.fileExists(atPath: f.path) { return f.shownPath }
+        return FilePanel.documentsFolder.appendingPathComponent("Captures", isDirectory: true).shownPath
+        #endif
     }
 
     private static func timeStamp() -> String {
@@ -819,7 +831,7 @@ final class LiveStackModel: ObservableObject, @unchecked Sendable {
         if stacker == nil { guard makeStacker() else { return } }
         var folder: URL?
         if saveFrames {
-            guard let base = captureFolder ?? chooseCaptureFolder() else { return }
+            guard let base = captureBase() else { return }
             let name = (objectName.isEmpty ? "LiveStack" : objectName.replacingOccurrences(of: "/", with: "-")) + "_" + Self.timeStamp()
             let f = base.appendingPathComponent(name, isDirectory: true)
             do {
@@ -907,7 +919,7 @@ final class LiveStackModel: ObservableObject, @unchecked Sendable {
     /// dark / flat / bias frames taken with the camera and averaged into a master (used at once)
     func captureMaster(_ kind: MasterKind) {
         guard let cam = camera, !capturing, makingMaster == nil else { return }
-        guard let base = captureFolder ?? chooseCaptureFolder() else { return }
+        guard let base = captureBase() else { return }
         let folder = base.appendingPathComponent("Masters", isDirectory: true)
         try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         makingMaster = kind

@@ -170,6 +170,10 @@ struct AstroStudioApp: App {
     @UIApplicationDelegateAdaptor(AppDelegate.self) private var appDelegate
     @StateObject private var model: StudioModel
     @StateObject private var workspace = WorkspaceModel()
+    @StateObject private var timelapse = TimelapseModel()
+    @StateObject private var planetary = PlanetaryModel()
+    @StateObject private var liveStack = LiveStackModel()
+    @StateObject private var polar = PolarAlignModel()
 
     init() {
         AppLanguage.start()  // the core's language, before the core is used
@@ -182,6 +186,10 @@ struct AstroStudioApp: App {
             MobileRootView()
                 .environmentObject(model)
                 .environmentObject(workspace)
+                .environmentObject(timelapse)
+                .environmentObject(planetary)
+                .environmentObject(liveStack)
+                .environmentObject(polar)
                 // the system warns before it stops an app that uses too much: what can be made again goes
                 .onReceive(NotificationCenter.default.publisher(for: UIApplication.didReceiveMemoryWarningNotification)) { _ in
                     OpLog.write(L("アプリ"), L("メモリの警告（使っているメモリを減らします）"))

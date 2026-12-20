@@ -59,6 +59,10 @@
 			isa = PBXBuildFile;
 			fileRef = EB0D33B871F3A4B91EC4A80F /* Lucky.cpp */;
 		};
+		0BB36C42145379283802CEEC /* LiveStackView.swift in Sources */ = {
+			isa = PBXBuildFile;
+			fileRef = DF7EF92700DD332B195B7346 /* LiveStackView.swift */;
+		};
 		0C3C2DA366816598ADD3A28A /* Resample.cpp in Sources */ = {
 			isa = PBXBuildFile;
 			fileRef = E44C2C7EE1074D2828FA4E61 /* Resample.cpp */;
@@ -227,6 +231,10 @@
 			isa = PBXBuildFile;
 			fileRef = 63D30BFFEA9FE145466CF39D /* PolarAlign.cpp */;
 		};
+		29B81C108BEBD0C897D080F6 /* VideoFrameReader.swift in Sources */ = {
+			isa = PBXBuildFile;
+			fileRef = 465F98187DD97031F2FCCC27 /* VideoFrameReader.swift */;
+		};
 		29CEC1E5D7796560F6AEC564 /* ColorComponents.cpp in Sources */ = {
 			isa = PBXBuildFile;
 			fileRef = 796DD253AE404F0D37B119A7 /* ColorComponents.cpp */;
@@ -319,6 +327,10 @@
 			isa = PBXBuildFile;
 			fileRef = 763BF6955BE6AB5D14919804 /* Json.cpp */;
 		};
+		373054919D3285275B5E9C37 /* TimelapseModel.swift in Sources */ = {
+			isa = PBXBuildFile;
+			fileRef = 0F7E9A18C403C55E3F8F9E30 /* TimelapseModel.swift */;
+		};
 		378A87424FAFE18A3BA7BBB0 /* FitsIO.cpp in Sources */ = {
 			isa = PBXBuildFile;
 			fileRef = F3A85A336A29F8FBC4BA5137 /* FitsIO.cpp */;
@@ -326,6 +338,10 @@
 		37A0D5A15D202EC73365F969 /* ImageIO.cpp in Sources */ = {
 			isa = PBXBuildFile;
 			fileRef = 3A6C99AE2C0419511FFDEEAC /* ImageIO.cpp */;
+		};
+		397001946F23E66298DF6799 /* TimelapseAdaptive.swift in Sources */ = {
+			isa = PBXBuildFile;
+			fileRef = 8669A14891D75A8D279A5C09 /* TimelapseAdaptive.swift */;
 		};
 		39989788EB824817F8431329 /* Snapshots.cpp in Sources */ = {
 			isa = PBXBuildFile;
@@ -338,6 +354,10 @@
 		3A61FE057ECEB5A546F68997 /* BackgroundComponents.cpp in Sources */ = {
 			isa = PBXBuildFile;
 			fileRef = E60D8BD46CB1972CCEA83BA6 /* BackgroundComponents.cpp */;
+		};
+		3AE9102E545C495230B11FE7 /* PlanetaryModel.swift in Sources */ = {
+			isa = PBXBuildFile;
+			fileRef = 1E53972FE5665571398F618A /* PlanetaryModel.swift */;
 		};
 		3CE512A2EB82AB50A5CAEFE4 /* Registry.cpp in Sources */ = {
 			isa = PBXBuildFile;
@@ -415,6 +435,10 @@
 			isa = PBXBuildFile;
 			fileRef = D7A48D6394FA05D238A5538E /* GpuReference.cpp */;
 		};
+		4DFFB3B4E2F2197A5D2F7888 /* PolarAlignModel.swift in Sources */ = {
+			isa = PBXBuildFile;
+			fileRef = 533BD666E5AF309DE5D3D9BC /* PolarAlignModel.swift */;
+		};
 		4E52924069282820B73BCB14 /* PoleCatalog.cpp in Sources */ = {
 			isa = PBXBuildFile;
 			fileRef = 992168731F23CED4F1BB2B98 /* PoleCatalog.cpp */;
@@ -470,6 +494,10 @@
 		56075753BCE25F861A2036FD /* VideoSource.cpp in Sources */ = {
 			isa = PBXBuildFile;
 			fileRef = 063B45E367C41F3CE8946FFE /* VideoSource.cpp */;
+		};
+		577075E796D9655910E23DE3 /* TimelapseExport.swift in Sources */ = {
+			isa = PBXBuildFile;
+			fileRef = 45EC1B9F80E204CC0C02F2A2 /* TimelapseExport.swift */;
 		};
 		5790ACE36851B371EC448EBD /* StarDetect.cpp in Sources */ = {
 			isa = PBXBuildFile;
@@ -542,6 +570,10 @@
 		61DC172F88C209ACF654127B /* Lucky.cpp in Sources */ = {
 			isa = PBXBuildFile;
 			fileRef = EB0D33B871F3A4B91EC4A80F /* Lucky.cpp */;
+		};
+		62C4E33A51F85A53F52492BC /* ToolColumns.swift in Sources */ = {
+			isa = PBXBuildFile;
+			fileRef = 9C0F2805482212968FFD6B26 /* ToolColumns.swift */;
 		};
 		62E8E1123E8CA1FCA00711F3 /* PolarAlignView.swift in Sources */ = {
 			isa = PBXBuildFile;
@@ -779,6 +811,10 @@
 			isa = PBXBuildFile;
 			fileRef = E4E9B990A9A269A9B87DB135 /* Activity.cpp */;
 		};
+		8640C3E1FE9B3347DFB822F5 /* TimelapseProject.swift in Sources */ = {
+			isa = PBXBuildFile;
+			fileRef = 18742D8710137492C2A5FD3F /* TimelapseProject.swift */;
+		};
 		8640E071D5A3F9C6D3BCECA2 /* InputComponents.cpp in Sources */ = {
 			isa = PBXBuildFile;
 			fileRef = 5BFA4F2871DF1AAE853762CA /* InputComponents.cpp */;
@@ -823,6 +859,10 @@
 			isa = PBXBuildFile;
 			fileRef = 52574D3FCBDA8AE3EB38BC78 /* I18n.cpp */;
 		};
+		8CBA846FC4EEC86F4F761F6E /* TimelapseRender.swift in Sources */ = {
+			isa = PBXBuildFile;
+			fileRef = 016504A5EBC867371020F4E0 /* TimelapseRender.swift */;
+		};
 		8D328D76DDABF364EA4B861A /* Astro.cpp in Sources */ = {
 			isa = PBXBuildFile;
 			fileRef = 63098B91F7C4EAE62867310D /* Astro.cpp */;
@@ -838,6 +878,10 @@
 		8E9BCC4ECBDC1BB656CD44F9 /* VideoPixels.cpp in Sources */ = {
 			isa = PBXBuildFile;
 			fileRef = 5696F60264A58805E4F9ED2F /* VideoPixels.cpp */;
+		};
+		8FFD26EE9CD037139E996B35 /* ToolColumns.swift in Sources */ = {
+			isa = PBXBuildFile;
+			fileRef = 9C0F2805482212968FFD6B26 /* ToolColumns.swift */;
 		};
 		901D0DD22969B2D4E6BCD4BF /* WorkspaceModel.swift in Sources */ = {
 			isa = PBXBuildFile;
@@ -935,6 +979,10 @@
 			isa = PBXBuildFile;
 			fileRef = DDFAE982D885365087B51387 /* GpuOpenCL.cpp */;
 		};
+		9B475631E591DD941B74C4BE /* ObservingSitesView.swift in Sources */ = {
+			isa = PBXBuildFile;
+			fileRef = B754FD1CFDEF07224172A1BF /* ObservingSitesView.swift */;
+		};
 		9DB479AC5589A8772A778CC3 /* ZoomableImageView.swift in Sources */ = {
 			isa = PBXBuildFile;
 			fileRef = 6DF72146176062C3FB45E036 /* ZoomableImageView.swift */;
@@ -1023,6 +1071,14 @@
 			isa = PBXBuildFile;
 			fileRef = 35573421B2C590776FB5F52B /* GeometryComponents.cpp */;
 		};
+		B654336DEC56658A43C1D034 /* TimelapseView.swift in Sources */ = {
+			isa = PBXBuildFile;
+			fileRef = 065C255E4046802CBE1727C5 /* TimelapseView.swift */;
+		};
+		B77352626C58648C3544E52E /* ObservingSites.swift in Sources */ = {
+			isa = PBXBuildFile;
+			fileRef = 0C2052DEDF92B115BFF29E02 /* ObservingSites.swift */;
+		};
 		BA452070F4FD1331F124CC65 /* Stats.cpp in Sources */ = {
 			isa = PBXBuildFile;
 			fileRef = 5BFE92AA8573962D2A38E53D /* Stats.cpp */;
@@ -1054,6 +1110,10 @@
 		BE7D9A635176C94A889A43AB /* FrameStack.cpp in Sources */ = {
 			isa = PBXBuildFile;
 			fileRef = 3E79898EDF8A602A6E46F3BB /* FrameStack.cpp */;
+		};
+		BE89CDA13F7E677C734B9A3D /* PolarAlignView.swift in Sources */ = {
+			isa = PBXBuildFile;
+			fileRef = 1D4EFB640B5E9E38EA131D97 /* PolarAlignView.swift */;
 		};
 		BEAC8246D87C5C4DE449715D /* GpuMetal.mm in Sources */ = {
 			isa = PBXBuildFile;
@@ -1118,6 +1178,10 @@
 		C898A2A105841C3BDDAC4CC3 /* Activity.cpp in Sources */ = {
 			isa = PBXBuildFile;
 			fileRef = E4E9B990A9A269A9B87DB135 /* Activity.cpp */;
+		};
+		C8AA6C7C74AC274A1A8120BD /* PlanetaryView.swift in Sources */ = {
+			isa = PBXBuildFile;
+			fileRef = A179213464B93DA864C217A5 /* PlanetaryView.swift */;
 		};
 		CA26C7C769B15679D527A13E /* FrameStack.cpp in Sources */ = {
 			isa = PBXBuildFile;
@@ -1394,6 +1458,10 @@
 		F607F194CF94A0CEDA7AE04B /* WorkspaceHistory.swift in Sources */ = {
 			isa = PBXBuildFile;
 			fileRef = 3A54ACCFCB8F682D878F49E3 /* WorkspaceHistory.swift */;
+		};
+		F84A3C64286E60B4B576C23C /* LiveStackModel.swift in Sources */ = {
+			isa = PBXBuildFile;
+			fileRef = E68E59EBBE58283FF406B28C /* LiveStackModel.swift */;
 		};
 		F85FEAE9BD7B109F348A49D8 /* SystemInfo.cpp in Sources */ = {
 			isa = PBXBuildFile;
@@ -2245,6 +2313,13 @@
 			path = Sources/AstroCore/io/FitsIO.hpp;
 			sourceTree = SOURCE_ROOT;
 		};
+		9C0F2805482212968FFD6B26 /* ToolColumns.swift */ = {
+			isa = PBXFileReference;
+			lastKnownFileType = sourcecode.swift;
+			name = ToolColumns.swift;
+			path = Sources/AstroStudioApp/Views/ToolColumns.swift;
+			sourceTree = SOURCE_ROOT;
+		};
 		9CEE64F96BFC8B0631E0183E /* Timelapse.hpp */ = {
 			isa = PBXFileReference;
 			lastKnownFileType = sourcecode.cpp.h;
@@ -3049,6 +3124,7 @@
 				1DD888ADD3DDB2C5F1A143BF /* StepEditorWindow.swift */,
 				471B8D3A3BF1DB21830CF908 /* StepInspectorView.swift */,
 				065C255E4046802CBE1727C5 /* TimelapseView.swift */,
+				9C0F2805482212968FFD6B26 /* ToolColumns.swift */,
 				794B575225C12235EEF878DC /* WorkspacePanels.swift */,
 				F374D8589D7A7AB56AD989BF /* WorkspaceView.swift */,
 				6DF72146176062C3FB45E036 /* ZoomableImageView.swift */,
@@ -3357,8 +3433,18 @@
 				8D48925147DB80588657C79C /* Localization_en.swift in Sources */,
 				2A678C6567E931F7A6C17AFD /* OpLog.swift in Sources */,
 				21D8AC8533A5B0A9E802BD64 /* Platform.swift in Sources */,
+				F84A3C64286E60B4B576C23C /* LiveStackModel.swift in Sources */,
+				B77352626C58648C3544E52E /* ObservingSites.swift in Sources */,
+				3AE9102E545C495230B11FE7 /* PlanetaryModel.swift in Sources */,
+				4DFFB3B4E2F2197A5D2F7888 /* PolarAlignModel.swift in Sources */,
 				8E4996DE5C924F7DD7D6F2FD /* StudioModel.swift in Sources */,
 				6453C34EC1551E913D385612 /* ThumbnailCache.swift in Sources */,
+				397001946F23E66298DF6799 /* TimelapseAdaptive.swift in Sources */,
+				577075E796D9655910E23DE3 /* TimelapseExport.swift in Sources */,
+				373054919D3285275B5E9C37 /* TimelapseModel.swift in Sources */,
+				8640C3E1FE9B3347DFB822F5 /* TimelapseProject.swift in Sources */,
+				8CBA846FC4EEC86F4F761F6E /* TimelapseRender.swift in Sources */,
+				29B81C108BEBD0C897D080F6 /* VideoFrameReader.swift in Sources */,
 				1BBD82D0865F2BE2B2595445 /* WorkspaceHistory.swift in Sources */,
 				C53477532A30015AD0E36496 /* WorkspaceIO.swift in Sources */,
 				13FE3AAE39269CCBDA13D81A /* WorkspaceLayers.swift in Sources */,
@@ -3367,15 +3453,21 @@
 				1DF16BC88BD4DA6C9FBFBFD7 /* ContentView.swift in Sources */,
 				307BE27EC097E75A7F402F27 /* FileInputView.swift in Sources */,
 				605CBCA67886ABCCE7D62297 /* HistogramPanel.swift in Sources */,
+				0BB36C42145379283802CEEC /* LiveStackView.swift in Sources */,
 				329653C8DBA45DDAFB55C881 /* MaskDrawPanel.swift in Sources */,
 				926AE0BAA4F3F2EFB51DC3A5 /* MobileRootView.swift in Sources */,
+				9B475631E591DD941B74C4BE /* ObservingSitesView.swift in Sources */,
 				DD6AD9C949E62822E94BEB6A /* ParamEditors.swift in Sources */,
 				056E0BF81C61BFC949455A92 /* ParamGradients.swift in Sources */,
 				543DE7D3FFAA49F08E95F90F /* PipelineSidebar.swift in Sources */,
+				C8AA6C7C74AC274A1A8120BD /* PlanetaryView.swift in Sources */,
+				BE89CDA13F7E677C734B9A3D /* PolarAlignView.swift in Sources */,
 				D487A950AE3E3F8078B8238C /* PreviewPane.swift in Sources */,
 				61D82FD2BB0ED6BC12329830 /* ProcessIcons.swift in Sources */,
 				F3C68217B55AD8C1B09A3D1B /* StepEditorWindow.swift in Sources */,
 				2FD70391E31D8BFC1CA7666D /* StepInspectorView.swift in Sources */,
+				B654336DEC56658A43C1D034 /* TimelapseView.swift in Sources */,
+				8FFD26EE9CD037139E996B35 /* ToolColumns.swift in Sources */,
 				303E2EE180D27C075B1C62EA /* WorkspacePanels.swift in Sources */,
 				1E522742205634A6C1921C39 /* WorkspaceView.swift in Sources */,
 				9DB479AC5589A8772A778CC3 /* ZoomableImageView.swift in Sources */,
@@ -3499,6 +3591,7 @@
 				AA501929AA97862046FA686D /* StepEditorWindow.swift in Sources */,
 				E90F0B223F445F0FB8E5E8B0 /* StepInspectorView.swift in Sources */,
 				237A1D5A6BF9E06BDD6FC5A4 /* TimelapseView.swift in Sources */,
+				62C4E33A51F85A53F52492BC /* ToolColumns.swift in Sources */,
 				E0E1732F44658688FC1B5D4C /* WorkspacePanels.swift in Sources */,
 				CCDFE5870ADF655B5E42AFD3 /* WorkspaceView.swift in Sources */,
 				203833F1ACF725C0ED073B86 /* ZoomableImageView.swift in Sources */,
@@ -3818,6 +3911,8 @@
 				INFOPLIST_KEY_CFBundleDisplayName = AstroStudio;
 				INFOPLIST_KEY_LSSupportsOpeningDocumentsInPlace = YES;
 				INFOPLIST_KEY_NSHumanReadableCopyright = "Copyright © 2026 Junkski. MIT License.";
+				INFOPLIST_KEY_NSLocalNetworkUsageDescription = "ライブスタック・極軸合わせで、INDI サーバー（Raspberry Pi などにつないだカメラ）に Wi-Fi でつなぎます。";
+				INFOPLIST_KEY_NSPhotoLibraryAddUsageDescription = "書き出したタイムラプスの動画や、重ねた画像を「写真」に保存します。";
 				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
 				INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents = YES;
 				INFOPLIST_KEY_UIFileSharingEnabled = YES;
@@ -4028,6 +4123,8 @@
 				INFOPLIST_KEY_CFBundleDisplayName = AstroStudio;
 				INFOPLIST_KEY_LSSupportsOpeningDocumentsInPlace = YES;
 				INFOPLIST_KEY_NSHumanReadableCopyright = "Copyright © 2026 Junkski. MIT License.";
+				INFOPLIST_KEY_NSLocalNetworkUsageDescription = "ライブスタック・極軸合わせで、INDI サーバー（Raspberry Pi などにつないだカメラ）に Wi-Fi でつなぎます。";
+				INFOPLIST_KEY_NSPhotoLibraryAddUsageDescription = "書き出したタイムラプスの動画や、重ねた画像を「写真」に保存します。";
 				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
 				INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents = YES;
 				INFOPLIST_KEY_UIFileSharingEnabled = YES;

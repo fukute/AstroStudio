@@ -1,4 +1,3 @@
-import AppKit
 import Foundation
 import SwiftUI
 import UniformTypeIdentifiers
@@ -120,18 +119,15 @@ final class PlanetaryModel: ObservableObject, @unchecked Sendable {
     // MARK: - opening
 
     func chooseSource() {
-        let panel = NSOpenPanel()
-        panel.title = L("月・惑星の動画・画像を開く")
-        panel.message = L("動画（SER・AVI・MP4・MOV）1 つ、または連写した画像（複数）を選んでください")
-        panel.allowsMultipleSelection = true
-        panel.canChooseDirectories = false
         var types: [UTType] = [.movie, .mpeg4Movie, .quickTimeMovie, .image, .tiff, .png, .jpeg]
         for e in ["ser", "avi", "fits", "fit", "fts", "nef", "cr2", "cr3", "arw", "dng", "raf", "orf", "rw2"] {
             if let t = UTType(filenameExtension: e) { types.append(t) }
         }
-        panel.allowedContentTypes = types
-        guard panel.runModal() == .OK, !panel.urls.isEmpty else { return }
-        open(urls: panel.urls)
+        // iPhone / iPad: the Files app, or the Photos library (a video taken through the telescope, a burst)
+        FilePanel.open(message: L("動画（SER・AVI・MP4・MOV）1 つ、または連写した画像（複数）を選んでください"), types: types,
+                       multiple: true, photos: true, videos: true) { [weak self] urls in
+            self?.open(urls: urls)
+        }
     }
 
     func open(urls: [URL]) {
@@ -447,13 +443,10 @@ final class PlanetaryModel: ObservableObject, @unchecked Sendable {
 
     func save() {
         guard let img = result else { return }
-        let panel = NSSavePanel()
-        panel.title = L("結果を保存")
         let base = (sourceTitle as NSString).deletingPathExtension
-        panel.nameFieldStringValue = base + "_stack.tif"
-        panel.allowedContentTypes = [.tiff, UTType(filenameExtension: "fits") ?? .data]
-        panel.allowsOtherFileTypes = false
-        guard panel.runModal() == .OK, let url = panel.url else { return }
+        guard let target = FilePanel.save(name: base + "_stack.tif", types: [.tiff, UTType(filenameExtension: "fits") ?? .data],
+                                          message: L("結果を保存")) else { return }
+        let url = target.url
         OpLog.write(L("月・惑星"), L("保存: %@", url.path))
         do {
             if ["fits", "fit", "fts"].contains(url.pathExtension.lowercased()) {
@@ -462,6 +455,7 @@ final class PlanetaryModel: ObservableObject, @unchecked Sendable {
                 try img.saveTIFF(path: url.path, bits: 16, stretch: 0)
             }
             status = L("保存しました: %@", url.lastPathComponent)
+            target.finish()
         } catch {
             status = L("保存できません: %@", error.localizedDescription)
         }

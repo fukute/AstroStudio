@@ -1,6 +1,10 @@
-import AppKit
 import ImageIO
 import SwiftUI
+#if os(macOS)
+import AppKit
+#else
+import UIKit
+#endif
 import UniformTypeIdentifiers
 
 // MARK: - source files
@@ -197,6 +201,8 @@ final class TimelapseModel: ObservableObject, CropHost, GroundHost {
     @Published var buildingPreview = false
     /// time of the last export (where the time went)
     @Published var lastExportReport = ""
+    /// after an export: iPhone / iPad offer the video (the share sheet: 「ビデオを保存」 into Photos …); nil: the Mac shows it in the Finder
+    private var exportFinish: (() -> Void)?
     /// the same with the computer and what was exported (報告をコピー; also in the operation log)
     private(set) var lastExportLog = ""
     /// GPU (Metal) on / off, and what the core says about it (device, self test)
@@ -275,11 +281,11 @@ final class TimelapseModel: ObservableObject, CropHost, GroundHost {
     // MARK: folder
 
     func chooseFolder() {
-        let panel = NSOpenPanel()
-        panel.canChooseDirectories = true
-        panel.canChooseFiles = false
-        panel.message = L("タイムラプスの写真が入ったフォルダを選んでください（RAW・JPEG・TIFF・FITS など）")
-        if panel.runModal() == .OK, let url = panel.url { openFolder(url.path) }
+        // iPhone / iPad: a folder in the Files app (a card reader too), or photos chosen in the Photos library
+        FilePanel.openFolder(message: L("タイムラプスの写真が入ったフォルダを選んでください（RAW・JPEG・TIFF・FITS など）"),
+                             photos: true) { [weak self] url in
+            self?.openFolder(url.path)
+        }
     }
 
     func openFolder(_ folder: String, keepProject: Bool = false) {
@@ -342,13 +348,14 @@ final class TimelapseModel: ObservableObject, CropHost, GroundHost {
     func saveProject(saveAs: Bool = false) {
         OpLog.write(L("タイムラプス"), saveAs ? L("プロジェクトを別名で保存") : L("プロジェクトを保存"))
         var path = projectPath
+        var finish: (() -> Void)?
         if path == nil || saveAs {
-            let panel = NSSavePanel()
-            panel.allowedContentTypes = [UTType(filenameExtension: "astrotl") ?? .json]
-            panel.nameFieldStringValue = ((project.folder as NSString).lastPathComponent.isEmpty
-                                          ? "timelapse" : (project.folder as NSString).lastPathComponent) + ".astrotl"
-            guard panel.runModal() == .OK, let url = panel.url else { return }
-            path = url.path
+            let name = ((project.folder as NSString).lastPathComponent.isEmpty
+                        ? "timelapse" : (project.folder as NSString).lastPathComponent) + ".astrotl"
+            guard let target = FilePanel.save(name: name, types: [UTType(filenameExtension: "astrotl") ?? .json],
+                                              message: L("プロジェクトを保存")) else { return }
+            path = target.url.path
+            finish = target.finish
         }
         guard let path else { return }
         do {
@@ -359,6 +366,7 @@ final class TimelapseModel: ObservableObject, CropHost, GroundHost {
             try enc.encode(p).write(to: URL(fileURLWithPath: path))
             projectPath = path
             status = L("保存しました: ") + (path as NSString).lastPathComponent
+            finish?()
         } catch {
             status = L("保存できません: ") + error.localizedDescription
         }
@@ -366,9 +374,12 @@ final class TimelapseModel: ObservableObject, CropHost, GroundHost {
 
     func openProject() {
         OpLog.write(L("タイムラプス"), L("プロジェクトを開く…"))
-        let panel = NSOpenPanel()
-        panel.allowedContentTypes = [UTType(filenameExtension: "astrotl") ?? .json, .json]
-        guard panel.runModal() == .OK, let url = panel.url else { return }
+        FilePanel.open(message: L("プロジェクトを開く"), types: [UTType(filenameExtension: "astrotl") ?? .json, .json]) { [weak self] urls in
+            if let url = urls.first { self?.openProject(url) }
+        }
+    }
+
+    func openProject(_ url: URL) {
         do {
             let p = try JSONDecoder().decode(TLProject.self, from: Data(contentsOf: url))
             project = p
@@ -1163,8 +1174,7 @@ final class TimelapseModel: ObservableObject, CropHost, GroundHost {
     /// the last report, with the computer and what was exported, to the clipboard
     func copyReport() {
         guard !lastExportReport.isEmpty else { return }
-        NSPasteboard.general.clearContents()
-        NSPasteboard.general.setString(lastExportLog.isEmpty ? lastExportReport : lastExportLog, forType: .string)
+        Clipboard.copy(lastExportLog.isEmpty ? lastExportReport : lastExportLog)
     }
 
     func render(to url: URL) {
@@ -1216,15 +1226,20 @@ final class TimelapseModel: ObservableObject, CropHost, GroundHost {
                     let info = ProcessInfo.processInfo
                     let os = info.operatingSystemVersion
                     let version = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "-"
-                    let head = String(format: "%@  %@ (app %@)  macOS %d.%d.%d  ", Self.logStamp.string(from: Date()), ComponentCatalog.version,
-                                      version, os.majorVersion, os.minorVersion, os.patchVersion)
+                    #if os(macOS)
+                    let system = "macOS"
+                    #else
+                    let system = UIDevice.current.systemName + " " + UIDevice.current.model
+                    #endif
+                    let head = String(format: "%@  %@ (app %@)  %@ %d.%d.%d  ", Self.logStamp.string(from: Date()), ComponentCatalog.version,
+                                      version, system, os.majorVersion, os.minorVersion, os.patchVersion)
                         + L("CPU %@ コア  メモリ %@ GB", info.activeProcessorCount, info.physicalMemory >> 30)
                         + "\nGPU: " + (self.useGPU ? self.gpuStatus : L("オフ")) + "\n" + job.setup
                     self.lastExportLog = head + "\n" + self.lastExportReport
                     OpLog.write(L("タイムラプス"), L("書き出しの報告"), detail: self.lastExportLog.components(separatedBy: "\n"))
                     self.status = L("書き出しました: ") + url.lastPathComponent + String(format: L("（%.0f 秒）"), job.seconds)
                     if job.times.gpuMissed > 0 { self.refreshGPUStatus() }  // the problem shows in the GPU status
-                    NSWorkspace.shared.activateFileViewerSelecting([url])
+                    if let finish = self.exportFinish { finish() } else { FilePanel.reveal(url) }
                 case .cancelled: self.status = L("書き出しを中止しました")
                 case .failed(let m): self.status = L("書き出せません: ") + m
                 }
@@ -1234,8 +1249,9 @@ final class TimelapseModel: ObservableObject, CropHost, GroundHost {
 
     func chooseOutputAndRender() {
         let fmt = TLVideo.formats.first { $0.id == project.output.format } ?? TLVideo.formats[0]
-        let panel = NSSavePanel()
         let base = (project.folder as NSString).lastPathComponent.isEmpty ? "timelapse" : (project.folder as NSString).lastPathComponent
+        #if os(macOS)
+        let panel = NSSavePanel()
         if fmt.video {
             panel.allowedContentTypes = [UTType(filenameExtension: fmt.ext) ?? .movie]
             panel.nameFieldStringValue = base + "." + fmt.ext
@@ -1245,6 +1261,22 @@ final class TimelapseModel: ObservableObject, CropHost, GroundHost {
             panel.message = L("連番画像の名前（同じフォルダに 名前_00001.%@ … と書き出します）", fmt.ext)
         }
         guard panel.runModal() == .OK, let url = panel.url else { return }
+        exportFinish = nil
         render(to: url)
+        #else
+        // iPhone / iPad: into the app's folder (このiPhone内 › AstroStudio › Timelapse); a video is then offered to
+        // 「写真」 (the share sheet), numbered pictures go into a folder of their own
+        let out = FilePanel.documentsFolder.appendingPathComponent("Timelapse", isDirectory: true)
+        if fmt.video {
+            let url = FilePanel.uniqueURL(in: out, name: base + "." + fmt.ext)
+            exportFinish = { FilePanel.share(url) }
+            render(to: url)
+        } else {
+            let folder = FilePanel.uniqueURL(in: out, name: base)
+            try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+            exportFinish = {}
+            render(to: folder.appendingPathComponent(base))
+        }
+        #endif
     }
 }

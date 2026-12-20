@@ -1,5 +1,6 @@
-// iPhone / iPad: the window of the app. The Mac's windows "AstroStudio" (画像処理) and "画像の調整" are tabs
-// with the same views; the adjustment window of a step opens over the screen.
+// iPhone / iPad: the window of the app. The Mac's windows "AstroStudio" (画像処理), "画像の調整", "タイムラプス",
+// "月・惑星", "ライブスタック" and "極軸合わせ" are tabs with the same views (iPhone: the last ones under "その他");
+// the adjustment window of a step opens over the screen.
 //  - iPad (and wide windows): the views as on the Mac (the three columns of the processing, the rail, the panel,
 //    the image and the history of the adjustment)
 //  - iPhone: the same parts one after the other (CompactProcessingView, WorkspaceView's phone layout)
@@ -9,6 +10,10 @@ import SwiftUI
 struct MobileRootView: View {
     @EnvironmentObject var model: StudioModel
     @EnvironmentObject var workspace: WorkspaceModel
+    @EnvironmentObject var timelapse: TimelapseModel
+    @EnvironmentObject var planetary: PlanetaryModel
+    @EnvironmentObject var liveStack: LiveStackModel
+    @EnvironmentObject var polar: PolarAlignModel
     @ObservedObject private var screens = AppScreens.shared
     @State private var demoDone = false
 
@@ -20,6 +25,18 @@ struct MobileRootView: View {
             WorkspaceView()
                 .tabItem { Label(L("画像の調整"), systemImage: "wand.and.stars") }
                 .tag(AppScreens.Screen.workspace)
+            TimelapseView()
+                .tabItem { Label(L("タイムラプス"), systemImage: "timelapse") }
+                .tag(AppScreens.Screen.timelapse)
+            PlanetaryView()
+                .tabItem { Label(L("月・惑星"), systemImage: "moon.stars") }
+                .tag(AppScreens.Screen.planetary)
+            LiveStackView()
+                .tabItem { Label(L("ライブスタック"), systemImage: "sparkles.rectangle.stack") }
+                .tag(AppScreens.Screen.livestack)
+            PolarAlignView()
+                .tabItem { Label(L("極軸合わせ"), systemImage: "scope") }
+                .tag(AppScreens.Screen.polar)
         }
         .fullScreenCover(item: $screens.editor) { e in
             StepEditorScreen(stepID: e.id)
@@ -30,6 +47,7 @@ struct MobileRootView: View {
             guard !demoDone else { return }
             demoDone = true
             DemoLaunch.run(model: model, workspace: workspace)
+            DemoLaunch.tools(timelapse: timelapse, planetary: planetary, live: liveStack, polar: polar)
         }
     }
 }
@@ -123,6 +141,10 @@ enum DemoLaunch {
         switch d.string(forKey: "AstroDemoScreen") {
         case "workspace": AppScreens.shared.screen = .workspace
         case "processing": AppScreens.shared.screen = .processing
+        case "timelapse": AppScreens.shared.screen = .timelapse
+        case "planetary": AppScreens.shared.screen = .planetary
+        case "livestack": AppScreens.shared.screen = .livestack
+        case "polar": AppScreens.shared.screen = .polar
         default: break
         }
         if let panel = d.string(forKey: "AstroDemoPanel") {
@@ -144,6 +166,47 @@ enum DemoLaunch {
         }
         if d.string(forKey: "AstroDemoEditor") != nil, let id = model.selection {
             DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { AppScreens.shared.editor = AppScreens.Editor(id: id) }
+        }
+    }
+
+    /// -AstroDemoToolPart 0…2 (iPhone: the column of the tool screens), -AstroDemoTimelapse <folder>,
+    /// -AstroDemoPlanetary <folder> (its pictures as a burst), -AstroDemoLive 1 (the simulator's camera takes frames
+    /// and they are stacked), -AstroDemoPolar 1 (the polar alignment with the simulator)
+    static func tools(timelapse: TimelapseModel, planetary: PlanetaryModel, live: LiveStackModel, polar: PolarAlignModel) {
+        let d = UserDefaults.standard
+        if let part = d.string(forKey: "AstroDemoToolPart"), let n = Int(part) {
+            for k in ["AstroStudio.live.part", "AstroStudio.polar.part", "AstroStudio.tl.part", "AstroStudio.planetary.part"] {
+                d.set(n, forKey: k)
+            }
+        }
+        if let folder = d.string(forKey: "AstroDemoTimelapse") {
+            timelapse.openFolder(folder)
+        }
+        if let folder = d.string(forKey: "AstroDemoPlanetary"),
+           let names = try? FileManager.default.contentsOfDirectory(atPath: folder) {
+            let urls = names.filter { !$0.hasPrefix(".") }.sorted()
+                .map { URL(fileURLWithPath: (folder as NSString).appendingPathComponent($0)) }
+            if !urls.isEmpty { planetary.open(urls: urls) }
+        }
+        if d.string(forKey: "AstroDemoLive") != nil {
+            live.source = .camera
+            live.saveFrames = false
+            live.exposureSeconds = 1
+            live.cameraID = "sim:color"
+            live.refreshCameras()
+            DispatchQueue.main.asyncAfter(deadline: .now() + 2) {
+                live.cameraID = "sim:color"
+                live.connect()
+            }
+            DispatchQueue.main.asyncAfter(deadline: .now() + 5) { live.startCapture() }
+        }
+        if d.string(forKey: "AstroDemoPolar") != nil {
+            polar.link.cameraID = "sim:polar"
+            polar.link.refresh()
+            DispatchQueue.main.asyncAfter(deadline: .now() + 2) {
+                polar.link.cameraID = "sim:polar"
+                polar.link.connect { polar.link.start() }
+            }
         }
     }
 }

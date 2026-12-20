@@ -1,6 +1,10 @@
-import AppKit
 import MapKit
 import SwiftUI
+#if os(macOS)
+import AppKit
+#else
+import UIKit
+#endif
 
 /// the site in use, chosen from the saved ones (and a button to edit them)
 struct SitePicker: View {
@@ -21,7 +25,7 @@ struct SitePicker: View {
             Text(sites.current.summary).font(.caption.monospacedDigit()).foregroundStyle(.secondary)
         }
         .sheet(isPresented: $editing) {
-            ObservingSitesView().frame(minWidth: 880, minHeight: 560)
+            ObservingSitesView().macMinSize(width: 880, height: 560)
         }
     }
 }
@@ -37,12 +41,16 @@ struct ObservingSitesView: View {
     @State private var searching = false
     @State private var latText = ""
     @State private var lonText = ""
+    /// iPhone: the list or the map
+    @State private var part = 1
 
     var body: some View {
         VStack(spacing: 0) {
-            HSplitView {
-                list.frame(minWidth: 220, idealWidth: 240, maxWidth: 320)
-                editor.frame(minWidth: 560)
+            ToolColumns(left: ToolPart(title: L("場所の一覧"), minWidth: 220, idealWidth: 240, maxWidth: 320, pad: 250),
+                        center: ToolPart(title: L("地図"), minWidth: 560), part: $part) {
+                list
+            } centerView: {
+                editor
             }
             Divider()
             HStack {
@@ -67,6 +75,7 @@ struct ObservingSitesView: View {
                         Text(String(format: "%.4f, %.4f", s.latitude, s.longitude)).font(.caption2.monospacedDigit()).foregroundStyle(.secondary)
                     }
                     .tag(s.id)
+                    .onTapOnTouchScreen { select(s.id); part = 1 }
                 }
             }
             HStack {
@@ -130,7 +139,11 @@ struct ObservingSitesView: View {
             }
             .frame(minHeight: 280)
             .clipShape(RoundedRectangle(cornerRadius: 6))
+            #if os(macOS)
             Text(L("地図をクリックした所に場所を移します（ドラッグで移動、ピンチ・スクロールで拡大）")).font(.caption).foregroundStyle(.secondary)
+            #else
+            Text(L("地図を長押しした所に場所を移します（ドラッグで移動、ピンチで拡大）")).font(.caption).foregroundStyle(.secondary)
+            #endif
             Grid(alignment: .leading, horizontalSpacing: 10, verticalSpacing: 6) {
                 GridRow {
                     Text(L("名前"))
@@ -257,8 +270,14 @@ struct ObservingSitesView: View {
     }
 }
 
-/// a map (MapKit): the site's pin, the other sites, a click moves the pin
-struct SiteMapView: NSViewRepresentable {
+/// a map (MapKit): the site's pin, the other sites, a click (iPhone / iPad: a long press) moves the pin
+#if os(macOS)
+typealias SiteMapRepresentable = NSViewRepresentable
+#else
+typealias SiteMapRepresentable = UIViewRepresentable
+#endif
+
+struct SiteMapView: SiteMapRepresentable {
     let latitude: Double
     let longitude: Double
     let others: [ObservingSite]
@@ -266,15 +285,20 @@ struct SiteMapView: NSViewRepresentable {
 
     func makeCoordinator() -> Coordinator { Coordinator(self) }
 
-    func makeNSView(context: Context) -> MKMapView {
+    private func makeMap(context: Context) -> MKMapView {
         let m = MKMapView()
         m.delegate = context.coordinator
-        m.showsZoomControls = true
         m.showsScale = true
         m.showsCompass = true
+        #if os(macOS)
+        m.showsZoomControls = true
         let click = NSClickGestureRecognizer(target: context.coordinator, action: #selector(Coordinator.clicked(_:)))
         click.numberOfClicksRequired = 1
         click.delaysPrimaryMouseButtonEvents = false
+        #else
+        let click = UILongPressGestureRecognizer(target: context.coordinator, action: #selector(Coordinator.clicked(_:)))
+        click.minimumPressDuration = 0.4
+        #endif
         m.addGestureRecognizer(click)
         context.coordinator.map = m
         m.addAnnotation(context.coordinator.pin)
@@ -283,7 +307,15 @@ struct SiteMapView: NSViewRepresentable {
         return m
     }
 
-    func updateNSView(_ m: MKMapView, context: Context) {
+    #if os(macOS)
+    func makeNSView(context: Context) -> MKMapView { makeMap(context: context) }
+    func updateNSView(_ m: MKMapView, context: Context) { update(m, context: context) }
+    #else
+    func makeUIView(context: Context) -> MKMapView { makeMap(context: context) }
+    func updateUIView(_ m: MKMapView, context: Context) { update(m, context: context) }
+    #endif
+
+    private func update(_ m: MKMapView, context: Context) {
         let c = context.coordinator
         c.parent = self
         let coord = CLLocationCoordinate2D(latitude: latitude, longitude: longitude)
@@ -321,7 +353,16 @@ struct SiteMapView: NSViewRepresentable {
             pin.title = L("撮影場所")
         }
 
-        @objc func clicked(_ g: NSClickGestureRecognizer) {
+        #if os(macOS)
+        typealias Recognizer = NSClickGestureRecognizer
+        #else
+        typealias Recognizer = UILongPressGestureRecognizer
+        #endif
+
+        @objc func clicked(_ g: Recognizer) {
+            #if os(iOS)
+            guard g.state == .began else { return }
+            #endif
             guard let m = map else { return }
             let c = m.convert(g.location(in: m), toCoordinateFrom: m)
             parent.picked(c.latitude, c.longitude)
@@ -334,7 +375,11 @@ struct SiteMapView: NSViewRepresentable {
                 ?? MKMarkerAnnotationView(annotation: annotation, reuseIdentifier: id)
             v.annotation = annotation
             v.markerTintColor = main ? .systemRed : .systemGray
+            #if os(macOS)
             v.glyphImage = NSImage(systemSymbolName: main ? "star.fill" : "mappin", accessibilityDescription: nil)
+            #else
+            v.glyphImage = UIImage(systemName: main ? "star.fill" : "mappin")
+            #endif
             v.displayPriority = main ? .required : .defaultLow
             return v
         }

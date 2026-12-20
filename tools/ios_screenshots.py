@@ -66,6 +66,64 @@ def make_fits(path, w=1600, h=1067):
         f.write(raw)
 
 
+def write_fits(path, img):
+    """img: (h, w) or (3, h, w), values 0…1 → FITS 16 bit"""
+    data = (np.clip(img, 0, 1) * 65535 - 32768).round().astype(">i2")
+    dims = list(reversed(data.shape))
+    cards = [("SIMPLE", "T"), ("BITPIX", "16"), ("NAXIS", str(len(dims)))]
+    cards += [(f"NAXIS{i + 1}", str(d)) for i, d in enumerate(dims)]
+    cards += [("BZERO", "32768"), ("BSCALE", "1")]
+    header = "".join(f"{k:<8}= {v:>20}".ljust(80) for k, v in cards) + "END".ljust(80)
+    header = header.ljust((len(header) + 2879) // 2880 * 2880)
+    raw = data.tobytes()
+    raw += b"\0" * ((-len(raw)) % 2880)
+    with open(path, "wb") as f:
+        f.write(header.encode("ascii"))
+        f.write(raw)
+
+
+def make_timelapse(folder, n=8, w=900, h=600):
+    """photos of a sunset sky with a few stars getting brighter (for タイムラプス)"""
+    os.makedirs(folder, exist_ok=True)
+    rng = np.random.default_rng(3)
+    y, x = np.mgrid[0:h, 0:w].astype(np.float32)
+    sx, sy, flux = rng.uniform(0, w, 120), rng.uniform(0, h * 0.7, 120), rng.pareto(1.6, 120) * 0.05 + 0.03
+    for k in range(n):
+        t = k / max(1, n - 1)
+        sky = (0.45 * (1 - t) + 0.05) * (0.6 + 0.4 * (y / h))
+        img = np.stack([sky * 1.15, sky * 0.9, sky * 0.75]).astype(np.float32)
+        ground = y > h * (0.78 + 0.04 * np.sin(x / 90.0))
+        for i in range(len(sx)):
+            g = np.exp(-(((x - sx[i] - 3 * k) ** 2 + (y - sy[i]) ** 2) / (2 * 1.2 ** 2))) * flux[i] * t
+            img += g
+        img[:, ground] = 0.02
+        img += rng.normal(0, 0.006, img.shape).astype(np.float32)
+        write_fits(os.path.join(folder, f"TL_{k + 1:04d}.fits"), img)
+
+
+def make_planet(folder, n=24, size=320):
+    """a burst of Jupiter: moving a little, sharper and softer frames, noise (for 月・惑星)"""
+    os.makedirs(folder, exist_ok=True)
+    rng = np.random.default_rng(5)
+    y, x = np.mgrid[0:size, 0:size].astype(np.float32)
+    for k in range(n):
+        cx, cy = size / 2 + rng.normal(0, 4), size / 2 + rng.normal(0, 4)
+        r = np.sqrt(((x - cx) / 1.07) ** 2 + (y - cy) ** 2) / (size * 0.3)
+        disk = np.clip(1 - r ** 8, 0, 1) * np.sqrt(np.clip(1 - r ** 2, 0, 1))
+        bands = 0.75 + 0.25 * np.sin((y - cy) / 9.0) + 0.02 * np.sin((x - cx) / 7.0 + (y - cy) / 13.0)
+        spot = 0.25 * np.exp(-(((x - cx - 30) / 14) ** 2 + ((y - cy - 25) / 8) ** 2))
+        lum = disk * bands
+        img = np.stack([lum * 0.85 + disk * spot, lum * 0.72, lum * 0.55]).astype(np.float32)
+        # seeing: some frames softer (a box blur of a random size)
+        b = int(rng.integers(0, 4))
+        if b:
+            for c in range(3):
+                for axis in (0, 1):
+                    img[c] = sum(np.roll(img[c], s, axis=axis) for s in range(-b, b + 1)) / (2 * b + 1)
+        img += rng.normal(0, 0.02, img.shape).astype(np.float32)
+        write_fits(os.path.join(folder, f"Jupiter_{k + 1:03d}.fits"), np.clip(img * 0.8, 0, 1))
+
+
 def pick_device_type(name_prefixes):
     types = json.loads(run("xcrun", "simctl", "list", "devicetypes", "-j"))["devicetypes"]
     for prefix in name_prefixes:
@@ -112,11 +170,13 @@ def device(type_names, runtime, app, fits, outdir, shots):
     target = os.path.join(docs, "M42-test.fits")
     with open(fits, "rb") as a, open(target, "wb") as b:
         b.write(a.read())
+    make_timelapse(os.path.join(docs, "TL"))
+    make_planet(os.path.join(docs, "Planet"))
     # the first start makes its settings; then the screens
     shot(udid, outdir, tname.split()[0].lower() + "-start", [], wait=10)
-    for name, args in shots:
-        args = [a.replace("{fits}", target) for a in args]
-        shot(udid, outdir, tname.split()[0].lower() + "-" + name, args)
+    for name, args, *wait in shots:
+        args = [a.replace("{fits}", target).replace("{docs}", docs) for a in args]
+        shot(udid, outdir, tname.split()[0].lower() + "-" + name, args, *wait)
     run("xcrun", "simctl", "shutdown", udid, check=False)
     run("xcrun", "simctl", "delete", udid, check=False)
 
@@ -139,11 +199,34 @@ def main():
         ("adjust-neutral", open_image + ["-AstroDemoEffect", "color.bg_neutral"]),
         ("adjust-curves", open_image + ["-AstroDemoEffect", "tone.curves"]),
         ("editor", ["-AstroDemoPart", "1", "-AstroDemoEditor", "1"]),
-    ])
+    ] + tools_shots(phone=True))
     device(["iPad Pro 13-inch", "iPad Pro (12.9-inch)", "iPad Air"], runtime, app, fits, outdir, [
         ("adjust", open_image + ["-AstroDemoPanel", "effects"]),
         ("editor", ["-AstroDemoEditor", "1"]),
-    ])
+    ] + tools_shots(phone=False))
+
+
+def tools_shots(phone):
+    """タイムラプス, 月・惑星, ライブスタック (the simulator's camera), 極軸合わせ (the simulator)"""
+    tl = ["-AstroDemoScreen", "timelapse", "-AstroDemoTimelapse", "{docs}/TL"]
+    planet = ["-AstroDemoScreen", "planetary", "-AstroDemoPlanetary", "{docs}/Planet"]
+    live = ["-AstroDemoScreen", "livestack", "-AstroDemoLive", "1"]
+    polar = ["-AstroDemoScreen", "polar", "-AstroDemoPolar", "1"]
+    shots = [
+        ("timelapse", tl + ["-AstroDemoToolPart", "1"], 14),
+        ("planetary", planet + ["-AstroDemoToolPart", "1"], 16),
+        ("live", live, 35),
+        ("polar", polar + ["-AstroDemoToolPart", "1"], 25),
+    ]
+    if phone:
+        shots += [
+            ("timelapse-photos", tl + ["-AstroDemoToolPart", "0"], 12),
+            ("timelapse-settings", tl + ["-AstroDemoToolPart", "2"], 12),
+            ("planetary-settings", planet + ["-AstroDemoToolPart", "0"], 14),
+            ("live-settings", ["-AstroDemoScreen", "livestack", "-AstroDemoToolPart", "0"], 8),
+            ("polar-method", polar + ["-AstroDemoToolPart", "2"], 25),
+        ]
+    return shots
 
 
 if __name__ == "__main__":

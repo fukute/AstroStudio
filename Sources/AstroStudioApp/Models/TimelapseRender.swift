@@ -1,4 +1,5 @@
-import AppKit
+import Combine
+import CoreGraphics
 import Foundation
 import ImageIO
 import UniformTypeIdentifiers
@@ -19,6 +20,13 @@ enum TLParallel {
     /// down). The heavy parts of each frame use all the cores anyway. (`light`: kept for the callers.)
     static func concurrency(perItemMB: Double, light: Bool = false) -> Int {
         let cores = ProcessInfo.processInfo.activeProcessorCount
+        #if os(iOS)
+        // iPhone / iPad: the app's share of the memory counts (the system stops an app that goes beyond it, about
+        // half of the memory), and what the share has left now: a frame at a time on a 4 GB iPhone with big RAWs
+        let left = Double(ComponentCatalog.memoryForWorkMB)
+        let fits = Int(left * 0.45 / max(30, perItemMB))
+        return max(1, min(min(max(2, cores), 4), fits))
+        #else
         let memMB = Double(ProcessInfo.processInfo.physicalMemory) / 1_048_576
         // what is free now counts too: other windows (a big stack in 画像の調整, a video in 月・惑星) and other
         // apps may hold much of it, and frames beyond that are swapped (the export slowed down to half)
@@ -27,6 +35,7 @@ enum TLParallel {
         let byMemory = Int(budget / max(30, perItemMB))
         let limit = min(max(2, cores), 8)
         return max(1, min(limit, byMemory))
+        #endif
     }
 
     /// memory the system can give without swapping (free, inactive, purgeable, speculative pages), MB

@@ -1,5 +1,7 @@
-import AppKit
 import SwiftUI
+#if os(macOS)
+import AppKit
+#endif
 
 // タイムラプス window: the photos of a folder (shooting data, brightness), the brightness curve with
 // the keyframes, the preview of the selected photo, and the settings (recipe at the keyframes,
@@ -9,24 +11,28 @@ struct TimelapseView: View {
     @EnvironmentObject var tl: TimelapseModel
     @Environment(\.undoManager) private var undoManager
     @State private var tab = "adjust"
+    /// iPhone (and iPad upright): the column shown
+    @AppStorage("AstroStudio.tl.part") private var part = 1
 
     var body: some View {
         VStack(spacing: 0) {
             TLToolbar()
             Divider()
             if tl.hasFrames {
-                HSplitView {
+                ToolColumns(left: ToolPart(title: L("写真"), minWidth: 460, idealWidth: 560, pad: 420),
+                            center: ToolPart(title: L("プレビュー"), minWidth: 420),
+                            right: ToolPart(title: L("設定"), minWidth: 330, idealWidth: 360, maxWidth: 460, pad: 340),
+                            part: $part) {
                     VStack(spacing: 0) {
                         TLFrameTable()
                         Divider()
                         TLBrightnessGraph()
                             .frame(height: 190)
                     }
-                    .frame(minWidth: 460, idealWidth: 560)
+                } centerView: {
                     TLPreview()
-                        .frame(minWidth: 420)
+                } rightView: {
                     TLSettingsPanel(tab: $tab)
-                        .frame(minWidth: 330, idealWidth: 360, maxWidth: 460)
                 }
             } else {
                 TLEmptyState()
@@ -37,6 +43,8 @@ struct TimelapseView: View {
         .sheet(isPresented: $tl.showKeyframeWizard) { TLKeyframeWizard().environmentObject(tl) }
         // the undo goes to this window (⌘Z after the sheet is closed)
         .sheet(isPresented: $tl.showCopySheet) { TLCopyKeyframesSheet(undo: undoManager).environmentObject(tl) }
+        // iPhone / iPad: the screen stays on during an export
+        .onChange(of: tl.rendering) { on in KeepAwake.set("timelapse", on) }
     }
 }
 
@@ -114,6 +122,7 @@ private struct TLToolbar: View {
         }
         .padding(.horizontal, 12)
         .padding(.vertical, 8)
+        .scrollsSidewaysOnPhone()
     }
 }
 
@@ -206,9 +215,68 @@ private struct TLFrameTable: View {
             .foregroundStyle(v.map { abs($0) < 0.005 } ?? true ? c.opacity(0.45) : c)
     }
 
+    #if os(iOS)
+    @Environment(\.horizontalSizeClass) private var sizeClass
+    #endif
+
     var body: some View {
+        #if os(iOS)
+        if sizeClass == .compact {
+            compactList
+        } else {
+            table
+        }
+        #else
+        table
+        #endif
+    }
+
+    #if os(iOS)
+    /// iPhone: a table would show its first column only — a row of two lines per photo
+    private var compactList: some View {
         let b = tl.brightness
-        Table(tl.frames, selection: Binding(get: { tl.selection }, set: { tl.selection = $0 })) {
+        return ScrollViewReader { proxy in
+            List(tl.frames) { f in
+                let key = tl.project.keyframeIndex(at: f.id) != nil
+                HStack(spacing: 8) {
+                    Button { tl.toggleKeyframe(f.id) } label: {
+                        Image(systemName: key ? "diamond.fill" : "diamond")
+                            .foregroundStyle(key ? TLColors.keyframe : Color.secondary.opacity(0.4))
+                    }
+                    .buttonStyle(.plain)
+                    if thumbnails { FileThumbnail(path: f.path) }
+                    VStack(alignment: .leading, spacing: 2) {
+                        HStack(spacing: 6) {
+                            Text("\(f.id + 1)").monospacedDigit().bold()
+                            Text(f.name).lineLimit(1)
+                            Spacer(minLength: 4)
+                            Text(f.date.map { Self.time.string(from: $0) } ?? "—").monospacedDigit().foregroundStyle(.secondary)
+                        }
+                        HStack(spacing: 8) {
+                            Text([f.apertureText, f.shutter == nil ? nil : f.shutterText,
+                                  f.iso.map { "ISO\(Int($0))" }].compactMap { $0 }.joined(separator: " "))
+                                .monospacedDigit().lineLimit(1).foregroundStyle(.secondary)
+                            Spacer(minLength: 4)
+                            Text(ev(value(b.measured, f.id))).monospacedDigit().foregroundStyle(TLColors.measured)
+                            Text(ev(value(b.result, f.id))).monospacedDigit().foregroundStyle(TLColors.result)
+                        }
+                    }
+                }
+                .font(.caption)
+                .contentShape(Rectangle())
+                .onTapGesture { tl.selection = f.id }
+                .listRowBackground(tl.selection == f.id ? Color.accentColor.opacity(0.22) : Color.clear)
+                .id(f.id)
+            }
+            .listStyle(.plain)
+            .onChange(of: tl.selection) { s in if let s { withAnimation { proxy.scrollTo(s) } } }
+        }
+    }
+    #endif
+
+    private var table: some View {
+        let b = tl.brightness
+        return Table(tl.frames, selection: Binding(get: { tl.selection }, set: { tl.selection = $0 })) {
             TableColumn("◆") { f in
                 Button { tl.toggleKeyframe(f.id) } label: {
                     Image(systemName: tl.project.keyframeIndex(at: f.id) != nil ? "diamond.fill" : "diamond")
@@ -285,6 +353,7 @@ private struct TLBrightnessGraph: View {
             }
             .padding(.horizontal, 8)
             .padding(.top, 4)
+            .scrollsSidewaysOnPhone()
             GeometryReader { geo in
                 Canvas { ctx, size in draw(ctx, size) }
                     .contentShape(Rectangle())
@@ -296,7 +365,7 @@ private struct TLBrightnessGraph: View {
                     })
             }
         }
-        .background(Color(nsColor: .textBackgroundColor).opacity(0.4))
+        .background(Color.astroTextBackground.opacity(0.4))
     }
 
     private func legend(_ c: Color, _ t: String, dashed: Bool) -> some View {
@@ -694,7 +763,7 @@ private struct TLVideoControls: View {
                        in: 0...Double(max(1, t.videoFrames - 1)))
                 Text(clock(Double(player.position) / max(1, t.fps)) + " / " + clock(t.seconds))
                     .font(.caption.monospacedDigit())
-                Toggle(L("繰り返し"), isOn: $player.loop).toggleStyle(.checkbox).controlSize(.small)
+                Toggle(L("繰り返し"), isOn: $player.loop).checkboxToggleStyle().controlSize(.small)
             }
             .disabled(player.isEmpty)
             HStack(spacing: 10) {
@@ -803,7 +872,7 @@ private struct TLPlayerCanvas: View {
                     dragging = true
                     player.split = min(1, max(0, (g.location.x - fit.minX) / max(1, fit.width)))
                 }.onEnded { _ in dragging = false })
-                .onHover { inside in if inside { NSCursor.resizeLeftRight.push() } else { NSCursor.pop() } }
+                .onHover { inside in if inside { PlatformCursor.resizeLeftRight.push() } else { PlatformCursor.pop() } }
             }
         }
     }
@@ -1004,7 +1073,7 @@ private struct TLStepSection: View {
                         Divider()
                         Button(L("削除"), role: .destructive) { tl.removeStep(step) }
                     } label: { Image(systemName: "ellipsis.circle") }
-                        .menuStyle(.borderlessButton)
+                        .borderlessMenuStyle()
                         .fixedSize()
                 }
             }
@@ -1488,7 +1557,7 @@ private struct TLKeyframeWizard: View {
                 Text(L("明るさの変化が同じになるように")).tag(true)
                 Text(L("等間隔")).tag(false)
             }
-            .pickerStyle(.radioGroup)
+            .radioGroupPickerStyle()
             if byBrightness && tl.brightness.measured.compactMap({ $0 }).count < 2 {
                 Label(L("明るさが測定されていないので等間隔に置きます"), systemImage: "info.circle").font(.caption).foregroundStyle(.secondary)
             }
@@ -1598,7 +1667,7 @@ private struct TLCopyKeyframesSheet: View {
                                         Text(frameName(k.frame)).foregroundStyle(.secondary).lineLimit(1)
                                     }
                                 }
-                                .toggleStyle(.checkbox)
+                                .checkboxToggleStyle()
                             }
                         }
                     }
@@ -1651,7 +1720,7 @@ private struct TLCopyKeyframesSheet: View {
                                          set: { v in if v { items.formUnion(all) } else { items.subtract(all) } })) {
                         Label(d.name, systemImage: componentIcon(d.id))
                     }
-                    .toggleStyle(.checkbox)
+                    .checkboxToggleStyle()
                     if on > 0 && on < all.count {
                         Text(L("%@ / %@ 項目", on, all.count)).font(.caption).foregroundStyle(.secondary)
                     }
@@ -1671,7 +1740,7 @@ private struct TLCopyKeyframesSheet: View {
                                     .monospacedDigit().foregroundStyle(.secondary)
                             }
                         }
-                        .toggleStyle(.checkbox)
+                        .checkboxToggleStyle()
                         .padding(.leading, 30)
                     }
                 }
@@ -1687,21 +1756,21 @@ struct TimelapseMenuItems: View {
     @Environment(\.openWindow) private var openWindow
 
     var body: some View {
-        Button(L("タイムラプス画面を開く")) { openWindow(id: "timelapse") }
+        Button(L("タイムラプス画面を開く")) { showWindow("timelapse", openWindow) }
             .keyboardShortcut("t", modifiers: [.command, .option])
         Button(L("フォルダを開く…")) {
-            openWindow(id: "timelapse")
+            showWindow("timelapse", openWindow)
             timelapse.chooseFolder()
         }
         Button(L("プロジェクトを開く…")) {
-            openWindow(id: "timelapse")
+            showWindow("timelapse", openWindow)
             timelapse.openProject()
         }
         Button(L("プロジェクトを保存")) { timelapse.saveProject() }
             .disabled(!timelapse.hasFrames)
         Divider()
         Button(L("調整を他のキーフレームへコピー…")) {
-            openWindow(id: "timelapse")
+            showWindow("timelapse", openWindow)
             timelapse.copyOnlyStep = nil
             timelapse.showCopySheet = true
         }
@@ -1718,11 +1787,16 @@ struct TimelapseMenuItems: View {
 extension View {
     /// The scroll bar of the panel always shown (the overlay scroll bars of macOS only show while scrolling, and
     /// the panels on the right are longer than the window)
-    func scrollBarsAlwaysShown() -> some View {
+    @ViewBuilder func scrollBarsAlwaysShown() -> some View {
+        #if os(macOS)
         scrollIndicators(.visible).background(AlwaysShownScrollBars())
+        #else
+        scrollIndicators(.visible)
+        #endif
     }
 }
 
+#if os(macOS)
 private struct AlwaysShownScrollBars: NSViewRepresentable {
     func makeNSView(context: Context) -> NSView { Probe() }
     func updateNSView(_ nsView: NSView, context: Context) { (nsView as? Probe)?.apply() }
@@ -1768,3 +1842,4 @@ private struct AlwaysShownScrollBars: NSViewRepresentable {
         }
     }
 }
+#endif

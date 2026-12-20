@@ -59,9 +59,8 @@ def files_under(rel, exts):
 core_sources = files_under("Sources/AstroCore", {".cpp", ".mm"})
 core_headers = files_under("Sources/AstroCore", {".hpp", ".h", ".inc"})
 app_sources = files_under("Sources/AstroStudioApp", {".swift"})
-# iPhone / iPad: the screens with cameras and the time-lapse come later
-IOS_LATER = ("Timelapse", "Planetary", "LiveStack", "PolarAlign", "VideoFrameReader", "ObservingSites")
-ios_app_sources = [p for p in app_sources if not os.path.basename(p).startswith(IOS_LATER)]
+# iPhone / iPad: the same sources (the screens of all the Mac's windows; Platform.swift for what differs)
+ios_app_sources = list(app_sources)
 extra = ["Config/AstroStudio.xcconfig", "Config/AstroStudio-Bridging-Header.h", "README.md",
          "CMakeLists.txt", "Package.swift", "tools/generate_xcodeproj.py"]
 extra = [e for e in extra if os.path.exists(os.path.join(ROOT, e))]
@@ -236,6 +235,11 @@ ios_common = {
     "INFOPLIST_KEY_UIApplicationSceneManifest_Generation": "YES",
     "INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents": "YES",
     "INFOPLIST_KEY_UILaunchScreen_Generation": "YES",
+    # INDI servers (a Raspberry Pi with the cameras) on the local network; videos of a time-lapse into Photos
+    "INFOPLIST_KEY_NSLocalNetworkUsageDescription":
+        "ライブスタック・極軸合わせで、INDI サーバー（Raspberry Pi などにつないだカメラ）に Wi-Fi でつなぎます。",
+    "INFOPLIST_KEY_NSPhotoLibraryAddUsageDescription":
+        "書き出したタイムラプスの動画や、重ねた画像を「写真」に保存します。",
     # the app's folder in the Files app (このiPhone内 → AstroStudio): results, saved files
     "INFOPLIST_KEY_UIFileSharingEnabled": "YES",
     "INFOPLIST_KEY_LSSupportsOpeningDocumentsInPlace": "YES",

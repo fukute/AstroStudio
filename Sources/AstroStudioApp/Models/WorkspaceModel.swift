@@ -197,8 +197,10 @@ final class WorkspaceModel: ObservableObject {
     #if os(iOS)
     /// a picture of the Photos library (copied into the app's folder: Photos)
     func openFromPhotos() {
-        PhotoImport.pick(multiple: false) { urls in
-            if let url = urls.first { self.open(path: url.path) }
+        Task { @MainActor in
+            PhotoImport.pick(multiple: false) { urls in
+                if let url = urls.first { self.open(path: url.path) }
+            }
         }
     }
     #endif

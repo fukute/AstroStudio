@@ -135,6 +135,7 @@ def main():
         ("preview", ["-AstroDemoPart", "2", "-AstroDemoOpen", "{fits}", "-AstroDemoPreview", "1"]),
         ("adjust", open_image),
         ("adjust-effects", open_image + ["-AstroDemoPanel", "effects"]),
+        ("adjust-wb", open_image + ["-AstroDemoEffect", "adjust.white_balance"]),
         ("editor", ["-AstroDemoPart", "1", "-AstroDemoEditor", "1"]),
     ])
     device(["iPad Pro 13-inch", "iPad Pro (12.9-inch)", "iPad Air"], runtime, app, fits, outdir, [

@@ -322,6 +322,14 @@ enum ComponentCatalog {
     static var processMemoryMB: Int { Int(as_process_memory_mb()) }
     /// what the GPU holds for the app (part of processMemoryMB)
     static var gpuMemoryMB: Int { Int(as_gpu_memory_mb()) }
+    /// iPhone / iPad: large blocks in temporary files now (not part of processMemoryMB)
+    static var fileBackedMB: Int { Int(as_file_backed_mb()) }
+    /// address space used and the most there is (MB)
+    static var addressSpaceMB: (used: Int, total: Int) {
+        var total: Int32 = 0
+        let used = as_address_space_mb(&total)
+        return (Int(used), Int(total))
+    }
     static var version: String { cstr(as_version()) }
 }
 

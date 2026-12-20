@@ -4,6 +4,14 @@
 
 ## 2026-12-20
 
+* Fixed: on iPhone and iPad the settings of many functions of Image Adjustment (white balance and others) were not shown
+  (the Mac's settings form got no height there). The same rows in a box for iPhone, with names beside the menus
+* iPhone and iPad (narrow): while a function is open in Image Adjustment, "Settings | History" at the top switches to the
+  history to see and select applied processes. The histogram can be put away by its heading (on the Mac too)
+* iPhone and iPad: "Add…" and "Open" can choose from Photos too (a RAW as its original file; HEIC, JPEG and others as TIFF,
+  copied into the app's folder, Photos)
+* iPhone and iPad: when the app's memory share runs short, large working blocks go to files in the app's temporary folder
+  (disk as memory: slower, the work goes on). The operation log shows the temporary files and the address space
 * Improved: RCD colour development (in bands of rows) and the alignment of Bayer frames stacked as Bayer (developed,
   then moved; in tiles of 1,024 pixels) work on parts of the image. The result is the same (tested: not one pixel
   differs), and a 36 MP frame needs about 0.26 GB more (0.14 GB of it the result) instead of about 1.6 GB. Stacking

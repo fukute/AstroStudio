@@ -188,7 +188,7 @@ final class WorkspaceModel: ObservableObject {
     // MARK: open
 
     func openFile() {
-        FilePanel.open(message: L("調整する画像（FITS・TIFF・カメラRAW・DNG）または AstroStudio ファイルを選んでください")) { urls in
+        FilePanel.open(message: L("調整する画像（FITS・TIFF・カメラRAW・DNG）または AstroStudio ファイルを選んでください"), photos: true) { urls in
             let url = urls[0]
             if url.pathExtension.lowercased() == "astrostudio" { self.openDocument(path: url.path) } else { self.open(path: url.path) }
         }
@@ -912,7 +912,7 @@ final class WorkspaceModel: ObservableObject {
     }
 
     func chooseLayerFile() {
-        FilePanel.open(message: L("レイヤーとして重ねる画像（FITS・TIFF・カメラRAW・DNG）を選んでください")) { urls in
+        FilePanel.open(message: L("レイヤーとして重ねる画像（FITS・TIFF・カメラRAW・DNG）を選んでください"), photos: true) { urls in
             if self.active != nil { self.leaveActive() }
             self.whenIdle { [weak self] in self?.newLayer(path: urls[0].path) }
         }

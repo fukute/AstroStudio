@@ -659,6 +659,16 @@ planets follow).
 
 The same SwiftUI app as on the Mac (the same sources), with the screens and the controls of the Mac.
 
+* **Photos, the history, the histogram (iPhone)**: "Add…" and "Open" offer "From the Files app" and "From Photos". Pictures
+  from Photos are copied into the app's folder (Photos): a RAW (camera RAW, ProRAW) as its original file; HEIC, JPEG and
+  others as TIFF (16-bit when the picture has more, turned upright). While a function is open in Image Adjustment, the
+  "Settings | History" switch at the top shows the history to see and select applied processes (the adjustment stays).
+  The histogram can be put away by its heading (on the Mac too)
+* **Memory**: an app on an iPhone or iPad is stopped beyond its share of the memory (about 2 GB on a 4 GB iPhone). The
+  GPU is used only where the app may use 3 GB or more (its working memory counts in the share); when the share runs
+  short, large working blocks go to files in the app's temporary folder (disk as memory: slower, the work goes on);
+  failing that, the step stops with "out of memory" instead of the app being stopped. Every line of the operation log
+  shows the memory used and left
 * **Installing**: after `tools/build_libraw.sh --ios`, write `ASTRO_IOS_TEAM = (your Team ID)` in
   `Config/AstroStudio.local.xcconfig`, choose the scheme "AstroStudio iOS" in Xcode ("AstroStudio" is the Mac's) and run
   it on the device ([developer notes](DEVELOPMENT.md#iphone-and-ipad-swiftui))

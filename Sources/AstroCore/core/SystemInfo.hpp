@@ -17,5 +17,10 @@ uint64_t availableMemoryBytes();
 uint64_t memoryForWork();
 // Memory this process uses now (Windows: private bytes, macOS: physical footprint, Linux: resident). 0 = not known.
 uint64_t processMemoryBytes();
+// iPhone / iPad: large blocks backed by temporary files now (the share of the memory was short; MemoryGuard).
+// 0 elsewhere.
+uint64_t fileBackedBytes();
+// Apple: the address space this process uses and may use (false: not known)
+bool addressSpace(uint64_t& used, uint64_t& total);
 
 }  // namespace astro

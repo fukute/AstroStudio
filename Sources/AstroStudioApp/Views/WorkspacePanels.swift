@@ -590,7 +590,7 @@ private struct GenericEditor: View {
         }
         let specs = descriptor.params.filter { $0.type != .curve && visible($0) }
         if descriptor.id != "tone.levels" && !specs.isEmpty {
-            Form {
+            SettingsForm {
                 ForEach(specs) { spec in
                     if spec.key == "snapshot" {
                         SnapshotPicker(value: ws.binding(spec.key), names: ws.snapshotNames)
@@ -602,7 +602,6 @@ private struct GenericEditor: View {
                     }
                 }
             }
-            .formStyle(.grouped)
         } else if specs.isEmpty && descriptor.id != "tone.curves" {
             Text(L("設定項目はありません")).foregroundStyle(.secondary)
         }
@@ -639,7 +638,7 @@ struct SnapshotPicker: View {
                     .fixedSize(horizontal: false, vertical: true)
             }
         } else {
-            Picker(L("スナップショット"), selection: $value) {
+            MenuPicker(title: L("スナップショット"), selection: $value) {
                 ForEach(names, id: \.self) { Text(L("「%@」", $0)).tag($0) }
                 if !names.contains(value) { Text(value.isEmpty ? L("（未選択）") : L("「%@」（見つかりません）", value)).tag(value) }
             }
@@ -692,7 +691,7 @@ private struct HealEditor: View {
             Label(L("補修した場所（なぞった軌跡）を表示"), systemImage: ws.showRepairStrokes ? "eye" : "eye.slash")
         }
         .help(L("オフにすると赤い軌跡を隠して、補修の仕上がりだけを確認できます（なぞっている間の線は表示されます）"))
-        Form {
+        SettingsForm {
             Section(L("ブラシ")) {
                 editor("brushSize")
                 editor("brushFeather")
@@ -706,7 +705,6 @@ private struct HealEditor: View {
                 editor("noise")
             }
         }
-        .formStyle(.grouped)
         if ws.targetMask?.isMask == true && ws.value("strokes").isEmpty {
             Text(L("塗らずに適用すると、マスク「%@」の部分を補修します", ws.targetMask?.title ?? ""))
                 .font(.caption).foregroundStyle(.secondary)
@@ -809,7 +807,7 @@ private struct MaskShapeEditor: View {
         Label(instructions, systemImage: "cursorarrow.motionlines")
             .font(.caption).foregroundStyle(.secondary)
             .fixedSize(horizontal: false, vertical: true)
-        Form {
+        SettingsForm {
             if shape == "ellipse" || shape == "rect" {
                 Section(L("形")) {
                     editor("feather")
@@ -840,7 +838,6 @@ private struct MaskShapeEditor: View {
                 }
             }
         }
-        .formStyle(.grouped)
     }
 
     private var instructions: String {
@@ -877,9 +874,9 @@ private struct CropEditor: View {
         Label(L("画像の上で枠をドラッグ：中で移動、角・辺で大きさ、枠の外で回転（⇧ で 5° 単位）"), systemImage: "crop")
             .font(.caption).foregroundStyle(.secondary)
             .fixedSize(horizontal: false, vertical: true)
-        Form {
+        SettingsForm {
             Section(L("範囲")) {
-                Picker(L("縦横比"), selection: Binding(get: { ws.value("aspect") }, set: { ws.setCropAspect($0) })) {
+                MenuPicker(title: L("縦横比"), selection: Binding(get: { ws.value("aspect") }, set: { ws.setCropAspect($0) })) {
                     ForEach(descriptor.params.first(where: { $0.key == "aspect" })?.options ?? [], id: \.value) { o in
                         Text(o.label).tag(o.value)
                     }
@@ -914,7 +911,6 @@ private struct CropEditor: View {
                 }
             }
         }
-        .formStyle(.grouped)
         Text(L("回転・反転の結果は「切り抜く」で画像に反映され、あとから履歴で再調整できます。"))
             .font(.caption).foregroundStyle(.secondary)
             .fixedSize(horizontal: false, vertical: true)

@@ -96,7 +96,8 @@ struct MobileMoreMenuItems: View {
 /// Launch arguments for the screenshots of CI (simulator): -AstroDemoOpen <file> opens it in 画像の調整,
 /// -AstroDemoScreen workspace / processing, -AstroDemoPart 0…2 (iPhone: the part of 画像処理),
 /// -AstroDemoPanel effects / masks / layers / library / <category> (the panel of 画像の調整),
-/// -AstroDemoEditor 1 (the adjustment window of the selected step)
+/// -AstroDemoEditor 1 (the adjustment window of the selected step), -AstroDemoEffect <component id> (a function of
+/// 画像の調整 chosen)
 enum DemoLaunch {
     static func run(model: StudioModel, workspace: WorkspaceModel) {
         let d = UserDefaults.standard
@@ -125,6 +126,9 @@ enum DemoLaunch {
                     }
                 }
             }
+        }
+        if let id = d.string(forKey: "AstroDemoEffect"), let desc = ComponentCatalog.find(id) {
+            DispatchQueue.main.asyncAfter(deadline: .now() + 2.0) { workspace.select(desc) }
         }
         if d.string(forKey: "AstroDemoEditor") != nil, let id = model.selection {
             DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { AppScreens.shared.editor = AppScreens.Editor(id: id) }

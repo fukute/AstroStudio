@@ -82,10 +82,16 @@ enum OpLog {
     #if os(iOS)
     /// the app's memory now: used and what is left of its share
     static var memoryText: String {
-        let gpu = ComponentCatalog.gpuMemoryMB
-        return gpu > 0
-            ? L("〔メモリ 使用 %@ MB（GPU %@ MB）・残り %@ MB〕", ComponentCatalog.processMemoryMB, gpu, ComponentCatalog.memoryForWorkMB)
-            : L("〔メモリ 使用 %@ MB・残り %@ MB〕", ComponentCatalog.processMemoryMB, ComponentCatalog.memoryForWorkMB)
+        let gpu = ComponentCatalog.gpuMemoryMB, file = ComponentCatalog.fileBackedMB
+        var t = gpu > 0
+            ? L("〔メモリ 使用 %@ MB（GPU %@ MB）・残り %@ MB", ComponentCatalog.processMemoryMB, gpu, ComponentCatalog.memoryForWorkMB)
+            : L("〔メモリ 使用 %@ MB・残り %@ MB", ComponentCatalog.processMemoryMB, ComponentCatalog.memoryForWorkMB)
+        // large blocks in temporary files (the share was short) and the address space they take
+        if file > 0 {
+            let a = ComponentCatalog.addressSpaceMB
+            t += L("・一時ファイル %@ MB（アドレス空間 %@ / %@ MB）", file, a.used, a.total)
+        }
+        return t + L("〕")
     }
     #endif
 

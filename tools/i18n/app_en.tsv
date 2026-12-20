@@ -1542,6 +1542,14 @@ GPU のメモリが足りません	Not enough GPU memory
 操作ログを書き出す…	Export Operation Log…
 「ファイル」App の AstroStudio → Processing	Files app: AstroStudio → Processing
 ダブルタップで再調整、チェックで有効／無効、目のアイコンでレイヤーの表示／非表示、行をドラッグして順番を変更（マスク・レイヤーの中へも移動できます）。レイヤーマスクはレイヤーのすぐ下の行です。	Double-tap to adjust again, check to enable or disable, the eye icon to show or hide a layer, drag a row to reorder (also into masks and layers). A layer mask is the row just below its layer.
-〔メモリ 使用 %@ MB・残り %@ MB〕	[memory: %@ MB used, %@ MB left]
 メモリの警告（使っているメモリを減らします）	Memory warning (using less memory)
-〔メモリ 使用 %@ MB（GPU %@ MB）・残り %@ MB〕	[memory: %@ MB used (GPU %@ MB), %@ MB left]
+ヒストグラムを隠す	Hide the histogram
+ヒストグラムを表示	Show the histogram
+「ファイル」App から選ぶ	From the Files app
+「写真」から選ぶ	From Photos
+「写真」から %@ 枚を読み込みます	Reading %@ pictures from Photos
+「写真」から読み込めなかった画像があります（%@ 枚中 %@ 枚を読み込みました）	Some pictures could not be read from Photos (%2$@ of %1$@ read)
+〔メモリ 使用 %@ MB（GPU %@ MB）・残り %@ MB	[memory: %@ MB used (GPU %@ MB), %@ MB left
+〔メモリ 使用 %@ MB・残り %@ MB	[memory: %@ MB used, %@ MB left
+・一時ファイル %@ MB（アドレス空間 %@ / %@ MB）	, temporary files %@ MB (address space %@ / %@ MB)
+〕	]

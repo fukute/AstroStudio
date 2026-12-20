@@ -118,7 +118,7 @@ struct FileListEditor: View {
 
     private func addFiles() {
         FilePanel.open(message: L("%@ファイル（またはフォルダ）を選択", title), multiple: true, files: true,
-                       directories: true) { urls in model.addFiles(urls, to: stepID, key: key) }
+                       directories: true, photos: true) { urls in model.addFiles(urls, to: stepID, key: key) }
     }
 
     private func addFolder() {

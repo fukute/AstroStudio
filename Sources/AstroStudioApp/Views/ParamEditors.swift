@@ -24,11 +24,27 @@ struct ParamEditor: View {
                 NumberField(label: spec.label, value: $value, spec: spec, integer: false,
                             gradient: ParamGradients.gradient(componentId: componentId, key: spec.key, spec: spec))
             case .enumeration:
+                #if os(macOS)
                 Picker(spec.label, selection: $value) {
                     ForEach(spec.options, id: \.value) { Text($0.label).tag($0.value) }
                 }
+                #else
+                // outside a Form a menu shows only its choice: the name beside it
+                LabeledContent(spec.label) {
+                    Picker(spec.label, selection: $value) {
+                        ForEach(spec.options, id: \.value) { Text($0.label).tag($0.value) }
+                    }
+                    .labelsHidden()
+                }
+                #endif
             case .string:
+                #if os(macOS)
                 TextField(spec.label, text: $value)
+                #else
+                LabeledContent(spec.label) {
+                    TextField(spec.label, text: $value).multilineTextAlignment(.trailing)
+                }
+                #endif
             case .directory, .file:
                 PathField(label: spec.label, value: $value, directory: spec.type == .directory)
             case .fileList:

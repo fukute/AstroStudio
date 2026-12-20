@@ -230,6 +230,16 @@ int as_memory_for_work_mb(void) {
 int as_last_out_of_memory(void) { return tlsOutOfMemory ? 1 : 0; }
 int as_process_memory_mb(void) { return static_cast<int>(processMemoryBytes() >> 20); }
 int as_gpu_memory_mb(void) { return static_cast<int>(gpu::allocatedBytes() >> 20); }
+int as_file_backed_mb(void) { return static_cast<int>(fileBackedBytes() >> 20); }
+int as_address_space_mb(int* total) {
+    uint64_t used = 0, all = 0;
+    if (!addressSpace(used, all)) {
+        if (total) *total = 0;
+        return 0;
+    }
+    if (total) *total = static_cast<int>(all >> 20);
+    return static_cast<int>(used >> 20);
+}
 int as_auto_memory_budget_mb(void) { return static_cast<int>(autoMemoryBudget() >> 20); }
 
 // ---------------------------------------------------------------- registry

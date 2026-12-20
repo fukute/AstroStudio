@@ -18,6 +18,8 @@ struct WorkspaceView: View {
     @AppStorage("AstroStudio.workspaceRightWidth") private var rightWidth: Double = 330
     @AppStorage("AstroStudio.cropResultInViewer") private var cropResultInViewer = true
     @State private var showChannels = false
+    /// iPhone / iPad (narrow): the history instead of the open function's settings
+    @State private var phoneShowsHistory = false
 
     private var functionOpen: Bool { ws.panel != nil || ws.active != nil }
 
@@ -87,12 +89,29 @@ struct WorkspaceView: View {
         let tools = HStack(spacing: 0) {
             ToolRail()
             Divider()
-            if functionOpen {
-                FunctionPanel()
-            } else {
-                RightPanel()  // the histogram and the history while no function is chosen
+            VStack(spacing: 0) {
+                if functionOpen {
+                    // no room for both: the function's settings or the history (the adjustment stays meanwhile)
+                    Picker(L("表示"), selection: $phoneShowsHistory) {
+                        Text(L("設定")).tag(false)
+                        Text(L("履歴")).tag(true)
+                    }
+                    .pickerStyle(.segmented)
+                    .labelsHidden()
+                    .padding(.horizontal, 10)
+                    .padding(.vertical, 6)
+                    Divider()
+                }
+                if functionOpen && !phoneShowsHistory {
+                    FunctionPanel()
+                } else {
+                    RightPanel()  // the histogram and the history
+                }
             }
         }
+        // a function chosen or a process opened again: its settings
+        .onChange(of: ws.active?.id) { _ in phoneShowsHistory = false }
+        .onChange(of: ws.panel) { _ in phoneShowsHistory = false }
         let image = VStack(spacing: 0) {
             ScrollView(.horizontal, showsIndicators: false) { topBar }
             ScrollView(.horizontal, showsIndicators: false) { viewBar }
@@ -449,14 +468,35 @@ private struct ToolRail: View {
 
 private struct RightPanel: View {
     @EnvironmentObject var ws: WorkspaceModel
+    /// the histogram can be put away (more room for the history, a small screen)
+    @AppStorage("AstroStudio.histogramShown") private var histogramShown = true
 
     var body: some View {
         VStack(spacing: 0) {
-            HistogramView(histogram: ws.histogramData,
-                          title: ws.active.map { L("（%@ の結果）", $0.name) } ?? "", height: 110)
-            // the part inside the mask (a mask, a layer mask, or the one being drawn)
-            if let inside = ws.maskHistogram {
-                HistogramView(histogram: inside, title: ws.maskHistogramTitle, height: 54, compact: true)
+            Button {
+                withAnimation(.easeInOut(duration: 0.18)) { histogramShown.toggle() }
+            } label: {
+                HStack(spacing: 6) {
+                    Image(systemName: histogramShown ? "chevron.down" : "chevron.right").frame(width: 12)
+                    Text(L("ヒストグラム"))
+                    Spacer()
+                }
+                .font(.caption)
+                .foregroundStyle(.secondary)
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .padding(.horizontal, 10)
+            .padding(.top, 6)
+            .padding(.bottom, histogramShown ? 0 : 6)
+            .help(histogramShown ? L("ヒストグラムを隠す") : L("ヒストグラムを表示"))
+            if histogramShown {
+                HistogramView(histogram: ws.histogramData,
+                              title: ws.active.map { L("（%@ の結果）", $0.name) } ?? "", height: 110)
+                // the part inside the mask (a mask, a layer mask, or the one being drawn)
+                if let inside = ws.maskHistogram {
+                    HistogramView(histogram: inside, title: ws.maskHistogramTitle, height: 54, compact: true)
+                }
             }
             Divider()
             HistoryPanel()
@@ -587,7 +627,7 @@ struct CompositeSheet: View {
     }
 
     private func choose() {
-        FilePanel.open(message: L("合成するファイルを選んでください"), multiple: true) { urls in add(urls.map(\.path)) }
+        FilePanel.open(message: L("合成するファイルを選んでください"), multiple: true, photos: true) { urls in add(urls.map(\.path)) }
     }
 }
 

@@ -108,6 +108,21 @@ uint64_t memoryForWork() {
 #endif
 }
 
+bool addressSpace(uint64_t& used, uint64_t& total) {
+#if defined(__APPLE__)
+    task_vm_info_data_t info;
+    mach_msg_type_number_t n = TASK_VM_INFO_COUNT;
+    if (task_info(mach_task_self(), TASK_VM_INFO, reinterpret_cast<task_info_t>(&info), &n) != KERN_SUCCESS) return false;
+    if (info.max_address <= info.min_address) return false;
+    used = info.virtual_size;
+    total = info.max_address - info.min_address;
+    return true;
+#else
+    used = total = 0;
+    return false;
+#endif
+}
+
 uint64_t processMemoryBytes() {
 #if defined(__APPLE__)
     task_vm_info_data_t info;

@@ -23,6 +23,7 @@ extension NSEvent.ModifierFlags {
 }
 #else
 import UIKit
+import PhotosUI
 
 typealias PlatformColor = UIColor
 
@@ -347,9 +348,10 @@ enum FilePanel {
     /// Files (or folders) to read. completion on the main thread, not called when cancelled.
     /// iPhone / iPad: the document picker; files of any type can be chosen (the app checks them),
     /// a folder only when `files` is false.
+        /// photos: pictures are asked for — iPhone / iPad offer the Photos library too (PhotoImport)
         static func open(message: String, types: [UTType] = [], multiple: Bool = false, files: Bool = true,
                      directories: Bool = false, createFolders: Bool = false, prompt: String? = nil,
-                     completion: @escaping ([URL]) -> Void) {
+                     photos: Bool = false, completion: @escaping ([URL]) -> Void) {
         #if os(macOS)
         let panel = NSOpenPanel()
         panel.allowsMultipleSelection = multiple
@@ -365,12 +367,25 @@ enum FilePanel {
         #else
         let folder = directories && !files
         Task { @MainActor in
-            let picker = UIDocumentPickerViewController(forOpeningContentTypes: folder ? [.folder] : [.item], asCopy: false)
-            picker.allowsMultipleSelection = multiple && !folder
-            PickerDelegate.start(picker) { urls in
-                for u in urls { SecurityScopes.remember(u) }
-                if !urls.isEmpty { completion(urls) }
+            let fromFiles = {
+                let picker = UIDocumentPickerViewController(forOpeningContentTypes: folder ? [.folder] : [.item], asCopy: false)
+                picker.allowsMultipleSelection = multiple && !folder
+                PickerDelegate.start(picker) { urls in
+                    for u in urls { SecurityScopes.remember(u) }
+                    if !urls.isEmpty { completion(urls) }
+                }
             }
+            guard photos && files else { fromFiles(); return }
+            // where from: the Files app or the Photos library
+            let pad = UIDevice.current.userInterfaceIdiom == .pad
+            let ask = UIAlertController(title: message.isEmpty ? nil : message, message: nil,
+                                        preferredStyle: pad ? .alert : .actionSheet)
+            ask.addAction(UIAlertAction(title: L("「ファイル」App から選ぶ"), style: .default) { _ in fromFiles() })
+            ask.addAction(UIAlertAction(title: L("「写真」から選ぶ"), style: .default) { _ in
+                PhotoImport.pick(multiple: multiple) { urls in if !urls.isEmpty { completion(urls) } }
+            })
+            ask.addAction(UIAlertAction(title: L("キャンセル"), style: .cancel))
+            topViewController()?.present(ask, animated: true)
         }
         #endif
     }
@@ -505,6 +520,121 @@ func topViewController() -> UIViewController? {
 
 /// keeps the delegate of a document picker until it is closed
 @MainActor
+/// Pictures from the Photos library, copied into the app's folder (the Files app: AstroStudio → Photos), where the
+/// processing reads them like any file and a saved flow finds them again. A RAW picture (a camera's RAW, ProRAW):
+/// its original file. Others (HEIC, JPEG, PNG …): written as TIFF (16 bit when the picture has more than 8),
+/// turned upright, since the processing reads FITS, TIFF and RAW.
+enum PhotoImport {
+    static var folder: URL {
+        let f = FilePanel.documentsFolder.appendingPathComponent("Photos", isDirectory: true)
+        try? FileManager.default.createDirectory(at: f, withIntermediateDirectories: true)
+        return f
+    }
+
+    /// (one file at a time: unique names)
+    private static let writing = NSLock()
+
+    static func pick(multiple: Bool, completion: @escaping ([URL]) -> Void) {
+        Task { @MainActor in present(multiple: multiple, completion: completion) }
+    }
+
+    @MainActor
+    private static func present(multiple: Bool, completion: @escaping ([URL]) -> Void) {
+        var config = PHPickerConfiguration(photoLibrary: .shared())
+        config.filter = .images
+        config.selectionLimit = multiple ? 0 : 1
+        config.preferredAssetRepresentationMode = .current  // the original (a RAW as RAW), not a JPEG made from it
+        let picker = PHPickerViewController(configuration: config)
+        PhotoPickerDelegate.start(picker) { results in
+            guard !results.isEmpty else { return }
+            OpLog.write(L("ファイル"), L("「写真」から %@ 枚を読み込みます", results.count))
+            let group = DispatchGroup()
+            let lock = NSLock()
+            var found: [(Int, URL)] = []
+            for (k, r) in results.enumerated() {
+                group.enter()
+                copy(r.itemProvider) { url in
+                    if let url { lock.lock(); found.append((k, url)); lock.unlock() }
+                    group.leave()
+                }
+            }
+            group.notify(queue: .main) {
+                let urls = found.sorted { $0.0 < $1.0 }.map(\.1)
+                if urls.count < results.count {
+                    PlatformAlert.show(L("「写真」から読み込めなかった画像があります（%@ 枚中 %@ 枚を読み込みました）",
+                                         results.count, urls.count))
+                }
+                completion(urls)
+            }
+        }
+    }
+
+    /// the picture as a file in the app's folder (nil: it could not be read)
+    private static func copy(_ p: NSItemProvider, done: @escaping (URL?) -> Void) {
+        let raw = UTType.rawImage.identifier
+        let keep = [raw, UTType.tiff.identifier].first { p.hasItemConformingToTypeIdentifier($0) }
+        let type = keep ?? UTType.image.identifier
+        p.loadFileRepresentation(forTypeIdentifier: type) { url, _ in
+            // (the file is there only during this call)
+            guard let url else { done(nil); return }
+            writing.lock()
+            defer { writing.unlock() }
+            let base = (p.suggestedName ?? url.deletingPathExtension().lastPathComponent)
+            if keep != nil {
+                let ext = url.pathExtension.isEmpty ? (keep == raw ? "dng" : "tif") : url.pathExtension
+                let dest = FilePanel.uniqueURL(in: folder, name: base + "." + ext)
+                do { try FileManager.default.copyItem(at: url, to: dest); done(dest) } catch { done(nil) }
+            } else {
+                done(writeTIFF(from: url, name: base))
+            }
+        }
+    }
+
+    /// HEIC, JPEG, PNG …: upright, as TIFF (16 bit when the picture has more than 8)
+    private static func writeTIFF(from url: URL, name: String) -> URL? {
+        guard let src = CGImageSourceCreateWithURL(url as CFURL, nil),
+              let props = CGImageSourceCopyPropertiesAtIndex(src, 0, nil) as? [CFString: Any] else { return nil }
+        let w = props[kCGImagePropertyPixelWidth] as? Int ?? 0, h = props[kCGImagePropertyPixelHeight] as? Int ?? 0
+        let opts: [CFString: Any] = [kCGImageSourceCreateThumbnailFromImageAlways: true,
+                                     kCGImageSourceCreateThumbnailWithTransform: true,
+                                     kCGImageSourceThumbnailMaxPixelSize: max(w, h, 1),
+                                     kCGImageSourceShouldAllowFloat: true]
+        guard let img = CGImageSourceCreateThumbnailAtIndex(src, 0, opts as CFDictionary) else { return nil }
+        let deep = (props[kCGImagePropertyDepth] as? Int ?? 8) > 8 || img.bitsPerComponent > 8
+        var out = img
+        if deep, let cs = CGColorSpace(name: CGColorSpace.sRGB),
+           let ctx = CGContext(data: nil, width: img.width, height: img.height, bitsPerComponent: 16, bytesPerRow: 0,
+                               space: cs, bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue | CGBitmapInfo.byteOrder16Little.rawValue) {
+            ctx.draw(img, in: CGRect(x: 0, y: 0, width: img.width, height: img.height))
+            if let d = ctx.makeImage() { out = d }
+        }
+        let dest = FilePanel.uniqueURL(in: folder, name: name + ".tif")
+        guard let d = CGImageDestinationCreateWithURL(dest as CFURL, UTType.tiff.identifier as CFString, 1, nil) else { return nil }
+        CGImageDestinationAddImage(d, out, nil)
+        return CGImageDestinationFinalize(d) ? dest : nil
+    }
+}
+
+private final class PhotoPickerDelegate: NSObject, PHPickerViewControllerDelegate {
+    static var current: PhotoPickerDelegate?
+    let done: ([PHPickerResult]) -> Void
+
+    private init(_ done: @escaping ([PHPickerResult]) -> Void) { self.done = done }
+
+    static func start(_ picker: PHPickerViewController, done: @escaping ([PHPickerResult]) -> Void) {
+        let d = PhotoPickerDelegate(done)
+        current = d
+        picker.delegate = d
+        topViewController()?.present(picker, animated: true)
+    }
+
+    func picker(_ picker: PHPickerViewController, didFinishPicking results: [PHPickerResult]) {
+        picker.dismiss(animated: true)
+        done(results)
+        PhotoPickerDelegate.current = nil
+    }
+}
+
 private final class PickerDelegate: NSObject, UIDocumentPickerDelegate {
     static var current: PickerDelegate?
     let done: ([URL]) -> Void
@@ -561,3 +691,39 @@ enum SecurityScopes {
     }
 }
 #endif
+
+
+/// Settings in groups inside a scrolling panel. The Mac: a grouped Form. iPhone / iPad: a Form scrolls by itself
+/// and gets no height inside a ScrollView (the settings would not be shown), so the same rows in a box.
+struct SettingsForm<Content: View>: View {
+    @ViewBuilder var content: Content
+
+    var body: some View {
+        #if os(macOS)
+        Form { content }.formStyle(.grouped)
+        #else
+        VStack(alignment: .leading, spacing: 14) { content }
+            .padding(12)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background(RoundedRectangle(cornerRadius: 10).fill(Color(uiColor: .secondarySystemBackground)))
+        #endif
+    }
+}
+
+/// A menu of choices with its name: in a Form the Mac shows a Picker's name; iPhone / iPad outside a Form show
+/// only the choice, so the name beside it there.
+struct MenuPicker<Value: Hashable, Content: View>: View {
+    let title: String
+    @Binding var selection: Value
+    @ViewBuilder var content: Content
+
+    var body: some View {
+        #if os(macOS)
+        Picker(title, selection: $selection) { content }
+        #else
+        LabeledContent(title) {
+            Picker(title, selection: $selection) { content }.labelsHidden()
+        }
+        #endif
+    }
+}

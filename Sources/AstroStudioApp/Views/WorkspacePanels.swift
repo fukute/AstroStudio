@@ -1004,11 +1004,14 @@ struct HistoryPanel: View {
                 Spacer()
             }
             .labelStyle(.titleAndIcon)
+            // (a small screen: the hint only while the history is empty, the room is for the list)
+            if !isMobilePlatform || ws.items.isEmpty {
             Text(isMobilePlatform
                  ? L("ダブルタップで再調整、チェックで有効／無効、目のアイコンでレイヤーの表示／非表示、行をドラッグして順番を変更（マスク・レイヤーの中へも移動できます）。レイヤーマスクはレイヤーのすぐ下の行です。")
                  : L("ダブルクリックで再調整、チェックで有効／無効、目のアイコンでレイヤーの表示／非表示、行をドラッグして順番を変更（マスク・レイヤーの中へも移動できます）。レイヤーマスクはレイヤーのすぐ下の行です。"))
                 .font(.caption2).foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)
+            }
         }
         .padding(10)
         .confirmationDialog(L("履歴の処理をすべて削除して、開いたときの画像に戻しますか？"), isPresented: $confirmDeleteAll) {

@@ -473,30 +473,12 @@ private struct RightPanel: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            Button {
-                withAnimation(.easeInOut(duration: 0.18)) { histogramShown.toggle() }
-            } label: {
-                HStack(spacing: 6) {
-                    Image(systemName: histogramShown ? "chevron.down" : "chevron.right").frame(width: 12)
-                    Text(L("ヒストグラム"))
-                    Spacer()
-                }
-                .font(.caption)
-                .foregroundStyle(.secondary)
-                .contentShape(Rectangle())
-            }
-            .buttonStyle(.plain)
-            .padding(.horizontal, 10)
-            .padding(.top, 6)
-            .padding(.bottom, histogramShown ? 0 : 6)
-            .help(histogramShown ? L("ヒストグラムを隠す") : L("ヒストグラムを表示"))
-            if histogramShown {
-                HistogramView(histogram: ws.histogramData,
-                              title: ws.active.map { L("（%@ の結果）", $0.name) } ?? "", height: 110)
-                // the part inside the mask (a mask, a layer mask, or the one being drawn)
-                if let inside = ws.maskHistogram {
-                    HistogramView(histogram: inside, title: ws.maskHistogramTitle, height: 54, compact: true)
-                }
+            HistogramView(histogram: ws.histogramData,
+                          title: ws.active.map { L("（%@ の結果）", $0.name) } ?? "", height: 110,
+                          shown: $histogramShown)
+            // the part inside the mask (a mask, a layer mask, or the one being drawn)
+            if histogramShown, let inside = ws.maskHistogram {
+                HistogramView(histogram: inside, title: ws.maskHistogramTitle, height: 54, compact: true)
             }
             Divider()
             HistoryPanel()

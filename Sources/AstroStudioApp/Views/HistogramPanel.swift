@@ -20,6 +20,8 @@ struct HistogramView: View {
     var height: CGFloat = 140
     /// small, below the main one (the mask's part): its title only, the channel switches of the main one
     var compact = false
+    /// given: the heading puts the histogram away and brings it back (only the heading while away)
+    var shown: Binding<Bool>? = nil
     @AppStorage("AstroStudio.hist.r") private var showR = true
     @AppStorage("AstroStudio.hist.g") private var showG = true
     @AppStorage("AstroStudio.hist.b") private var showB = true
@@ -42,21 +44,37 @@ struct HistogramView: View {
                 }
             } else {
                 HStack(spacing: 6) {
+                    if let shown {
+                        Image(systemName: shown.wrappedValue ? "chevron.down" : "chevron.right")
+                            .font(.caption.weight(.semibold))
+                            .foregroundStyle(.secondary)
+                            .frame(width: 12)
+                    }
                     Image(systemName: "chart.bar.xaxis").foregroundStyle(Color.accentColor)
                     Text(L("ヒストグラム")).font(.headline)
                     Text(title).font(.caption).foregroundStyle(.secondary).lineLimit(1)
                     Spacer()
                 }
-                toggles
+                .contentShape(Rectangle())
+                .onTapGesture {
+                    guard let shown else { return }
+                    withAnimation(.easeInOut(duration: 0.18)) { shown.wrappedValue.toggle() }
+                }
+                .help(shown.map { $0.wrappedValue ? L("ヒストグラムを隠す") : L("ヒストグラムを表示") } ?? "")
+                if isShown { toggles }
             }
-            chart
-            readout
-                .font(compact ? .caption2.monospacedDigit() : .caption.monospacedDigit())
-                .lineLimit(compact ? 1 : 2)
-                .frame(maxWidth: .infinity, alignment: .leading)
+            if isShown {
+                chart
+                readout
+                    .font(compact ? .caption2.monospacedDigit() : .caption.monospacedDigit())
+                    .lineLimit(compact ? 1 : 2)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+            }
         }
         .padding(compact ? EdgeInsets(top: 0, leading: 10, bottom: 8, trailing: 10) : EdgeInsets(top: 10, leading: 10, bottom: 10, trailing: 10))
     }
+
+    private var isShown: Bool { shown?.wrappedValue ?? true }
 
     private var toggles: some View {
             HStack(spacing: 10) {

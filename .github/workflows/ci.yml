@@ -214,6 +214,7 @@ jobs:
             CODE_SIGNING_ALLOWED=NO build
           test -d build/ios/Build/Products/Release-iphoneos/AstroStudio.app
       - name: Screens (iPhone and iPad simulators)
+        timeout-minutes: 30
         run: |
           python3 -m pip install --quiet --break-system-packages numpy || python3 -m pip install --quiet numpy
           python3 tools/ios_screenshots.py build/ios/Build/Products/Debug-iphonesimulator/AstroStudio.app shots

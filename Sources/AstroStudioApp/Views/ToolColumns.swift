@@ -3,7 +3,7 @@ import SwiftUI
 /// A column of a tool screen (ライブスタック, 極軸合わせ, タイムラプス, 月・惑星): its name (the switch of iPhone)
 /// and its widths.
 ///  - the Mac: a column of the split view (min, ideal, max)
-///  - iPad: the width beside the others (pad), smaller on a narrower screen
+///  - iPad: the width beside the others (pad)
 struct ToolPart {
     let title: String
     var minWidth: CGFloat
@@ -55,8 +55,7 @@ struct ToolColumns<Left: View, Center: View, Right: View>: View {
         #else
         GeometryReader { geo in
             let w = geo.size.width
-            let scale: CGFloat = w < 1150 ? 0.86 : 1
-            let lw = (left.pad * scale).rounded(), rw = ((right?.pad ?? 0) * scale).rounded()
+            let lw = left.pad, rw = right?.pad ?? 0
             let centerMin: CGFloat = 360
             if sizeClass == .compact || w < lw + centerMin {
                 paged(first: 0)

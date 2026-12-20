@@ -14,6 +14,10 @@
 #include "camera/Camera.hpp"
 #include "i18n/I18n.hpp"
 
+#if defined(__APPLE__)
+#include <TargetConditionals.h>
+#endif
+
 #ifdef _WIN32
 #include <windows.h>
 #else
@@ -421,10 +425,16 @@ class ZwoDriver : public Driver {
 public:
     std::string name() const override { return "ZWO ASI"; }
     bool available(std::string& note) override {
+#if defined(__APPLE__) && TARGET_OS_IPHONE
+        // iPhone / iPad: there is no SDK (no USB cameras for apps); the app tells about INDI instead
+        (void)note;
+        return false;
+#else
         std::lock_guard<std::mutex> g(sdkLock());
         Sdk& s = sdk();
         if (!s.loaded) note = s.error;
         return s.loaded;
+#endif
     }
     std::vector<CameraInfo> list(std::string& error) override {
         std::vector<CameraInfo> out;

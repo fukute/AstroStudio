@@ -21,8 +21,14 @@ import numpy as np
 BUNDLE = "io.github.fukute.AstroStudio"
 
 
-def run(*args, check=True, capture=True):
-    r = subprocess.run(list(args), check=check, text=True, capture_output=capture)
+def run(*args, check=True, capture=True, timeout=300):
+    try:
+        r = subprocess.run(list(args), check=check, text=True, capture_output=capture, timeout=timeout)
+    except subprocess.TimeoutExpired:
+        print("timed out:", " ".join(args), flush=True)
+        if check:
+            raise
+        return ""
     return r.stdout if capture else ""
 
 
@@ -142,7 +148,7 @@ def latest_ios_runtime():
 
 
 def shot(udid, outdir, name, args, wait=7):
-    run("xcrun", "simctl", "terminate", udid, BUNDLE, check=False)
+    run("xcrun", "simctl", "terminate", udid, BUNDLE, check=False, timeout=30)
     run("xcrun", "simctl", "launch", udid, BUNDLE, "-AstroStudio.language", "ja", *args)
     time.sleep(wait)
     png = os.path.join(outdir, f"ios-{name}.png")
@@ -177,8 +183,10 @@ def device(type_names, runtime, app, fits, outdir, shots):
     for name, args, *wait in shots:
         args = [a.replace("{fits}", target).replace("{docs}", docs) for a in args]
         shot(udid, outdir, tname.split()[0].lower() + "-" + name, args, *wait)
-    run("xcrun", "simctl", "shutdown", udid, check=False)
-    run("xcrun", "simctl", "delete", udid, check=False)
+    # (the app first: a capture still running kept the shutdown waiting)
+    run("xcrun", "simctl", "terminate", udid, BUNDLE, check=False, timeout=30)
+    run("xcrun", "simctl", "shutdown", udid, check=False, timeout=120)
+    run("xcrun", "simctl", "delete", udid, check=False, timeout=120)
 
 
 def main():

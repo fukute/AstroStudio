@@ -19,9 +19,10 @@ struct TimelapseView: View {
             TLToolbar()
             Divider()
             if tl.hasFrames {
-                ToolColumns(left: ToolPart(title: L("写真"), minWidth: 460, idealWidth: 560, pad: 420),
+                // (iPad: the table of the photos wide enough for its columns)
+                ToolColumns(left: ToolPart(title: L("写真"), minWidth: 460, idealWidth: 560, pad: 560),
                             center: ToolPart(title: L("プレビュー"), minWidth: 420),
-                            right: ToolPart(title: L("設定"), minWidth: 330, idealWidth: 360, maxWidth: 460, pad: 340),
+                            right: ToolPart(title: L("設定"), minWidth: 330, idealWidth: 360, maxWidth: 460, pad: 380),
                             part: $part) {
                     VStack(spacing: 0) {
                         TLFrameTable()
@@ -234,39 +235,13 @@ private struct TLFrameTable: View {
     #if os(iOS)
     /// iPhone: a table would show its first column only — a row of two lines per photo
     private var compactList: some View {
-        let b = tl.brightness
-        return ScrollViewReader { proxy in
+        ScrollViewReader { proxy in
             List(tl.frames) { f in
-                let key = tl.project.keyframeIndex(at: f.id) != nil
-                HStack(spacing: 8) {
-                    Button { tl.toggleKeyframe(f.id) } label: {
-                        Image(systemName: key ? "diamond.fill" : "diamond")
-                            .foregroundStyle(key ? TLColors.keyframe : Color.secondary.opacity(0.4))
-                    }
-                    .buttonStyle(.plain)
-                    if thumbnails { FileThumbnail(path: f.path) }
-                    VStack(alignment: .leading, spacing: 2) {
-                        HStack(spacing: 6) {
-                            Text("\(f.id + 1)").monospacedDigit().bold()
-                            Text(f.name).lineLimit(1)
-                            Spacer(minLength: 4)
-                            Text(f.date.map { Self.time.string(from: $0) } ?? "—").monospacedDigit().foregroundStyle(.secondary)
-                        }
-                        HStack(spacing: 8) {
-                            Text([f.apertureText, f.shutter == nil ? nil : f.shutterText,
-                                  f.iso.map { "ISO\(Int($0))" }].compactMap { $0 }.joined(separator: " "))
-                                .monospacedDigit().lineLimit(1).foregroundStyle(.secondary)
-                            Spacer(minLength: 4)
-                            Text(ev(value(b.measured, f.id))).monospacedDigit().foregroundStyle(TLColors.measured)
-                            Text(ev(value(b.result, f.id))).monospacedDigit().foregroundStyle(TLColors.result)
-                        }
-                    }
-                }
-                .font(.caption)
-                .contentShape(Rectangle())
-                .onTapGesture { tl.selection = f.id }
-                .listRowBackground(tl.selection == f.id ? Color.accentColor.opacity(0.22) : Color.clear)
-                .id(f.id)
+                TLFrameRow(frame: f, thumbnails: thumbnails, time: f.date.map { Self.time.string(from: $0) } ?? "—")
+                    .contentShape(Rectangle())
+                    .onTapGesture { tl.selection = f.id }
+                    .listRowBackground(tl.selection == f.id ? Color.accentColor.opacity(0.22) : Color.clear)
+                    .id(f.id)
             }
             .listStyle(.plain)
             .onChange(of: tl.selection) { s in if let s { withAnimation { proxy.scrollTo(s) } } }
@@ -330,6 +305,54 @@ private struct TLFrameTable: View {
         }
     }
 }
+
+#if os(iOS)
+/// a photo of the time-lapse in two lines (iPhone): ◆, the thumbnail, number, file, time; exposure, measured, result
+private struct TLFrameRow: View {
+    @EnvironmentObject var tl: TimelapseModel
+    let frame: TLFrame
+    let thumbnails: Bool
+    let time: String
+
+    private func ev(_ list: [Double?]) -> String {
+        guard frame.id < list.count, let v = list[frame.id] else { return "—" }
+        return String(format: "%+.2f", v)
+    }
+
+    private var exposure: String {
+        [frame.apertureText, frame.shutter == nil ? nil : frame.shutterText, frame.iso.map { "ISO\(Int($0))" }]
+            .compactMap { $0 }.joined(separator: " ")
+    }
+
+    var body: some View {
+        let key = tl.project.keyframeIndex(at: frame.id) != nil
+        let b = tl.brightness
+        HStack(spacing: 8) {
+            Button { tl.toggleKeyframe(frame.id) } label: {
+                Image(systemName: key ? "diamond.fill" : "diamond")
+                    .foregroundStyle(key ? TLColors.keyframe : Color.secondary.opacity(0.4))
+            }
+            .buttonStyle(.plain)
+            if thumbnails { FileThumbnail(path: frame.path) }
+            VStack(alignment: .leading, spacing: 2) {
+                HStack(spacing: 6) {
+                    Text("\(frame.id + 1)").monospacedDigit().bold()
+                    Text(frame.name).lineLimit(1)
+                    Spacer(minLength: 4)
+                    Text(time).monospacedDigit().foregroundStyle(.secondary)
+                }
+                HStack(spacing: 8) {
+                    Text(exposure).monospacedDigit().lineLimit(1).foregroundStyle(.secondary)
+                    Spacer(minLength: 4)
+                    Text(ev(b.measured)).monospacedDigit().foregroundStyle(TLColors.measured)
+                    Text(ev(b.result)).monospacedDigit().foregroundStyle(TLColors.result)
+                }
+            }
+        }
+        .font(.caption)
+    }
+}
+#endif
 
 // MARK: - brightness graph
 
@@ -621,6 +644,7 @@ private struct TLPreview: View {
         }
         .padding(.horizontal, 8)
         .padding(.vertical, 4)
+        .scrollsSidewaysOnPhone()
     }
 }
 

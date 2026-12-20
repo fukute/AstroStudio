@@ -428,7 +428,7 @@ s) と異なります	s)
 リニア画像として扱います（表示は引き伸ばし）	Treated as a linear image (shown stretched)
 。現像済みの写真の場合は「階調」を「階調処理済み」にしてください	. If it is a developed photo, set "Tone" to "Tone-processed"
 ファイル読み込み	Load files
-ライト・ダーク・フラット・バイアス・ダークフラットの各フレームを指定します。カメラRAW（各社）・DNG・FITS・TIFFに対応。	Gives the light, dark, flat, bias and dark flat frames. Camera RAW (all makers), DNG, FITS and TIFF.
+ライト・ダーク・フラット・バイアス・ダークフラットの各フレームを指定します。カメラRAW（各社）・DNG・FITS・TIFF・JPEG・PNG に対応（JPEG・PNG は現像せずそのまま）。	Gives the light, dark, flat, bias and dark flat frames. Camera RAW (all makers), DNG, FITS, TIFF, JPEG and PNG (JPEG and PNG as they are, not developed).
 ライト	Light
 ダーク	Dark
 フラット	Flat

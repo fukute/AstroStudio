@@ -162,7 +162,7 @@ void registerInputComponents(Registry& r) {
         i.name = tr("ファイル読み込み");
         i.category = ASTRO_TR_KEY("入力");
         i.description = tr("ライト・ダーク・フラット・バイアス・ダークフラットの各フレームを指定します。"
-                        "カメラRAW（各社）・DNG・FITS・TIFFに対応。");
+                        "カメラRAW（各社）・DNG・FITS・TIFF・JPEG・PNG に対応（JPEG・PNG は現像せずそのまま）。");
         i.kind = ComponentKind::Context;
         i.params = {
             paramFileList("lights", tr("ライト")),

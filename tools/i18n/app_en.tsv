@@ -520,7 +520,7 @@ RAW（ベイヤー配列）のままでは色が混ざるため、先に「カ�
 （%@ 枚）	 (%@ files)
  が完了しました	 finished
 整合性チェック（サイズ・露出・温度・ISO）	Consistency check (size, exposure, temperature, ISO)
-対象を撮影したフレーム。カメラRAW（各社。富士フイルムのX-Transは未対応）・DNG・FITSを指定できます。フォルダのドロップにも対応。	Frames of the subject. Camera RAW (all makers; Fujifilm X-Trans is not supported), DNG and FITS. Folders can be dropped too.
+対象を撮影したフレーム。カメラRAW（各社。富士フイルムのX-Transは未対応）・DNG・FITS・TIFF・JPEG・PNG を指定できます。フォルダのドロップにも対応。	Frames of the subject. Camera RAW (all makers; Fujifilm X-Trans is not supported), DNG, FITS, TIFF, JPEG and PNG. Folders can be dropped too.
 ライトと同じ露出時間・温度・ISO（ゲイン）で、レンズキャップをして撮影したフレーム。	Frames taken with the lens cap on, with the same exposure, temperature and ISO (gain) as the lights.
 均一な光源（フラットパネル・薄明の空など）を、ライトと同じ光学系・ピント・回転角で撮影したフレーム。	Frames of an even light source (flat panel, twilight sky …) taken with the same optics, focus and rotation as the lights.
 最短露出で遮光して撮影したフレーム。ダークフラットがない場合のフラットのオフセットに使います。	Frames taken covered with the shortest exposure. Used as the offset of the flats when there are no dark flats.

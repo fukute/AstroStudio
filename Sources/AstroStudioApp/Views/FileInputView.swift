@@ -36,7 +36,7 @@ struct FileInputView: View {
 
     private func hint(_ r: FrameRole) -> String {
         switch r {
-        case .light: return L("対象を撮影したフレーム。カメラRAW（各社。富士フイルムのX-Transは未対応）・DNG・FITSを指定できます。フォルダのドロップにも対応。")
+        case .light: return L("対象を撮影したフレーム。カメラRAW（各社。富士フイルムのX-Transは未対応）・DNG・FITS・TIFF・JPEG・PNG を指定できます。フォルダのドロップにも対応。")
         case .dark: return L("ライトと同じ露出時間・温度・ISO（ゲイン）で、レンズキャップをして撮影したフレーム。")
         case .flat: return L("均一な光源（フラットパネル・薄明の空など）を、ライトと同じ光学系・ピント・回転角で撮影したフレーム。")
         case .bias: return L("最短露出で遮光して撮影したフレーム。ダークフラットがない場合のフラットのオフセットに使います。")

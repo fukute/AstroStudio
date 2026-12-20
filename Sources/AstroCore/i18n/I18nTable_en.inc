@@ -575,7 +575,7 @@
 {"ライトと同じ露出・温度・ISO/ゲインで遮光して撮影したダークを合成します。", "Combines darks taken covered with the same exposure, temperature and ISO/gain as the lights."},
 {"ライトフレームがないため「", "No light frames, so \""},
 {"ライトフレームが指定されていません", "No light frames given"},
-{"ライト・ダーク・フラット・バイアス・ダークフラットの各フレームを指定します。カメラRAW（各社）・DNG・FITS・TIFFに対応。", "Gives the light, dark, flat, bias and dark flat frames. Camera RAW (all makers), DNG, FITS and TIFF."},
+{"ライト・ダーク・フラット・バイアス・ダークフラットの各フレームを指定します。カメラRAW（各社）・DNG・FITS・TIFF・JPEG・PNG に対応（JPEG・PNG は現像せずそのまま）。", "Gives the light, dark, flat, bias and dark flat frames. Camera RAW (all makers), DNG, FITS, TIFF, JPEG and PNG (JPEG and PNG as they are, not developed)."},
 {"リニアの画像を、写真と同じ見た目（sRGB）に変換します。ハイライトはなめらかに飽和させ、色相は保ちます。自動の引き伸ばしと違い、どの画像にも同じ変換をするので、タイムラプスでちらつきません。", "Converts a linear image to the look of a photo (sRGB). Highlights roll off smoothly and hues are kept. Unlike an automatic stretch, the same conversion is applied to every image, so a time-lapse does not flicker."},
 {"リニア画像として扱います（表示は引き伸ばし）", "Treated as a linear image (shown stretched)"},
 {"リニア（スタック直後など）", "Linear (just stacked …)"},

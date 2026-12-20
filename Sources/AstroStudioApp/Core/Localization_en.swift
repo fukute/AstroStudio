@@ -943,7 +943,7 @@ let kEnglishTexts: [String: String] = [
     "実際の時間の何倍速か": "Speed relative to real time",
     "対数": "Log",
     "対象": "Object",
-    "対象を撮影したフレーム。カメラRAW（各社。富士フイルムのX-Transは未対応）・DNG・FITSを指定できます。フォルダのドロップにも対応。": "Frames of the subject. Camera RAW (all makers; Fujifilm X-Trans is not supported), DNG and FITS. Folders can be dropped too.",
+    "対象を撮影したフレーム。カメラRAW（各社。富士フイルムのX-Transは未対応）・DNG・FITS・TIFF・JPEG・PNG を指定できます。フォルダのドロップにも対応。": "Frames of the subject. Camera RAW (all makers; Fujifilm X-Trans is not supported), DNG, FITS, TIFF, JPEG and PNG. Folders can be dropped too.",
     "対象：": "Applies to: ",
     "小さいサイズで全フレームを作り、動画として再生します。調整前（現像だけ）と調整後を比べられます": "Makes all frames small and plays them as a video. Before (development only) and after can be compared",
     "尾を引いて消えていく": "Fading tails",

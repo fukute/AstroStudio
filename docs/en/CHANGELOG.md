@@ -4,6 +4,9 @@
 
 ## 2026-12-20
 
+* Fixed (iPhone): in Image Adjustment a setting with its name, value and slider side by side was wider than the screen and
+  pushed the whole screen sideways. The slider is now below the name and value, and the parts of the screen never get
+  wider than it. The graphs of Tone Curve and Levels are smaller (a finger on a graph moves its points; scroll beside it)
 * Fixed: on iPhone and iPad the settings of many functions of Image Adjustment (white balance and others) were not shown
   (the Mac's settings form got no height there). The same rows in a box for iPhone, with names beside the menus
 * iPhone and iPad (narrow): while a function is open in Image Adjustment, "Settings | History" at the top switches to the

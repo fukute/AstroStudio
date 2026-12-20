@@ -777,6 +777,11 @@ struct CurveEditorView: View {
             }
             .aspectRatio(1, contentMode: .fit)
             .overlay(RoundedRectangle(cornerRadius: 4).stroke(Color.gray.opacity(0.4)))
+            #if os(iOS)
+            // a finger on the graph moves points, not the panel: a smaller graph, room beside it to scroll
+            .frame(maxWidth: 230)
+            .frame(maxWidth: .infinity)
+            #endif
 
             HStack {
                 Button(L("このカーブをリセット")) { params.set(key, "0,0;1,1") }
@@ -784,7 +789,8 @@ struct CurveEditorView: View {
                 Text(L("%@ 点", CurveMath.parse(params.get(key)).count))
                     .font(.caption).foregroundStyle(.secondary)
             }
-            Text(L("点をドラッグして調整、空いている所をクリックして点を追加、枠の外へドラッグして削除します。"))
+            Text(isMobilePlatform ? L("点をドラッグして調整、空いている所をタップして点を追加、枠の外へドラッグして削除します。")
+                                  : L("点をドラッグして調整、空いている所をクリックして点を追加、枠の外へドラッグして削除します。"))
                 .font(.caption).foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)
         }
@@ -898,7 +904,7 @@ struct LevelsEditorView: View {
                         .onEnded { _ in dragging = nil }
                 )
             }
-            .frame(height: 200)
+            .frame(height: isMobilePlatform ? 140 : 200)  // (a finger on the graph moves the points, not the panel)
             .overlay(RoundedRectangle(cornerRadius: 4).stroke(Color.gray.opacity(0.4)))
 
             Grid(alignment: .leading, horizontalSpacing: 10, verticalSpacing: 6) {

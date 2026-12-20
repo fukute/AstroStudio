@@ -1194,6 +1194,7 @@ let kEnglishTexts: [String: String] = [
     "点ごとに良いフレームを選ぶ": "Choose good frames per point",
     "点をすべて消す": "Clear all points",
     "点をドラッグして調整、空いている所をクリックして点を追加、枠の外へドラッグして削除します。": "Drag a point to adjust, click an empty place to add a point, drag outside the frame to remove it.",
+    "点をドラッグして調整、空いている所をタップして点を追加、枠の外へドラッグして削除します。": "Drag a point to adjust, tap an empty place to add a point, drag a point out of the frame to delete it.",
     "無効に: ": "Disabled: ",
     "無効にする": "Disable",
     "無効（FITSのみ）— brew install libraw 後に再ビルド": "Off (FITS only) — run tools/build_libraw.sh or brew install libraw, then rebuild",

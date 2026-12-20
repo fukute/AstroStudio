@@ -43,7 +43,7 @@ struct WorkspaceView: View {
             if geo.size.width >= 1150 {
                 wideLayout
             } else {
-                phoneLayout(upright: geo.size.width < 700, height: geo.size.height)
+                phoneLayout(upright: geo.size.width < 700, width: geo.size.width, height: geo.size.height)
             }
         }
         #else
@@ -85,7 +85,7 @@ struct WorkspaceView: View {
     #if os(iOS)
     /// iPhone: upright, the image above and the rail with the panel (or the history) below; across, side by side
     @ViewBuilder
-    private func phoneLayout(upright: Bool, height: CGFloat) -> some View {
+    private func phoneLayout(upright: Bool, width: CGFloat, height: CGFloat) -> some View {
         let tools = HStack(spacing: 0) {
             ToolRail()
             Divider()
@@ -121,17 +121,18 @@ struct WorkspaceView: View {
             statusBar
         }
         .clipped()
+        // the parts never wider than the screen (a setting too wide for the panel would push all of it sideways)
         if upright {
             VStack(spacing: 0) {
-                image.frame(height: max(280, height * 0.5))
+                image.frame(width: width, height: max(280, height * 0.5))
                 Divider()
-                tools
+                tools.frame(width: width).clipped()
             }
         } else {
             HStack(spacing: 0) {
-                tools.frame(width: 368)
+                tools.frame(width: 368).clipped()
                 Divider()
-                image
+                image.frame(width: max(200, width - 369))
             }
         }
     }

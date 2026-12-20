@@ -128,6 +128,9 @@ private struct NumberField: View {
 
     private var valueField: some View {
         TextField("", text: $text)
+            #if os(iOS)
+            .keyboardType(.numbersAndPunctuation)
+            #endif
             .frame(width: 72)
             .multilineTextAlignment(.trailing)
             .onSubmit(commit)
@@ -135,6 +138,32 @@ private struct NumberField: View {
     }
 
     private var plain: some View {
+        #if os(iOS)
+        // a narrow panel: the name and the value above, the slider over the full width below (side by side they
+        // were wider than an iPhone and pushed the whole screen sideways)
+        VStack(alignment: .leading, spacing: 4) {
+            HStack(spacing: 8) {
+                Text(label).fixedSize(horizontal: false, vertical: true)
+                Spacer(minLength: 8)
+                TextField("", text: $text)
+                    .keyboardType(.numbersAndPunctuation)
+                    .frame(width: 84)
+                    .multilineTextAlignment(.trailing)
+                    .onSubmit(commit)
+                    .onChange(of: value) { text = $0 }
+                if integer {
+                    Stepper("", onIncrement: { step(1) }, onDecrement: { step(-1) }).labelsHidden().fixedSize()
+                }
+            }
+            if !integer, spec.isBounded, spec.maxValue - spec.minValue <= 1000 {
+                Slider(value: Binding(get: { Double(value) ?? 0 },
+                                      set: { value = Self.format($0) }),
+                       in: spec.minValue...spec.maxValue)
+            }
+        }
+        .onAppear { text = value }
+        .onDisappear(perform: commit)
+        #else
         LabeledContent(label) {
             HStack {
                 TextField("", text: $text)
@@ -154,6 +183,7 @@ private struct NumberField: View {
         }
         .onAppear { text = value }
         .onDisappear(perform: commit)
+        #endif
     }
 
     private func commit() {

@@ -11,7 +11,7 @@ final class ThumbnailCache {
     static let shared = ThumbnailCache()
 
     static let rawExtensions: Set<String> = Set(ComponentCatalog.supportedExtensions.map { $0.lowercased() })
-        .subtracting(["fits", "fit", "fts", "tif", "tiff"])
+        .subtracting(["fits", "fit", "fts", "tif", "tiff", "jpg", "jpeg", "jpe", "png"])
     private static let fitsExtensions: Set<String> = ["fits", "fit", "fts"]
 
     private let cache = NSCache<NSString, CGImage>()

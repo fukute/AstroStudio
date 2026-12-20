@@ -167,6 +167,15 @@ removed.
 * "Tone": automatic (8-bit images and images with a bright background count as tone-processed) / linear /
   tone-processed. This affects "Auto" of the display and of TIFF saving
 
+### Reading JPEG and PNG
+
+* JPEG (.jpg / .jpeg) and PNG (.png) can be read too: "Load files", "Load one image", and in Image Adjustment Open, layers
+  and multi-file composites. Unlike RAW they are **not developed**: the values of the file are used as they are (0–1)
+  and shown as a tone-mapped picture
+* A JPEG is turned upright by its EXIF orientation; the camera, exposure time, ISO and date come from EXIF. A 16-bit
+  PNG is read as 16 bit
+* They are read with stb_image (public domain / MIT, `ThirdParty/stb`)
+
 ### Zooming (result preview and adjustment windows)
 
 | Action | |
@@ -659,9 +668,10 @@ planets follow).
 
 The same SwiftUI app as on the Mac (the same sources), with the screens and the controls of the Mac.
 
-* **Photos, the history, the histogram (iPhone)**: "Add…" and "Open" offer "From the Files app" and "From Photos". Pictures
-  from Photos are copied into the app's folder (Photos): a RAW (camera RAW, ProRAW) as its original file; HEIC, JPEG and
-  others as TIFF (16-bit when the picture has more, turned upright). While a function is open in Image Adjustment, the
+* **Photos, the history, the histogram (iPhone)**: "Add…" and "Open" offer "From the Files app" and "From Photos" (Open
+  in Image Adjustment also has "Open from Photos…"). Pictures from Photos are copied into the app's folder (Photos): a RAW
+  (camera RAW, ProRAW), JPEG or PNG as its original file; HEIC and others as TIFF (16-bit when the picture has more,
+  turned upright). The three parts of Processing (flow, settings, preview) also change with a sideways flick. While a function is open in Image Adjustment, the
   "Settings | History" switch at the top shows the history to see and select applied processes (the adjustment stays).
   The histogram can be put away by its heading (on the Mac too)
 * **Memory**: an app on an iPhone or iPad is stopped beyond its share of the memory (about 2 GB on a 4 GB iPhone). The

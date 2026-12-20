@@ -468,7 +468,7 @@ AstroStudio ファイルを開く: %@	Open AstroStudio file: %@
 ブラシで塗る	Paint with the brush
 ブラシで消す	Erase with the brush
 メッセージ: 	Message: 
-調整する画像（FITS・TIFF・カメラRAW・DNG）または AstroStudio ファイルを選んでください	Choose the image to adjust (FITS, TIFF, camera RAW, DNG) or an AstroStudio file
+調整する画像（FITS・TIFF・カメラRAW・DNG・JPEG・PNG）または AstroStudio ファイルを選んでください	Choose the image to adjust (FITS, TIFF, camera RAW, DNG, JPEG, PNG) or an AstroStudio file
 画像を開く: %@	Open image: %@
 「%@」を削除しました	"%@" removed
 %@ 件を削除しました	%@ items removed
@@ -486,7 +486,7 @@ RAW（ベイヤー配列）のままでは色が混ざるため、先に「カ�
 マスク「%@」を追加しました。左の処理を選ぶと、このマスクの中に適用されます	Mask "%@" added. Processes chosen on the left are applied inside this mask
  を適用しました	 applied
 レイヤー %@	Layer %@
-レイヤーとして重ねる画像（FITS・TIFF・カメラRAW・DNG）を選んでください	Choose the image to overlay as a layer (FITS, TIFF, camera RAW, DNG)
+レイヤーとして重ねる画像（FITS・TIFF・カメラRAW・DNG・JPEG・PNG）を選んでください	Choose the image to overlay as a layer (FITS, TIFF, camera RAW, DNG, JPEG, PNG)
 レイヤーの画像を読み込み中…	Loading the layer image…
 レイヤーの画像を読み込めません: 	Cannot load the layer image: 
 レイヤー	Layer
@@ -1554,3 +1554,4 @@ GPU のメモリが足りません	Not enough GPU memory
 ・一時ファイル %@ MB（アドレス空間 %@ / %@ MB）	, temporary files %@ MB (address space %@ / %@ MB)
 〕	]
 点をドラッグして調整、空いている所をタップして点を追加、枠の外へドラッグして削除します。	Drag a point to adjust, tap an empty place to add a point, drag a point out of the frame to delete it.
+「写真」から開く…	Open from Photos…

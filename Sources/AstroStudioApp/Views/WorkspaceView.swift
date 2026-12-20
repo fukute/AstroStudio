@@ -144,6 +144,9 @@ struct WorkspaceView: View {
         HStack(spacing: 8) {
             Menu {
                 Button(L("ファイルを開く…（画像・AstroStudio）")) { ws.openFile() }
+                #if os(iOS)
+                Button(L("「写真」から開く…")) { ws.openFromPhotos() }
+                #endif
                 Button(L("プレビュー中の画像（結果画像など）を開く")) { openFromSequence() }
             } label: {
                 Label(L("開く"), systemImage: "folder")

@@ -1109,3 +1109,5 @@ GPU のメモリが足りません (OpenCL 	Not enough GPU memory (OpenCL
 処理できませんでした	Could not be processed
 処理したフレームは、ほかの画面のメモリを空けるためにメモリから外しました（もう一度実行すると見られます）	The processed frames were taken out of memory to make room for another screen (run again to see them)
   メモリが足りなくなったため、残りは 1 枚ずつ読み込みます	  Out of memory: the rest is read one frame at a time
+画像を読めません（JPEG・PNG）: 	Cannot read the picture (JPEG, PNG): 
+ファイルが空です: 	The file is empty: 

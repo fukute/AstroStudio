@@ -4,6 +4,12 @@
 
 ## 2026-12-20
 
+* JPEG and PNG can be read (not developed: the values of the file as they are; a JPEG turned upright by EXIF, with the
+  camera, exposure, ISO and date; a 16-bit PNG as 16 bit; stb_image added in `ThirdParty/stb`). JPEG and PNG from Photos
+  are used as they are, not turned into TIFF
+* iPhone: the three parts of Processing (flow, settings, preview) also change with a sideways flick (not while a finger
+  moves the compare divider or a brush on the picture)
+* iPhone and iPad: "Open from Photos…" in the Open menu of Image Adjustment
 * Fixed (iPhone): in Image Adjustment a setting with its name, value and slider side by side was wider than the screen and
   pushed the whole screen sideways. The slider is now below the name and value, and the parts of the screen never get
   wider than it. The graphs of Tone Curve and Levels are smaller (a finger on a graph moves its points; scroll beside it)

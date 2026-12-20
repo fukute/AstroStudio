@@ -1028,7 +1028,7 @@ Rectangle {
 
     FileDialog {
         id: layerFileDialog
-        title: I18n.t("レイヤーとして重ねる画像（FITS・TIFF・カメラRAW・DNG）を選んでください")
+        title: I18n.t("レイヤーとして重ねる画像（FITS・TIFF・カメラRAW・DNG・JPEG・PNG）を選んでください")
         fileMode: FileDialog.OpenFile
         nameFilters: Files.nameFilters
                      ? [I18n.t("画像") + " (" + Catalog.extensions.map(e => "*." + e).concat(Catalog.extensions.map(e => "*." + e.toUpperCase())).join(" ") + ")",

@@ -522,8 +522,8 @@ func topViewController() -> UIViewController? {
 @MainActor
 /// Pictures from the Photos library, copied into the app's folder (the Files app: AstroStudio → Photos), where the
 /// processing reads them like any file and a saved flow finds them again. A RAW picture (a camera's RAW, ProRAW):
-/// its original file. Others (HEIC, JPEG, PNG …): written as TIFF (16 bit when the picture has more than 8),
-/// turned upright, since the processing reads FITS, TIFF and RAW.
+/// its original file, and so a JPEG, PNG or TIFF (read as they are). Others (HEIC …): written as TIFF (16 bit when
+/// the picture has more than 8), turned upright, since the processing reads FITS, TIFF, JPEG, PNG and RAW.
 enum PhotoImport {
     static var folder: URL {
         let f = FilePanel.documentsFolder.appendingPathComponent("Photos", isDirectory: true)
@@ -572,7 +572,8 @@ enum PhotoImport {
     /// the picture as a file in the app's folder (nil: it could not be read)
     private static func copy(_ p: NSItemProvider, done: @escaping (URL?) -> Void) {
         let raw = UTType.rawImage.identifier
-        let keep = [raw, UTType.tiff.identifier].first { p.hasItemConformingToTypeIdentifier($0) }
+        let keep = [raw, UTType.tiff.identifier, UTType.jpeg.identifier, UTType.png.identifier]
+            .first { p.hasItemConformingToTypeIdentifier($0) }
         let type = keep ?? UTType.image.identifier
         p.loadFileRepresentation(forTypeIdentifier: type) { url, _ in
             // (the file is there only during this call)
@@ -581,7 +582,9 @@ enum PhotoImport {
             defer { writing.unlock() }
             let base = (p.suggestedName ?? url.deletingPathExtension().lastPathComponent)
             if keep != nil {
-                let ext = url.pathExtension.isEmpty ? (keep == raw ? "dng" : "tif") : url.pathExtension
+                let ext = url.pathExtension.isEmpty
+                    ? (keep == raw ? "dng" : keep == UTType.jpeg.identifier ? "jpg" : keep == UTType.png.identifier ? "png" : "tif")
+                    : url.pathExtension
                 let dest = FilePanel.uniqueURL(in: folder, name: base + "." + ext)
                 do { try FileManager.default.copyItem(at: url, to: dest); done(dest) } catch { done(nil) }
             } else {

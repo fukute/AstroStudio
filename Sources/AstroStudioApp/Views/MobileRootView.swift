@@ -69,11 +69,23 @@ struct CompactProcessingView: View {
             .padding(.horizontal, 10)
             .padding(.vertical, 6)
             Divider()
-            switch part {
-            case 0: PipelineSidebar()
-            case 1: StepInspectorView()
-            default: PreviewPane()
+            // the three parts side by side: a flick goes to the next one (the switch above follows)
+            TabView(selection: $part) {
+                PipelineSidebar().tag(0)
+                StepInspectorView().tag(1)
+                // the preview only while it is shown (it renders and works out previews: memory and time the
+                // other parts would pay for)
+                Group {
+                    if part == 2 {
+                        PreviewPane()
+                    } else {
+                        Color.clear.overlay(ProgressView())
+                    }
+                }
+                .tag(2)
             }
+            .tabViewStyle(.page(indexDisplayMode: .never))
+            .animation(.easeInOut(duration: 0.25), value: part)
         }
         // a box chosen → its settings; a run → the preview and the log
         .onChange(of: model.selection) { _ in if part == 0 { part = 1 } }

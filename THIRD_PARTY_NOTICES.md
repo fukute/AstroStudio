@@ -59,6 +59,31 @@ LibRaw: Copyright (C) 2008-2025 LibRaw LLC (info@libraw.org)
 Based on dcraw by Dave Coffin.
 ```
 
+## stb_image (JPEG and PNG files)
+
+[stb_image](https://github.com/nothings/stb) by Sean Barrett is in `ThirdParty/stb/stb_image.h` (v2.34, unchanged) and
+is compiled into the core (`Sources/AstroCore/io/JpegIO.cpp`). It is in the public domain, or under the MIT licence,
+whichever you prefer (`ThirdParty/stb/LICENSE`).
+
+```
+Copyright (c) 2017 Sean Barrett
+Permission is hereby granted, free of charge, to any person obtaining a copy of
+this software and associated documentation files (the "Software"), to deal in
+the Software without restriction, including without limitation the rights to
+use, copy, modify, merge, publish, distribute, sublicense, and/or sell copies
+of the Software, and to permit persons to whom the Software is furnished to do
+so, subject to the following conditions:
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+```
+
 ## Qt 6 (the Windows / Linux app, apps/qt)
 
 The app for Windows and Linux uses [Qt 6](https://www.qt.io/) (Qt Core, Gui, Qml, Quick, Quick Controls,

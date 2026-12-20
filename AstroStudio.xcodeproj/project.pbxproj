@@ -75,6 +75,10 @@
 			isa = PBXBuildFile;
 			fileRef = A4D0A85F769A8E142BC54DDB /* StackingComponents.cpp */;
 		};
+		10E1D59185F61673BF9BA296 /* JpegIO.cpp in Sources */ = {
+			isa = PBXBuildFile;
+			fileRef = 78C3CD2170280C7EA61B8ED3 /* JpegIO.cpp */;
+		};
 		1125D3A27CBB76B2BFCD4CCF /* Platform.swift in Sources */ = {
 			isa = PBXBuildFile;
 			fileRef = 956612A6EA5D25F1C2C89210 /* Platform.swift */;
@@ -426,6 +430,10 @@
 		4FEDE6715F68B22C97A9F805 /* Image.cpp in Sources */ = {
 			isa = PBXBuildFile;
 			fileRef = 77E0134BF57672E99B9F6DFA /* Image.cpp */;
+		};
+		503880E9030CD2F1EC2B3288 /* JpegIO.cpp in Sources */ = {
+			isa = PBXBuildFile;
+			fileRef = 78C3CD2170280C7EA61B8ED3 /* JpegIO.cpp */;
 		};
 		505DB86CA797E9FC36FC2B86 /* I18n.cpp in Sources */ = {
 			isa = PBXBuildFile;
@@ -779,6 +787,10 @@
 			isa = PBXBuildFile;
 			fileRef = 7D55A8264C8FC3A4EA7617A7 /* Pipeline.cpp */;
 		};
+		8941057A75001B7B114BE22B /* JpegIO.cpp in Sources */ = {
+			isa = PBXBuildFile;
+			fileRef = 78C3CD2170280C7EA61B8ED3 /* JpegIO.cpp */;
+		};
 		8A8F906B933D5B5084525F52 /* ObservingSites.swift in Sources */ = {
 			isa = PBXBuildFile;
 			fileRef = 0C2052DEDF92B115BFF29E02 /* ObservingSites.swift */;
@@ -1034,6 +1046,10 @@
 		BBF2424B500E0D76F1434D19 /* Json.cpp in Sources */ = {
 			isa = PBXBuildFile;
 			fileRef = 763BF6955BE6AB5D14919804 /* Json.cpp */;
+		};
+		BC04E871EFA217D669351260 /* JpegIO.cpp in Sources */ = {
+			isa = PBXBuildFile;
+			fileRef = 78C3CD2170280C7EA61B8ED3 /* JpegIO.cpp */;
 		};
 		BE7D9A635176C94A889A43AB /* FrameStack.cpp in Sources */ = {
 			isa = PBXBuildFile;
@@ -1935,6 +1951,13 @@
 			path = Sources/AstroCore/io/Package.hpp;
 			sourceTree = SOURCE_ROOT;
 		};
+		5F39B809A1F499758F7F81E5 /* JpegIO.hpp */ = {
+			isa = PBXFileReference;
+			lastKnownFileType = sourcecode.cpp.h;
+			name = JpegIO.hpp;
+			path = Sources/AstroCore/io/JpegIO.hpp;
+			sourceTree = SOURCE_ROOT;
+		};
 		62EC7F966922FADB512E38EA /* AstroStudio-Bridging-Header.h */ = {
 			isa = PBXFileReference;
 			lastKnownFileType = sourcecode.c.h;
@@ -2066,6 +2089,13 @@
 			lastKnownFileType = sourcecode.cpp.cpp;
 			name = Image.cpp;
 			path = Sources/AstroCore/core/Image.cpp;
+			sourceTree = SOURCE_ROOT;
+		};
+		78C3CD2170280C7EA61B8ED3 /* JpegIO.cpp */ = {
+			isa = PBXFileReference;
+			lastKnownFileType = sourcecode.cpp.cpp;
+			name = JpegIO.cpp;
+			path = Sources/AstroCore/io/JpegIO.cpp;
 			sourceTree = SOURCE_ROOT;
 		};
 		791440F74DD0E47E2A23F65C /* TimelapseDetail.hpp */ = {
@@ -2985,6 +3015,8 @@
 				9A56A7DBA60747419FE41AC2 /* FitsIO.hpp */,
 				3A6C99AE2C0419511FFDEEAC /* ImageIO.cpp */,
 				F4CF2BE017696B9BF03D25C4 /* ImageIO.hpp */,
+				78C3CD2170280C7EA61B8ED3 /* JpegIO.cpp */,
+				5F39B809A1F499758F7F81E5 /* JpegIO.hpp */,
 				579DBBD8FA375EBE1AC6313C /* Package.cpp */,
 				5EA89CC096FB40EBACCE15D5 /* Package.hpp */,
 				C499785F8B1CEDC621FA3673 /* RawIO.cpp */,
@@ -3401,6 +3433,7 @@
 				BB71CE2320367F7A6CA44A6B /* I18n.cpp in Sources */,
 				AA28D41E051D8B96A6394634 /* FitsIO.cpp in Sources */,
 				4F2FC976E7BFAF0C5D7DD9D3 /* ImageIO.cpp in Sources */,
+				10E1D59185F61673BF9BA296 /* JpegIO.cpp in Sources */,
 				4C31E7338203AA6BD725E3DB /* Package.cpp in Sources */,
 				161604985664E1861D01301F /* RawIO.cpp in Sources */,
 				73FC2B3F1A57CFA8A68C5C09 /* TiffIO.cpp in Sources */,
@@ -3523,6 +3556,7 @@
 				505DB86CA797E9FC36FC2B86 /* I18n.cpp in Sources */,
 				378A87424FAFE18A3BA7BBB0 /* FitsIO.cpp in Sources */,
 				3D77A5895AAFC8FF2E10A464 /* ImageIO.cpp in Sources */,
+				503880E9030CD2F1EC2B3288 /* JpegIO.cpp in Sources */,
 				F21BCA8635F34B5410446F5F /* Package.cpp in Sources */,
 				985B791005E03418A7177C52 /* RawIO.cpp in Sources */,
 				EFA786D8F78F105FCF801DF0 /* TiffIO.cpp in Sources */,
@@ -3601,6 +3635,7 @@
 				8CA17ACDA93CCA2EB25BFE9D /* I18n.cpp in Sources */,
 				267764C349B2ADB26C8F5EF8 /* FitsIO.cpp in Sources */,
 				F53A0CF7EE6961491C82D611 /* ImageIO.cpp in Sources */,
+				BC04E871EFA217D669351260 /* JpegIO.cpp in Sources */,
 				557D6ADBF4BA3CFE51AC81F4 /* Package.cpp in Sources */,
 				2BBA5C111CEA1CF3C51A4F0F /* RawIO.cpp in Sources */,
 				0620E591583E634891954E83 /* TiffIO.cpp in Sources */,
@@ -3679,6 +3714,7 @@
 				AAF30D4746FA59E3B1493527 /* I18n.cpp in Sources */,
 				FF415BC5A086F428D09F0502 /* FitsIO.cpp in Sources */,
 				37A0D5A15D202EC73365F969 /* ImageIO.cpp in Sources */,
+				8941057A75001B7B114BE22B /* JpegIO.cpp in Sources */,
 				163FF88516D71ABDABF931A3 /* Package.cpp in Sources */,
 				40B4A547E47C2B04069B0AF3 /* RawIO.cpp in Sources */,
 				27E7F53F705BB03A7B254E15 /* TiffIO.cpp in Sources */,

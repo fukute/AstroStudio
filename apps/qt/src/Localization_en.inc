@@ -465,7 +465,7 @@
     {"レイヤー「%@」を重ねる範囲です（赤い部分にだけ重なります）。星マスク・明るさの範囲は、レイヤーの元の画像（レイヤーの中の処理の前）から作ります。", "Where layer \"%@\" is overlaid (only on the red parts). Star masks and brightness ranges are made from the layer's own image (before the processes in the layer)."},
     {"レイヤーではなく、重ねたあとの画像全体に処理を追加します", "Adds the process to the whole image after overlaying, not to the layer"},
     {"レイヤーではなく、重ねたあとの画像全体の処理に使うマスクを追加します", "Adds a mask for processes on the whole image after overlaying, not for the layer"},
-    {"レイヤーとして重ねる画像（FITS・TIFF・カメラRAW・DNG）を選んでください", "Choose the image to overlay as a layer (FITS, TIFF, camera RAW, DNG)"},
+    {"レイヤーとして重ねる画像（FITS・TIFF・カメラRAW・DNG・JPEG・PNG）を選んでください", "Choose the image to overlay as a layer (FITS, TIFF, camera RAW, DNG, JPEG, PNG)"},
     {"レイヤーの画像", "Layer image"},
     {"レイヤーの画像を読み込めません: ", "Cannot load the layer image: "},
     {"レイヤーの設定", "Layer Settings"},

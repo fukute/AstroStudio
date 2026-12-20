@@ -542,9 +542,16 @@ final class ViewerCoordinator: NSObject {
             }
             touchUsed = drag != .none
             if drag != .none {
-                // the picture stays where it is while the finger moves the divider / draws
-                v.scrollView.panGestureRecognizer.isEnabled = false
-                v.scrollView.panGestureRecognizer.isEnabled = true
+                // the picture stays where it is while the finger moves the divider / draws, and so do the
+                // scroll views around it (the pages of 画像処理 on iPhone, a scrolling panel)
+                var s: UIView? = v.scrollView
+                while let cur = s {
+                    if let sv = cur as? UIScrollView {
+                        sv.panGestureRecognizer.isEnabled = false
+                        sv.panGestureRecognizer.isEnabled = true
+                    }
+                    s = cur.superview
+                }
             }
             if drag == .split { moveSplit(p) }
         case .changed:

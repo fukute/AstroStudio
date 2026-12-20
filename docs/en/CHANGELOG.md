@@ -4,6 +4,10 @@
 
 ## 2026-12-20
 
+* Fixed: saving FITS and TIFF made a copy of the whole picture to write (FITS made it again at double size at the end),
+  so "Save Image" of a stack ran out of memory on an iPhone XS. They are written a part at a time (the same content)
+* iPhone and iPad: a file of iCloud Drive not yet on the device failed with "Input/output error"; such files are
+  downloaded before a run ("Downloading from iCloud…")
 * JPEG and PNG can be read (not developed: the values of the file as they are; a JPEG turned upright by EXIF, with the
   camera, exposure, ISO and date; a 16-bit PNG as 16 bit; stb_image added in `ThirdParty/stb`). JPEG and PNG from Photos
   are used as they are, not turned into TIFF

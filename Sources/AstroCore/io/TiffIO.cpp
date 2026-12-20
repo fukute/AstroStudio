@@ -132,28 +132,31 @@ bool writeTiff(const std::string& path, const Image& img, int bits, const Stretc
     const uint64_t dataBytes = uint64_t(W) * H * spp * (bits / 8);
     if (dataBytes > 0xFFFFFFF0ull) { error = tr("画像が大きすぎます（4GB超）"); return false; }
 
-    // ---- pixel data (interleaved)
-    std::vector<uint8_t> data(static_cast<size_t>(dataBytes));
+    // ---- pixel data (interleaved), made and written a block of rows at a time (not the whole picture again in
+    // memory: 36 MP in 16 bit RGB is 200 MB)
     const double maxv = bits == 16 ? 65535.0 : 255.0;
-    parallelFor(0, static_cast<int>(H), [&](int y) {
-        for (uint32_t x = 0; x < W; ++x)
-            for (int c = 0; c < spp; ++c) {
-                double v = img.at(static_cast<int>(x), y, img.channels >= 3 ? c : 0);
-                if (stretch) v = stretch->apply(c, v);
-                const size_t k = ((static_cast<size_t>(y) * W + x) * spp + c) * (bits / 8);
-                if (isFloat) {
-                    const float fv = std::isfinite(v) ? static_cast<float>(v) : 0.0f;
-                    uint32_t u;
-                    std::memcpy(&u, &fv, 4);
-                    for (int b = 0; b < 4; ++b) data[k + b] = (u >> (8 * b)) & 0xFF;
-                    continue;
+    const size_t rowBytes = size_t(W) * spp * (bits / 8);
+    auto fillRows = [&](std::vector<uint8_t>& data, int y0, int rows) {
+        parallelFor(y0, y0 + rows, [&](int y) {
+            for (uint32_t x = 0; x < W; ++x)
+                for (int c = 0; c < spp; ++c) {
+                    double v = img.at(static_cast<int>(x), y, img.channels >= 3 ? c : 0);
+                    if (stretch) v = stretch->apply(c, v);
+                    const size_t k = size_t(y - y0) * rowBytes + (size_t(x) * spp + c) * (bits / 8);
+                    if (isFloat) {
+                        const float fv = std::isfinite(v) ? static_cast<float>(v) : 0.0f;
+                        uint32_t u;
+                        std::memcpy(&u, &fv, 4);
+                        for (int b = 0; b < 4; ++b) data[k + b] = (u >> (8 * b)) & 0xFF;
+                        continue;
+                    }
+                    v = std::isfinite(v) ? std::min(1.0, std::max(0.0, v)) : 0.0;
+                    const uint32_t q = static_cast<uint32_t>(std::lround(v * maxv));
+                    if (bits == 16) { data[k] = q & 0xFF; data[k + 1] = (q >> 8) & 0xFF; }
+                    else data[k] = static_cast<uint8_t>(q);
                 }
-                v = std::isfinite(v) ? std::min(1.0, std::max(0.0, v)) : 0.0;
-                const uint32_t q = static_cast<uint32_t>(std::lround(v * maxv));
-                if (bits == 16) { data[k] = q & 0xFF; data[k + 1] = (q >> 8) & 0xFF; }
-                else data[k] = static_cast<uint8_t>(q);
-            }
-    }, 16);
+        }, 4);
+    };
 
     // ---- header + IFD
     struct Entry { uint16_t tag, type; uint32_t count, value; };
@@ -216,10 +219,20 @@ bool writeTiff(const std::string& path, const Image& img, int bits, const Stretc
 
     std::unique_ptr<FILE, int (*)(FILE*)> f(openFile(path, "wb"), &std::fclose);
     if (!f) { error = tr("書き込めません: ") + path; return false; }
-    if (std::fwrite(hdr.data(), 1, hdr.size(), f.get()) != hdr.size() ||
-        std::fwrite(data.data(), 1, data.size(), f.get()) != data.size()) {
+    if (std::fwrite(hdr.data(), 1, hdr.size(), f.get()) != hdr.size()) {
         error = tr("書き込みエラー: ") + path;
         return false;
+    }
+    const int block = std::max(1, static_cast<int>((size_t(8) << 20) / std::max<size_t>(1, rowBytes)));
+    std::vector<uint8_t> data;
+    for (int y0 = 0; y0 < static_cast<int>(H); y0 += block) {
+        const int rows = std::min(block, static_cast<int>(H) - y0);
+        data.resize(size_t(rows) * rowBytes);
+        fillRows(data, y0, rows);
+        if (std::fwrite(data.data(), 1, data.size(), f.get()) != data.size()) {
+            error = tr("書き込みエラー: ") + path;
+            return false;
+        }
     }
     return true;
 }

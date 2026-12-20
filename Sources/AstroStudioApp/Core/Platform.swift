@@ -518,8 +518,39 @@ func topViewController() -> UIViewController? {
     return top
 }
 
-/// keeps the delegate of a document picker until it is closed
-@MainActor
+/// Files of iCloud Drive (and other file providers) that are not on the device yet: fetched before they are read
+/// (a plain read of such a file fails with an input/output error). Blocks; call it off the main thread.
+enum CloudFiles {
+    static func download(_ paths: [String], cancelled: () -> Bool, progress: (Int, Int) -> Void) {
+        // (a folder in the list: the files in it)
+        let fm = FileManager.default
+        let all = paths.flatMap { p -> [URL] in
+            let url = URL(fileURLWithPath: p)
+            var dir: ObjCBool = false
+            if fm.fileExists(atPath: p, isDirectory: &dir), dir.boolValue {
+                return (try? fm.contentsOfDirectory(at: url, includingPropertiesForKeys: nil)) ?? []
+            }
+            return [url]
+        }
+        let urls = all.filter { url in
+            guard let v = try? url.resourceValues(forKeys: [.isUbiquitousItemKey, .ubiquitousItemDownloadingStatusKey]),
+                  v.isUbiquitousItem == true else { return false }
+            return v.ubiquitousItemDownloadingStatus != .current
+        }
+        guard !urls.isEmpty else { return }
+        OpLog.write(L("処理"), L("iCloud からダウンロードします: %@ ファイル", urls.count))
+        for u in urls { try? FileManager.default.startDownloadingUbiquitousItem(at: u) }
+        for (k, u) in urls.enumerated() {
+            if cancelled() { return }
+            progress(k, urls.count)
+            // a coordinated read waits until the file is on the device
+            var error: NSError?
+            NSFileCoordinator().coordinate(readingItemAt: u, options: [], error: &error) { _ in }
+        }
+        progress(urls.count, urls.count)
+    }
+}
+
 /// Pictures from the Photos library, copied into the app's folder (the Files app: AstroStudio → Photos), where the
 /// processing reads them like any file and a saved flow finds them again. A RAW picture (a camera's RAW, ProRAW):
 /// its original file, and so a JPEG, PNG or TIFF (read as they are). Others (HEIC …): written as TIFF (16 bit when
@@ -618,6 +649,7 @@ enum PhotoImport {
     }
 }
 
+@MainActor
 private final class PhotoPickerDelegate: NSObject, PHPickerViewControllerDelegate {
     static var current: PhotoPickerDelegate?
     let done: ([PHPickerResult]) -> Void
@@ -638,6 +670,8 @@ private final class PhotoPickerDelegate: NSObject, PHPickerViewControllerDelegat
     }
 }
 
+/// keeps the delegate of a document picker until it is closed
+@MainActor
 private final class PickerDelegate: NSObject, UIDocumentPickerDelegate {
     static var current: PickerDelegate?
     let done: ([URL]) -> Void

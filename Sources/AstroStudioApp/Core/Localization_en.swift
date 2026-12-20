@@ -168,6 +168,8 @@ let kEnglishTexts: [String: String] = [
     "SER・無圧縮の AVI・MP4・MOV、または連写した画像（FITS・TIFF・RAW など、複数選択）": "SER, uncompressed AVI, MP4, MOV, or burst images (FITS, TIFF, RAW …, several)",
     "ZWO ASI SDK（libASICamera2.dylib）": "ZWO ASI SDK (libASICamera2.dylib)",
     "abs sqrt exp ln log10 sin cos pow min max clamp floor round mix(a,b,t) iif(条件,a,b) mtf(m,t) smoothstep(e0,e1,t)": "abs sqrt exp ln log10 sin cos pow min max clamp floor round mix(a,b,t) iif(condition,a,b) mtf(m,t) smoothstep(e0,e1,t)",
+    "iCloud からダウンロードします: %@ ファイル": "Downloading from iCloud: %@ files",
+    "iCloud からダウンロード中… %@ / %@": "Downloading from iCloud… %@ / %@",
     "t：計算中の色の値、r g b：画素の色、l：輝度、s：もう1枚の画像（sr sg sb sl）": "t: the value of the channel being computed, r g b: the pixel's colour, l: luminance, s: the other image (sr sg sb sl)",
     "x y：位置（0〜1）、w h：画像の大きさ、med mad mean：画像の中央値・MAD・平均": "x y: position (0–1), w h: image size, med mad mean: the image's median, MAD and mean",
     "°（＋西）": "° (+ west)",

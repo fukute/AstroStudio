@@ -1555,3 +1555,5 @@ GPU のメモリが足りません	Not enough GPU memory
 〕	]
 点をドラッグして調整、空いている所をタップして点を追加、枠の外へドラッグして削除します。	Drag a point to adjust, tap an empty place to add a point, drag a point out of the frame to delete it.
 「写真」から開く…	Open from Photos…
+iCloud からダウンロード中… %@ / %@	Downloading from iCloud… %@ / %@
+iCloud からダウンロードします: %@ ファイル	Downloading from iCloud: %@ files

@@ -357,39 +357,45 @@ bool writeFits(const std::string& path, const Image& img, int bitpix, std::strin
     header.append((kBlock - header.size() % kBlock) % kBlock, ' ');
     if (std::fwrite(header.data(), 1, header.size(), f.get()) != header.size()) { error = tr("書き込みエラー"); return false; }
 
+    // the data a block at a time (not the whole picture again in memory: 36 MP RGB in 32 bit is 415 MB)
     const size_t count = img.data.size();
     const size_t bytesPer = static_cast<size_t>(std::abs(bitpix) / 8);
-    std::vector<unsigned char> buf(count * bytesPer);
-    for (size_t i = 0; i < count; ++i) {
-        unsigned char* p = buf.data() + i * bytesPer;
-        const double raw = static_cast<double>(img.data[i]);
-        if (bitpix == -32) {
-            float v = img.data[i];
-            uint32_t u;
-            std::memcpy(&u, &v, 4);
-            p[0] = (u >> 24) & 0xFF; p[1] = (u >> 16) & 0xFF; p[2] = (u >> 8) & 0xFF; p[3] = u & 0xFF;
-        } else if (bitpix == -64) {
-            uint64_t u;
-            std::memcpy(&u, &raw, 8);
-            for (int b = 0; b < 8; ++b) p[b] = (u >> (56 - 8 * b)) & 0xFF;
-        } else {
-            const double v = std::isfinite(raw) ? std::min(1.0, std::max(0.0, raw)) : 0.0;
-            if (bitpix == 8) {
-                p[0] = static_cast<unsigned char>(std::lround(v * 255.0));
-            } else if (bitpix == 16) {
-                int s = static_cast<int>(std::lround(v * 65535.0)) - 32768;
-                uint16_t u = static_cast<uint16_t>(static_cast<int16_t>(s));
-                p[0] = (u >> 8) & 0xFF; p[1] = u & 0xFF;
-            } else {
-                const long long q = std::llround(v * 4294967295.0) - 2147483648LL;
-                const uint32_t u = static_cast<uint32_t>(static_cast<int32_t>(q));
+    const size_t blockValues = (size_t(8) << 20) / bytesPer;
+    std::vector<unsigned char> buf(std::min(count, blockValues) * bytesPer);
+    for (size_t i0 = 0; i0 < count; i0 += blockValues) {
+        const size_t n = std::min(blockValues, count - i0);
+        for (size_t i = i0; i < i0 + n; ++i) {
+            unsigned char* p = buf.data() + (i - i0) * bytesPer;
+            const double raw = static_cast<double>(img.data[i]);
+            if (bitpix == -32) {
+                float v = img.data[i];
+                uint32_t u;
+                std::memcpy(&u, &v, 4);
                 p[0] = (u >> 24) & 0xFF; p[1] = (u >> 16) & 0xFF; p[2] = (u >> 8) & 0xFF; p[3] = u & 0xFF;
+            } else if (bitpix == -64) {
+                uint64_t u;
+                std::memcpy(&u, &raw, 8);
+                for (int b = 0; b < 8; ++b) p[b] = (u >> (56 - 8 * b)) & 0xFF;
+            } else {
+                const double v = std::isfinite(raw) ? std::min(1.0, std::max(0.0, raw)) : 0.0;
+                if (bitpix == 8) {
+                    p[0] = static_cast<unsigned char>(std::lround(v * 255.0));
+                } else if (bitpix == 16) {
+                    int s = static_cast<int>(std::lround(v * 65535.0)) - 32768;
+                    uint16_t u = static_cast<uint16_t>(static_cast<int16_t>(s));
+                    p[0] = (u >> 8) & 0xFF; p[1] = u & 0xFF;
+                } else {
+                    const long long q = std::llround(v * 4294967295.0) - 2147483648LL;
+                    const uint32_t u = static_cast<uint32_t>(static_cast<int32_t>(q));
+                    p[0] = (u >> 24) & 0xFF; p[1] = (u >> 16) & 0xFF; p[2] = (u >> 8) & 0xFF; p[3] = u & 0xFF;
+                }
             }
         }
+        if (std::fwrite(buf.data(), 1, n * bytesPer, f.get()) != n * bytesPer) { error = tr("書き込みエラー"); return false; }
     }
-    size_t pad = (kBlock - buf.size() % kBlock) % kBlock;
-    buf.insert(buf.end(), pad, 0);
-    if (std::fwrite(buf.data(), 1, buf.size(), f.get()) != buf.size()) { error = tr("書き込みエラー"); return false; }
+    const size_t pad = (kBlock - (count * bytesPer) % kBlock) % kBlock;
+    const std::vector<unsigned char> zeros(pad, 0);
+    if (pad && std::fwrite(zeros.data(), 1, pad, f.get()) != pad) { error = tr("書き込みエラー"); return false; }
     return true;
 }
 

@@ -440,8 +440,22 @@ final class StudioModel: ObservableObject, @unchecked Sendable {
         let token = CancelToken()
         cancelToken = token
         let core = self.core
+        #if os(iOS)
+        // files of iCloud Drive not on the device yet: fetched first (read as they are, they fail with an
+        // input/output error)
+        let files: [String] = steps.filter(\.enabled).flatMap { step -> [String] in
+            (step.descriptor?.params ?? []).filter { $0.type == .fileList || $0.type == .file }.flatMap { spec in
+                value(step.id, spec.key).split(separator: "\n").map { String($0).trimmingCharacters(in: .whitespaces) }
+            }
+        }.filter { !$0.isEmpty }
+        #endif
 
         coreQueue.async {
+            #if os(iOS)
+            CloudFiles.download(files, cancelled: { token.isCancelled }) { done, count in
+                DispatchQueue.main.async { self.statusText = L("iCloud からダウンロード中… %@ / %@", done, count) }
+            }
+            #endif
             // throttle UI updates from worker threads
             let lock = NSLock()
             var lastUpdate = Date.distantPast

@@ -1120,3 +1120,4 @@ GPU のメモリが足りません (OpenCL 	Not enough GPU memory (OpenCL
  枚で約 	 frames need about 
  GB・空き 	 GB, free 
  GB）。ストレージを空けるか、ライトフレームを減らしてください	 GB). Free some storage or use fewer light frames
+TIFF: RAW のためカメラの仕上がりに近い見え方で保存します（プレビューの「自動」表示と同じ）	TIFF: a RAW, saved with a look close to the camera's (the same as the preview's 自動 display)

@@ -251,6 +251,16 @@ open AstroStudio.xcodeproj       # スキーム「AstroStudio iOS」を選び、
 xcodebuild -project AstroStudio.xcodeproj -scheme "AstroStudio iOS" -sdk iphoneos CODE_SIGNING_ALLOWED=NO build
 ```
 
+* LibRaw は `ThirdParty/LibRaw-iOS/$(PLATFORM_NAME)/lib/libraw_r.a` をフルパスでリンクします（Mac の `ThirdParty/LibRaw` の
+  ものを取らないように）。ビルドの最初の「Check LibRaw (iPhone / iPad)」（`tools/check_ios_libraw.sh`）が、ないときや Mac 用の
+  ときに理由と `tools/build_libraw.sh --ios` を出して止めます。別の作業コピーでは `git pull` のあとに作り直してください
+* Xcode が実行先に出さない端末（Xcode 27 と iOS 16 の iPad など）：`tools/ios_device_install.sh` が端末向けにビルド・署名し、
+  `build/AstroStudio.ipa` を作って、`ios-deploy`（`brew install ios-deploy`）があれば入れます。ないときは Finder の端末の画面
+  （一般）か Apple Configurator に ipa をドラッグします。端末はチームに登録済み（一度 Xcode から実行したか、developer.apple.com で
+  追加）であること。Xcode 27 で作ったアプリは iOS 17 より前で起動直後に閉じることがあり（Swift のランタイムの iOS 17 の部分を
+  参照する。プロジェクトの設定では避けられない）、そのときは端末のクラッシュレポート（設定 → プライバシーとセキュリティ →
+  解析および改善 → 解析データ → AstroStudio-…）の「Symbol not found」で確かめられます
+
 * スキーム「AstroStudio」は Mac だけです（`SUPPORTED_PLATFORMS = macosx`）。iPhone・iPad は必ず「AstroStudio iOS」で
   ビルドします。チームを Xcode の Signing & Capabilities で選ぶと `project.pbxproj` が変わり、生成し直したプロジェクトを
   `git pull` するときにぶつかるので、Team ID（とバンドル ID）は `Config/AstroStudio.local.xcconfig` に書きます

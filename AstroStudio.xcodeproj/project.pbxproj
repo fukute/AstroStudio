@@ -3297,6 +3297,7 @@
 			isa = PBXNativeTarget;
 			buildConfigurationList = B28AAF4C3E431C6E744946D8 /* Build configuration list for AstroStudio iOS */;
 			buildPhases = (
+				0CC7A08EB8B8CEEA2D1FAFDA /* Check LibRaw (iPhone / iPad) */,
 				0D0AAB29E1A634721B3EF7BA /* Sources */,
 				FF81951CDF04A1BC78914DD7 /* Frameworks */,
 				1D575483C55FA760E3B3C22F /* Resources */,
@@ -3421,6 +3422,28 @@
 			runOnlyForDeploymentPostprocessing = 0;
 		};
 /* End PBXResourcesBuildPhase section */
+
+/* Begin PBXShellScriptBuildPhase section */
+		0CC7A08EB8B8CEEA2D1FAFDA /* Check LibRaw (iPhone / iPad) */ = {
+			isa = PBXShellScriptBuildPhase;
+			alwaysOutOfDate = 1;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			inputFileListPaths = (
+			);
+			inputPaths = (
+			);
+			name = "Check LibRaw (iPhone / iPad)";
+			outputFileListPaths = (
+			);
+			outputPaths = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+			shellPath = /bin/sh;
+			shellScript = "\"$SRCROOT/tools/check_ios_libraw.sh\"";
+		};
+/* End PBXShellScriptBuildPhase section */
 
 /* Begin PBXSourcesBuildPhase section */
 		0D0AAB29E1A634721B3EF7BA /* Sources */ = {
@@ -3896,6 +3919,7 @@
 				CURRENT_PROJECT_VERSION = 1;
 				DEVELOPMENT_TEAM = "$(ASTRO_IOS_TEAM)";
 				ENABLE_HARDENED_RUNTIME = NO;
+				ENABLE_USER_SCRIPT_SANDBOXING = NO;
 				GCC_PREPROCESSOR_DEFINITIONS = (
 					"NDEBUG=1",
 					"$(ASTRO_IOS_LIBRAW_DEFINES)",
@@ -4108,6 +4132,7 @@
 				CURRENT_PROJECT_VERSION = 1;
 				DEVELOPMENT_TEAM = "$(ASTRO_IOS_TEAM)";
 				ENABLE_HARDENED_RUNTIME = NO;
+				ENABLE_USER_SCRIPT_SANDBOXING = NO;
 				GCC_PREPROCESSOR_DEFINITIONS = (
 					"DEBUG=1",
 					"$(ASTRO_IOS_LIBRAW_DEFINES)",

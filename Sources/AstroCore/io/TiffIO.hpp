@@ -11,10 +11,11 @@
 namespace astro {
 
 // Baseline TIFF writer (uncompressed, little endian, 8 or 16 bit, gray or RGB).
-// Values are clamped to [0..1]; pass a stretch to get a viewable image.
+// Values are clamped to [0..1]; pass a stretch to get a viewable image, or the look of a camera RAW (look:
+// the same as the display's "自動" for a single RAW; stretch is not used then).
 // RGB files carry an sRGB ICC profile (the values are shown as sRGB in AstroStudio as well).
 bool writeTiff(const std::string& path, const Image& img, int bitsPerSample, const StretchParams* stretch,
-               std::string& error);
+               std::string& error, const CameraLook* look = nullptr);
 
 // Baseline TIFF reader: 8/16/32 bit integer or 16/32/64 bit float, gray / RGB(A), strips or tiles,
 // uncompressed, LZW, Deflate (with zlib) or PackBits, predictors 2 and 3. Values: full scale = 1.

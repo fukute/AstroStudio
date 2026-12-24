@@ -83,7 +83,7 @@ enum StretchMode: Int32, CaseIterable, Identifiable {
     var help: String {
         switch self {
         case .automatic:
-            return L("リニア画像は表示用に引き伸ばし、階調処理済みの画像は値のまま表示します（TIFF保存の「自動」と同じ見え方）")
+            return L("RAW（1 枚）はカメラ・「プレビュー」に近い見え方、そのほかのリニア画像は表示用に引き伸ばし、階調処理済みの画像は値のまま表示します（TIFF保存の「自動」と同じ見え方）")
         case .autoLinked: return L("常に表示用に引き伸ばします（R・G・Bを同じ量だけ。色のバランスは保存される画像と同じ）")
         case .auto: return L("常に色ごとに引き伸ばします（色かぶりを除いた見え方。保存される画像とは色が異なります）")
         case .linear: return L("値をそのまま表示します（保存されるTIFF・FITSの値と同じ）")

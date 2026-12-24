@@ -143,6 +143,10 @@ removed.
 * The display is **"Auto"** by default: linear images (right after stacking …) are stretched for display, and
   tone-processed images (auto stretch, digital development, tone curve, levels with a moved midtone, pinpoint)
   are shown **as their values**
+* A camera RAW (a single one, also the frames before stacking) gets, with "Auto", a look close to the camera, Preview
+  and Photos (the black level black, the saturation white, a camera-like tone curve and sRGB): an astronomical
+  stretch makes the night sky look veiled in grey. Choose "Stretch (keep colours)" for the astronomical stretch.
+  TIFF and JPEG exports with "Auto" look the same
 * The brightness of saved TIFF is also "Auto" by default, so **the result preview looks like the saved TIFF**
   (difference 0/255 in tests)
 * With "Auto", the adjustment window shows before and after with the same stretch (so the change made by the

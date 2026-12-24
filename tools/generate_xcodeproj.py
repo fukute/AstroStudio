@@ -250,12 +250,15 @@ ios_common = {
         "UIInterfaceOrientationLandscapeRight",
     "HEADER_SEARCH_PATHS": ["$(SRCROOT)/Sources/AstroCore", "$(SRCROOT)/Sources/AstroCore/include",
                             "$(SRCROOT)/ThirdParty/LibRaw-iOS/include"],
-    # LibRaw of tools/build_libraw.sh --ios: one for the devices, one for the simulator
+    # LibRaw of tools/build_libraw.sh --ios: one for the devices, one for the simulator; linked by its full path
+    # (ASTRO_IOS_LIBRAW_LDFLAGS), so that no other libraw_r.a (the Mac's in ThirdParty/LibRaw) can be taken
     "LIBRARY_SEARCH_PATHS": ["$(SRCROOT)/ThirdParty/LibRaw-iOS/$(PLATFORM_NAME)/lib"],
     "OTHER_LDFLAGS": ["$(ASTRO_IOS_LIBRAW_LDFLAGS)", "$(ASTRO_ZLIB_LDFLAGS)", "$(ASTRO_METAL_LDFLAGS)"],
     "LD_RUNPATH_SEARCH_PATHS": ["$(inherited)", "@executable_path/Frameworks"],
     "SWIFT_OBJC_BRIDGING_HEADER": "Config/AstroStudio-Bridging-Header.h",
     "SWIFT_EMIT_LOC_STRINGS": "NO",
+    # the LibRaw check (tools/check_ios_libraw.sh) reads ThirdParty/LibRaw-iOS
+    "ENABLE_USER_SCRIPT_SANDBOXING": "NO",
 }
 ios_defines = ["$(ASTRO_IOS_LIBRAW_DEFINES)", "$(ASTRO_ZLIB_DEFINES)", "$(ASTRO_METAL_DEFINES)"]
 ios_debug = dict(ios_common, **{"ONLY_ACTIVE_ARCH": "YES", "GCC_PREPROCESSOR_DEFINITIONS": ["DEBUG=1"] + ios_defines})
@@ -268,7 +271,7 @@ tool_settings = {
 
 
 # ---------------------------------------------------------------- targets
-def target(name, sources, product_type, settings, release_settings=None):
+def target(name, sources, product_type, settings, release_settings=None, check_script=None):
     build_files = []
     for p in sources:
         build_files.append(add("PBXBuildFile", oid("build", name, p), os.path.basename(p) + " in Sources", {
@@ -280,6 +283,13 @@ def target(name, sources, product_type, settings, release_settings=None):
         "isa": "PBXFrameworksBuildPhase", "buildActionMask": 2147483647, "files": [],
         "runOnlyForDeploymentPostprocessing": 0})
     phases = [src_phase, fw_phase]
+    if check_script:
+        # a script before the sources (a check with a clear message instead of a later compiler / linker error)
+        phases.insert(0, add("PBXShellScriptBuildPhase", oid("phase", name, "check"), check_script[0], {
+            "isa": "PBXShellScriptBuildPhase", "alwaysOutOfDate": 1, "buildActionMask": 2147483647, "files": [],
+            "inputFileListPaths": [], "inputPaths": [], "name": check_script[0], "outputFileListPaths": [],
+            "outputPaths": [], "runOnlyForDeploymentPostprocessing": 0, "shellPath": "/bin/sh",
+            "shellScript": check_script[1]}))
     if product_type.endswith("application"):
         phases.append(add("PBXResourcesBuildPhase", oid("phase", name, "resources"), "Resources", {
             "isa": "PBXResourcesBuildPhase", "buildActionMask": 2147483647, "files": [],
@@ -293,7 +303,8 @@ def target(name, sources, product_type, settings, release_settings=None):
 
 targets = [target("AstroStudio", app_sources + core_sources, "com.apple.product-type.application", app_settings),
            target("AstroStudio iOS", ios_app_sources + core_sources, "com.apple.product-type.application",
-                  ios_debug, ios_release)]
+                  ios_debug, ios_release,
+                  check_script=("Check LibRaw (iPhone / iPad)", '"$SRCROOT/tools/check_ios_libraw.sh"'))]
 for t, src in test_sources.items():
     targets.append(target(t, [src] + core_sources, "com.apple.product-type.tool", tool_settings))
 
@@ -342,7 +353,8 @@ def fmt_value(v, indent):
 
 out = ["// !$*UTF8*$!", "{", "\tarchiveVersion = 1;", "\tclasses = {", "\t};", "\tobjectVersion = 56;", "\tobjects = {"]
 for section in ["PBXBuildFile", "PBXFileReference", "PBXFrameworksBuildPhase", "PBXGroup", "PBXNativeTarget",
-                "PBXProject", "PBXResourcesBuildPhase", "PBXSourcesBuildPhase", "XCBuildConfiguration",
+                "PBXProject", "PBXResourcesBuildPhase", "PBXShellScriptBuildPhase", "PBXSourcesBuildPhase",
+                "XCBuildConfiguration",
                 "XCConfigurationList"]:
     items = sorted((k, v) for k, v in objects.items() if v[0] == section)
     if not items:

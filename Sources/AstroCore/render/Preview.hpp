@@ -1,5 +1,6 @@
 #pragma once
 
+#include <algorithm>
 #include <vector>
 
 #include <cmath>
@@ -19,7 +20,39 @@ enum class PreviewStretch : int {
     Auto = 0,         // PixInsight STF style, unlinked per channel
     AutoLinked = 1,   // STF with common parameters (keeps color balance)
     Linear = 2,       // 0..1 linear (the values as they are saved)
-    Automatic = 3,    // linear data: AutoLinked; stretched data (meta.displayReferred): Linear
+    Automatic = 3,    // stretched data (meta.displayReferred): Linear; a single camera RAW: Camera; else AutoLinked
+    Camera = 4,       // the look of the camera / Preview / Photos (CameraLook)
+};
+
+// A single camera RAW (or its frames on the way through the processes), not stacked and not tone mapped: shown
+// by Automatic the way the camera, Preview and Photos show it (an astronomical stretch makes the sky a grey veil)
+bool isCameraRaw(const Image& img);
+
+// The look of a camera RAW (PreviewStretch::Camera): the black level off, the saturation at 1, the camera's
+// colours (its white balance and colour matrix when they are not applied yet and shown:
+// setPreviewCameraWhiteBalance), then a camera's tone curve (a toe for the shadows, a grey card of 12 % at 18 %,
+// a soft shoulder) and the sRGB curve — about what the camera, Preview and Photos do. From the image's own
+// levels, so a result keeps the look of its source.
+struct CameraLook {
+    float black[3] = {0, 0, 0};
+    float gain[3] = {1, 1, 1};
+    float scale = 1.0f;     // 1 / (saturation - black)
+    float clip = 1e30f;     // highlights clipped equally after the white balance (they stay white)
+    bool matrix = false;
+    float M[3][3] = {{1, 0, 0}, {0, 1, 0}, {0, 0, 1}};
+
+    explicit CameraLook(const Image& img);
+    // a sample of colour c, linear: black 0, the saturation 1
+    float sample(int c, float v) const { return std::min((v - black[c]) * scale * gain[c], clip); }
+    void mix(float* v) const {
+        if (!matrix) return;
+        const float r = v[0], g = v[1], b = v[2];
+        for (int k = 0; k < 3; ++k) v[k] = M[k][0] * r + M[k][1] * g + M[k][2] * b;
+    }
+    // linear (as sample) -> display 0..1
+    static double tone(double x);
+    // the three colours of pixel (x, y) for the display (Bayer: its 2x2 cell)
+    void pixel(const Image& img, int x, int y, float out[3]) const;
 };
 
 // Automatic -> the mode actually used for this image
@@ -45,6 +78,7 @@ bool renderPreview(const Image& img, const PreviewOptions& opt, uint8_t* rgba, i
 struct DisplayStretch {
     double c0[3] = {0, 0, 0}, scale[3] = {1, 1, 1}, mid[3] = {0.5, 0.5, 0.5};
     bool linear = true;
+    bool camera = false;  // CameraLook of the image rendered (the numbers above are not used)
 };
 DisplayStretch computeDisplayStretch(const Image& img, PreviewColor color, PreviewStretch stretch);
 // Renders the region (x, y, w, h) in image pixel coordinates into outW x outH RGBA.

@@ -2,6 +2,7 @@
 #include <algorithm>
 #include <atomic>
 #include <cmath>
+#include <memory>
 #include <sstream>
 
 #include "algo/Demosaic.hpp"
@@ -171,14 +172,20 @@ public:
         auto save = [&](const Image& img, const std::string& path) {
             StretchParams sp;
             const StretchParams* p = nullptr;
-            const bool stretch = st == "auto" ? !img.meta.displayReferred : st != "none";
+            // 自動: a single camera RAW (frames saved before stacking) with the camera's look, as the display's 自動
+            std::unique_ptr<CameraLook> look;
+            if (st == "auto" && resolveStretch(img, PreviewStretch::Automatic) == PreviewStretch::Camera)
+                look = std::make_unique<CameraLook>(img);
+            const bool stretch = !look && (st == "auto" ? !img.meta.displayReferred : st != "none");
             if (stretch) {
                 sp = computeAutoStretch(img, st != "unlinked");
                 p = &sp;
             }
             if (!noted) {
                 noted = true;
-                if (stretch && img.meta.displayReferred)
+                if (look)
+                    ctx.info(tr("TIFF: RAW のためカメラの仕上がりに近い見え方で保存します（プレビューの「自動」表示と同じ）"));
+                else if (stretch && img.meta.displayReferred)
                     ctx.warn(tr("TIFF: 階調処理済みの画像をさらにオートストレッチして保存します（プレビューより明るくなります）"));
                 else if (!stretch && !img.meta.displayReferred)
                     ctx.warn(tr("TIFF: リニア画像をそのまま保存します（暗く見えます。トーン処理を入れるか「自動」にしてください）"));
@@ -188,7 +195,7 @@ public:
                     ctx.info(tr("TIFF: 階調処理した値をそのまま保存します（プレビューの「自動」表示と同じ）"));
             }
             std::string err;
-            if (!writeTiff(path, img, bits, p, err)) throw ProcessError(err);
+            if (!writeTiff(path, img, bits, p, err, look.get())) throw ProcessError(err);
         };
         if (ctx.result) {
             const std::string path = ctx.outputPath(tiffName(), false);

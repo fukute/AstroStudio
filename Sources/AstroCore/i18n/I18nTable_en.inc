@@ -230,6 +230,7 @@
 {"SER ファイルではありません", "Not a SER file"},
 {"SER・AVI 以外の動画です", "A video that is not SER or AVI"},
 {"SHO（ハッブル：R=SII G=Hα B=OIII）", "SHO (Hubble: R=SII G=Hα B=OIII)"},
+{"TIFF: RAW のためカメラの仕上がりに近い見え方で保存します（プレビューの「自動」表示と同じ）", "TIFF: a RAW, saved with a look close to the camera's (the same as the preview's 自動 display)"},
 {"TIFF: リニア画像のためオートストレッチして保存します（プレビューの「自動」表示と同じ）", "TIFF: auto-stretching the linear image for saving (the same as the preview's \"Automatic\")"},
 {"TIFF: リニア画像をそのまま保存します（暗く見えます。トーン処理を入れるか「自動」にしてください）", "TIFF: saving the linear image as is (it will look dark; add a tone process or choose \"Automatic\")"},
 {"TIFF: 階調処理した値をそのまま保存します（プレビューの「自動」表示と同じ）", "TIFF: saving the tone-processed values as they are (the same as the preview's \"Automatic\")"},

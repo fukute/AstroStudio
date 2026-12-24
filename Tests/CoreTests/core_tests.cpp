@@ -6480,6 +6480,99 @@ void testLanguage() {
     CHECK(as_set_language("ja") == 1 && std::string(as_component_name("tone.levels")) == jaName, "back to Japanese");
 }
 
+// A single camera RAW is shown (自動) and saved (TIFF 自動) the way the camera / Preview show it: the black level
+// is black (no grey veil from the astronomical stretch), a grey card is a mid grey, the saturation white
+static void testCameraLook(const fs::path& base) {
+    std::printf("[camera look]\n");
+    using namespace astro;
+    const int W = 64, H = 64;
+    Image raw(W, H, 1, CFAPattern::RGGB);
+    raw.meta.sourceFormat = "RAW";
+    const float black = 1024.0f / 65535, white = 15600.0f / 65535;
+    for (float& b : raw.meta.blackLevel) b = black;
+    raw.meta.whiteLevel = white;
+    const float mul[3] = {2.2f, 1.0f, 1.35f};
+    for (int c = 0; c < 3; ++c) raw.meta.camMul[c] = mul[c];
+    // a colour matrix whose rows add up to 1 (a grey stays grey)
+    const float M[3][3] = {{1.6f, -0.5f, -0.1f}, {-0.2f, 1.4f, -0.2f}, {0.0f, -0.5f, 1.5f}};
+    for (int r = 0; r < 3; ++r)
+        for (int c = 0; c < 3; ++c) raw.meta.rgbCam[r][c] = M[r][c];
+    raw.meta.hasColorMatrix = true;
+    // left third: the black level (the night sky's floor), middle: a grey card (12 % of the saturation, as a
+    // camera exposes it), right: saturated
+    for (int y = 0; y < H; ++y)
+        for (int x = 0; x < W; ++x) {
+            const int c = cfaColorAt(raw.cfa, x, y);
+            float v = black;
+            if (x >= W / 3 && x < 2 * W / 3) v = black + (white - black) * 0.12f / mul[c];
+            if (x >= 2 * W / 3) v = white;
+            raw.at(x, y) = v;
+        }
+    setPreviewCameraWhiteBalance(true);
+    CHECK(resolveStretch(raw, PreviewStretch::Automatic) == PreviewStretch::Camera, "a single RAW: the camera's look");
+    {
+        Image st = raw;
+        st.meta.stackCount = 12;
+        CHECK(resolveStretch(st, PreviewStretch::Automatic) == PreviewStretch::AutoLinked, "a stack: stretched");
+        Image fits = raw;
+        fits.meta.sourceFormat = "FITS";
+        CHECK(resolveStretch(fits, PreviewStretch::Automatic) == PreviewStretch::AutoLinked, "a FITS frame: stretched");
+        Image shown = raw;
+        shown.meta.displayReferred = true;
+        CHECK(resolveStretch(shown, PreviewStretch::Automatic) == PreviewStretch::Linear, "tone mapped: as it is");
+    }
+    const DisplayStretch d = computeDisplayStretch(raw, PreviewColor::SuperPixel, PreviewStretch::Automatic);
+    CHECK(d.camera && !d.linear, "display stretch: camera");
+    std::vector<uint8_t> px(size_t(W / 2) * (H / 2) * 4);
+    renderRegion(raw, PreviewColor::SuperPixel, d, 0, 0, W, H, W / 2, H / 2, px.data());
+    auto at = [&](int x, int y, int c) { return int(px[(size_t(y) * (W / 2) + x) * 4 + c]); };
+    const int yy = H / 4;
+    CHECK(at(2, yy, 0) == 0 && at(2, yy, 1) == 0 && at(2, yy, 2) == 0, "the black level is black (%d %d %d)",
+          at(2, yy, 0), at(2, yy, 1), at(2, yy, 2));
+    const int gx = W / 4;
+    CHECK(std::abs(at(gx, yy, 0) - at(gx, yy, 1)) <= 2 && std::abs(at(gx, yy, 2) - at(gx, yy, 1)) <= 2,
+          "a grey card stays grey (%d %d %d)", at(gx, yy, 0), at(gx, yy, 1), at(gx, yy, 2));
+    CHECK(at(gx, yy, 1) > 105 && at(gx, yy, 1) < 132, "a grey card is a mid grey (%d)", at(gx, yy, 1));
+    CHECK(at(W / 2 - 2, yy, 0) >= 245 && at(W / 2 - 2, yy, 1) >= 245 && at(W / 2 - 2, yy, 2) >= 245,
+          "the saturation is white (%d %d %d)", at(W / 2 - 2, yy, 0), at(W / 2 - 2, yy, 1), at(W / 2 - 2, yy, 2));
+    // the old automatic display (linked astronomical stretch) lifted the black level into a grey veil
+    {
+        const DisplayStretch old = computeDisplayStretch(raw, PreviewColor::SuperPixel, PreviewStretch::AutoLinked);
+        CHECK(!old.camera, "stretch stays available");
+    }
+    // the table of the tone curve: rising, 0 at 0, white at the saturation, close to the exact curve
+    {
+        double last = -1;
+        bool rising = true;
+        for (int i = 0; i <= 400; ++i) {
+            const double v = CameraLook::tone(i / 200.0);
+            if (v < last - 1e-9) rising = false;
+            last = v;
+        }
+        CHECK(rising && CameraLook::tone(0) == 0 && CameraLook::tone(1) > 0.95, "tone curve (1: %.3f)", CameraLook::tone(1));
+    }
+    // the same look in a TIFF saved with 自動 (an RGB development of the RAW)
+    {
+        Image rgb(8, 8, 3);
+        rgb.meta = raw.meta;
+        rgb.cfa = CFAPattern::None;
+        for (int c = 0; c < 3; ++c)
+            for (int y = 0; y < 8; ++y)
+                for (int x = 0; x < 8; ++x) rgb.at(x, y, c) = black + (white - black) * 0.18f / mul[c];
+        const fs::path tp = base / "camera_look.tif";
+        const CameraLook look(rgb);
+        std::string err;
+        CHECK(writeTiff(tp.string(), rgb, 16, nullptr, err, &look), "write %s", err.c_str());
+        int v[3] = {0, 0, 0}, tw = 0;
+        bool icc = false;
+        CHECK(readTiffPixel16(tp, 3, 3, v, tw, icc), "read the TIFF");
+        const DisplayStretch ds = computeDisplayStretch(rgb, PreviewColor::SuperPixel, PreviewStretch::Automatic);
+        uint8_t one[4];
+        renderRegion(rgb, PreviewColor::SuperPixel, ds, 3, 3, 1, 1, 1, 1, one);
+        CHECK(ds.camera && std::abs(v[1] / 257 - int(one[1])) <= 1, "TIFF 自動 = display 自動 (%d %d)", v[1] / 257, int(one[1]));
+    }
+}
+
 int main() {
     fs::path base = fs::temp_directory_path() / "astrostudio_tests";
     std::error_code ec;
@@ -6502,6 +6595,7 @@ int main() {
     testDemosaic();
     testDemosaicBands();
     testJpegPng(base);
+    testCameraLook(base);
     testColorPipeline(base);
     testStacking(base);
     testTone(base);

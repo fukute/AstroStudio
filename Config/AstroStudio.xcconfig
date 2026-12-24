@@ -28,7 +28,7 @@ ASTRO_METAL_LDFLAGS = -framework Metal -framework Foundation
 // LibRaw：tools/build_libraw.sh --ios で ThirdParty/LibRaw-iOS に作ります（実機とシミュレーターの両方）。
 // 作っていない場合は下の2行の先頭に // を付けてください（FITS・TIFF だけで動きます）。
 ASTRO_IOS_LIBRAW_DEFINES = ASTRO_HAVE_LIBRAW=1
-ASTRO_IOS_LIBRAW_LDFLAGS = -lraw_r
+ASTRO_IOS_LIBRAW_LDFLAGS = $(SRCROOT)/ThirdParty/LibRaw-iOS/$(PLATFORM_NAME)/lib/libraw_r.a
 // 署名：Team ID は Config/AstroStudio.local.xcconfig（Git に入りません）に書きます。例：
 //   ASTRO_IOS_TEAM = ABCDE12345
 //   ASTRO_IOS_BUNDLE_ID = com.example.AstroStudio

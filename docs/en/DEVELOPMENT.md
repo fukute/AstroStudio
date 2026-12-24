@@ -298,6 +298,18 @@ open AstroStudio.xcodeproj       # choose the scheme "AstroStudio iOS" and the d
 xcodebuild -project AstroStudio.xcodeproj -scheme "AstroStudio iOS" -sdk iphoneos CODE_SIGNING_ALLOWED=NO build
 ```
 
+* LibRaw is linked by its full path, `ThirdParty/LibRaw-iOS/$(PLATFORM_NAME)/lib/libraw_r.a` (so the Mac's one in
+  `ThirdParty/LibRaw` is never taken). The first build phase, "Check LibRaw (iPhone / iPad)" (`tools/check_ios_libraw.sh`),
+  stops with the reason and `tools/build_libraw.sh --ios` when it is missing or built for the Mac. In another working copy,
+  build it again after `git pull`
+* A device that Xcode does not offer as a run destination (Xcode 27 and an iPad on iOS 16, say): `tools/ios_device_install.sh`
+  builds and signs for devices, makes `build/AstroStudio.ipa` and installs it with `ios-deploy` (`brew install ios-deploy`)
+  when that is there; otherwise drag the ipa onto the device in the Finder (the device's page, General) or Apple
+  Configurator. The device has to be in the team (run once from Xcode, or added on developer.apple.com). Apps built with
+  Xcode 27 can close right at launch before iOS 17 (they refer to iOS 17 parts of the Swift runtime, which no project
+  setting avoids); the device's crash report (Settings → Privacy & Security → Analytics & Improvements → Analytics Data →
+  AstroStudio-…) shows it as "Symbol not found"
+
 * The scheme "AstroStudio" is the Mac only (`SUPPORTED_PLATFORMS = macosx`); iPhone and iPad are always built with
   "AstroStudio iOS". Choosing the team in Xcode's Signing & Capabilities changes `project.pbxproj`, which then collides
   with a regenerated project on `git pull`, so put the Team ID (and the bundle ID) in `Config/AstroStudio.local.xcconfig`

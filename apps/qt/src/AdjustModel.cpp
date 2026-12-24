@@ -2089,7 +2089,9 @@ AdjustModel::Shown AdjustModel::prepare(Chain& chain, const CoreImage& source, c
         s.maskHandle = new ImageHandle(mask, AS_PREVIEW_COLOR, lin, 2400);
         s.maskHandle->moveToThread(main);
     }
-    s.note = (shownStretch.linear == 1 ? L("値のまま表示") : L("リニア画像のため表示用に引き伸ばし")) +
+    s.note = (shownStretch.linear == 1 ? L("値のまま表示")
+              : shownStretch.camera == 1 ? L("RAW をカメラの仕上がりに近い見え方で表示")
+                                         : L("リニア画像のため表示用に引き伸ばし")) +
              (as_image_display_camera_wb((mode == Mode::Result ? out : input).get()) == 1
                   ? L("・カメラの色で表示（データは未補正）")
                   : QString());

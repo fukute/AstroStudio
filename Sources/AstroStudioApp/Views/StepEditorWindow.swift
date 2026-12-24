@@ -197,7 +197,8 @@ final class EditorPreviewModel: ObservableObject {
             case .stretch: note = L("表示用に引き伸ばしています（値は変えていません）")
             case .automatic:
                 note = st.linear == 1 ? L("階調処理済みの画像なので値のまま表示しています（結果プレビュー・TIFFと同じ見え方）")
-                                      : L("リニア画像なので表示用に引き伸ばしています（調整前・調整後とも同じ引き伸ばし方）")
+                    : st.camera == 1 ? L("RAW なのでカメラの仕上がりに近い見え方で表示しています（調整前・調整後とも同じ見え方）")
+                    : L("リニア画像なので表示用に引き伸ばしています（調整前・調整後とも同じ引き伸ばし方）")
             }
             let size = input.pixelSize
             let whole = CGRect(origin: .zero, size: size)

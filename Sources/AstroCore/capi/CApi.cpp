@@ -143,6 +143,7 @@ PreviewOptions previewOpts(int maxDim, int colorMode, int stretch) {
     o.stretch = stretch == AS_STRETCH_LINEAR ? PreviewStretch::Linear
               : stretch == AS_STRETCH_AUTO_LINKED ? PreviewStretch::AutoLinked
               : stretch == AS_STRETCH_AUTOMATIC ? PreviewStretch::Automatic
+              : stretch == AS_STRETCH_CAMERA ? PreviewStretch::Camera
                                                   : PreviewStretch::Auto;
     return o;
 }
@@ -382,6 +383,7 @@ int as_image_display_stretch(const ASImage* image, int colorMode, int stretchMod
             out->mid[c] = d.mid[c];
         }
         out->linear = d.linear ? 1 : 0;
+        out->camera = d.camera ? 1 : 0;
         return 1;
     } catch (...) {  // nothing leaves the C API (out of memory …): the failure value
         return {};
@@ -408,6 +410,7 @@ int as_image_render_region(const ASImage* image, int colorMode, const ASDisplayS
                 d.mid[c] = stretch->mid[c];
             }
             d.linear = stretch->linear != 0;
+            d.camera = stretch->camera != 0;
         }
         renderRegion(*image->img, previewOpts(0, colorMode, 0).color, d, x, y, w, h, outW, outH, rgba);
         return 1;
@@ -508,12 +511,19 @@ int as_image_save_tiff(const ASImage* image, const char* path, int bits, int str
         const Image& img = *image->img;
         StretchParams sp;
         const StretchParams* p = nullptr;
-        if (stretch == 2 || (stretch == 1 && !img.meta.displayReferred)) {
+        // "自動" (1): as the display's 自動 — a single camera RAW with the camera's look, other linear images stretched
+        std::unique_ptr<CameraLook> look;
+        if (stretch == 1 && resolveStretch(img, PreviewStretch::Automatic) == PreviewStretch::Camera) {
+            look = std::make_unique<CameraLook>(img);
+        } else if (stretch == 2 || (stretch == 1 && !img.meta.displayReferred)) {
             sp = computeAutoStretch(img, true);
             p = &sp;
         }
         std::string e;
-        if (!writeTiff(path, img, bits == 8 ? 8 : (bits == 32 ? 32 : 16), p, e)) { setErr(err, errLen, e); return 0; }
+        if (!writeTiff(path, img, bits == 8 ? 8 : (bits == 32 ? 32 : 16), p, e, look.get())) {
+            setErr(err, errLen, e);
+            return 0;
+        }
         return 1;
     } catch (...) {  // nothing leaves the C API (out of memory …): the failure value
         setErr(err, errLen, failureText());
@@ -526,6 +536,27 @@ int as_image_export_fits(const ASImage* image, const char* path, int bitpix, int
         if (!image || !path) { setErr(err, errLen, tr("画像がありません")); return 0; }
         const Image& img = *image->img;
         std::string e;
+        if (stretch == 1 && img.channels >= 3 && resolveStretch(img, PreviewStretch::Automatic) == PreviewStretch::Camera) {
+            // a single camera RAW: the camera's look, as the display's 自動
+            const CameraLook look(img);
+            Image st = img;
+            const size_t n = st.planeSize();
+            float* pl[3] = {st.plane(0), st.plane(1), st.plane(2)};
+            parallelFor(0, st.height, [&](int y) {
+                for (size_t i = size_t(y) * size_t(st.width), e2 = i + size_t(st.width); i < e2 && i < n; ++i) {
+                    float v[3];
+                    for (int c = 0; c < 3; ++c) v[c] = look.sample(c, pl[c][i]);
+                    look.mix(v);
+                    for (int c = 0; c < 3; ++c) pl[c][i] = float(CameraLook::tone(v[c]));
+                }
+            }, 16);
+            for (float& b : st.meta.blackLevel) b = 0;
+            st.meta.whiteLevel = 1.0f;
+            st.meta.displayReferred = true;
+            st.meta.history.push_back("camera look (export)");
+            if (!writeFits(path, st, bitpix, e)) { setErr(err, errLen, e); return 0; }
+            return 1;
+        }
         if (stretch == 2 || (stretch == 1 && !img.meta.displayReferred)) {
             const StretchParams sp = computeAutoStretch(img, true);
             Image st = img;

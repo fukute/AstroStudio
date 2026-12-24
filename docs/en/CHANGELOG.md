@@ -2,6 +2,21 @@
 
 **English** | [日本語](../CHANGELOG.md)
 
+## 2026-12-25
+
+* RAW display: a camera RAW (a single one) shown with "Auto" got the astronomical stretch (the background lifted), and
+  looked veiled in white compared with the camera's or Preview's development. With "Auto" a RAW now looks close to the
+  camera's rendering (the black level black, the saturation white, the as-shot white balance and colour matrix, a
+  camera-like tone curve, sRGB). The before and after of the adjustment windows and TIFF / JPEG exports with "Auto" look
+  the same. Stacked images and linear FITS are stretched as before. Choose "Stretch (keep colours)" for the astronomical
+  stretch (the values are not changed: only the look of the display and of the export)
+* iPhone / iPad build: LibRaw is linked from `ThirdParty/LibRaw-iOS` by its full path (the Mac's
+  `ThirdParty/LibRaw/lib/libraw_r.a` could be linked, giving "Building for 'iOS', but linking in object file … built for
+  'macOS'"). The build checks LibRaw first and, when it is missing or built for the Mac, says how to build it
+  (`tools/build_libraw.sh --ios`)
+* `tools/ios_device_install.sh`: for a device that Xcode does not offer as a run destination (Xcode 27 and an iPad on
+  iOS 16, say), builds and signs in the terminal, makes an ipa and installs it with `ios-deploy`
+
 ## 2026-12-24
 
 * Tone curve: adding a point on an iPhone could replace the top-right end point with it, so only one point could be

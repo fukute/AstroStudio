@@ -48,7 +48,7 @@ enum {
 };
 enum { AS_PREVIEW_MOSAIC = 0, AS_PREVIEW_COLOR = 1 };
 /* AUTOMATIC: linear data is stretched (linked), already stretched data is shown as it is (= as saved) */
-enum { AS_STRETCH_AUTO = 0, AS_STRETCH_AUTO_LINKED = 1, AS_STRETCH_LINEAR = 2, AS_STRETCH_AUTOMATIC = 3 };
+enum { AS_STRETCH_AUTO = 0, AS_STRETCH_AUTO_LINKED = 1, AS_STRETCH_LINEAR = 2, AS_STRETCH_AUTOMATIC = 3, AS_STRETCH_CAMERA = 4 };
 enum { AS_LOG_INFO = 0, AS_LOG_WARNING = 1, AS_LOG_ERROR = 2 };
 enum { AS_RUN_OK = 0, AS_RUN_CANCELLED = 1, AS_RUN_ERROR = -1 };
 
@@ -143,6 +143,9 @@ AS_API int as_image_save_fits(const ASImage* image, const char* path, int bitpix
 typedef struct {
     double c0[3], scale[3], mid[3];
     int linear;
+    /* 1: a camera RAW shown the way the camera / Preview / Photos show it (from the image's own black and
+       saturation levels; c0, scale and mid are not used) — AS_STRETCH_AUTOMATIC gives it for a single RAW */
+    int camera;
 } ASDisplayStretch;
 AS_API int as_image_display_stretch(const ASImage* image, int colorMode, int stretchMode, ASDisplayStretch* out);
 /* 1 if the image has been stretched (tone curve, levels midtone, auto stretch, digital development) */

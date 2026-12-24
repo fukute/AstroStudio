@@ -692,6 +692,8 @@ final class StudioModel: ObservableObject, @unchecked Sendable {
                 if display.linear == 1 {
                     note = img.isDisplayReferred ? L("表示: 階調処理済みの値のまま（保存されるTIFFと同じ見え方）")
                                                  : L("表示: 値のまま（リニア画像は暗く見えます）")
+                } else if display.camera == 1 {
+                    note = L("表示: RAW をカメラの仕上がりに近い見え方で表示しています（値は変えていません）")
                 } else {
                     note = img.isDisplayReferred
                         ? L("表示: 階調処理済みの画像をさらに表示用に引き伸ばしています（保存される画像より明るく見えます）")

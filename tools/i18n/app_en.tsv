@@ -1567,3 +1567,7 @@ iPhone・iPad では USB のカメラ（ZWO など）を直接は使えません
 合わせ方	Method
 「ファイル」App からフォルダを選ぶ	Choose a Folder in the Files App
 機種 %@  アドレス空間 %@ / %@ MB  ストレージの空き %@ GB	Model %@  address space %@ / %@ MB  free storage %@ GB
+表示: RAW をカメラの仕上がりに近い見え方で表示しています（値は変えていません）	Display: a RAW, shown with a look close to the camera's (the values are unchanged)
+RAW をカメラの仕上がりに近い見え方で表示	A RAW shown with a look close to the camera's
+RAW なのでカメラの仕上がりに近い見え方で表示しています（調整前・調整後とも同じ見え方）	A RAW: shown with a look close to the camera's (before and after alike)
+RAW（1 枚）はカメラ・「プレビュー」に近い見え方、そのほかのリニア画像は表示用に引き伸ばし、階調処理済みの画像は値のまま表示します（TIFF保存の「自動」と同じ見え方）	A single RAW looks as in the camera and Preview, other linear images are stretched for display, tone mapped images are shown as they are (as TIFF saved with 自動)

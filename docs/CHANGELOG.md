@@ -2,6 +2,19 @@
 
 [English](en/CHANGELOG.md) | **日本語**
 
+## 2026-12-25
+
+* RAW の表示：カメラの RAW（1 枚）を「自動」で表示すると、天体用の引き伸ばし（背景を持ち上げる）になり、カメラ・「プレビュー」の
+  現像と比べて白いもやがかかったように見えていました。「自動」では RAW をカメラの仕上がりに近い見え方（黒レベルを黒、飽和を白、
+  撮影時のホワイトバランスとカラーマトリクス、カメラのようなトーンカーブ、sRGB）で表示します。調整ウィンドウの調整前・調整後、
+  TIFF・JPEG の「自動」の書き出しも同じ見え方です。重ねた画像やリニアの FITS は今まで通り引き伸ばします。天体用の引き伸ばしで
+  見たいときは「引き伸ばす（色を保つ）」を選びます（値は変えていません。表示と書き出しの見え方だけ）
+* iPhone・iPad のビルド：LibRaw を `ThirdParty/LibRaw-iOS` からフルパスでリンクするようにしました（Mac 用の
+  `ThirdParty/LibRaw/lib/libraw_r.a` がリンクされて「Building for 'iOS', but linking in object file … built for 'macOS'」に
+  なることがありました）。ビルドの最初に LibRaw を確かめ、ないとき・Mac 用のときは作り方（`tools/build_libraw.sh --ios`）を出します
+* `tools/ios_device_install.sh`：Xcode が実行先に出さない端末（Xcode 27 と iOS 16 の iPad など）向けに、ターミナルでビルド・署名して
+  ipa を作り、`ios-deploy` で入れます
+
 ## 2026-12-24
 
 * トーンカーブ：iPhone で点を足すと、右上の端の点がその点に置き換わり、点が 1 つしか使えないことがありました（指の動きが

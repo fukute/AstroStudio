@@ -1272,7 +1272,9 @@ final class WorkspaceModel: ObservableObject {
                 self.beforeOverview = cg
                 self.overlayOverview = ov
                 self.histogram = hist
-                self.displayNote = (st.linear == 1 ? L("値のまま表示") : L("リニア画像のため表示用に引き伸ばし"))
+                self.displayNote = (st.linear == 1 ? L("値のまま表示")
+                                    : st.camera == 1 ? L("RAW をカメラの仕上がりに近い見え方で表示")
+                                    : L("リニア画像のため表示用に引き伸ばし"))
                     + (view.displaysCameraWhiteBalance ? L("・カメラの色で表示（データは未補正）") : "")
                 if self.active == nil {
                     self.histogramData = hist4

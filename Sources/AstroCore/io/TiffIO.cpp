@@ -123,7 +123,8 @@ std::vector<uint8_t> srgbIccProfile() {
     return p;
 }
 
-bool writeTiff(const std::string& path, const Image& img, int bits, const StretchParams* stretch, std::string& error) {
+bool writeTiff(const std::string& path, const Image& img, int bits, const StretchParams* stretch, std::string& error,
+               const CameraLook* look) {
     if (img.empty()) { error = tr("画像が空です"); return false; }
     if (bits != 8 && bits != 16 && bits != 32) { error = tr("未対応のビット深度"); return false; }
     const bool isFloat = bits == 32;  // 32 bit: IEEE float, values as they are (full scale = 1)
@@ -138,10 +139,21 @@ bool writeTiff(const std::string& path, const Image& img, int bits, const Stretc
     const size_t rowBytes = size_t(W) * spp * (bits / 8);
     auto fillRows = [&](std::vector<uint8_t>& data, int y0, int rows) {
         parallelFor(y0, y0 + rows, [&](int y) {
-            for (uint32_t x = 0; x < W; ++x)
+            for (uint32_t x = 0; x < W; ++x) {
+                float cam[3] = {0, 0, 0};
+                if (look) {
+                    if (img.channels >= 3) {
+                        for (int c = 0; c < 3; ++c) cam[c] = look->sample(c, img.at(static_cast<int>(x), y, c));
+                        look->mix(cam);
+                    } else {
+                        const int g = img.isCFA() ? cfaColorAt(img.cfa, static_cast<int>(x), y) : 0;
+                        cam[0] = look->sample(g, img.at(static_cast<int>(x), y));
+                    }
+                }
                 for (int c = 0; c < spp; ++c) {
                     double v = img.at(static_cast<int>(x), y, img.channels >= 3 ? c : 0);
-                    if (stretch) v = stretch->apply(c, v);
+                    if (look) v = CameraLook::tone(cam[c]);
+                    else if (stretch) v = stretch->apply(c, v);
                     const size_t k = size_t(y - y0) * rowBytes + (size_t(x) * spp + c) * (bits / 8);
                     if (isFloat) {
                         const float fv = std::isfinite(v) ? static_cast<float>(v) : 0.0f;
@@ -155,6 +167,7 @@ bool writeTiff(const std::string& path, const Image& img, int bits, const Stretc
                     if (bits == 16) { data[k] = q & 0xFF; data[k + 1] = (q >> 8) & 0xFF; }
                     else data[k] = static_cast<uint8_t>(q);
                 }
+            }
         }, 4);
     };
 

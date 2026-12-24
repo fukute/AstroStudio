@@ -25,10 +25,14 @@
 #include <unistd.h>
 
 #include <atomic>
+#include <cerrno>
 #include <cstdint>
 #include <cstdio>
 #include <cstdlib>
 #include <new>
+#include <string>
+
+#include "i18n/I18n.hpp"
 
 namespace {
 // blocks smaller than this are ordinary memory always (only pictures and their parts are this large)
@@ -37,9 +41,18 @@ constexpr std::size_t kLarge = std::size_t(16) << 20;
 constexpr std::size_t kFileFrom = std::size_t(512) << 20;
 // left for what cannot fail politely (the screen, the system's own work): below it a large block is refused
 constexpr std::size_t kReserve = std::size_t(160) << 20;
-// address space and disk kept free for everything else
-constexpr std::uint64_t kAddressReserve = std::uint64_t(1) << 30;
+// address space and disk kept free for everything else (the address space is tried: a region this large must
+// still be free after the block — the system's figures of an app's address space include the shared libraries
+// and are no guide)
+constexpr std::size_t kAddressReserve = std::size_t(256) << 20;
 constexpr std::uint64_t kDiskReserve = std::uint64_t(1) << 30;
+
+// why the last block could not go to a file (for the message of a step that ran out of memory)
+enum Why : int { kNone = 0, kDisk, kFile, kAddress, kNoSlot };
+std::atomic<int> gWhy{kNone};
+std::atomic<int> gWhyErrno{0};
+std::atomic<std::uint64_t> gWhyFreeDisk{0};
+std::atomic<std::uint64_t> gRefused{0};
 
 // the blocks in files: (address, size); looked at only while there are any
 struct Mapped {
@@ -60,38 +73,60 @@ struct Spin {
     ~Spin() { gLock.clear(std::memory_order_release); }
 };
 
-bool addressRoom(std::size_t n) {
-    task_vm_info_data_t info;
-    mach_msg_type_number_t count = TASK_VM_INFO_COUNT;
-    if (task_info(mach_task_self(), TASK_VM_INFO, reinterpret_cast<task_info_t>(&info), &count) != KERN_SUCCESS)
-        return false;
-    if (info.max_address <= info.min_address) return false;
-    const std::uint64_t space = info.max_address - info.min_address;
-    return info.virtual_size + n + kAddressReserve <= space;
-}
-
 const char* tempDir() {
     const char* d = std::getenv("TMPDIR");
     return d && *d ? d : "/tmp";
 }
 
+void why(Why w, int err = 0) {
+    gWhy.store(w);
+    gWhyErrno.store(err);
+}
+
 bool diskRoom(std::size_t n) {
     struct statfs fs;
-    if (statfs(tempDir(), &fs) != 0) return false;
-    return std::uint64_t(fs.f_bavail) * std::uint64_t(fs.f_bsize) >= n + kDiskReserve;
+    if (statfs(tempDir(), &fs) != 0) {
+        why(kDisk, errno);
+        return false;
+    }
+    const std::uint64_t free = std::uint64_t(fs.f_bavail) * std::uint64_t(fs.f_bsize);
+    if (free >= n + kDiskReserve) return true;
+    gWhyFreeDisk.store(free);
+    why(kDisk);
+    return false;
 }
 
 void* mapFile(std::size_t n) {
-    if (!addressRoom(n) || !diskRoom(n)) return nullptr;
+    if (!diskRoom(n)) return nullptr;
     char path[1024];
     std::snprintf(path, sizeof(path), "%s/astrostudio_memory_XXXXXX", tempDir());
     const int fd = mkstemp(path);
-    if (fd < 0) return nullptr;
+    if (fd < 0) {
+        why(kFile, errno);
+        return nullptr;
+    }
     unlink(path);  // (gone with the mapping)
     void* p = MAP_FAILED;
-    if (ftruncate(fd, static_cast<off_t>(n)) == 0) p = mmap(nullptr, n, PROT_READ | PROT_WRITE, MAP_SHARED, fd, 0);
+    int err = 0;
+    if (ftruncate(fd, static_cast<off_t>(n)) != 0) {
+        err = errno;
+    } else {
+        p = mmap(nullptr, n, PROT_READ | PROT_WRITE, MAP_SHARED, fd, 0);
+        if (p == MAP_FAILED) err = errno;
+    }
     close(fd);
-    if (p == MAP_FAILED) return nullptr;
+    if (p == MAP_FAILED) {
+        why(err == ENOMEM ? kAddress : kFile, err);
+        return nullptr;
+    }
+    // room left in the address space for everything else (the allocator's own regions)
+    void* probe = mmap(nullptr, kAddressReserve, PROT_NONE, MAP_PRIVATE | MAP_ANON, -1, 0);
+    if (probe == MAP_FAILED) {
+        munmap(p, n);
+        why(kAddress, errno);
+        return nullptr;
+    }
+    munmap(probe, kAddressReserve);
     {
         Spin lock;
         for (int k = 0; k < kSlots; ++k) {
@@ -105,6 +140,7 @@ void* mapFile(std::size_t n) {
         }
     }
     munmap(p, n);  // (no slot left)
+    why(kNoSlot);
     return nullptr;
 }
 
@@ -137,7 +173,10 @@ void* allocate(std::size_t n) {
         const std::size_t left = os_proc_available_memory();
         if (left > 0 && left < n + kFileFrom) {
             if (void* p = mapFile(n)) return p;
-            if (left < n + kReserve) throw std::bad_alloc();
+            if (left < n + kReserve) {
+                gRefused.fetch_add(1);
+                throw std::bad_alloc();
+            }
         }
     }
     if (n == 0) n = 1;
@@ -157,6 +196,31 @@ void release(void* p) noexcept {
 
 namespace astro {
 std::uint64_t fileBackedBytes() { return gBytes.load(); }
+
+std::string memoryGuardNote() {
+    if (gRefused.load() == 0 && gWhy.load() == kNone) return {};
+    std::string s = tr("一時ファイルをメモリに使えませんでした");
+    char num[64];
+    switch (gWhy.load()) {
+        case kDisk:
+            std::snprintf(num, sizeof(num), "%.1f GB", double(gWhyFreeDisk.load()) / double(1u << 30));
+            s += tr("（ストレージの空きが足りません: ") + std::string(num) + tr("）");
+            break;
+        case kAddress: s += tr("（アドレス空間が足りません）"); break;
+        case kFile:
+            std::snprintf(num, sizeof(num), "%d", gWhyErrno.load());
+            s += tr("（ファイルを作れません: errno ") + std::string(num) + tr("）");
+            break;
+        case kNoSlot: s += tr("（一時ファイルの数が上限です）"); break;
+        default: break;
+    }
+    return s;
+}
+
+void resetMemoryGuardNote() {
+    gWhy.store(kNone);
+    gRefused.store(0);
+}
 }  // namespace astro
 
 // (all the forms, so that every block is given back the way it was taken: a file's with munmap, others with free)
@@ -187,6 +251,8 @@ void operator delete[](void* p, const std::nothrow_t&) noexcept { release(p); }
 
 namespace astro {
 std::uint64_t fileBackedBytes() { return 0; }
+std::string memoryGuardNote() { return {}; }
+void resetMemoryGuardNote() {}
 }  // namespace astro
 
 #endif

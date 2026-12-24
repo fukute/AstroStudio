@@ -206,7 +206,7 @@ final class TimelapseModel: ObservableObject, CropHost, GroundHost {
     /// the same with the computer and what was exported (報告をコピー; also in the operation log)
     private(set) var lastExportLog = ""
     /// GPU (Metal) on / off, and what the core says about it (device, self test)
-    @Published var useGPU = UserDefaults.standard.object(forKey: "AstroStudio.gpu") as? Bool ?? true {
+    @Published var useGPU = ComponentCatalog.gpuPreference {
         didSet {
             UserDefaults.standard.set(useGPU, forKey: "AstroStudio.gpu")
             OpLog.write(L("タイムラプス"), L("GPU（Metal）で処理する: ") + (useGPU ? L("オン") : L("オフ")))

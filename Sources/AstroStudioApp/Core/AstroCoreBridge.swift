@@ -308,6 +308,16 @@ enum ComponentCatalog {
     // GPU (Metal): RCD colour development, blurs and resampling
     static var gpuAvailable: Bool { as_gpu_available() == 1 }
     static func setGPUEnabled(_ on: Bool) { as_gpu_set_enabled(on ? 1 : 0) }
+    /// the GPU setting (タイムラプスの「GPU」): as chosen; not chosen yet: on for the Mac, on for iPhone / iPad only
+    /// with a large share of the memory (the GPU's buffers count in it: about 2 GB on a 4 GB iPhone is too little)
+    static var gpuPreference: Bool {
+        if let v = UserDefaults.standard.object(forKey: "AstroStudio.gpu") as? Bool { return v }
+        #if os(iOS)
+        return processMemoryMB + memoryForWorkMB >= 3000
+        #else
+        return true
+        #endif
+    }
     /// on, available and the self test passed (the first call runs the self test: call it off the main thread)
     static var gpuEnabled: Bool { as_gpu_enabled() == 1 }
     static var gpuStatus: String {

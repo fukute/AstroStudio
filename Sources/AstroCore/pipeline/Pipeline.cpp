@@ -323,6 +323,7 @@ void Pipeline::run(Progress& progress, int stopBefore) {
     }
     if (skippedOutputs > 0) progress.info(tr("途中までの実行では、ファイルの保存は行いません"));
 
+    resetMemoryGuardNote();
     try {
         runSteps(active, progress);
     } catch (const CancelledError&) {
@@ -343,6 +344,8 @@ void Pipeline::run(Progress& progress, int stopBefore) {
         os << std::fixed << tr("メモリが足りません") << (name.empty() ? std::string() : tr("（「") + name + tr("」）"))
            << tr("。フレームに使うメモリ ") << double(ctx.memoryBudget) / gb << " GB";
         if (const uint64_t avail = availableMemoryBytes()) os << tr("・今の空き ") << double(avail) / gb << " GB";
+        // iPhone / iPad: why the temporary files could not stand in for memory
+        if (const std::string note = memoryGuardNote(); !note.empty()) os << tr("。") << note;
         os << tr("。設定の「メモリ」を「手動」にして小さくすると、入りきらないフレームは出力フォルダの _astrostudio_work の一時ファイルで処理します（結果は同じです）。ほかのアプリを閉じても空きが増えます");
         throw ProcessError(os.str());
     } catch (...) {
@@ -469,8 +472,48 @@ void Pipeline::runSteps(const std::vector<int>& active, Progress& progress) {
                 const size_t depth = static_cast<size_t>(ctx.decodeThreads());
                 std::deque<std::future<ImagePtr>> ahead;
                 size_t launched = 0;
+                // iPhone / iPad (the system stops the app beyond its share of the memory): a frame more is read
+                // ahead only while the share has room for it beside the work on the current one (the frame
+                // read, its development, a frame being written) — 36 MP RAWs on a 4 GB iPhone: one ahead
+                auto roomForAnother = [&]() -> bool {
+#if defined(__APPLE__) && TARGET_OS_IPHONE
+                    if (ahead.empty() || total == 0) return true;
+                    const ImageHeader& h = lights[order[0]].header;
+                    const uint64_t px = uint64_t(std::max(0, h.width)) * uint64_t(std::max(0, h.height));
+                    const uint64_t in = px * uint64_t(std::max(1, h.channels)) * sizeof(float);
+                    const uint64_t out = px * uint64_t(std::max(3, h.channels)) * sizeof(float);
+                    const uint64_t avail = availableMemoryBytes();
+                    if (px == 0 || avail == 0) return true;
+                    const uint64_t need = uint64_t(ahead.size()) * (in * 5 / 2) + in + out * 2 + (uint64_t(384) << 20);
+                    return avail > need;
+#else
+                    return true;
+#endif
+                };
+#if defined(__APPLE__) && TARGET_OS_IPHONE
+                // iPhone / iPad: frames too large to stay in memory go to the work folder — say so now when the
+                // storage cannot hold them (instead of failing after many frames)
+                if (total > 0) {
+                    const ImageHeader& h = lights[order[0]].header;
+                    const uint64_t px = uint64_t(std::max(0, h.width)) * uint64_t(std::max(0, h.height));
+                    const uint64_t out = px * uint64_t(std::max(3, h.channels)) * sizeof(float);
+                    const uint64_t avail = availableMemoryBytes();
+                    std::error_code ec;
+                    const auto space = std::filesystem::space(u8path(ctx.workDir).parent_path(), ec);
+                    const uint64_t need = uint64_t(total) * out, gb = uint64_t(1) << 30;
+                    if (px > 0 && avail > 0 && avail <= out * 3 + (uint64_t(512) << 20) && !ec &&
+                        uint64_t(space.available) < need + gb) {
+                        std::ostringstream os;
+                        os.precision(1);
+                        os << std::fixed << tr("作業用の一時ファイルに使うストレージが足りません（フレーム ") << total
+                           << tr(" 枚で約 ") << double(need) / gb << tr(" GB・空き ") << double(space.available) / gb
+                           << tr(" GB）。ストレージを空けるか、ライトフレームを減らしてください");
+                        throw ProcessError(os.str());
+                    }
+                }
+#endif
                 auto launch = [&]() {
-                    while (launched < total && ahead.size() < depth) {
+                    while (launched < total && ahead.size() < depth && roomForAnother()) {
                         FrameRef* fr = &lights[order[launched++]];
                         ahead.push_back(std::async(std::launch::async, [&ctx, fr]() { return ctx.loadFrame(*fr); }));
                     }

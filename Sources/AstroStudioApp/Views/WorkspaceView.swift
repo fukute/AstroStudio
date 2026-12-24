@@ -20,6 +20,26 @@ struct WorkspaceView: View {
     @State private var showChannels = false
     /// iPhone / iPad (narrow): the history instead of the open function's settings
     @State private var phoneShowsHistory = false
+    #if os(iOS)
+    @Environment(\.horizontalSizeClass) private var sizeClass
+    #endif
+
+    /// the result of the crop over the picture (bottom right): not on a narrow screen (iPhone), where it would
+    /// cover the frame — the settings of 切り抜き・回転 show it below the picture there
+    private var cropResultOverPicture: Bool {
+        #if os(iOS)
+        if sizeClass == .compact { return false }
+        #endif
+        return cropResultInViewer
+    }
+
+    private var cropResultSwitch: Bool {
+        #if os(iOS)
+        return sizeClass != .compact
+        #else
+        return true
+        #endif
+    }
 
     private var functionOpen: Bool { ws.panel != nil || ws.active != nil }
 
@@ -207,7 +227,7 @@ struct WorkspaceView: View {
                           ? L("レイヤーマスク（レイヤーを重ねる範囲）を赤く表示します。表示だけで、結果には影響しません")
                           : L("マスクの部分を赤く表示します。表示だけで、結果には影響しません"))
             }
-            if ws.isGeometryProcess {
+            if ws.isGeometryProcess && cropResultSwitch {
                 Toggle(L("仕上がりを右下に表示"), isOn: $cropResultInViewer)
                     .lineLimit(1)
                     .fixedSize()
@@ -240,7 +260,7 @@ struct WorkspaceView: View {
                                   showOverlay: ws.showMask && ws.hasOverlay && !ws.isGeometryProcess, controller: viewer,
                                   detail: ws.renderDetail, onPick: pickHandler, tool: ws.tool)
                 if ws.active != nil { badges.allowsHitTesting(false) }
-                if ws.isGeometryProcess && cropResultInViewer {
+                if ws.isGeometryProcess && cropResultOverPicture {
                     VStack {
                         Spacer()
                         HStack {

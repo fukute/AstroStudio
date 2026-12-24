@@ -1111,3 +1111,12 @@ GPU のメモリが足りません (OpenCL 	Not enough GPU memory (OpenCL
   メモリが足りなくなったため、残りは 1 枚ずつ読み込みます	  Out of memory: the rest is read one frame at a time
 画像を読めません（JPEG・PNG）: 	Cannot read the picture (JPEG, PNG): 
 ファイルが空です: 	The file is empty: 
+一時ファイルをメモリに使えませんでした	Temporary files could not stand in for memory
+（ストレージの空きが足りません: 	(not enough free storage: 
+（アドレス空間が足りません）	(no address space left)
+（ファイルを作れません: errno 	(the file cannot be made: errno 
+（一時ファイルの数が上限です）	(too many temporary files)
+作業用の一時ファイルに使うストレージが足りません（フレーム 	Not enough storage for the temporary work files (
+ 枚で約 	 frames need about 
+ GB・空き 	 GB, free 
+ GB）。ストレージを空けるか、ライトフレームを減らしてください	 GB). Free some storage or use fewer light frames

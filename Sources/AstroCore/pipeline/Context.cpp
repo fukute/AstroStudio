@@ -17,6 +17,10 @@
 #include "pipeline/Component.hpp"
 #include "i18n/I18n.hpp"
 
+#if defined(__APPLE__)
+#include <TargetConditionals.h>
+#endif
+
 namespace astro {
 
 const char* roleLabel(FrameRole r) {
@@ -130,7 +134,19 @@ void ProcessContext::storeFrame(FrameRef& f, const ImagePtr& img, size_t index, 
         freeMemory(f.cached->byteSize());
         f.cached.reset();
     }
-    if (reserveMemory(bytes)) {
+    bool keep = true;
+#if defined(__APPLE__) && TARGET_OS_IPHONE
+    // iPhone / iPad: the system stops the app beyond its share of the memory. A frame stays in memory only when
+    // the next ones still have room to be read and developed beside it (36 MP colour frames: none, they go to
+    // the work folder); a write waits for its file when there is no room for a frame waiting to be written.
+    const uint64_t avail = availableMemoryBytes();
+    const uint64_t margin = uint64_t(512) << 20;
+    if (avail > 0) {
+        keep = avail > uint64_t(bytes) * 3 + margin;
+        if (avail < uint64_t(bytes) * 2 + margin) async = false;
+    }
+#endif
+    if (keep && reserveMemory(bytes)) {
         f.cached = img;
         return;
     }
@@ -145,7 +161,14 @@ void ProcessContext::storeFrame(FrameRef& f, const ImagePtr& img, size_t index, 
         std::string e;
         if (!writeFits(path, *img, -32, e)) throw ProcessError(e);
     };
-    if (!async) { write(); return; }
+    if (!async) {
+        while (!pendingWrites_.empty()) {  // (their frames first: memory)
+            pendingWrites_.front().get();
+            pendingWrites_.pop_front();
+        }
+        write();
+        return;
+    }
     while (pendingWrites_.size() >= 2) {  // bound the memory held by queued writes
         pendingWrites_.front().get();
         pendingWrites_.pop_front();

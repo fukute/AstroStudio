@@ -12,7 +12,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         // RAW shown with the camera white balance (setting of the image adjustment window)
         ComponentCatalog.setDisplayCameraWhiteBalance(UserDefaults.standard.object(forKey: "AstroStudio.cameraWBDisplay") as? Bool ?? true)
         // GPU (Metal) on / off (the time-lapse 出力 tab)
-        ComponentCatalog.setGPUEnabled(UserDefaults.standard.object(forKey: "AstroStudio.gpu") as? Bool ?? true)
+        ComponentCatalog.setGPUEnabled(ComponentCatalog.gpuPreference)
     }
 
     func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool { true }
@@ -152,8 +152,7 @@ final class AppDelegate: NSObject, UIApplicationDelegate {
         ComponentCatalog.setDisplayCameraWhiteBalance(UserDefaults.standard.object(forKey: "AstroStudio.cameraWBDisplay") as? Bool ?? true)
         // the GPU's buffers count in the app's share of the memory: with a small share (about 2 GB on a 4 GB
         // iPhone) the CPU does the work (slower, but the memory goes further)
-        let share = ComponentCatalog.processMemoryMB + ComponentCatalog.memoryForWorkMB
-        let gpuOn = UserDefaults.standard.object(forKey: "AstroStudio.gpu") as? Bool ?? (share >= 3000)
+        let gpuOn = ComponentCatalog.gpuPreference
         ComponentCatalog.setGPUEnabled(gpuOn)
         OpLog.write(L("アプリ"), L("GPU（Metal）で処理する: ") + (gpuOn ? L("オン") : L("オフ")))
         return true

@@ -734,6 +734,9 @@ struct CurveEditorView: View {
     @State private var channel = 0
     @State private var dragIndex: Int?
     @State private var removed = false
+    /// the points while a finger / the mouse moves one: the drag's own copy (the view's points of the last
+    /// drawing can be behind the drag — a point just added was taken for the end point on iPhone)
+    @State private var dragPoints: [CGPoint]?
 
     private var key: String { ["curve", "curveR", "curveG", "curveB"][channel] }
 
@@ -771,8 +774,8 @@ struct CurveEditorView: View {
                 .contentShape(Rectangle())
                 .gesture(
                     DragGesture(minimumDistance: 0)
-                        .onChanged { v in drag(v, size: size, points: pts) }
-                        .onEnded { _ in dragIndex = nil; removed = false }
+                        .onChanged { v in drag(v, size: size) }
+                        .onEnded { _ in dragIndex = nil; removed = false; dragPoints = nil }
                 )
             }
             .aspectRatio(1, contentMode: .fit)
@@ -796,18 +799,21 @@ struct CurveEditorView: View {
         }
     }
 
-    private func drag(_ v: DragGesture.Value, size: CGSize, points: [CGPoint]) {
+    private func drag(_ v: DragGesture.Value, size: CGSize) {
         if removed { return }
-        var pts = points
+        var pts = dragPoints ?? CurveMath.parse(params.get(key))
+        defer { if !removed { dragPoints = pts } }
         func toCurve(_ p: CGPoint) -> CGPoint {
             CGPoint(x: min(1, max(0, p.x / size.width)), y: min(1, max(0, 1 - p.y / size.height)))
         }
         if dragIndex == nil {
             // pick the nearest point, or insert a new one
+            // (a finger is less exact than the mouse)
+            let reach: CGFloat = isMobilePlatform ? 22 : 12
             var best: (Int, CGFloat)? = nil
             for (i, p) in pts.enumerated() {
                 let d = hypot(p.x * size.width - v.startLocation.x, (1 - p.y) * size.height - v.startLocation.y)
-                if d < 12 && (best == nil || d < best!.1) { best = (i, d) }
+                if d < reach && (best == nil || d < best!.1) { best = (i, d) }
             }
             if let b = best {
                 dragIndex = b.0
@@ -827,6 +833,7 @@ struct CurveEditorView: View {
             pts.remove(at: i)
             removed = true
             dragIndex = nil
+            dragPoints = nil
             params.set(key, CurveMath.format(pts))
             return
         }
@@ -900,7 +907,7 @@ struct LevelsEditorView: View {
                 .contentShape(Rectangle())
                 .gesture(
                     DragGesture(minimumDistance: 0)
-                        .onChanged { v in drag(v, width: size.width, b: b, m: m, w: w) }
+                        .onChanged { v in drag(v, width: size.width, b: value("black"), m: value("mid"), w: value("white")) }
                         .onEnded { _ in dragging = nil }
                 )
             }

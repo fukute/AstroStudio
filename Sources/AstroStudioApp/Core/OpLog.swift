@@ -38,6 +38,18 @@ enum OpLog {
         write(L("アプリ"), L("==== 起動  AstroStudio %@（コア %@）  macOS %@.%@.%@  ", v, ComponentCatalog.version, os.majorVersion, os.minorVersion, os.patchVersion)
                 .replacingOccurrences(of: "macOS", with: platformSystemName)
               + L("CPU %@ コア  メモリ %@ GB", info.activeProcessorCount, info.physicalMemory >> 30))
+        #if os(iOS)
+        // iPhone / iPad: the model, the address space and the free storage (temporary files stand in for memory)
+        var u = utsname()
+        uname(&u)
+        let model = withUnsafeBytes(of: &u.machine) { String(decoding: $0.prefix { $0 != 0 }, as: UTF8.self) }
+        let a = ComponentCatalog.addressSpaceMB
+        let free = ((try? URL(fileURLWithPath: NSTemporaryDirectory())
+            .resourceValues(forKeys: [.volumeAvailableCapacityForImportantUsageKey]))?
+            .volumeAvailableCapacityForImportantUsage).map { Double($0) / 1_073_741_824 } ?? 0
+        write(L("アプリ"), L("機種 %@  アドレス空間 %@ / %@ MB  ストレージの空き %@ GB", model, a.used, a.total,
+                           String(format: "%.1f", free)))
+        #endif
     }
 
     /// one event (detail: more lines, indented)

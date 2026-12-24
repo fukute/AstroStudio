@@ -1167,6 +1167,7 @@ let kEnglishTexts: [String: String] = [
     "極軸望遠鏡（倒立像）": "Polar scope (inverted image)",
     "標高": "Elevation",
     "横軸 0〜1（16bit換算 0〜65535 ADU）": "Horizontal axis 0–1 (0–65535 ADU in 16 bit)",
+    "機種 %@  アドレス空間 %@ / %@ MB  ストレージの空き %@ GB": "Model %@  address space %@ / %@ MB  free storage %@ GB",
     "欠陥画素のマップを保存します（ピクセルマッピングの「マップファイル」で読み込めます）": "Saves the map of defective pixels (it can be read as the \"Map file\" of Pixel mapping)",
     "次のキーフレーム": "Next keyframe",
     "次のキーフレームまで保持": "Hold until the next keyframe",

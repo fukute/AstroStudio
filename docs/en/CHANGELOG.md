@@ -2,6 +2,22 @@
 
 **English** | [日本語](../CHANGELOG.md)
 
+## 2026-12-24
+
+* Tone curve: adding a point on an iPhone could replace the top-right end point with it, so only one point could be
+  used (when the finger moved faster than the screen updated). While a point is moved, the points from the start of the
+  drag are used now. A finger also reaches a point from further away. The triangles of Levels use the values of the drag
+* iPhone: the result of Crop & Rotate is no longer drawn over the picture (it hid the frame); it is shown under
+  "Preview of the result" in the settings. iPad and the Mac choose it with "Show the result at the bottom right" as before
+* Memory on iPhone and iPad (36 MP RAWs ran out of memory on a 4 GB iPhone):
+  * the per-frame steps size the frames read ahead, the frames waiting to be written and the frames kept in memory by
+    what the app has left of its share (36 MP colour frames go to the work folder)
+  * temporary files standing in for memory were never used on an iPhone (the address space was overestimated); the
+    space is now tried for real. When they cannot be used, the out-of-memory message says why (storage, address space)
+  * the time-lapse screen turned the GPU on even on iPhones that do not use it (its buffers took memory)
+  * when the temporary work files would not fit in the storage, the run says so at its start
+  * the start line of the operation log gives the model, the address space and the free storage
+
 ## 2026-12-20
 
 * iPhone and iPad: Time-lapse, Moon & Planets, Live Stack and Polar Alignment (the screens of the Mac; tabs at the

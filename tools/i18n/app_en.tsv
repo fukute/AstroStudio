@@ -1566,3 +1566,4 @@ iPhone・iPad では USB のカメラ（ZWO など）を直接は使えません
 地図を長押しした所に場所を移します（ドラッグで移動、ピンチで拡大）	Press and hold on the map to move the site there (drag to move, pinch to zoom)
 合わせ方	Method
 「ファイル」App からフォルダを選ぶ	Choose a Folder in the Files App
+機種 %@  アドレス空間 %@ / %@ MB  ストレージの空き %@ GB	Model %@  address space %@ / %@ MB  free storage %@ GB

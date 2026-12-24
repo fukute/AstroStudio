@@ -2,6 +2,7 @@
 
 #include <cstddef>
 #include <cstdint>
+#include <string>
 
 namespace astro {
 
@@ -20,6 +21,10 @@ uint64_t processMemoryBytes();
 // iPhone / iPad: large blocks backed by temporary files now (the share of the memory was short; MemoryGuard).
 // 0 elsewhere.
 uint64_t fileBackedBytes();
+// iPhone / iPad: why large blocks could not go to temporary files since the last reset (for the message of a
+// step that ran out of memory); empty when they could, and elsewhere
+std::string memoryGuardNote();
+void resetMemoryGuardNote();
 // Apple: the address space this process uses and may use (false: not known)
 bool addressSpace(uint64_t& used, uint64_t& total);
 

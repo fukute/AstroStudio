@@ -6,6 +6,9 @@ import AppKit
 import Foundation
 import SwiftUI
 import UniformTypeIdentifiers
+#if canImport(AstroCore)
+import AstroCore  // Swift Package build (Xcode: the bridging header)
+#endif
 
 /// Which list the slide-out function panel of the workspace shows
 enum RailPanel: Hashable {

@@ -2,6 +2,9 @@
 import AppKit
 #endif
 import Foundation
+#if canImport(AstroCore)
+import AstroCore  // Swift Package build (Xcode: the bridging header)
+#endif
 
 /// The language of the app: its texts are written in Japanese; L("…") gives them in the language in use
 /// (English: Localization_en.swift, made by tools/i18n_app.py). Chosen in the menu (Language / 言語);

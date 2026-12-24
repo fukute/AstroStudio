@@ -2,6 +2,9 @@ import Foundation
 import ImageIO
 import SwiftUI
 import UniformTypeIdentifiers
+#if canImport(AstroCore)
+import AstroCore  // Swift Package build (Xcode: the bridging header)
+#endif
 
 /// how the live stack is shown: black / mid / white levels (all colours or each), a tone curve (the data is not changed)
 struct LiveDisplay: Codable, Equatable {

@@ -2,6 +2,9 @@
 import AppKit
 #endif
 import SwiftUI
+#if canImport(AstroCore)
+import AstroCore  // Swift Package build (Xcode: the bridging header)
+#endif
 
 /// Formats a parameter value the same way everywhere (dot decimal separator, no trailing zeros)
 func formatParam(_ d: Double) -> String {

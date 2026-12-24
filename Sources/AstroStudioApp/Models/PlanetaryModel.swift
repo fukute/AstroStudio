@@ -1,6 +1,9 @@
 import Foundation
 import SwiftUI
 import UniformTypeIdentifiers
+#if canImport(AstroCore)
+import AstroCore  // Swift Package build (Xcode: the bridging header)
+#endif
 
 /// 月・惑星: a video (SER, AVI, MP4, MOV) or a burst of photos -> every frame graded -> the best frames
 /// aligned (whole frame, then alignment points) and stacked -> RGB alignment and wavelets -> saved or

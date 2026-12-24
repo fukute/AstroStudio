@@ -1,5 +1,8 @@
 import SwiftUI
 import UniformTypeIdentifiers
+#if canImport(AstroCore)
+import AstroCore  // Swift Package build (Xcode: the bridging header)
+#endif
 
 /// ライブスタック: frames taken with a camera, or saved by the capture program into a folder, stacked as they arrive
 struct LiveStackView: View {

@@ -4,6 +4,9 @@ import Foundation
 import ImageIO
 import VideoToolbox
 import UniformTypeIdentifiers
+#if canImport(AstroCore)
+import AstroCore  // Swift Package build (Xcode: the bridging header)
+#endif
 
 // Renders the time-lapse: every photo through the recipe (its keyframe-interpolated parameters and
 // exposure offset / area map), cropped and resized to the video, light trails over the photos, then

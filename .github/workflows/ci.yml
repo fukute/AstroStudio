@@ -148,14 +148,16 @@ jobs:
     # the last Xcode for macOS Sonoma, on an Intel Mac: the Mac app, the iPhone / iPad app with its LibRaw, the package
     name: Xcode 16.2 (macOS Sonoma, Intel)
     runs-on: macos-15-intel
+    timeout-minutes: 90
     env:
       DEVELOPER_DIR: /Applications/Xcode_16.2.app/Contents/Developer
     steps:
       - uses: actions/checkout@v4
       - name: LibRaw (Mac, iPhone / iPad)
+        # from its source like on an Intel Mac (Homebrew builds LibRaw and its libraries from source on Intel)
         run: |
           xcodebuild -version
-          brew install libraw
+          tools/build_libraw.sh
           tools/build_libraw.sh --ios
       - name: Mac app
         run: |

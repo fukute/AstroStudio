@@ -165,12 +165,19 @@ jobs:
             -derivedDataPath build/x16 CODE_SIGNING_ALLOWED=NO build
       - name: iPhone / iPad app (simulator and devices)
         run: |
-          xcodebuild -quiet -project AstroStudio.xcodeproj -scheme "AstroStudio iOS" -configuration Debug \
-            -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' -derivedDataPath build/x16 \
-            CODE_SIGNING_ALLOWED=NO build
-          xcodebuild -quiet -project AstroStudio.xcodeproj -scheme "AstroStudio iOS" -configuration Debug \
-            -sdk iphoneos -destination 'generic/platform=iOS' -derivedDataPath build/x16 \
-            CODE_SIGNING_ALLOWED=NO build
+          # some images of this runner lack Xcode 16.2's iOS platform ("iOS 18.2 is not installed"): a warning then
+          build() {
+            if ! xcodebuild -quiet -project AstroStudio.xcodeproj -scheme "AstroStudio iOS" -configuration Debug \
+                 -sdk "$1" -destination "$2" -derivedDataPath build/x16 CODE_SIGNING_ALLOWED=NO build > ios.log 2>&1; then
+              if grep -q "is not installed" ios.log; then
+                echo "::warning::Xcode 16.2 has no iOS platform on this runner: $1 not built"; return 0
+              fi
+              cat ios.log; return 1
+            fi
+            cat ios.log
+          }
+          build iphonesimulator 'generic/platform=iOS Simulator'
+          build iphoneos 'generic/platform=iOS'
       - name: Package.swift (Mac builds; iOS stops with its message, not a link error)
         run: |
           swift build --scratch-path build/spm-mac

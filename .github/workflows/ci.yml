@@ -145,9 +145,9 @@ jobs:
           test -x build/DerivedData/Build/Products/Release/AstroStudio.app/Contents/MacOS/AstroStudio
 
   xcode16:
-    # the last Xcode for macOS Sonoma (Intel Macs): the Mac app, the iPhone / iPad app with its LibRaw, the package
-    name: Xcode 16.2 (macOS Sonoma)
-    runs-on: macos-15
+    # the last Xcode for macOS Sonoma, on an Intel Mac: the Mac app, the iPhone / iPad app with its LibRaw, the package
+    name: Xcode 16.2 (macOS Sonoma, Intel)
+    runs-on: macos-15-intel
     env:
       DEVELOPER_DIR: /Applications/Xcode_16.2.app/Contents/Developer
     steps:

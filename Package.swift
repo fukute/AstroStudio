@@ -5,6 +5,10 @@
 // "AstroStudio" scheme. Camera RAW / DNG support needs LibRaw:
 //     tools/build_libraw.sh   (or: brew install libraw)
 // Without LibRaw the app still builds and handles FITS files.
+//
+// The Mac only. iPhone / iPad: AstroStudio.xcodeproj, scheme "AstroStudio iOS" (an app bundle, Info.plist, signing
+// and the LibRaw of tools/build_libraw.sh --ios, none of which a package has). A package build for iOS stops at
+// once with that message (Sources/AstroStudioApp/AstroStudioApp.swift) instead of linking the Mac's LibRaw.
 import Foundation
 import PackageDescription
 
@@ -29,14 +33,15 @@ coreLinkerSettings.append(.linkedLibrary("z"))
 coreCxxSettings.append(.define("ASTRO_HAVE_METAL"))
 coreLinkerSettings += [.linkedFramework("Metal"), .linkedFramework("Foundation")]
 
+// (the Mac's LibRaw: never for another platform, "Building for 'iOS', but linking … built for 'macOS'")
 if let prefix = librawPrefix {
     coreCxxSettings += [
-        .define("ASTRO_HAVE_LIBRAW"),
-        .unsafeFlags(["-I\(prefix)/include"]),
+        .define("ASTRO_HAVE_LIBRAW", .when(platforms: [.macOS])),
+        .unsafeFlags(["-I\(prefix)/include"], .when(platforms: [.macOS])),
     ]
     coreLinkerSettings += [
-        .unsafeFlags(["-L\(prefix)/lib"]),
-        .linkedLibrary("raw_r"),
+        .unsafeFlags(["-L\(prefix)/lib"], .when(platforms: [.macOS])),
+        .linkedLibrary("raw_r", .when(platforms: [.macOS])),
     ]
 }
 

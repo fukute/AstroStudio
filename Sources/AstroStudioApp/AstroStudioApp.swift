@@ -1,5 +1,9 @@
 import SwiftUI
 
+#if SWIFT_PACKAGE && !os(macOS)
+#error("Package.swift は Mac 用です。iPhone・iPad は AstroStudio.xcodeproj を開き、スキーム「AstroStudio iOS」でビルドしてください（Package.swift is for the Mac: open AstroStudio.xcodeproj and build the scheme \"AstroStudio iOS\")")
+#endif
+
 #if os(macOS)
 import AppKit
 

@@ -144,6 +144,42 @@ jobs:
             -derivedDataPath build/DerivedData CODE_SIGNING_ALLOWED=NO build
           test -x build/DerivedData/Build/Products/Release/AstroStudio.app/Contents/MacOS/AstroStudio
 
+  xcode16:
+    # the last Xcode for macOS Sonoma (Intel Macs): the Mac app, the iPhone / iPad app with its LibRaw, the package
+    name: Xcode 16.2 (macOS Sonoma)
+    runs-on: macos-15
+    env:
+      DEVELOPER_DIR: /Applications/Xcode_16.2.app/Contents/Developer
+    steps:
+      - uses: actions/checkout@v4
+      - name: LibRaw (Mac, iPhone / iPad)
+        run: |
+          xcodebuild -version
+          brew install libraw
+          tools/build_libraw.sh --ios
+      - name: Mac app
+        run: |
+          xcodebuild -quiet -project AstroStudio.xcodeproj -scheme AstroStudio -configuration Debug \
+            -derivedDataPath build/x16 CODE_SIGNING_ALLOWED=NO build
+      - name: iPhone / iPad app (simulator and devices)
+        run: |
+          xcodebuild -quiet -project AstroStudio.xcodeproj -scheme "AstroStudio iOS" -configuration Debug \
+            -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' -derivedDataPath build/x16 \
+            CODE_SIGNING_ALLOWED=NO build
+          xcodebuild -quiet -project AstroStudio.xcodeproj -scheme "AstroStudio iOS" -configuration Debug \
+            -sdk iphoneos -destination 'generic/platform=iOS' -derivedDataPath build/x16 \
+            CODE_SIGNING_ALLOWED=NO build
+      - name: Package.swift (Mac builds; iOS stops with its message, not a link error)
+        run: |
+          swift build --scratch-path build/spm-mac
+          SDK="$(xcrun --sdk iphonesimulator --show-sdk-path)"
+          if swift build --scratch-path build/spm-ios --sdk "$SDK" --triple arm64-apple-ios16.0-simulator \
+               > spm-ios.log 2>&1; then
+            echo "the package built for iOS"; exit 1
+          fi
+          grep -q "Package.swift は Mac 用です" spm-ios.log || { tail -40 spm-ios.log; exit 1; }
+          echo "iOS: stopped with the message"
+
   android:
     name: Qt app for Android (APK)
     runs-on: ubuntu-24.04

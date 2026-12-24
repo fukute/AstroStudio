@@ -12,6 +12,9 @@
 * iPhone・iPad のビルド：LibRaw を `ThirdParty/LibRaw-iOS` からフルパスでリンクするようにしました（Mac 用の
   `ThirdParty/LibRaw/lib/libraw_r.a` がリンクされて「Building for 'iOS', but linking in object file … built for 'macOS'」に
   なることがありました）。ビルドの最初に LibRaw を確かめ、ないとき・Mac 用のときは作り方（`tools/build_libraw.sh --ios`）を出します
+* `Package.swift` は Mac 用にしました。Xcode でフォルダーや Package.swift を開いて iPhone・iPad 向けにビルドすると Mac 用の
+  LibRaw をリンクしようとしてエラーになっていたので、iOS ではすぐに「AstroStudio.xcodeproj のスキーム『AstroStudio iOS』で
+  ビルドしてください」と出して止めます。CI に Xcode 16.2（macOS Sonoma・Intel Mac の最後の Xcode）でのビルドを加えました
 * `tools/ios_device_install.sh`：Xcode が実行先に出さない端末（Xcode 27 と iOS 16 の iPad など）向けに、ターミナルでビルド・署名して
   ipa を作り、`ios-deploy` で入れます
 

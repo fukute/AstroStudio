@@ -94,7 +94,9 @@ To build for both CPUs in Xcode, run `tools/build_libraw.sh` and set `ASTRO_ARCH
 * `PRODUCT_BUNDLE_IDENTIFIER` is `com.example.AstroStudio`; change it as needed
 * When you add source files, add them in Xcode or regenerate the project with
   `python3 tools/generate_xcodeproj.py` (the settings are in this script)
-* `Package.swift` (opening the folder in Xcode as a Swift package) also works
+* `Package.swift` (opening the folder in Xcode as a Swift package) also works (the Mac only; iPhone and iPad: the scheme
+  "AstroStudio iOS" of `AstroStudio.xcodeproj`. Opening the folder in Xcode can open it as the package, so open
+  `AstroStudio.xcodeproj`)
 
 ## Building (Windows, Visual Studio)
 

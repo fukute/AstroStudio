@@ -14,6 +14,9 @@
   `ThirdParty/LibRaw/lib/libraw_r.a` could be linked, giving "Building for 'iOS', but linking in object file … built for
   'macOS'"). The build checks LibRaw first and, when it is missing or built for the Mac, says how to build it
   (`tools/build_libraw.sh --ios`)
+* `Package.swift` is for the Mac: building it in Xcode (the folder or Package.swift opened) for iPhone / iPad tried to
+  link the Mac's LibRaw and failed; for iOS it now stops at once, saying to build the scheme "AstroStudio iOS" of
+  AstroStudio.xcodeproj. CI also builds with Xcode 16.2 (macOS Sonoma, the last Xcode of Intel Macs)
 * `tools/ios_device_install.sh`: for a device that Xcode does not offer as a run destination (Xcode 27 and an iPad on
   iOS 16, say), builds and signs in the terminal, makes an ipa and installs it with `ios-deploy`
 

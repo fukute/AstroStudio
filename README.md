@@ -93,7 +93,8 @@ Xcode で両対応にするときは、`tools/build_libraw.sh` のあと `Config
 * `PRODUCT_BUNDLE_IDENTIFIER` は `com.example.AstroStudio` です。必要に応じて変えてください
 * ソースファイルを追加したときは Xcode で追加するか、`python3 tools/generate_xcodeproj.py` で
   プロジェクトを作り直します（設定はこのスクリプトにあります）
-* `Package.swift`（Swift Package として Xcode で開く方法）も使えます
+* `Package.swift`（Swift Package として Xcode で開く方法）も使えます（Mac だけ。iPhone・iPad は `AstroStudio.xcodeproj` の
+  スキーム「AstroStudio iOS」。フォルダーごと Xcode で開くと Package.swift として開かれることがあるので、`AstroStudio.xcodeproj` を開きます）
 
 ## ビルド（Windows・Visual Studio）
 

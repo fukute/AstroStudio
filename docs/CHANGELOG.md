@@ -11,7 +11,7 @@
   見たいときは「引き伸ばす（色を保つ）」を選びます（値は変えていません。表示と書き出しの見え方だけ）
 * iPhone・iPad のビルド：LibRaw を `ThirdParty/LibRaw-iOS` からフルパスでリンクするようにしました（Mac 用の
   `ThirdParty/LibRaw/lib/libraw_r.a` がリンクされて「Building for 'iOS', but linking in object file … built for 'macOS'」に
-  なることがありました）。ビルドの最初に LibRaw を確かめ、ないとき・Mac 用のときは作り方（`tools/build_libraw.sh --ios`）を出します
+  なることがありました）。ビルドの最初に LibRaw を確かめ、ないとき・Mac 用のとき・ターゲットの設定（Xcode で入れたライブラリの検索パスなど）に Mac 用の LibRaw が入っているときは、直し方を出して止まります
 * `Package.swift` は Mac 用にしました。Xcode でフォルダーや Package.swift を開いて iPhone・iPad 向けにビルドすると Mac 用の
   LibRaw をリンクしようとしてエラーになっていたので、iOS ではすぐに「AstroStudio.xcodeproj のスキーム『AstroStudio iOS』で
   ビルドしてください」と出して止めます。CI に Xcode 16.2（macOS Sonoma・Intel Mac の最後の Xcode）でのビルドを加えました

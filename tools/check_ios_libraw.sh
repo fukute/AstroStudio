@@ -4,6 +4,16 @@
 # made for the Mac, says so here instead of a linker error ("built for 'macOS'").
 set -u
 
+# the Mac's LibRaw put into the target's settings in Xcode (Library Search Paths, Other Linker Flags, a libraw_r.a
+# dragged into Link Binary With Libraries) or into Config/AstroStudio.local.xcconfig: the linker takes it then
+for setting in "LIBRARY_SEARCH_PATHS=${LIBRARY_SEARCH_PATHS:-}" "OTHER_LDFLAGS=${OTHER_LDFLAGS:-}"; do
+    case "$setting" in
+        *ThirdParty/LibRaw/lib*|*/opt/homebrew/lib*|*/usr/local/lib*)
+            echo "error: ターゲット「AstroStudio iOS」の設定に Mac 用の LibRaw が入っています（${setting%%=*}: ${setting#*=}）。Xcode で入れた設定は、ターミナルで git checkout -- AstroStudio.xcodeproj を実行して戻してください（Config/AstroStudio.local.xcconfig に書いたときはその行を消します）。iPhone・iPad は ThirdParty/LibRaw-iOS の LibRaw を使います（tools/build_libraw.sh --ios）。"
+            exit 1 ;;
+    esac
+done
+
 # built without LibRaw (the ASTRO_IOS_LIBRAW_ lines commented out in Config/AstroStudio.xcconfig)
 [ -n "${ASTRO_IOS_LIBRAW_DEFINES:-}" ] || exit 0
 

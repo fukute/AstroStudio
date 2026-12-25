@@ -12,8 +12,8 @@
   stretch (the values are not changed: only the look of the display and of the export)
 * iPhone / iPad build: LibRaw is linked from `ThirdParty/LibRaw-iOS` by its full path (the Mac's
   `ThirdParty/LibRaw/lib/libraw_r.a` could be linked, giving "Building for 'iOS', but linking in object file … built for
-  'macOS'"). The build checks LibRaw first and, when it is missing or built for the Mac, says how to build it
-  (`tools/build_libraw.sh --ios`)
+  'macOS'"). The build checks LibRaw first and stops with how to fix it when it is missing, built for the Mac, or when the
+  target's settings (search paths set in Xcode, say) bring in the Mac's LibRaw
 * `Package.swift` is for the Mac: building it in Xcode (the folder or Package.swift opened) for iPhone / iPad tried to
   link the Mac's LibRaw and failed; for iOS it now stops at once, saying to build the scheme "AstroStudio iOS" of
   AstroStudio.xcodeproj. CI also builds with Xcode 16.2 (macOS Sonoma, the last Xcode of Intel Macs)

@@ -61,13 +61,16 @@ const char* kPrefix =
     "#define KARGS device float* b0, device float* b1, device float* b2, device float* b3, device float* b4, "
     "device float* b5, device int* q0, device int* q1, constant KP& p, int gx, int gy\n";
 
-// one Metal kernel per shared kernel: as_<name>(buffers 0..7, parameters at 8)
+// one Metal kernel per shared kernel: as_<name>(buffers 0..7, parameters at 8, size at 9). The launch is in whole
+// threadgroups (dispatchThreads, with a last group cut to the size, needs MTLGPUFamilyApple4, the A11, and later:
+// the first iPad Pro, A9X, is Apple3); the threads past the size do nothing, as in OpenCL.
 #define ASTRO_GPU_WRAP(n)                                                                                    \
     "kernel void as_" #n                                                                                     \
     "(device float* b0 [[buffer(0)]], device float* b1 [[buffer(1)]], device float* b2 [[buffer(2)]], "      \
     "device float* b3 [[buffer(3)]], device float* b4 [[buffer(4)]], device float* b5 [[buffer(5)]], "       \
     "device int* q0 [[buffer(6)]], device int* q1 [[buffer(7)]], constant KP& p [[buffer(8)]], "             \
-    "uint2 g [[thread_position_in_grid]]) { kr_" #n "(b0, b1, b2, b3, b4, b5, q0, q1, p, int(g.x), int(g.y)); }\n"
+    "constant int2& gs [[buffer(9)]], uint2 g [[thread_position_in_grid]]) { "                              \
+    "if (int(g.x) < gs.x && int(g.y) < gs.y) kr_" #n "(b0, b1, b2, b3, b4, b5, q0, q1, p, int(g.x), int(g.y)); }\n"
 const char* kWrappers = ASTRO_GPU_KERNELS(ASTRO_GPU_WRAP);
 #undef ASTRO_GPU_WRAP
 
@@ -263,6 +266,8 @@ public:
 
     int alloc(size_t floats) override {
         const size_t len = (std::max<size_t>(floats * 4, 16) + 4095) / 4096 * 4096;
+        // past the GPU's largest buffer (maxBufferLength, much smaller on older iPhones / iPads): on the CPU then
+        if (len > size_t([c_.device maxBufferLength])) throw OutOfMemory(tr("GPU のメモリが足りません"));
         void* kept = c_.pool.take(len);
         size_t have = len;
         if (!kept) {
@@ -326,11 +331,15 @@ public:
                     [enc setBuffer:mb offset:0 atIndex:NSUInteger(i)];
                 }
                 [enc setBytes:&p length:sizeof(KP) atIndex:8];
+                const int size[2] = {gx, gy};
+                [enc setBytes:size length:sizeof(size) atIndex:9];
                 const NSUInteger maxT = std::max<NSUInteger>(1, [ps maxTotalThreadsPerThreadgroup]);
                 const NSUInteger tw = std::max<NSUInteger>(1, [ps threadExecutionWidth]);
                 const MTLSize group = gy == 1 ? MTLSizeMake(std::min<NSUInteger>(maxT, 256), 1, 1)
                                               : MTLSizeMake(tw, std::max<NSUInteger>(1, std::min<NSUInteger>(16, maxT / tw)), 1);
-                [enc dispatchThreads:MTLSizeMake(NSUInteger(gx), NSUInteger(gy), 1) threadsPerThreadgroup:group];
+                const MTLSize groups = MTLSizeMake((NSUInteger(gx) + group.width - 1) / group.width,
+                                                   (NSUInteger(gy) + group.height - 1) / group.height, 1);
+                [enc dispatchThreadgroups:groups threadsPerThreadgroup:group];
             }
         }
         if (!cb_) throw Failure(tr("GPU に処理を送れません"));

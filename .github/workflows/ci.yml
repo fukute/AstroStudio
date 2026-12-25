@@ -138,6 +138,10 @@ jobs:
           cmake -S . -B build/cmake -DCMAKE_BUILD_TYPE=Release -DASTRO_BUILD_APP=OFF
           cmake --build build/cmake -j4
           ctest --test-dir build/cmake --output-on-failure
+      - name: GPU program (Metal, with the API validation; shown, the runner's GPU may not do Metal)
+        run: |
+          MTL_DEBUG_LAYER=1 build/cmake/core_tests > gpu.log 2>&1 || true
+          grep -a "GPU" gpu.log || tail -20 gpu.log
       - name: App
         run: |
           xcodebuild -quiet -project AstroStudio.xcodeproj -scheme AstroStudio -configuration Release \

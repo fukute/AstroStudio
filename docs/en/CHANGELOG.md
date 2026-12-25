@@ -2,6 +2,13 @@
 
 **English** | [日本語](../CHANGELOG.md)
 
+## 2026-12-26
+
+* GPU (Metal): the first iPad Pro (A9X) and others crashed in the GPU check at launch ("Dispatch Threads with
+  Non-Uniform Threadgroup Size is only supported on MTLGPUFamilyApple4 and later"). The GPU work is now sent in whole
+  threadgroups (the threads past the size do nothing, as in OpenCL), which every Mac, iPhone and iPad can do. Beyond
+  the GPU's largest buffer (much smaller on older iPhones and iPads) the work is done on the CPU
+
 ## 2026-12-25
 
 * RAW display: a camera RAW (a single one) shown with "Auto" got the astronomical stretch (the background lifted), and

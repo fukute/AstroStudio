@@ -2,6 +2,13 @@
 
 [English](en/CHANGELOG.md) | **日本語**
 
+## 2026-12-26
+
+* GPU（Metal）：初代 iPad Pro（A9X）などで、起動時の GPU の確認で落ちていました（「Dispatch Threads with Non-Uniform
+  Threadgroup Size is only supported on MTLGPUFamilyApple4 and later」）。GPU の処理を、端の切れたスレッドグループを使わずに
+  まとまったグループで送るようにしました（はみ出したスレッドは何もしません。OpenCL と同じ方法）。どの Mac・iPhone・iPad でも
+  使えます。GPU の 1 つのバッファの上限（古い iPhone・iPad では小さい）を超えるときは CPU で処理します
+
 ## 2026-12-25
 
 * RAW の表示：カメラの RAW（1 枚）を「自動」で表示すると、天体用の引き伸ばし（背景を持ち上げる）になり、カメラ・「プレビュー」の

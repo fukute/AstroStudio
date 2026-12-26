@@ -4,6 +4,9 @@ struct ContentView: View {
     @EnvironmentObject var model: StudioModel
     #if os(iOS)
     @Environment(\.horizontalSizeClass) private var sizeClass
+    // the widths chosen on iPad (0: the defaults)
+    @AppStorage("AstroStudio.split.processing.left") private var flowWidth: Double = 0
+    @AppStorage("AstroStudio.split.processing.right") private var settingsWidth: Double = 0
     #endif
 
     var body: some View {
@@ -14,13 +17,16 @@ struct ContentView: View {
         } else {
             // iPad: the three columns of the Mac side by side (a split view hides two of them when upright)
             GeometryReader { geo in
+                let narrow = geo.size.width < 1100
+                let s = ColumnWidths(total: geo.size.width, left: flowWidth, right: settingsWidth,
+                                     padLeft: narrow ? 250 : 280, padRight: narrow ? 370 : 460, minLeft: 220, minRight: 300)
                 HStack(spacing: 0) {
                     PipelineSidebar()
-                        .frame(width: geo.size.width < 1100 ? 250 : 280)
-                    Divider()
+                        .frame(width: s.left).clipped()
+                    ColumnHandle(width: s.left, range: s.leftRange) { flowWidth = $0 }
                     StepInspectorView()
-                        .frame(width: geo.size.width < 1100 ? 370 : 460)
-                    Divider()
+                        .frame(width: s.right).clipped()
+                    ColumnHandle(width: s.right, range: s.rightRange) { settingsWidth = $0 }
                     PreviewPane()
                 }
             }

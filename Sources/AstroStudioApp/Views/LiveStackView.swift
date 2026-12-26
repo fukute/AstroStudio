@@ -15,7 +15,7 @@ struct LiveStackView: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            ToolColumns(left: ToolPart(title: L("設定"), minWidth: 290, idealWidth: 310, maxWidth: 400, pad: 320),
+            ToolColumns(split: "livestack", left: ToolPart(title: L("設定"), minWidth: 290, idealWidth: 310, maxWidth: 400, pad: 320),
                         center: ToolPart(title: L("画像"), minWidth: 480),
                         right: ToolPart(title: L("フレーム"), minWidth: 300, idealWidth: 360, maxWidth: 520, pad: 330),
                         part: $part) {

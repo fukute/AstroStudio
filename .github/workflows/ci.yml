@@ -147,6 +147,8 @@ jobs:
           xcodebuild -quiet -project AstroStudio.xcodeproj -scheme AstroStudio -configuration Release \
             -derivedDataPath build/DerivedData CODE_SIGNING_ALLOWED=NO build
           test -x build/DerivedData/Build/Products/Release/AstroStudio.app/Contents/MacOS/AstroStudio
+          test -f build/DerivedData/Build/Products/Release/AstroStudio.app/Contents/Resources/AppIcon.icns  # the app icon
+          plutil -extract CFBundleIconFile raw build/DerivedData/Build/Products/Release/AstroStudio.app/Contents/Info.plist
 
   xcode16:
     # the last Xcode for macOS Sonoma, on an Intel Mac: the Mac app, the iPhone / iPad app with its LibRaw, the package

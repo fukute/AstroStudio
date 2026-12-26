@@ -13,6 +13,11 @@
   windows, all the iPhone / iPad tabs) is no longer worked out again for each change of the data (each screen
   updates from what it shows). On iPhones and iPads with a GPU before the A11, and with Reduce Transparency, the small
   panels over the picture get a plain see-through background instead of the blurred one
+* iPad: the widths of the columns (Image Processing, Time-lapse and the others) change by dragging the grip between
+  them (on letting go; kept for the next start; a double tap: the default). A narrow list of the time-lapse's photos
+  shows the two-line rows of the iPhone
+* Faint dotted lines between the icons, the top buttons and the lists of processes and masks of Image Adjustment,
+  and between the top buttons of Time-lapse (iPhone, iPad)
 * App icon: a spiral galaxy inside a lens ring, a bright star on the ring. In the Mac, iPhone and iPad apps (Xcode's
   asset catalog), Windows (AstroStudio.exe and its windows), Linux (the windows) and Android (an adaptive icon, with
   Qt 6.9 and later). `tools/icon/make_icons.py` draws it again

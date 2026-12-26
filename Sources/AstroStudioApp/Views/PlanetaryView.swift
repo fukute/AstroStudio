@@ -15,7 +15,7 @@ struct PlanetaryView: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            ToolColumns(left: ToolPart(title: L("設定"), minWidth: 300, idealWidth: 330, maxWidth: 440, pad: 340),
+            ToolColumns(split: "planetary", left: ToolPart(title: L("設定"), minWidth: 300, idealWidth: 330, maxWidth: 440, pad: 340),
                         center: ToolPart(title: L("画像"), minWidth: 520), part: $part) {
                 PlanetarySidebar(openInWorkspace: {
                     pm.openInWorkspace(ws)

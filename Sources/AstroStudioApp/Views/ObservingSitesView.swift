@@ -46,7 +46,7 @@ struct ObservingSitesView: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            ToolColumns(left: ToolPart(title: L("場所の一覧"), minWidth: 220, idealWidth: 240, maxWidth: 320, pad: 250),
+            ToolColumns(split: "sites", left: ToolPart(title: L("場所の一覧"), minWidth: 220, idealWidth: 240, maxWidth: 320, pad: 250),
                         center: ToolPart(title: L("地図"), minWidth: 560), part: $part) {
                 list
             } centerView: {

@@ -8,7 +8,7 @@ struct PolarAlignView: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            ToolColumns(left: ToolPart(title: L("カメラ"), minWidth: 280, idealWidth: 300, maxWidth: 380, pad: 300),
+            ToolColumns(split: "polar", left: ToolPart(title: L("カメラ"), minWidth: 280, idealWidth: 300, maxWidth: 380, pad: 300),
                         center: ToolPart(title: L("画像"), minWidth: 520),
                         right: ToolPart(title: L("合わせ方"), minWidth: 340, idealWidth: 380, maxWidth: 500, pad: 350),
                         part: $part) {

@@ -100,6 +100,7 @@ private struct CategoryList: View {
         TargetBanner()
         if let g = WorkspaceCatalog.processGroups.first(where: { $0.category == category }) {
             ForEach(g.items) { d in
+                if d.id != g.items.first?.id { DottedLine().padding(.horizontal, 8) }
                 Button { ws.select(d) } label: {
                     HStack(alignment: .top, spacing: 10) {
                         Image(systemName: componentIcon(d.id))
@@ -152,6 +153,7 @@ private struct MaskList: View {
                 .fixedSize(horizontal: false, vertical: true)
         }
         ForEach(MaskKind.all) { k in
+            if k.id != MaskKind.all.first?.id { DottedLine().padding(.horizontal, 8) }
             Button { ws.selectMask(k) } label: {
                 HStack(spacing: 10) {
                     Image(systemName: k.icon).font(.system(size: 18)).foregroundStyle(stepColor("mask.shape")).frame(width: 26)

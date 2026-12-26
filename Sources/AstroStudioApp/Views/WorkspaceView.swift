@@ -268,7 +268,7 @@ struct WorkspaceView: View {
                             ResultThumbnail(image: ws.resultThumbnail, title: L("仕上がり（回転・切り抜き後）"), height: 230)
                                 .frame(width: 330)
                                 .padding(8)
-                                .background(RoundedRectangle(cornerRadius: 8).fill(.ultraThinMaterial))
+                                .overPictureBackground()
                                 .padding(12)
                                 .allowsHitTesting(false)
                         }

@@ -315,8 +315,17 @@ final class PolarAlignModel: ObservableObject, @unchecked Sendable {
 
     init() {
         link.onFrame = { [weak self] img, t in self?.handle(img, time: t) }
-        clock = Timer.scheduledTimer(withTimeInterval: 1, repeats: true) { [weak self] _ in self?.tick() }
         tick()
+    }
+
+    /// The clock (the time shown, the pole star's place) runs only while 極軸合わせ is on the screen: its change
+    /// every second would otherwise work out the views that show the model again all the time (slow iPads).
+    func runClock(_ on: Bool) {
+        clock?.invalidate()
+        clock = nil
+        guard on else { return }
+        tick()
+        clock = Timer.scheduledTimer(withTimeInterval: 1, repeats: true) { [weak self] _ in self?.tick() }
     }
 
     var site: ObservingSite { ObservingSites.shared.current }

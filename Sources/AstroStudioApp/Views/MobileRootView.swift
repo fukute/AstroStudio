@@ -8,12 +8,7 @@
 import SwiftUI
 
 struct MobileRootView: View {
-    @EnvironmentObject var model: StudioModel
-    @EnvironmentObject var workspace: WorkspaceModel
-    @EnvironmentObject var timelapse: TimelapseModel
-    @EnvironmentObject var planetary: PlanetaryModel
-    @EnvironmentObject var liveStack: LiveStackModel
-    @EnvironmentObject var polar: PolarAlignModel
+    // (the models are not observed here: a change of one would work out all the tabs again; each tab observes its own)
     @ObservedObject private var screens = AppScreens.shared
     @State private var demoDone = false
 
@@ -40,14 +35,15 @@ struct MobileRootView: View {
         }
         .fullScreenCover(item: $screens.editor) { e in
             StepEditorScreen(stepID: e.id)
-                .environmentObject(model)
-                .environmentObject(workspace)
+                .environmentObject(AppModels.shared.model)
+                .environmentObject(AppModels.shared.workspace)
         }
         .onAppear {
             guard !demoDone else { return }
             demoDone = true
-            DemoLaunch.run(model: model, workspace: workspace)
-            DemoLaunch.tools(timelapse: timelapse, planetary: planetary, live: liveStack, polar: polar)
+            let m = AppModels.shared
+            DemoLaunch.run(model: m.model, workspace: m.workspace)
+            DemoLaunch.tools(timelapse: m.timelapse, planetary: m.planetary, live: m.liveStack, polar: m.polar)
         }
     }
 }

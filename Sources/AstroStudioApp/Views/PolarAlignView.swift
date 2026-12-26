@@ -30,6 +30,8 @@ struct PolarAlignView: View {
             if on && part == 0 { part = 1 }
             KeepAwake.set("polar", on)
         }
+        .onAppear { pm.runClock(true) }
+        .onDisappear { pm.runClock(false) }
     }
 }
 

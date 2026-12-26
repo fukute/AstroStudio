@@ -8,6 +8,7 @@
 //  - windows: showWindow — the Mac opens a window, iPhone / iPad switch the screen or show a sheet
 //  - colors, cursors, modifier keys and a few view styles that only the Mac has
 import ImageIO
+import Metal
 import SwiftUI
 import UniformTypeIdentifiers
 #if os(macOS)
@@ -322,6 +323,39 @@ struct AdaptiveStack<Content: View>: View {
         }
         #else
         HStack(alignment: .top, spacing: spacing, content: content)
+        #endif
+    }
+}
+
+// MARK: - effects
+
+/// Blurred backgrounds (materials) over the picture cost much on the GPUs of older iPhones and iPads (A9, A10:
+/// before MTLGPUFamilyApple4, such as the first iPad Pro): a plain, slightly see-through background there, and
+/// when 視差効果を減らす / 透明度を下げる ("Reduce Transparency") is on. The Mac keeps the material.
+enum UIEffects {
+    #if os(iOS)
+    static let plain: Bool = {
+        if UIAccessibility.isReduceTransparencyEnabled { return true }
+        guard let d = MTLCreateSystemDefaultDevice() else { return true }
+        return !d.supportsFamily(.apple4)
+    }()
+    #else
+    static let plain = false
+    #endif
+}
+
+extension View {
+    /// the background of a small panel over the picture (the result's thumbnail, the video's progress)
+    @ViewBuilder
+    func overPictureBackground(cornerRadius: CGFloat = 8) -> some View {
+        #if os(iOS)
+        if UIEffects.plain {
+            background(Color(uiColor: .secondarySystemBackground).opacity(0.92), in: RoundedRectangle(cornerRadius: cornerRadius))
+        } else {
+            background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: cornerRadius))
+        }
+        #else
+        background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: cornerRadius))
         #endif
     }
 }

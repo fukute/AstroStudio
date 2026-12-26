@@ -155,7 +155,7 @@ private struct StepBox: View {
                 .strokeBorder(boxBorder(selected: selected, status: status, tint: tint),
                               lineWidth: selected || dropHover || status == .running ? 2.5 : 1.5)
         )
-        .shadow(color: selected ? Color.accentColor.opacity(0.35) : .clear, radius: 3)
+        // (no shadow: the clip below would cut it away, and each box would cost an extra pass on slow GPUs)
         .clipShape(RoundedRectangle(cornerRadius: 7))
         .opacity(step.enabled ? 1 : 0.6)
         .animation(.easeInOut(duration: 0.25), value: status)

@@ -738,7 +738,7 @@ private struct TLVideoScreen: View {
                         Button(L("中止")) { tl.cancelVideoPreview() }.controlSize(.small)
                     }
                     .padding(8)
-                    .background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: 8))
+                    .overPictureBackground()
                     .padding(10)
                 }
             }

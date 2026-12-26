@@ -27,15 +27,43 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 }
 
+/// The app's models, held without being observed: a change of one of them (a progress, a thumbnail, a status)
+/// would otherwise work out the scenes again, and with them every window or tab, each time. Each view observes the
+/// models it shows (@EnvironmentObject, @ObservedObject).
+final class AppModels {
+    static let shared = AppModels()
+    let model = StudioModel()
+    let workspace = WorkspaceModel()
+    let timelapse = TimelapseModel()
+    let planetary = PlanetaryModel()
+    let liveStack = LiveStackModel()
+    let polar = PolarAlignModel()
+}
+
+/// 処理 → 実行 / 中止 (observes the processing: enabled while it runs or not)
+struct RunMenuItems: View {
+    @ObservedObject var model: StudioModel
+
+    var body: some View {
+        Button(L("実行")) { model.run() }
+            .keyboardShortcut("r")
+            .disabled(model.isRunning)
+        Button(L("中止")) { model.cancel() }
+            .keyboardShortcut(".")
+            .disabled(!model.isRunning)
+    }
+}
+
 @main
 struct AstroStudioApp: App {
     @NSApplicationDelegateAdaptor(AppDelegate.self) private var appDelegate
-    @StateObject private var model = StudioModel()
-    @StateObject private var workspace = WorkspaceModel()
-    @StateObject private var timelapse = TimelapseModel()
-    @StateObject private var planetary = PlanetaryModel()
-    @StateObject private var liveStack = LiveStackModel()
-    @StateObject private var polar = PolarAlignModel()
+    // (made when the scenes are first worked out, after the language below)
+    private var model: StudioModel { AppModels.shared.model }
+    private var workspace: WorkspaceModel { AppModels.shared.workspace }
+    private var timelapse: TimelapseModel { AppModels.shared.timelapse }
+    private var planetary: PlanetaryModel { AppModels.shared.planetary }
+    private var liveStack: LiveStackModel { AppModels.shared.liveStack }
+    private var polar: PolarAlignModel { AppModels.shared.polar }
 
     init() {
         AppLanguage.start()  // the core's language, before the core is used
@@ -134,12 +162,7 @@ struct AstroStudioApp: App {
                 Button(L("操作ログを開く")) { OpLog.open() }
             }
             CommandMenu(L("処理")) {
-                Button(L("実行")) { model.run() }
-                    .keyboardShortcut("r")
-                    .disabled(model.isRunning)
-                Button(L("中止")) { model.cancel() }
-                    .keyboardShortcut(".")
-                    .disabled(!model.isRunning)
+                RunMenuItems(model: model)
             }
         }
     }
@@ -168,20 +191,47 @@ final class AppDelegate: NSObject, UIApplicationDelegate {
     }
 }
 
+/// The app's models, held without being observed: a change of one of them (a progress, a thumbnail, a status)
+/// would otherwise work out the scenes again, and with them every window or tab, each time. Each view observes the
+/// models it shows (@EnvironmentObject, @ObservedObject).
+final class AppModels {
+    static let shared = AppModels()
+    let model = StudioModel()
+    let workspace = WorkspaceModel()
+    let timelapse = TimelapseModel()
+    let planetary = PlanetaryModel()
+    let liveStack = LiveStackModel()
+    let polar = PolarAlignModel()
+}
+
+/// 処理 → 実行 / 中止 (observes the processing: enabled while it runs or not)
+struct RunMenuItems: View {
+    @ObservedObject var model: StudioModel
+
+    var body: some View {
+        Button(L("実行")) { model.run() }
+            .keyboardShortcut("r")
+            .disabled(model.isRunning)
+        Button(L("中止")) { model.cancel() }
+            .keyboardShortcut(".")
+            .disabled(!model.isRunning)
+    }
+}
+
 @main
 struct AstroStudioApp: App {
     @UIApplicationDelegateAdaptor(AppDelegate.self) private var appDelegate
-    @StateObject private var model: StudioModel
-    @StateObject private var workspace = WorkspaceModel()
-    @StateObject private var timelapse = TimelapseModel()
-    @StateObject private var planetary = PlanetaryModel()
-    @StateObject private var liveStack = LiveStackModel()
-    @StateObject private var polar = PolarAlignModel()
+    // (made when the scene is first worked out, after the language and the files below)
+    private var model: StudioModel { AppModels.shared.model }
+    private var workspace: WorkspaceModel { AppModels.shared.workspace }
+    private var timelapse: TimelapseModel { AppModels.shared.timelapse }
+    private var planetary: PlanetaryModel { AppModels.shared.planetary }
+    private var liveStack: LiveStackModel { AppModels.shared.liveStack }
+    private var polar: PolarAlignModel { AppModels.shared.polar }
 
     init() {
         AppLanguage.start()  // the core's language, before the core is used
         SecurityScopes.restore()  // the files and folders chosen before (a saved processing flow reads them)
-        _model = StateObject(wrappedValue: StudioModel())
     }
 
     var body: some Scene {
@@ -209,12 +259,7 @@ struct AstroStudioApp: App {
                     .keyboardShortcut("s")
             }
             CommandMenu(L("処理")) {
-                Button(L("実行")) { model.run() }
-                    .keyboardShortcut("r")
-                    .disabled(model.isRunning)
-                Button(L("中止")) { model.cancel() }
-                    .keyboardShortcut(".")
-                    .disabled(!model.isRunning)
+                RunMenuItems(model: model)
             }
         }
     }

@@ -8,6 +8,14 @@
   Non-Uniform Threadgroup Size is only supported on MTLGPUFamilyApple4 and later"). The GPU work is now sent in whole
   threadgroups (the threads past the size do nothing, as in OpenCL), which every Mac, iPhone and iPad can do. Beyond
   the GPU's largest buffer (much smaller on older iPhones and iPads) the work is done on the CPU
+* Smoother screens (old iPads): the polar alignment's clock ticked every second from launch and each tick worked out
+  the whole app's views again. The clock now runs only while its screen is shown, and the app's root (all the Mac's
+  windows, all the iPhone / iPad tabs) is no longer worked out again for each change of the data (each screen
+  updates from what it shows). On iPhones and iPads with a GPU before the A11, and with Reduce Transparency, the small
+  panels over the picture get a plain see-through background instead of the blurred one
+* App icon: a spiral galaxy inside a lens ring, a bright star on the ring. In the Mac, iPhone and iPad apps (Xcode's
+  asset catalog), Windows (AstroStudio.exe and its windows), Linux (the windows) and Android (an adaptive icon, with
+  Qt 6.9 and later). `tools/icon/make_icons.py` draws it again
 
 ## 2026-12-25
 

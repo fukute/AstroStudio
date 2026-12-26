@@ -30,6 +30,12 @@ int main(int argc, char* argv[]) {
     QCoreApplication::setOrganizationName(QStringLiteral("AstroStudio"));
     QCoreApplication::setApplicationName(QStringLiteral("AstroStudio"));
     QGuiApplication app(argc, argv);
+    {
+        QIcon icon;  // the app icon in its sizes (the title bar, the task bar, Alt+Tab)
+        for (int px : {16, 24, 32, 48, 64, 128, 256, 512})
+            icon.addFile(QStringLiteral(":/icons/astrostudio-%1.png").arg(px), QSize(px, px));
+        app.setWindowIcon(icon);
+    }
     QQuickStyle::setStyle(QStringLiteral("Fusion"));
     Theme::instance().start();  // the colors of macOS, light or dark like the system
 

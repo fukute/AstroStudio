@@ -1,0 +1,2 @@
+// AstroStudio.exe's icon (Explorer, the task bar): tools/icon/make_icons.py
+IDI_ICON1 ICON "AstroStudio.ico"

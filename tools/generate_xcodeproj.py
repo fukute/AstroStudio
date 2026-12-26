@@ -30,6 +30,7 @@ FILE_TYPES = {
     ".txt": "text",
     ".py": "text.script.python",
     ".swiftpm": "text",
+    ".xcassets": "folder.assetcatalog",
 }
 
 
@@ -65,6 +66,8 @@ extra = ["Config/AstroStudio.xcconfig", "Config/AstroStudio-Bridging-Header.h", 
          "CMakeLists.txt", "Package.swift", "tools/generate_xcodeproj.py"]
 extra = [e for e in extra if os.path.exists(os.path.join(ROOT, e))]
 test_sources = {"core_tests": "Tests/CoreTests/core_tests.cpp", "stack_stress": "Tests/CoreTests/stack_stress.cpp"}
+# the app icon (tools/icon/make_icons.py) for both apps
+app_resources = [r for r in ["Resources/AstroStudio.xcassets"] if os.path.exists(os.path.join(ROOT, r))]
 test_headers = files_under("Tests/CoreTests", {".hpp"})
 
 objects = {}  # id -> (section, comment, dict)
@@ -77,7 +80,7 @@ def add(section, ident, comment, body):
 
 # ---------------------------------------------------------------- file references
 file_refs = {}
-for path in core_sources + core_headers + app_sources + extra + list(test_sources.values()) + test_headers:
+for path in core_sources + core_headers + app_sources + extra + list(test_sources.values()) + test_headers + app_resources:
     ext = os.path.splitext(path)[1] if not path.endswith("Package.swift") else ".swift"
     ftype = "text" if path.endswith("CMakeLists.txt") else FILE_TYPES.get(ext, "text")
     name = os.path.basename(path)
@@ -125,9 +128,10 @@ g_app = tree_group("AstroStudioApp", app_sources, "Sources/AstroStudioApp", "app
 g_core = tree_group("AstroCore", core_sources + core_headers, "Sources/AstroCore", "core")
 g_tests = group("Tests", [file_refs[p] for p in list(test_sources.values()) + test_headers], "tests")
 g_config = group("Config", [file_refs[p] for p in extra], "config")
+g_resources = group("Resources", [file_refs[p] for p in app_resources], "resources")
 g_products = group("Products", list(products.values()), "products")
 main_group = add("PBXGroup", oid("group", "main"), "", {
-    "isa": "PBXGroup", "children": [g_app, g_core, g_tests, g_config, g_products], "sourceTree": "<group>"})
+    "isa": "PBXGroup", "children": [g_app, g_core, g_tests, g_config, g_resources, g_products], "sourceTree": "<group>"})
 
 
 # ---------------------------------------------------------------- build settings
@@ -205,6 +209,7 @@ app_settings = {
     "GENERATE_INFOPLIST_FILE": "YES",
     "INFOPLIST_KEY_CFBundleDisplayName": "AstroStudio",
     "INFOPLIST_KEY_LSApplicationCategoryType": "public.app-category.photography",
+    "ASSETCATALOG_COMPILER_APPICON_NAME": "AppIcon",
     "INFOPLIST_KEY_NSHumanReadableCopyright": "Copyright © 2026 Junkski. MIT License.",
     "COMBINE_HIDPI_IMAGES": "YES",
     "ENABLE_APP_SANDBOX": "NO",
@@ -233,6 +238,7 @@ ios_common = {
     "INFOPLIST_KEY_CFBundleDisplayName": "AstroStudio",
     "INFOPLIST_KEY_NSHumanReadableCopyright": "Copyright © 2026 Junkski. MIT License.",
     "INFOPLIST_KEY_UIApplicationSceneManifest_Generation": "YES",
+    "ASSETCATALOG_COMPILER_APPICON_NAME": "AppIcon",
     "INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents": "YES",
     "INFOPLIST_KEY_UILaunchScreen_Generation": "YES",
     # INDI servers (a Raspberry Pi with the cameras) on the local network; videos of a time-lapse into Photos
@@ -271,7 +277,7 @@ tool_settings = {
 
 
 # ---------------------------------------------------------------- targets
-def target(name, sources, product_type, settings, release_settings=None, check_script=None):
+def target(name, sources, product_type, settings, release_settings=None, check_script=None, resources=()):
     build_files = []
     for p in sources:
         build_files.append(add("PBXBuildFile", oid("build", name, p), os.path.basename(p) + " in Sources", {
@@ -291,8 +297,10 @@ def target(name, sources, product_type, settings, release_settings=None, check_s
             "outputPaths": [], "runOnlyForDeploymentPostprocessing": 0, "shellPath": "/bin/sh",
             "shellScript": check_script[1]}))
     if product_type.endswith("application"):
+        res_files = [add("PBXBuildFile", oid("build", name, p), os.path.basename(p) + " in Resources", {
+            "isa": "PBXBuildFile", "fileRef": file_refs[p]}) for p in resources]
         phases.append(add("PBXResourcesBuildPhase", oid("phase", name, "resources"), "Resources", {
-            "isa": "PBXResourcesBuildPhase", "buildActionMask": 2147483647, "files": [],
+            "isa": "PBXResourcesBuildPhase", "buildActionMask": 2147483647, "files": res_files,
             "runOnlyForDeploymentPostprocessing": 0}))
     clist = config_list(name, [("Debug", dict(settings)), ("Release", dict(release_settings or settings))])
     return add("PBXNativeTarget", oid("target", name), name, {
@@ -301,10 +309,12 @@ def target(name, sources, product_type, settings, release_settings=None, check_s
         "productReference": products[name], "productType": product_type})
 
 
-targets = [target("AstroStudio", app_sources + core_sources, "com.apple.product-type.application", app_settings),
+targets = [target("AstroStudio", app_sources + core_sources, "com.apple.product-type.application", app_settings,
+                  resources=app_resources),
            target("AstroStudio iOS", ios_app_sources + core_sources, "com.apple.product-type.application",
                   ios_debug, ios_release,
-                  check_script=("Check LibRaw (iPhone / iPad)", '"$SRCROOT/tools/check_ios_libraw.sh"'))]
+                  check_script=("Check LibRaw (iPhone / iPad)", '"$SRCROOT/tools/check_ios_libraw.sh"'),
+                  resources=app_resources)]
 for t, src in test_sources.items():
     targets.append(target(t, [src] + core_sources, "com.apple.product-type.tool", tool_settings))
 

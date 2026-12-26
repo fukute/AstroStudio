@@ -40,6 +40,17 @@ qt_add_qml_module(AstroStudio
               qml/PolarReticlePanel.qml qml/PolarDriftPanel.qml qml/SitePicker.qml qml/SitesDialog.qml
 )
 
+# the app icon (tools/icon/make_icons.py): the window icon, AstroStudio.exe's icon, Android's launcher icon
+qt_add_resources(AstroStudio "appicon"
+    PREFIX "/icons"
+    BASE resources/icons
+    FILES resources/icons/astrostudio-16.png resources/icons/astrostudio-24.png resources/icons/astrostudio-32.png
+          resources/icons/astrostudio-48.png resources/icons/astrostudio-64.png resources/icons/astrostudio-128.png
+          resources/icons/astrostudio-256.png resources/icons/astrostudio-512.png)
+if(WIN32)
+    target_sources(AstroStudio PRIVATE resources/AstroStudio.rc)
+endif()
+
 target_include_directories(AstroStudio PRIVATE src ${CMAKE_SOURCE_DIR}/Sources/AstroCore/include)
 target_link_libraries(AstroStudio PRIVATE AstroCore Qt6::Core Qt6::Gui Qt6::Network Qt6::Qml Qt6::Quick Qt6::QuickControls2
                       Qt6::Concurrent)
@@ -93,7 +104,10 @@ if(ANDROID)
         QT_ANDROID_APP_NAME "AstroStudio"
         QT_ANDROID_TARGET_SDK_VERSION 35
         QT_ANDROID_VERSION_NAME "0.5.0"
-        QT_ANDROID_VERSION_CODE 5)
+        QT_ANDROID_VERSION_CODE 5
+        # the launcher icon: android/res (an adaptive icon and the older one; Qt 6.9 and later put it in the manifest)
+        QT_ANDROID_PACKAGE_SOURCE_DIR "${CMAKE_CURRENT_SOURCE_DIR}/android"
+        QT_ANDROID_APP_ICON "@mipmap/ic_launcher")
 endif()
 
 if(NOT ANDROID)

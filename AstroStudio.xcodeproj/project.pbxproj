@@ -1047,6 +1047,10 @@
 			isa = PBXBuildFile;
 			fileRef = 016504A5EBC867371020F4E0 /* TimelapseRender.swift */;
 		};
+		AFA316541225B3A213257328 /* AstroStudio.xcassets in Resources */ = {
+			isa = PBXBuildFile;
+			fileRef = 33D6B4B05B2E7B29577155BF /* AstroStudio.xcassets */;
+		};
 		AFF4C775CC6E547B90AFAF4E /* Inpaint.cpp in Sources */ = {
 			isa = PBXBuildFile;
 			fileRef = EDE4AD52C46FA0C7C5AFC8D3 /* Inpaint.cpp */;
@@ -1182,6 +1186,10 @@
 		C8AA6C7C74AC274A1A8120BD /* PlanetaryView.swift in Sources */ = {
 			isa = PBXBuildFile;
 			fileRef = A179213464B93DA864C217A5 /* PlanetaryView.swift */;
+		};
+		CA1541EECA99AB636EBC4C2C /* AstroStudio.xcassets in Resources */ = {
+			isa = PBXBuildFile;
+			fileRef = 33D6B4B05B2E7B29577155BF /* AstroStudio.xcassets */;
 		};
 		CA26C7C769B15679D527A13E /* FrameStack.cpp in Sources */ = {
 			isa = PBXBuildFile;
@@ -1765,6 +1773,13 @@
 			lastKnownFileType = sourcecode.cpp.h;
 			name = I18n.hpp;
 			path = Sources/AstroCore/i18n/I18n.hpp;
+			sourceTree = SOURCE_ROOT;
+		};
+		33D6B4B05B2E7B29577155BF /* AstroStudio.xcassets */ = {
+			isa = PBXFileReference;
+			lastKnownFileType = folder.assetcatalog;
+			name = AstroStudio.xcassets;
+			path = Resources/AstroStudio.xcassets;
 			sourceTree = SOURCE_ROOT;
 		};
 		35573421B2C590776FB5F52B /* GeometryComponents.cpp */ = {
@@ -2945,6 +2960,14 @@
 			name = algo;
 			sourceTree = "<group>";
 		};
+		186D79993FF9C298AC7C0B58 /* Resources */ = {
+			isa = PBXGroup;
+			children = (
+				33D6B4B05B2E7B29577155BF /* AstroStudio.xcassets */,
+			);
+			name = Resources;
+			sourceTree = "<group>";
+		};
 		1D5F545FBA1B7116946BB4C6 /* Products */ = {
 			isa = PBXGroup;
 			children = (
@@ -3038,6 +3061,7 @@
 				8BE379243AFC01664FA303D1 /* AstroCore */,
 				A917D4D14E1517E067A3727C /* Tests */,
 				4898BA602D87BE762B0F8BD0 /* Config */,
+				186D79993FF9C298AC7C0B58 /* Resources */,
 				1D5F545FBA1B7116946BB4C6 /* Products */,
 			);
 			sourceTree = "<group>";
@@ -3411,6 +3435,7 @@
 			isa = PBXResourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				AFA316541225B3A213257328 /* AstroStudio.xcassets in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -3418,6 +3443,7 @@
 			isa = PBXResourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				CA1541EECA99AB636EBC4C2C /* AstroStudio.xcassets in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -3886,6 +3912,7 @@
 		1C99F5E3750D48C961DAA06D /* Release */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				COMBINE_HIDPI_IMAGES = YES;
 				CURRENT_PROJECT_VERSION = 1;
 				ENABLE_APP_SANDBOX = NO;
@@ -3914,6 +3941,7 @@
 			isa = XCBuildConfiguration;
 			buildSettings = {
 				ARCHS = "$(ARCHS_STANDARD)";
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				CODE_SIGN_IDENTITY = "Apple Development";
 				CODE_SIGN_STYLE = Automatic;
 				CURRENT_PROJECT_VERSION = 1;
@@ -4049,6 +4077,7 @@
 		8539F7FC17896359AC0B3124 /* Debug */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				COMBINE_HIDPI_IMAGES = YES;
 				CURRENT_PROJECT_VERSION = 1;
 				ENABLE_APP_SANDBOX = NO;
@@ -4127,6 +4156,7 @@
 			isa = XCBuildConfiguration;
 			buildSettings = {
 				ARCHS = "$(ARCHS_STANDARD)";
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				CODE_SIGN_IDENTITY = "Apple Development";
 				CODE_SIGN_STYLE = Automatic;
 				CURRENT_PROJECT_VERSION = 1;

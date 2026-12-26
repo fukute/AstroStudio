@@ -48,13 +48,13 @@ private struct PolarSidebar: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 14) {
                 SitePicker()
-                Divider()
+                DottedLine()
                 camera
                 if link.camera != nil {
-                    Divider()
+                    DottedLine()
                     settings
                 }
-                Divider()
+                DottedLine()
                 solving
             }
             .padding(14)
@@ -387,6 +387,7 @@ private struct PolarMethodPanel: View {
             .pickerStyle(.segmented)
             .labelsHidden()
             Text(pm.method.title).font(.headline)
+            DottedLine()
             ScrollView {
                 Group {
                     switch pm.method {
@@ -437,6 +438,7 @@ private struct RotatePanel: View {
         VStack(alignment: .leading, spacing: 14) {
             Text(L("極軸カメラの像から、赤経軸の向き（回転の中心）と天の極を求め、ずれを高度・方位に分けて示します。SharpCap の極軸合わせと同じ考え方です"))
                 .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+            DottedLine()
             StepRow(number: 1, title: L("星を写して、この向きを記録"), active: pm.step == .first, done: pm.step.rawValue > 0) {
                 solvedNote
                 HStack {
@@ -450,6 +452,7 @@ private struct RotatePanel: View {
                 }
                 Text(L("鏡筒は好きな向きのままで大丈夫です（ウェイトを下にした位置が楽です）")).font(.caption2).foregroundStyle(.secondary)
             }
+            DottedLine()
             StepRow(number: 2, title: L("赤経軸を 60〜90° 回す"), active: pm.step == .second, done: pm.step.rawValue > 1) {
                 VStack(alignment: .leading, spacing: 4) {
                     ProgressView(value: min(1, abs(pm.turned ?? 0) / 60))
@@ -468,6 +471,7 @@ private struct RotatePanel: View {
                     Button(L("（試験）赤経軸を 70° 回す")) { pm.simulatorTurn(70) }.font(.caption)
                 }
             }
+            DottedLine()
             StepRow(number: 3, title: L("高度・方位のねじで合わせる"), active: pm.step == .adjust, done: false) {
                 PolarErrorView()
                 HStack {
@@ -618,6 +622,7 @@ private struct ReticlePanel: View {
                     Text(L("肉眼・正立像")).tag(false)
                 }
                 .pickerStyle(.segmented)
+                DottedLine()
                 let clock = Self.clock(s, south: pm.site.latitude < 0, inverted: pm.reticleInverted)
                 Grid(alignment: .leading, horizontalSpacing: 12, verticalSpacing: 4) {
                     GridRow {
@@ -736,7 +741,9 @@ private struct DriftPanel: View {
         VStack(alignment: .leading, spacing: 14) {
             Text(L("極が見えない場所でも使える、昔ながらの方法です。主鏡筒のカメラで赤道付近の星を追尾し、赤緯方向にずれていく速さから極軸のずれを求めます。子午線の星で方位、東か西の低めの星で高度がわかります"))
                 .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+            DottedLine()
             starSettings
+            DottedLine()
             StepRow(number: 1, title: L("星を選ぶ"), active: pm.driftStep == .star, done: pm.driftStep.rawValue > 0) {
                 Text(pm.driftStar == nil ? L("写すと明るい星を自動で選びます。画面をクリックして選び直せます") : L("黄色の丸の星を使います（クリックで選び直し）"))
                     .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
@@ -745,6 +752,7 @@ private struct DriftPanel: View {
                     .disabled(pm.driftStar == nil)
                     .help(L("追尾を止めると星は西へ流れます。その向きで、画面の東西南北を決めます"))
             }
+            DottedLine()
             StepRow(number: 2, title: L("向きを測る"), active: pm.driftStep == .calibrate, done: pm.driftStep.rawValue > 1) {
                 Text(L("赤道儀の追尾を止めてください（星が 40 ピクセル流れたら自動で終わります）")).font(.caption).fixedSize(horizontal: false, vertical: true)
                 HStack {
@@ -752,11 +760,18 @@ private struct DriftPanel: View {
                     Button(L("やめる")) { pm.resetDrift() }
                 }
             }
+            DottedLine()
             StepRow(number: 3, title: L("追尾して、赤緯のずれを測る"), active: pm.driftStep == .measure, done: false) {
                 measure
             }
-            if !pm.measurements.isEmpty { recorded }
-            if link.isSimulator { simulator }
+            if !pm.measurements.isEmpty {
+                DottedLine()
+                recorded
+            }
+            if link.isSimulator {
+                DottedLine()
+                simulator
+            }
         }
     }
 

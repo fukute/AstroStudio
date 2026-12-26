@@ -173,7 +173,6 @@ struct WorkspaceView: View {
             }
             .fixedSize()
             .disabled(ws.busy)
-            DottedLine(vertical: true).frame(height: 18)
             Menu {
                 Button(L("保存（AstroStudio 形式）")) { ws.saveDocument() }
                 Button(L("別名で保存（AstroStudio 形式）…")) { ws.saveDocument(saveAs: true) }
@@ -185,14 +184,12 @@ struct WorkspaceView: View {
             .fixedSize()
             .disabled(!ws.hasImage || ws.busy)
             .help(L("元の画像と調整（処理・マスク・切り抜き）をまとめて保存します。開くと再調整できます"))
-            DottedLine(vertical: true).frame(height: 18)
             Button { ws.showExport = true } label: { Label(L("書き出し"), systemImage: "square.and.arrow.up") }
                 .disabled(!ws.hasImage || ws.busy)
                 .help(L("JPEG・PNG・TIFF・BMP・FITS で書き出します"))
             Divider().frame(height: 18)
             Button { ws.showComposite = true } label: { Label(L("複数ファイルの合成"), systemImage: "square.stack.3d.up") }
                 .disabled(ws.busy)
-            DottedLine(vertical: true).frame(height: 18)
             Button { showChannels = true } label: { Label(L("チャンネル合成"), systemImage: "paintpalette") }
                 .disabled(ws.busy)
                 .help(L("RGB・LRGB・ナローバンド（SAO・HOO など）のモノクロ画像からカラー画像を作ります"))
@@ -391,20 +388,16 @@ private struct ToolRail: View {
         ScrollView(.vertical, showsIndicators: false) {
             VStack(spacing: 4) {
                 railButton(.effects, icon: "sparkles", title: L("効果（ビビッド・暖かい …）"), tint: .orange)
-                DottedLine().frame(width: 28)
                 railButton(.library, icon: "books.vertical", title: L("ライブラリ（保存した処理セット）"), tint: .brown)
                 Divider().frame(width: 30).padding(.vertical, 2)
                 cropButton
-                DottedLine().frame(width: 28)
                 railButton(.masks, icon: "theatermasks", title: L("マスク（範囲・グラデーション・ブラシ）"),
                            tint: stepColor("mask.shape"))
-                DottedLine().frame(width: 28)
                 railButton(.layers, icon: componentIcon(HistoryItem.layerID),
                            title: L("レイヤー（複製・ほかの画像を比較（明）・比較（暗）などで重ねる）"),
                            tint: stepColor(HistoryItem.layerID))
                 Divider().frame(width: 30).padding(.vertical, 2)
                 ForEach(WorkspaceCatalog.processGroups) { g in
-                    if g.id != WorkspaceCatalog.processGroups.first?.id { DottedLine().frame(width: 28) }
                     railButton(.category(g.category), icon: categoryIcon(g.category), title: categoryName(g.category),
                                tint: stepColor(g.items.first?.id ?? ""))
                 }
@@ -420,7 +413,6 @@ private struct ToolRail: View {
                 .foregroundStyle(stepColor("input.channels"))
                 .help(L("チャンネル合成（RGB・LRGB・ナローバンド）"))
                 .disabled(ws.busy)
-                DottedLine().frame(width: 28)
                 Button { ws.showComposite = true } label: {
                     Image(systemName: "square.stack.3d.up")
                         .font(.system(size: 16))

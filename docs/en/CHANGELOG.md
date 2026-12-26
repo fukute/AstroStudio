@@ -16,8 +16,8 @@
 * iPad: the widths of the columns (Image Processing, Time-lapse and the others) change by dragging the grip between
   them (on letting go; kept for the next start; a double tap: the default). A narrow list of the time-lapse's photos
   shows the two-line rows of the iPhone
-* Faint dotted lines between the icons, the top buttons and the lists of processes and masks of Image Adjustment,
-  and between the top buttons of Time-lapse (iPhone, iPad)
+* Dotted lines between the groups of settings, the results and the steps of Moon & Planets, Live Stacking and Polar
+  Alignment (where one ended and the next began was hard to see)
 * App icon: a spiral galaxy inside a lens ring, a bright star on the ring. In the Mac, iPhone and iPad apps (Xcode's
   asset catalog), Windows (AstroStudio.exe and its windows), Linux (the windows) and Android (an adaptive icon, with
   Qt 6.9 and later). `tools/icon/make_icons.py` draws it again

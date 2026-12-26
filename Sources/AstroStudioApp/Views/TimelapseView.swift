@@ -80,17 +80,9 @@ private struct TLApplyButton: View {
 private struct TLToolbar: View {
     @EnvironmentObject var tl: TimelapseModel
 
-    /// between the buttons on iPhone / iPad (there they have no borders)
-    @ViewBuilder private var separator: some View {
-        #if os(iOS)
-        DottedLine(vertical: true).frame(height: 20)
-        #endif
-    }
-
     var body: some View {
         HStack(spacing: 10) {
             Button { tl.chooseFolder() } label: { Label(L("フォルダ…"), systemImage: "folder") }
-            separator
             Menu {
                 Button(L("プロジェクトを開く…")) { tl.openProject() }
                 Button(L("プロジェクトを保存")) { tl.saveProject() }
@@ -101,19 +93,15 @@ private struct TLToolbar: View {
             Button { tl.analyze(all: false) } label: { Label(L("明るさを測定"), systemImage: "chart.xyaxis.line") }
                 .disabled(!tl.hasFrames || tl.busy)
                 .help(L("現像した各フレームの明るさを測ります（デフリッカー・キーフレームウィザードに使います）"))
-            separator
             Button { tl.showKeyframeWizard = true } label: { Label(L("キーフレーム…"), systemImage: "wand.and.stars") }
                 .disabled(!tl.hasFrames)
-            separator
             TLApplyButton(title: "Auto Transition", icon: "point.topleft.down.to.point.bottomright.curvepath",
                           color: TLColors.transition, dirty: tl.transitionDirty,
                           applied: tl.project.applied.transitionDate != nil) { tl.applyTransition() }
                 .help(L("Auto Transition を計算し直して適用します（写真のプレビュー・書き出しに反映）"))
-            separator
             TLApplyButton(title: L("デフリッカー"), icon: "waveform.path.ecg", color: TLColors.deflicker, dirty: tl.deflickerDirty,
                           applied: tl.project.applied.deflickerDate != nil) { tl.applyDeflicker() }
                 .help(L("デフリッカーを計算し直して適用します（写真のプレビュー・書き出しに反映）"))
-            separator
             HStack(spacing: 2) {
                 Button { tl.selectKeyframe(next: false) } label: { Image(systemName: "chevron.left") }
                     .help(L("前のキーフレーム"))

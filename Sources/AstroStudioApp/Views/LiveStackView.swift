@@ -173,19 +173,19 @@ private struct LiveSettingsSidebar: View {
                     folder
                     controls
                 }
-                Divider()
+                DottedLine()
                 alignment
-                Divider()
+                DottedLine()
                 filters
-                Divider()
+                DottedLine()
                 combine
-                Divider()
+                DottedLine()
                 calibration
                 if lm.optionsPending {
                     Label(L("設定を変えました。「リセット」で反映します（それまでは前の設定で重ねます）"), systemImage: "exclamationmark.circle")
                         .font(.caption).foregroundStyle(.orange).fixedSize(horizontal: false, vertical: true)
                 }
-                Divider()
+                DottedLine()
                 output
             }
             .padding(14)
@@ -346,6 +346,7 @@ private struct LiveResultsPanel: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
             stats
+            DottedLine()
             Picker("", selection: $tab) {
                 Text(L("フレーム")).tag(0)
                 Text(L("表示の調整")).tag(1)
@@ -356,8 +357,10 @@ private struct LiveResultsPanel: View {
                 LiveDisplayPanel()
             } else {
                 HistogramView(histogram: lm.histogram, title: L("重ねた像"), height: 96)
+                DottedLine()
                 LiveFrameGraph()
                     .frame(height: 96)
+                DottedLine()
                 frameList
             }
         }
@@ -507,7 +510,7 @@ private struct LiveCameraPanel: View {
         VStack(alignment: .leading, spacing: 10) {
             cameraChoice
             if lm.camera != nil {
-                Divider()
+                DottedLine()
                 exposure
                 ForEach(lm.cameraControls) { c in
                     CameraControlRow(control: c, enabled: !lm.cameraBusy || Self.liveControls.contains(c.id)) { lm.setControl(c.id, $0) }
@@ -523,7 +526,7 @@ private struct LiveCameraPanel: View {
                     }
                     .font(.callout)
                 }
-                Divider()
+                DottedLine()
                 capture
             }
         }
@@ -868,7 +871,7 @@ private struct LiveDisplayPanel: View {
                     }
                     .padding(.top, 4)
                 }
-                Divider()
+                DottedLine()
                 Text(L("トーンカーブ")).font(.callout.weight(.semibold))
                 CurveEditorView(params: lm.curveAccess, histogram: lm.displayHistogram)
                 Text(L("見え方だけを変えます（重ねたデータ・FITS / TIFF の保存はそのまま）。PNG・JPEG はこの見え方で保存します"))

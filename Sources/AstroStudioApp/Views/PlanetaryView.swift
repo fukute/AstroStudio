@@ -219,13 +219,13 @@ private struct PlanetarySidebar: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 14) {
                 source
-                Divider()
+                DottedLine()
                 grading
-                Divider()
+                DottedLine()
                 stacking
-                Divider()
+                DottedLine()
                 finishing
-                Divider()
+                DottedLine()
                 output
             }
             .padding(14)

@@ -211,7 +211,7 @@ struct ColumnHandle: View {
 }
 #endif
 
-/// A faint dotted line between the entries of a menu, a tool bar or the icon rail
+/// A faint dotted line between the groups of a panel (月・惑星, ライブスタック, 極軸合わせ)
 struct DottedLine: View {
     var vertical = false
 

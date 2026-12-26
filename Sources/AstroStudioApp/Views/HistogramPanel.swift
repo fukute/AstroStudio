@@ -20,6 +20,8 @@ struct HistogramView: View {
     var height: CGFloat = 140
     /// small, below the main one (the mask's part): its title only, the channel switches of the main one
     var compact = false
+    /// iPhone, below the picture: the channel switches and the chart only (the peaks are written in the chart)
+    var bare = false
     /// given: the heading puts the histogram away and brings it back (only the heading while away)
     var shown: Binding<Bool>? = nil
     @AppStorage("AstroStudio.hist.r") private var showR = true
@@ -36,7 +38,9 @@ struct HistogramView: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: compact ? 3 : 6) {
-            if compact {
+            if bare {
+                toggles.scrollsSidewaysOnPhone()
+            } else if compact {
                 HStack(spacing: 4) {
                     Image(systemName: "theatermasks.fill").foregroundStyle(.red.opacity(0.85))
                     Text(title).font(.caption.weight(.semibold)).lineLimit(1)
@@ -65,13 +69,16 @@ struct HistogramView: View {
             }
             if isShown {
                 chart
-                readout
-                    .font(compact ? .caption2.monospacedDigit() : .caption.monospacedDigit())
-                    .lineLimit(compact ? 1 : 2)
-                    .frame(maxWidth: .infinity, alignment: .leading)
+                if !bare {
+                    readout
+                        .font(compact ? .caption2.monospacedDigit() : .caption.monospacedDigit())
+                        .lineLimit(compact ? 1 : 2)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                }
             }
         }
-        .padding(compact ? EdgeInsets(top: 0, leading: 10, bottom: 8, trailing: 10) : EdgeInsets(top: 10, leading: 10, bottom: 10, trailing: 10))
+        .padding(bare ? EdgeInsets(top: 0, leading: 10, bottom: 6, trailing: 10)
+                 : compact ? EdgeInsets(top: 0, leading: 10, bottom: 8, trailing: 10) : EdgeInsets(top: 10, leading: 10, bottom: 10, trailing: 10))
     }
 
     private var isShown: Bool { shown?.wrappedValue ?? true }

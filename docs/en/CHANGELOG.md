@@ -2,6 +2,11 @@
 
 **English** | [日本語](../CHANGELOG.md)
 
+## 2026-12-27
+
+* Image Adjustment on iPhone: the histogram moved from above the history to right below the picture. Small icons or a
+  flick switch between the image's information and the histogram (and the one inside the mask); the chevron hides them
+
 ## 2026-12-26
 
 * GPU (Metal): the first iPad Pro (A9X) and others crashed in the GPU check at launch ("Dispatch Threads with

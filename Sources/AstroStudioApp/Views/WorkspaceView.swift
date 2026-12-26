@@ -21,6 +21,9 @@ struct WorkspaceView: View {
     /// iPhone / iPad (narrow): the history instead of the open function's settings
     @State private var phoneShowsHistory = false
     #if os(iOS)
+    /// iPhone: what is below the picture (PhoneInfoBar)
+    @AppStorage("AstroStudio.phoneInfo.page") private var phoneInfoPage = PhoneInfoPage.info
+    @AppStorage("AstroStudio.phoneInfo.shown") private var phoneInfoShown = true
     @Environment(\.horizontalSizeClass) private var sizeClass
     #endif
 
@@ -106,6 +109,8 @@ struct WorkspaceView: View {
     /// iPhone: upright, the image above and the rail with the panel (or the history) below; across, side by side
     @ViewBuilder
     private func phoneLayout(upright: Bool, width: CGFloat, height: CGFloat) -> some View {
+        // iPhone (and a window as narrow): the histogram below the picture, where the information is
+        let phone = upright || UIDevice.current.userInterfaceIdiom == .phone
         let tools = HStack(spacing: 0) {
             ToolRail()
             Divider()
@@ -125,7 +130,7 @@ struct WorkspaceView: View {
                 if functionOpen && !phoneShowsHistory {
                     FunctionPanel()
                 } else {
-                    RightPanel()  // the histogram and the history
+                    RightPanel(withHistogram: !phone)  // (the histogram and) the history
                 }
             }
         }
@@ -138,13 +143,19 @@ struct WorkspaceView: View {
             Divider()
             imageArea
             Divider()
-            statusBar
+            if phone {
+                PhoneInfoBar(page: $phoneInfoPage, shown: $phoneInfoShown)
+            } else {
+                statusBar
+            }
         }
         .clipped()
+        // room for the histogram, so that the picture does not lose all of it
+        let extra: CGFloat = phoneInfoShown && phoneInfoPage != .info ? 50 : 0
         // the parts never wider than the screen (a setting too wide for the panel would push all of it sideways)
         if upright {
             VStack(spacing: 0) {
-                image.frame(width: width, height: max(280, height * 0.5))
+                image.frame(width: width, height: max(280, height * 0.5) + extra)
                 Divider()
                 tools.frame(width: width).clipped()
             }
@@ -492,23 +503,131 @@ private struct ToolRail: View {
 
 private struct RightPanel: View {
     @EnvironmentObject var ws: WorkspaceModel
+    /// false on iPhone: the histogram is below the picture there
+    var withHistogram = true
     /// the histogram can be put away (more room for the history, a small screen)
     @AppStorage("AstroStudio.histogramShown") private var histogramShown = true
 
     var body: some View {
         VStack(spacing: 0) {
-            HistogramView(histogram: ws.histogramData,
-                          title: ws.active.map { L("（%@ の結果）", $0.name) } ?? "", height: 110,
-                          shown: $histogramShown)
-            // the part inside the mask (a mask, a layer mask, or the one being drawn)
-            if histogramShown, let inside = ws.maskHistogram {
-                HistogramView(histogram: inside, title: ws.maskHistogramTitle, height: 54, compact: true)
+            if withHistogram {
+                HistogramView(histogram: ws.histogramData,
+                              title: ws.active.map { L("（%@ の結果）", $0.name) } ?? "", height: 110,
+                              shown: $histogramShown)
+                // the part inside the mask (a mask, a layer mask, or the one being drawn)
+                if histogramShown, let inside = ws.maskHistogram {
+                    HistogramView(histogram: inside, title: ws.maskHistogramTitle, height: 54, compact: true)
+                }
+                Divider()
             }
-            Divider()
             HistoryPanel()
         }
     }
 }
+
+#if os(iOS)
+/// what PhoneInfoBar shows
+enum PhoneInfoPage: String {
+    case info, histogram, mask
+}
+
+/// iPhone, below the picture: the information of the image, its histogram or the mask's (small icons, or a flick
+/// to the side), put away with the chevron. The line beside the icons always shows the last message.
+private struct PhoneInfoBar: View {
+    @EnvironmentObject var ws: WorkspaceModel
+    @Binding var page: PhoneInfoPage
+    @Binding var shown: Bool
+
+    private var pages: [PhoneInfoPage] { ws.maskHistogram == nil ? [.info, .histogram] : [.info, .histogram, .mask] }
+    /// (the mask was deleted: the histogram of the image)
+    private var current: PhoneInfoPage { pages.contains(page) ? page : .histogram }
+
+    var body: some View {
+        VStack(spacing: 0) {
+            HStack(spacing: 4) {
+                icon(.info, "info.circle", L("画像の情報"))
+                icon(.histogram, "chart.bar.xaxis", L("ヒストグラム"))
+                if ws.maskHistogram != nil { icon(.mask, "theatermasks", L("マスクの中のヒストグラム")) }
+                line.font(.caption).lineLimit(1).frame(maxWidth: .infinity, alignment: .leading)
+                Button { withAnimation(.easeInOut(duration: 0.18)) { shown.toggle() } } label: {
+                    Image(systemName: shown ? "chevron.down" : "chevron.up")
+                        .font(.caption.weight(.semibold))
+                        .frame(width: 40, height: 32)
+                        .contentShape(Rectangle())
+                }
+                .foregroundStyle(.secondary)
+                .accessibilityLabel(shown ? L("隠す") : L("表示する"))
+            }
+            .buttonStyle(.plain)
+            .padding(.leading, 6)
+            if shown {
+                content
+                    .frame(maxWidth: .infinity, alignment: .topLeading)
+                    .contentShape(Rectangle())
+                    .simultaneousGesture(DragGesture(minimumDistance: 24).onEnded { v in
+                        guard abs(v.translation.width) > 40, abs(v.translation.width) > 1.5 * abs(v.translation.height) else { return }
+                        go(v.translation.width < 0 ? 1 : -1)
+                    })
+            }
+        }
+    }
+
+    @ViewBuilder private var line: some View {
+        if !ws.message.isEmpty {
+            Text(ws.message).foregroundStyle(.orange)
+        } else if shown && current == .mask {
+            Text(ws.maskHistogramTitle).foregroundStyle(.secondary)
+        } else if !ws.status.isEmpty {
+            Text(ws.status)
+        } else if !shown {
+            Text(ws.documentInfo).foregroundStyle(.secondary)
+        }
+    }
+
+    @ViewBuilder private var content: some View {
+        switch current {
+        case .info:
+            VStack(alignment: .leading, spacing: 2) {
+                Text(ws.documentInfo).lineLimit(1)
+                Text(ws.documentPath.map { ($0 as NSString).lastPathComponent } ?? " ").lineLimit(1).truncationMode(.middle)
+                Text(ws.displayNote.isEmpty ? " " : ws.displayNote).lineLimit(1)
+            }
+            .font(.caption)
+            .foregroundStyle(.secondary)
+            .padding(.horizontal, 10)
+            .padding(.bottom, 6)
+        case .histogram:
+            HistogramView(histogram: ws.histogramData, height: 64, bare: true)
+        case .mask:
+            HistogramView(histogram: ws.maskHistogram, height: 64, bare: true)
+        }
+    }
+
+    private func go(_ step: Int) {
+        guard let i = pages.firstIndex(of: current), pages.indices.contains(i + step) else { return }
+        withAnimation(.easeInOut(duration: 0.18)) { page = pages[i + step] }
+    }
+
+    private func icon(_ p: PhoneInfoPage, _ name: String, _ title: String) -> some View {
+        let on = shown && current == p
+        return Button {
+            withAnimation(.easeInOut(duration: 0.18)) {
+                page = p
+                shown = true
+            }
+        } label: {
+            Image(systemName: name)
+                .font(.system(size: 15))
+                .foregroundStyle(on ? Color.accentColor : Color.secondary)
+                .frame(width: 36, height: 26)
+                .background(RoundedRectangle(cornerRadius: 6).fill(on ? Color.accentColor.opacity(0.18) : Color.clear))
+                .frame(height: 32)
+                .contentShape(Rectangle())
+        }
+        .accessibilityLabel(title)
+    }
+}
+#endif
 
 // MARK: - multi-file composites
 

@@ -169,11 +169,12 @@ jobs:
             -derivedDataPath build/x16 CODE_SIGNING_ALLOWED=NO build
       - name: iPhone / iPad app (simulator and devices)
         run: |
-          # some images of this runner lack Xcode 16.2's iOS platform ("iOS 18.2 is not installed"): a warning then
+          # some images of this runner lack Xcode 16.2's iOS platform ("iOS 18.2 is not installed") or its simulator
+          # (the asset catalog of the simulator build needs one: "No simulator runtime version"): a warning then
           build() {
             if ! xcodebuild -quiet -project AstroStudio.xcodeproj -scheme "AstroStudio iOS" -configuration Debug \
                  -sdk "$1" -destination "$2" -derivedDataPath build/x16 CODE_SIGNING_ALLOWED=NO build > ios.log 2>&1; then
-              if grep -q "is not installed" ios.log; then
+              if grep -qE "is not installed|No simulator runtime version" ios.log; then
                 echo "::warning::Xcode 16.2 has no iOS platform on this runner: $1 not built"; return 0
               fi
               cat ios.log; return 1

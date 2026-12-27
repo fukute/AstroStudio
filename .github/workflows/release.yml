@@ -6,6 +6,8 @@ name: Release
 on:
   push:
     tags: ['v*']
+    branches: [main]            # a change of this file: everything is built as a trial, nothing is published
+    paths: ['.github/workflows/release.yml']
   workflow_dispatch:
     inputs:
       tag:
@@ -207,6 +209,7 @@ jobs:
   publish:
     name: Publish
     needs: [windows, linux, android, apple]
+    if: startsWith(github.ref, 'refs/tags/v') || inputs.tag != ''
     runs-on: ubuntu-24.04
     permissions:
       contents: write

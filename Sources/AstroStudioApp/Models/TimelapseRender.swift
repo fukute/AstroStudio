@@ -207,9 +207,9 @@ struct TLRenderPlan {
             return photo * 12 / 1_048_576 + Double(side * side) * 40 / 1_048_576
         }
         // the photo while it is read and developed: the file, 16 bit, float and the development
-        // (super pixels: a quarter of the pixels; full colour development: several full planes),
-        // then the video frame through the recipe
-        let perPixel = quickDevelopment ? 18.0 : 56.0
+        // (super pixels: a quarter of the pixels; full colour development: several full planes; on the CPU in
+        // bands of rows: hardly more than the RAW itself), then the video frame through the recipe
+        let perPixel = ComponentCatalog.gpuPreference ? (quickDevelopment ? 18.0 : 56.0) : 12.0
         return photo * perPixel / 1_048_576 + Double(videoSize.width * videoSize.height) * 60 / 1_048_576
     }
 

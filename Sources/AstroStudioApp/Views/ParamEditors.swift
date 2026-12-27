@@ -187,6 +187,9 @@ private struct NumberField: View {
     }
 
     private func commit() {
+        // (also when the field scrolls out of sight: a value nobody edited is not written again — in a time-lapse
+        // that made a keyframe of the photo shown)
+        guard text != value else { return }
         guard var d = Double(text.replacingOccurrences(of: ",", with: ".")) else { text = value; return }
         if spec.isBounded { d = min(spec.maxValue, max(spec.minValue, d)) }
         value = integer ? String(Int(d.rounded())) : Self.format(d)

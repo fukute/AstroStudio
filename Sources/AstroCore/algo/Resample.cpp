@@ -39,6 +39,19 @@ ResampleTaps resampleTaps(int n, int m) {
     return t;
 }
 
+void resampleRow(const float* s, float* d, int outW, const ResampleTaps& tx) {
+    for (int x = 0; x < outW; ++x) {
+        float acc = 0, ws = 0;
+        for (int k = tx.offset[size_t(x)]; k < tx.offset[size_t(x) + 1]; ++k) {
+            const float v = s[tx.index[size_t(k)]];
+            if (v != v) continue;
+            acc += tx.weight[size_t(k)] * v;
+            ws += tx.weight[size_t(k)];
+        }
+        d[x] = ws != 0 ? acc / ws : 0.0f;
+    }
+}
+
 void resamplePlanes(const float* src, int w, int h, int channels, float* dst, int outW, int outH) {
     const ResampleTaps tx = resampleTaps(w, outW), ty = resampleTaps(h, outH);
     if (size_t(outW) * outH * channels >= (size_t(1) << 18) && gpu::enabled() &&
@@ -47,36 +60,14 @@ void resamplePlanes(const float* src, int w, int h, int channels, float* dst, in
     // rows: contiguous reads
     std::vector<float> tmp(size_t(outW) * h * channels);
     parallelFor(0, channels * h, [&](int row) {
-        const float* s = src + size_t(row) * w;
-        float* d = tmp.data() + size_t(row) * outW;
-        for (int x = 0; x < outW; ++x) {
-            float acc = 0, ws = 0;
-            for (int k = tx.offset[x]; k < tx.offset[x + 1]; ++k) {
-                const float v = s[tx.index[k]];
-                if (v != v) continue;
-                acc += tx.weight[k] * v;
-                ws += tx.weight[k];
-            }
-            d[x] = ws != 0 ? acc / ws : 0.0f;
-        }
+        resampleRow(src + size_t(row) * w, tmp.data() + size_t(row) * outW, outW, tx);
     }, 8);
     // columns: whole rows are combined (no strided reads)
     parallelFor(0, channels * outH, [&](int row) {
         const int c = row / outH, y = row % outH;
-        float* d = dst + size_t(row) * outW;
         std::vector<float> ws(size_t(outW), 0.0f);
-        std::fill(d, d + outW, 0.0f);
-        for (int k = ty.offset[y]; k < ty.offset[y + 1]; ++k) {
-            const float wk = ty.weight[k];
-            const float* s = tmp.data() + (size_t(c) * h + ty.index[k]) * outW;
-            for (int x = 0; x < outW; ++x) {
-                const float v = s[x];
-                if (v != v) continue;
-                d[x] += wk * v;
-                ws[size_t(x)] += wk;
-            }
-        }
-        for (int x = 0; x < outW; ++x) d[x] = ws[size_t(x)] != 0 ? d[x] / ws[size_t(x)] : 0.0f;
+        resampleColumn(dst + size_t(row) * outW, outW, y, ty, ws.data(),
+                       [&](int k) { return tmp.data() + (size_t(c) * h + k) * outW; });
     }, 4);
 }
 

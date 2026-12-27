@@ -69,6 +69,8 @@ ImagePtr develop(const Image& in, const RenderOptions& o);
 // the whole chain for one frame (the result is display referred unless keepLinear). On the GPU when
 // it is on (gpu::enabled()), else / when the GPU cannot on the CPU.
 ImagePtr render(const Image& source, const std::vector<Step>& steps, const RenderOptions& o);
+// the same; the photo is let go as soon as it is developed (when nobody else holds it)
+ImagePtr render(ImagePtr photo, const std::vector<Step>& steps, const RenderOptions& o);
 ImagePtr renderOnCPU(const Image& source, const std::vector<Step>& steps, const RenderOptions& o);
 
 // true when the photo is developed quickly (super pixels): small renders, or a video of at most

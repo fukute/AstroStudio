@@ -305,6 +305,33 @@ Image rcdPiece(const Image& in, int x0, int y0, int x1, int y1, float shift, int
     return rcdWhole(piece, shift);
 }
 
+Image demosaicRows(int W, int H, CFAPattern cfa, DemosaicMethod method, float shift, int y0, int y1,
+                   const std::function<void(int y, float* dst)>& row, int& oy) {
+    int a, b;  // the rows of the mosaic needed (from an even row: the pattern stays)
+    if (method == DemosaicMethod::SuperPixel) {
+        a = 2 * y0;
+        b = 2 * y1;
+        oy = y0;
+    } else {
+        const int margin = method == DemosaicMethod::RCD ? kPieceMargin : 2;
+        a = std::max(0, y0 - margin) & ~1;
+        b = std::min(H, y1 + margin);
+        if (method == DemosaicMethod::RCD && b - a < 32) {  // RCD needs 32 rows (fewer: bilinear)
+            b = std::min(H, a + 32);
+            a = std::max(0, b - 32) & ~1;
+        }
+        oy = a;
+    }
+    Image piece(W, b - a, 1, cfa);
+    parallelFor(a, b, [&](int y) { row(y, piece.row(y - a)); }, 16);
+    switch (method) {
+        case DemosaicMethod::SuperPixel: return superPixel(piece);
+        case DemosaicMethod::Bilinear: return bilinear(piece);
+        case DemosaicMethod::RCD: break;
+    }
+    return rcdWhole(piece, shift);
+}
+
 Image demosaicRCDWhole(const Image& in) {
     if (!in.isCFA()) throw ProcessError(tr("ベイヤー配列の画像ではありません"));
     Image out = rcdWhole(in, rcdShift(in));

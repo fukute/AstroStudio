@@ -2,6 +2,14 @@
 
 **English** | [日本語](../CHANGELOG.md)
 
+## 2026-12-28
+
+* Time-lapse export on the CPU: the development (demosaic) and the downscale are done together in bands of rows instead of the whole photo
+  at a time. The result is the same and much less memory is needed (36 MP: about 1.0 GB → about 0.4 GB). On an iPhone with little
+  memory the rest was worked on in the storage, 40 s a photo
+* A number field of the settings that scrolls out of sight no longer writes a value nobody changed (in a time-lapse this could make a
+  keyframe of a photo that was none)
+
 ## 2026-12-27
 
 * The warning during a time-lapse export names the photo and the stage that held it up (such as 20 s to read the file); it used to name

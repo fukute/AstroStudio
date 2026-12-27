@@ -60,6 +60,16 @@ struct StepClock {
         t.steps.push_back(st);
     }
     void mark(const std::string& id, double Timings::*stage) { mark(id, stage, gpu); }
+    // parts measured by the caller (several, taking turns)
+    void add(const std::string& id, double Timings::*stage, double seconds) {
+        last = clock::now();
+        t.*stage += seconds;
+        StepTime st;
+        st.id = id;
+        st.seconds = seconds;
+        st.gpu = gpu;
+        t.steps.push_back(st);
+    }
 };
 
 // what tl::resize does to the description of the image

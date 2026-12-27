@@ -4450,6 +4450,45 @@ void testTimelapse(const fs::path& base) {
         CHECK(again->meta.displayReferred && std::fabs(again->at(8, 8, 1) - linearToSrgb(base->at(8, 8, 1) * 0.5f)) < 0.01,
               "render from the base image");
     }
+    // --- the development and the downscale in bands of rows: the same pixels as one after the other
+    {
+        for (int k = 0; k < 6; ++k) {
+            const int w = k == 3 ? 1501 : 1500, h = k == 3 ? 2807 : 2800;  // several bands; odd sizes too
+            Image raw(w, h, 1, k % 2 ? CFAPattern::GRBG : CFAPattern::RGGB);
+            raw.meta.blackLevel[0] = raw.meta.blackLevel[1] = raw.meta.blackLevel[2] = 0.03f;
+            raw.meta.whiteLevel = 0.9f;
+            raw.meta.camMul[0] = 2.1f; raw.meta.camMul[1] = 1.0f; raw.meta.camMul[2] = 1.4f;
+            uint64_t st = 77 + uint64_t(k);
+            for (int y = 0; y < h; ++y)
+                for (int x = 0; x < w; ++x) {
+                    st = st * 6364136223846793005ull + 1442695040888963407ull;
+                    const float noise = float(double(st >> 11) / 9007199254740992.0 - 0.5) * 0.02f;  // (some below black)
+                    const float star = (x / 7 * 31 + y / 5 * 17) % 211 == 0 ? 0.95f : 0.0f;          // (some clipped)
+                    raw.at(x, y) = std::max(star, 0.03f + 0.1f * float(x) / w + 0.05f * float(y) / h + noise);
+                }
+            tl::RenderOptions o;
+            o.keepLinear = true;
+            o.cameraMatrix = false;
+            const char* what = "RCD, smaller";
+            if (k == 0) { o.width = 1000; o.height = 1867; }
+            if (k == 1) { what = "RCD, same size"; }
+            if (k == 2) { what = "bilinear, smaller"; o.debayer = "bilinear"; o.width = 1100; o.height = 2053; }
+            if (k == 3) { what = "RCD, odd size, smaller"; o.width = 901; o.height = 1685; }
+            if (k == 4) { what = "super pixels, smaller"; o.width = 640; o.height = 1195; }
+            if (k == 5) { what = "small analysis"; o.maxDim = 480; }
+            const ImagePtr whole = tl::develop(raw, o);
+            int ow = o.width, oh = o.height;
+            const ImagePtr r = tl::renderOnCPU(raw, {}, o);
+            if (ow == 0) { ow = r->width; oh = r->height; }
+            const Image ref = tl::resize(*whole, ow, oh);
+            size_t diff = r->data.size() == ref.data.size() ? 0 : 1;
+            for (size_t i = 0; diff == 0 && i < ref.data.size(); ++i) diff += r->data[i] != ref.data[i];
+            std::printf("    in bands (%s): %dx%d -> %dx%d %s\n", what, w, h, r->width, r->height, diff ? "DIFFERENT" : "the same");
+            CHECK(diff == 0, "development in bands = the whole photo (%s)", what);
+            CHECK(r->meta.history == ref.meta.history && std::fabs(r->meta.previewScale - ref.meta.previewScale) < 1e-12,
+                  "development in bands: the description too (%s)", what);
+        }
+    }
     // --- deflicker by areas: brightness of each area, exposure map
     {
         Image f(64, 32, 3);

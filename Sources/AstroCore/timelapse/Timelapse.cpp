@@ -12,6 +12,7 @@
 #include <random>
 
 #include "algo/ColorSpace.hpp"
+#include "algo/Demosaic.hpp"
 #include "algo/Resample.hpp"
 #include "core/FrameMeasures.hpp"
 #include "core/Parallel.hpp"
@@ -408,6 +409,98 @@ ImagePtr developRaw(const Image& in, const RenderOptions& o, bool& matrixPending
 }
 }  // namespace
 
+namespace {
+// rows of a band of developBands: about this many samples of the mosaic. (RCD holds about 14 planes of a band at a
+// time; planes under 16 MB: on iPhone / iPad larger ones go to the storage when the memory is short, MemoryGuard.cpp)
+constexpr size_t kDevelopBand = size_t(2) << 20;
+
+// developRaw and the downscale after it in one go, in bands of rows: the photo in full colour never exists as a whole
+// (36 MP: 430 MB, with the levels and the passes of the downscale 1 GB; on an iPhone with little memory left that was
+// done on the storage, 35 s a photo). The same pixels as one after the other. nullptr: not for this photo.
+ImagePtr developBands(const Image& in, const RenderOptions& o, bool& matrixPending, detail::StepClock& ck) {
+    matrixPending = false;
+    if (!in.isCFA() || o.wb == "median" || in.width < 64 || in.height < 64) return nullptr;  // (the median: of the whole photo)
+    using clock = std::chrono::steady_clock;
+    auto since = [](clock::time_point& t) {
+        const auto now = clock::now();
+        const double s = std::chrono::duration<double>(now - t).count();
+        t = now;
+        return s;
+    };
+    auto t0 = clock::now();
+    const bool quick = quickDevelopment(in, o);
+    const DemosaicMethod method = quick ? DemosaicMethod::SuperPixel
+                                  : o.debayer == "bilinear" ? DemosaicMethod::Bilinear
+                                  : o.debayer == "superpixel" ? DemosaicMethod::SuperPixel : DemosaicMethod::RCD;
+    const bool half = method == DemosaicMethod::SuperPixel;
+    const int W = half ? in.width / 2 : in.width, H = half ? in.height / 2 : in.height;
+    int outW = W, outH = H;
+    const bool resized = detail::preResize(W, H, o, outW, outH);
+    if (!resized) { outW = W; outH = H; }
+    const detail::RawLevels L = detail::rawLevels(in, o);
+    const float shift = std::max(0.0f, -L.minimum);  // (rcdShift of the developed mosaic)
+    double levels = since(t0), demosaicing = 0, resizing = 0;
+
+    auto img = std::make_shared<Image>(outW, outH, 3);
+    img->meta = in.meta;
+    for (float& b : img->meta.blackLevel) b = 0;
+    img->meta.whiteLevel = 1.0f;
+    if (L.cameraWB) {
+        for (float& v : img->meta.camMul) v = 1.0f;  // applied once
+        img->meta.history.push_back("WB camera (highlights kept white)");
+    }
+    img->meta.history.push_back("debayer " + (quick ? std::string("superpixel") : o.debayer) + " (" + cfaName(in.cfa) + ")");
+    // super pixel: half size (radii of the adjustments are given in pixels of the original)
+    if (W != in.width) img->meta.previewScale *= double(W) / in.width;
+    detail::startPhotoMap(img->meta, W, H, o);  // where the pixels are on the photo (the ground)
+    if (resized) detail::resizeMeta(img->meta, W, H, outW, outH);
+
+    const ResampleTaps tx = resampleTaps(W, outW), ty = resampleTaps(H, outH);
+    auto firstRow = [&](int y) { return resized ? *std::min_element(ty.index.begin() + ty.offset[size_t(y)], ty.index.begin() + ty.offset[size_t(y) + 1]) : y; };
+    auto lastRow = [&](int y) { return resized ? *std::max_element(ty.index.begin() + ty.offset[size_t(y)], ty.index.begin() + ty.offset[size_t(y) + 1]) : y; };
+    const int band = std::max(48, int(kDevelopBand / size_t(in.width)) / (half ? 2 : 1));  // rows of the colour image
+    std::vector<float> across;
+    for (int y0 = 0; y0 < outH;) {
+        // the rows of the result whose rows of the photo are in this band (at least one)
+        const int r0 = firstRow(y0);
+        int y1 = y0 + 1, r1 = lastRow(y0) + 1;
+        while (y1 < outH && lastRow(y1) < r0 + band) r1 = std::max(r1, lastRow(y1++) + 1);
+        int oy = 0;
+        const Image rgb = demosaicRows(in.width, in.height, in.cfa, method, shift, r0, r1, [&](int y, float* d) {
+            const float* s = in.row(y);
+            for (int x = 0; x < in.width; ++x) d[x] = detail::developSample(s[x], cfaColorAt(in.cfa, x, y), L);
+        }, oy);
+        demosaicing += since(t0);
+        const int rows = r1 - r0;
+        if (!resized) {
+            parallelFor(0, 3 * rows, [&](int k) {
+                const float* s = rgb.row(r0 + k % rows - oy, k / rows);
+                std::copy(s, s + W, img->row(y0 + k % rows, k / rows));
+            }, 16);
+        } else {
+            across.resize(size_t(outW) * rows * 3);
+            parallelFor(0, 3 * rows, [&](int k) {
+                resampleRow(rgb.row(r0 + k % rows - oy, k / rows), across.data() + size_t(k) * outW, outW, tx);
+            }, 8);
+            const int n = y1 - y0;
+            parallelFor(0, 3 * n, [&](int k) {
+                std::vector<float> weights(size_t(outW), 0.0f);
+                const float* plane = across.data() + size_t(k / n) * rows * outW;
+                resampleColumn(img->row(y0 + k % n, k / n), outW, y0 + k % n, ty, weights.data(),
+                               [&](int r) { return plane + size_t(r - r0) * outW; });
+            }, 4);
+        }
+        resizing += since(t0);
+        y0 = y1;
+    }
+    ck.add("develop.levels", &Timings::develop, levels);
+    ck.add("develop.demosaic", &Timings::develop, demosaicing);
+    if (resized) ck.add("develop.resize", &Timings::develop, resizing);
+    matrixPending = o.cameraMatrix && img->meta.hasColorMatrix;
+    return img;
+}
+}  // namespace
+
 ImagePtr develop(const Image& in, const RenderOptions& o) {
     bool pending = false;
     ImagePtr img = developRaw(in, o, pending, nullptr);
@@ -427,16 +520,22 @@ Image resize(const Image& in, int w, int h) {
 }
 
 namespace {
-ImagePtr renderCPU(const Image& source, const std::vector<Step>& steps, const RenderOptions& o, Timings& t) {
+// owner: the caller's hold on the photo, let go once it is developed (its memory is free for the steps)
+ImagePtr renderCPU(const Image& source, const std::vector<Step>& steps, const RenderOptions& o, Timings& t,
+                   ImagePtr* owner = nullptr) {
     detail::StepClock ck(t, false);
     bool matrixPending = false;
-    ImagePtr img = developRaw(source, o, matrixPending, &ck);
-    detail::startPhotoMap(img->meta, img->width, img->height, o);  // where the pixels are on the photo (the ground)
-    int w = 0, h = 0;
-    if (detail::preResize(img->width, img->height, o, w, h)) {
-        *img = resize(*img, w, h);
-        ck.mark("develop.resize", &Timings::develop);
+    ImagePtr img = developBands(source, o, matrixPending, ck);
+    if (!img) {
+        img = developRaw(source, o, matrixPending, &ck);
+        detail::startPhotoMap(img->meta, img->width, img->height, o);  // where the pixels are on the photo (the ground)
+        int w = 0, h = 0;
+        if (detail::preResize(img->width, img->height, o, w, h)) {
+            *img = resize(*img, w, h);
+            ck.mark("develop.resize", &Timings::develop);
+        }
     }
+    if (owner) owner->reset();
     // the colour matrix is linear like the downscale: applied on the smaller image
     if (matrixPending && o.cameraMatrix && img->meta.hasColorMatrix && img->channels == 3 && !img->meta.displayReferred) {
         cameraMatrix(*img, o);
@@ -500,6 +599,11 @@ ImagePtr renderOnCPU(const Image& source, const std::vector<Step>& steps, const 
 }
 
 ImagePtr render(const Image& source, const std::vector<Step>& steps, const RenderOptions& o) {
+    return render(ImagePtr(ImagePtr(), const_cast<Image*>(&source)), steps, o);  // (not owned)
+}
+
+ImagePtr render(ImagePtr photo, const std::vector<Step>& steps, const RenderOptions& o) {
+    const Image& source = *photo;
     Timings& t = lastTimings();
     t = Timings();
     t.quick = quickDevelopment(source, o);
@@ -519,7 +623,7 @@ ImagePtr render(const Image& source, const std::vector<Step>& steps, const Rende
         }
         problem = gpu::lastRefusal().reason;
     }
-    ImagePtr img = renderCPU(source, steps, o, t);
+    ImagePtr img = renderCPU(source, steps, o, t, &photo);
     t.gpuProblem = problem;
     return img;
 }

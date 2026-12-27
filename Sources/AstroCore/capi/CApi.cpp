@@ -861,7 +861,7 @@ ASImage* as_tl_render(const char* path, const ASImage* input, const char* stepsJ
                 }
                 raw = lastRawLoadTimes();
                 activity::stage("develop");
-                result = tl::render(*src, steps, opts);
+                result = tl::render(std::move(src), steps, opts);
                 return true;
             } catch (const std::bad_alloc&) {
                 ticket.ranOut();  // fewer frames at a time from now on

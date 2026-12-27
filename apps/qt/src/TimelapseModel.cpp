@@ -714,7 +714,7 @@ double frameMB(const TimelapseModel::Plan& plan, int previewSide) {
     // own memory), the CPU holds only the file, the 16-bit and the float CFA (about 8 bytes per pixel); 24 leaves
     // room for a photo that falls back to the CPU. (With 56, a 1 GB GPU and 8 GB of memory: two photos at a
     // time, the GPU and the CPU both half idle; 1121 MB estimated for about 600 MB used.)
-    const double perPixel = quickDevelopment(plan) ? 18.0 : as_gpu_enabled() == 1 ? 24.0 : 56.0;
+    const double perPixel = as_gpu_enabled() == 1 ? (quickDevelopment(plan) ? 18.0 : 24.0) : 12.0;
     return photo * perPixel / 1048576 + double(plan.videoSize.width()) * plan.videoSize.height() * 60 / 1048576;
 }
 

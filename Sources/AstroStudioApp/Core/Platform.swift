@@ -766,6 +766,78 @@ enum CloudFiles {
     }
 }
 
+/// Pictures being fetched from Photos: a small window with how much has come (an original in iCloud takes a while), its
+/// キャンセル, and why a picture could not be read
+private final class ImportJob: @unchecked Sendable {
+    private let lock = NSLock()
+    private var parts: [Double]
+    private var errors: [String] = []
+    private var cancels: [() -> Void] = []
+    private var stopped = false
+    private var ended = false
+    private var alert: UIAlertController?
+
+    init(count: Int) { parts = Array(repeating: 0, count: max(1, count)) }
+
+    var cancelled: Bool { lock.lock(); defer { lock.unlock() }; return stopped }
+    /// the reasons, each once, for the message
+    var reasons: String {
+        lock.lock()
+        defer { lock.unlock() }
+        var seen = Set<String>()
+        let list = errors.filter { seen.insert($0).inserted }.prefix(3)
+        return list.isEmpty ? "" : "\n\n" + list.joined(separator: "\n")
+    }
+
+    func failed(_ why: String) {
+        OpLog.write(L("ファイル"), why)
+        lock.lock(); errors.append(why); lock.unlock()
+    }
+
+    func onCancel(_ f: @escaping () -> Void) {
+        lock.lock()
+        let now = stopped
+        if !now { cancels.append(f) }
+        lock.unlock()
+        if now { f() }
+    }
+
+    func set(_ part: Int, _ value: Double) {
+        lock.lock()
+        parts[part] = max(parts[part], min(1, value))
+        let p = Int(parts.reduce(0, +) / Double(parts.count) * 100)
+        lock.unlock()
+        DispatchQueue.main.async { self.alert?.message = "\(p) %" }
+    }
+
+    /// (after the picker is gone, and only when it takes longer)
+    func show() {
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.9) {
+            guard !self.ended else { return }
+            let a = UIAlertController(title: L("「写真」から読み込み中…（iCloud にあるときはダウンロードします）"), message: "0 %", preferredStyle: .alert)
+            a.addAction(UIAlertAction(title: L("キャンセル"), style: .cancel) { _ in
+                self.lock.lock()
+                self.stopped = true
+                let list = self.cancels
+                self.cancels = []
+                self.lock.unlock()
+                self.alert = nil
+                list.forEach { $0() }
+            })
+            self.alert = a
+            topViewController()?.present(a, animated: true)
+        }
+    }
+
+    /// (main thread) closes the window, then goes on
+    func close(_ then: @escaping () -> Void) {
+        ended = true
+        guard let a = alert, a.presentingViewController != nil else { then(); return }
+        alert = nil
+        a.dismiss(animated: true, completion: then)
+    }
+}
+
 /// Pictures from the Photos library, copied into the app's folder (the Files app: AstroStudio → Photos), where the
 /// processing reads them like any file and a saved flow finds them again. A RAW picture (a camera's RAW, ProRAW):
 /// its original file, and so a JPEG, PNG or TIFF (read as they are). Others (HEIC …): written as TIFF (16 bit when
@@ -795,79 +867,109 @@ enum PhotoImport {
         PhotoPickerDelegate.start(picker) { results in
             guard !results.isEmpty else { return }
             OpLog.write(L("ファイル"), L("「写真」から %@ 枚を読み込みます", results.count))
+            let job = ImportJob(count: results.count)
+            job.show()
             let group = DispatchGroup()
             let lock = NSLock()
             var found: [(Int, URL)] = []
+            // allowed to read the library: the original itself (fetched from iCloud Photos); else what the picker gives
+            let allowed = [.authorized, .limited].contains(PHPhotoLibrary.authorizationStatus(for: .readWrite))
             for (k, r) in results.enumerated() {
                 group.enter()
                 let finish: (URL?) -> Void = { url in
                     if let url { lock.lock(); found.append((k, url)); lock.unlock() }
+                    job.set(k, 1)
                     group.leave()
                 }
-                copy(r.itemProvider, into: folder) { url in
-                    // (an original that is only in iCloud Photos, taken with another device: from the library itself)
-                    if url == nil, let id = r.assetIdentifier { original(id, into: folder, done: finish) } else { finish(url) }
+                let fromPicker = { (next: @escaping (URL?) -> Void) in copy(r.itemProvider, into: folder, part: k, job: job, done: next) }
+                guard let id = r.assetIdentifier else { fromPicker(finish); continue }
+                let fromLibrary = { (next: @escaping (URL?) -> Void) in original(id, into: folder, part: k, job: job, done: next) }
+                if allowed {
+                    fromLibrary { url in if url == nil && !job.cancelled { fromPicker(finish) } else { finish(url) } }
+                } else {
+                    fromPicker { url in if url == nil && !job.cancelled { fromLibrary(finish) } else { finish(url) } }
                 }
             }
             group.notify(queue: .main) {
                 let urls = found.sorted { $0.0 < $1.0 }.map(\.1)
-                if urls.count < results.count {
-                    PlatformAlert.show(L("「写真」から読み込めなかった画像があります（%@ 枚中 %@ 枚を読み込みました）",
-                                         results.count, urls.count))
+                job.close {
+                    if urls.count < results.count && !job.cancelled {
+                        PlatformAlert.show(L("「写真」から読み込めなかった画像があります（%@ 枚中 %@ 枚を読み込みました）",
+                                             results.count, urls.count) + job.reasons)
+                    }
+                    completion(urls)
                 }
-                completion(urls)
             }
         }
     }
 
+    private static let rawExtensions: Set<String> = ["dng", "cr2", "cr3", "crw", "nef", "nrw", "arw", "sr2", "raf", "orf", "rw2",
+                                                     "pef", "srw", "3fr", "iiq", "rwl", "x3f"]
+
     /// the original of a picture of the library (its RAW first), fetched from iCloud Photos when it is not here
-    private static func original(_ id: String, into folder: URL, done: @escaping (URL?) -> Void) {
+    private static func original(_ id: String, into folder: URL, part: Int, job: ImportJob, done: @escaping (URL?) -> Void) {
         PHPhotoLibrary.requestAuthorization(for: .readWrite) { status in
-            guard status == .authorized || status == .limited,
-                  let asset = PHAsset.fetchAssets(withLocalIdentifiers: [id], options: nil).firstObject else {
-                OpLog.write(L("ファイル"), L("「写真」の元のファイルを読めません（写真へのアクセスの許可を確かめてください）"))
+            guard let asset = PHAsset.fetchAssets(withLocalIdentifiers: [id], options: nil).firstObject else {
+                job.failed(status == .authorized ? L("写真が見つかりません")
+                           : L("元のファイルを読む許可がありません。設定 → アプリ → AstroStudio → 写真 を「フルアクセス」にしてください"))
                 done(nil)
                 return
             }
-            func isRaw(_ r: PHAssetResource) -> Bool { UTType(r.uniformTypeIdentifier)?.conforms(to: .rawImage) == true }
-            // (HEIC is not read by the processing: only RAW, TIFF, JPEG, PNG)
-            let readable = PHAssetResource.assetResources(for: asset).filter { r in
-                guard r.type == .photo || r.type == .alternatePhoto || r.type == .fullSizePhoto,
-                      let t = UTType(r.uniformTypeIdentifier) else { return false }
-                return [UTType.rawImage, .tiff, .jpeg, .png].contains { t.conforms(to: $0) }
+            func ext(_ r: PHAssetResource) -> String { (r.originalFilename as NSString).pathExtension.lowercased() }
+            func isRaw(_ r: PHAssetResource) -> Bool {
+                UTType(r.uniformTypeIdentifier)?.conforms(to: .rawImage) == true || rawExtensions.contains(ext(r))
             }
-            guard let res = readable.first(where: isRaw) ?? readable.first else { done(nil); return }
+            // (HEIC is not read by the processing: only RAW, TIFF, JPEG, PNG; the picker's copy makes a TIFF of it)
+            let all = PHAssetResource.assetResources(for: asset).filter { [.photo, .alternatePhoto, .fullSizePhoto].contains($0.type) }
+            let readable = all.filter { r in
+                isRaw(r) || UTType(r.uniformTypeIdentifier).map { t in [UTType.tiff, .jpeg, .png].contains { t.conforms(to: $0) } } == true
+            }
+            guard let res = readable.first(where: isRaw) ?? readable.first else {
+                OpLog.write(L("ファイル"), L("「写真」から読み込めません: %@", all.map(\.uniformTypeIdentifier).joined(separator: ", ")))
+                done(nil)
+                return
+            }
             writing.lock()
             let dest = FilePanel.uniqueURL(in: folder, name: res.originalFilename)
             FileManager.default.createFile(atPath: dest.path, contents: nil)  // (the name is taken)
             writing.unlock()
-            guard let out = try? FileHandle(forWritingTo: dest) else { done(nil); return }
+            guard let out = try? FileHandle(forWritingTo: dest) else {
+                job.failed(L("アプリのフォルダーに書き込めません"))
+                done(nil)
+                return
+            }
             let options = PHAssetResourceRequestOptions()
             options.isNetworkAccessAllowed = true
-            PHAssetResourceManager.default().requestData(for: res, options: options, dataReceivedHandler: { out.write($0) },
-                                                         completionHandler: { error in
+            options.progressHandler = { job.set(part, $0) }
+            var writeError: Error?
+            let request = PHAssetResourceManager.default().requestData(for: res, options: options, dataReceivedHandler: { data in
+                if writeError == nil { do { try out.write(contentsOf: data) } catch { writeError = error } }
+            }, completionHandler: { error in
                 try? out.close()
-                if let error {
-                    OpLog.write(L("ファイル"), L("iCloud 写真から読み込めません: %@", error.localizedDescription))
+                if let error = error ?? writeError {
+                    if !job.cancelled { job.failed(L("iCloud 写真から読み込めません: %@", error.localizedDescription)) }
                     try? FileManager.default.removeItem(at: dest)
                     done(nil)
                 } else {
                     done(dest)
                 }
             })
+            job.onCancel { PHAssetResourceManager.default().cancelDataRequest(request) }
         }
     }
 
     /// the picture as a file in the app's folder (nil: it could not be read)
-    private static func copy(_ p: NSItemProvider, into folder: URL, done: @escaping (URL?) -> Void) {
+    private static func copy(_ p: NSItemProvider, into folder: URL, part: Int, job: ImportJob, done: @escaping (URL?) -> Void) {
         let raw = UTType.rawImage.identifier
         let keep = [UTType.movie.identifier, raw, UTType.tiff.identifier, UTType.jpeg.identifier, UTType.png.identifier]
             .first { p.hasItemConformingToTypeIdentifier($0) }
         let type = keep ?? UTType.image.identifier
-        p.loadFileRepresentation(forTypeIdentifier: type) { url, error in
+        var watch: NSKeyValueObservation?
+        let progress = p.loadFileRepresentation(forTypeIdentifier: type) { url, error in
+            watch?.invalidate()
             // (the file is there only during this call)
             guard let url else {
-                OpLog.write(L("ファイル"), L("「写真」から読み込めません: %@", error?.localizedDescription ?? type))
+                if !job.cancelled { job.failed(L("「写真」から読み込めません: %@", error?.localizedDescription ?? type)) }
                 done(nil)
                 return
             }
@@ -885,6 +987,8 @@ enum PhotoImport {
                 done(writeTIFF(from: url, name: base, into: folder))
             }
         }
+        watch = progress.observe(\.fractionCompleted) { q, _ in job.set(part, q.fractionCompleted) }
+        job.onCancel { progress.cancel() }
     }
 
     /// HEIC, JPEG, PNG …: upright, as TIFF (16 bit when the picture has more than 8)

@@ -1583,3 +1583,9 @@ iCloud などからファイルを取り込めませんでした（通信と、�
 「写真」の元のファイルを読めません（写真へのアクセスの許可を確かめてください）	The original file in Photos cannot be read (check that access to Photos is allowed)
 iCloud 写真から読み込めません: %@	Cannot load from iCloud Photos: %@
 「写真」から読み込めません: %@	Cannot load from Photos: %@
+画像の上で枠をドラッグ：中で移動、角・辺で大きさ、角の外の曲がった矢印で回転	Drag the frame on the picture: inside to move, corners and sides to resize, the curved arrows outside the corners to rotate
+画像の上で枠をドラッグ：中で移動、角・辺で大きさ、角の外の曲がった矢印か枠の外で回転（⇧ で 5° 単位）	Drag the frame on the picture: inside to move, corners and sides to resize, the curved arrows or outside the frame to rotate (⇧: steps of 5°)
+写真が見つかりません	The picture is not found
+元のファイルを読む許可がありません。設定 → アプリ → AstroStudio → 写真 を「フルアクセス」にしてください	No permission to read the original file. Set Settings → Apps → AstroStudio → Photos to Full Access
+アプリのフォルダーに書き込めません	Cannot write to the app's folder
+「写真」から読み込み中…（iCloud にあるときはダウンロードします）	Loading from Photos… (downloaded when it is in iCloud)

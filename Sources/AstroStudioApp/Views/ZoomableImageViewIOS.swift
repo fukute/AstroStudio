@@ -331,7 +331,7 @@ final class ViewerCoordinator: NSObject {
         guard let v = view, let c = content, c.imageSize.width > 0, c.imageSize.height > 0 else { return 1 }
         let area = v.scrollView.bounds.size
         guard area.width > 0, area.height > 0 else { return 1 }
-        let m = 2 * min(tool?.fitMargin ?? 0, min(area.width, area.height) / 8)
+        let m = 2 * min(tool?.fitMargin ?? 0, min(area.width, area.height) / 6)
         return min((area.width - m) / c.imageSize.width, (area.height - m) / c.imageSize.height)
     }
 

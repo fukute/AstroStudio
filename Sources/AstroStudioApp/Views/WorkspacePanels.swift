@@ -874,7 +874,8 @@ private struct CropEditor: View {
 
     var body: some View {
         ResultThumbnail(image: ws.resultThumbnail)
-        Label(L("画像の上で枠をドラッグ：中で移動、角・辺で大きさ、枠の外で回転（⇧ で 5° 単位）"), systemImage: "crop")
+        Label(isMobilePlatform ? L("画像の上で枠をドラッグ：中で移動、角・辺で大きさ、角の外の曲がった矢印で回転")
+              : L("画像の上で枠をドラッグ：中で移動、角・辺で大きさ、角の外の曲がった矢印か枠の外で回転（⇧ で 5° 単位）"), systemImage: "crop")
             .font(.caption).foregroundStyle(.secondary)
             .fixedSize(horizontal: false, vertical: true)
         SettingsForm {

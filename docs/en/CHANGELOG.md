@@ -14,6 +14,11 @@
 * iPhone, iPad: a file in iCloud is downloaded before Image Adjustment and others read it; an original RAW that is only
   in iCloud Photos is fetched. A ProRAW compressed with JPEG XL says why it cannot be read
 
+* Crop / rotate: dragging a corner or a side past the edge of the picture made the whole frame suddenly smaller; it now
+  stops at the edge. Curved arrows outside the four corners turn the frame (on iPhone and iPad only they do)
+* Photos on iPhone and iPad: the download of an original in iCloud Photos shows its progress and can be cancelled, and a
+  picture that cannot be read says why
+
 ## 2026-12-26
 
 * GPU (Metal): the first iPad Pro (A9X) and others crashed in the GPU check at launch ("Dispatch Threads with

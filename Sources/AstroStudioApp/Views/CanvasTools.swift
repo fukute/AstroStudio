@@ -518,6 +518,48 @@ struct CropRect {
         return r
     }
 
+    /// the whole rectangle is on the image (up to the rounding of the stored values)
+    func isInside(_ image: CGSize) -> Bool {
+        let e = extent
+        return center.x - e.width >= -1 && center.y - e.height >= -1
+            && center.x + e.width <= image.width + 1 && center.y + e.height <= image.height + 1
+    }
+
+    /// the same rectangle with another size, the point at (ax, ay) of it (-1 … 1: sides, 0: middle) staying in place
+    func resized(_ w: CGFloat, _ h: CGFloat, anchor ax: CGFloat, _ ay: CGFloat) -> CropRect {
+        var r = self
+        let fixed = world(CGPoint(x: ax * size.width / 2, y: ay * size.height / 2))
+        r.size = CGSize(width: w, height: h)
+        let now = r.world(CGPoint(x: ax * w / 2, y: ay * h / 2))
+        r.center = CGPoint(x: center.x + fixed.x - now.x, y: center.y + fixed.y - now.y)
+        return r
+    }
+
+    /// resized while a corner or a side is dragged: it stops at the edge of the image. (fitted() would make the whole
+    /// frame smaller there.) `locked`: width and height go together (an aspect ratio)
+    func dragged(to w: CGFloat, _ h: CGFloat, anchor ax: CGFloat, _ ay: CGFloat, locked: Bool, in image: CGSize?) -> CropRect {
+        let want = resized(w, h, anchor: ax, ay)
+        guard let image, !want.isInside(image) else { return want }
+        guard isInside(image) else { return want.fitted(in: image) }  // (it was over the edge before)
+        let w0 = size.width, h0 = size.height
+        /// the largest step from `a` (inside) towards `b` that is inside
+        func reach(_ make: (CGFloat) -> CropRect) -> CropRect {
+            if make(1).isInside(image) { return make(1) }
+            var lo: CGFloat = 0, hi: CGFloat = 1
+            for _ in 0..<24 {
+                let m = (lo + hi) / 2
+                if make(m).isInside(image) { lo = m } else { hi = m }
+            }
+            return make(lo)
+        }
+        if locked { return reach { t in resized(w0 + (w - w0) * t, h0 + (h - h0) * t, anchor: ax, ay) } }
+        // one side after the other, so that the frame still follows along the edge; what gets smaller goes first
+        let first = resized(min(w, w0), min(h, h0), anchor: ax, ay)
+        let w1 = first.size.width, h1 = first.size.height
+        let wide = reach { t in first.resized(w1 + (w - w1) * t, h1, anchor: ax, ay) }
+        return reach { t in wide.resized(wide.size.width, h1 + (h - h1) * t, anchor: ax, ay) }
+    }
+
     func corner(_ sx: CGFloat, _ sy: CGFloat) -> CGPoint {
         let t = CGFloat(angle * .pi / 180)
         let lx = sx * size.width / 2, ly = sy * size.height / 2
@@ -638,7 +680,38 @@ final class CropTool: CanvasTool {
     }
     private var drag: Drag?
     private var grab = CGVector.zero
-    override var fitMargin: CGFloat { isMobilePlatform ? 26 : 0 }
+    override var fitMargin: CGFloat { isMobilePlatform ? 40 : 0 }
+    /// the curved arrows outside the corners: how far from the corner (points)
+    private static let rotateDistance: CGFloat = isMobilePlatform ? 34 : 24
+    private static let corners: [(CGFloat, CGFloat)] = [(-1, -1), (1, -1), (1, 1), (-1, 1)]
+
+    private func rotateHandle(_ r: CropRect, _ sx: CGFloat, _ sy: CGFloat, _ scale: CGFloat) -> CGPoint {
+        let d = Self.rotateDistance / scale / 2.squareRoot()
+        return r.world(CGPoint(x: sx * (r.size.width / 2 + d), y: sy * (r.size.height / 2 + d)))
+    }
+
+    /// a curved arrow with a head at both ends, around the corner
+    private func drawRotateHandle(_ ctx: CGContext, _ r: CropRect, _ sx: CGFloat, _ sy: CGFloat, _ scale: CGFloat) {
+        let c = r.corner(sx, sy), radius = Self.rotateDistance / scale
+        let mid = atan2(sy, sx) + CGFloat(r.angle * .pi / 180), half: CGFloat = 0.5
+        let head = (isMobilePlatform ? 10 : 7) / scale
+        let shape = CGMutablePath()
+        shape.addArc(center: c, radius: radius, startAngle: mid - half, endAngle: mid + half, clockwise: false)
+        for side: CGFloat in [-1, 1] {
+            let a = mid + side * half
+            let tip = CGPoint(x: c.x + radius * cos(a), y: c.y + radius * sin(a))
+            let back = a - side * .pi / 2  // against the direction of the arrow
+            for spread: CGFloat in [-0.6, 0.6] {
+                shape.move(to: tip)
+                shape.addLine(to: CGPoint(x: tip.x + head * cos(back + spread), y: tip.y + head * sin(back + spread)))
+            }
+        }
+        ctx.saveGState()
+        ctx.setLineCap(.round)
+        ctx.setLineJoin(.round)
+        strokePath(ctx, shape, scale: scale, width: isMobilePlatform ? 3 : 2)
+        ctx.restoreGState()
+    }
 
     init(model: CropHost) {
         self.model = model
@@ -683,6 +756,7 @@ final class CropTool: CanvasTool {
         for (sx, sy) in [(0.0, -1.0), (1.0, 0.0), (0.0, 1.0), (-1.0, 0.0)] {
             handle(ctx, r.corner(CGFloat(sx), CGFloat(sy)), scale: scale, size: 4)
         }
+        for (sx, sy) in Self.corners { drawRotateHandle(ctx, r, sx, sy, scale) }
         // the lean (from the nearest quarter turn, as in the settings), inside the frame below its upper side
         let lean = r.angle - (r.angle / 90).rounded() * 90
         let down = min(26 / scale, r.size.height / 2)
@@ -696,8 +770,13 @@ final class CropTool: CanvasTool {
         // corners, then the middles of the sides (a small frame: its middle still moves it)
         let central = abs(l.x) < r.size.width / 4 && abs(l.y) < r.size.height / 4
         let signs: [(CGFloat, CGFloat)] = [(-1, -1), (1, -1), (1, 1), (-1, 1), (0, -1), (1, 0), (0, 1), (-1, 0)]
-        let points = signs.map { r.corner($0.0, $0.1) }
+        let points = signs.map { r.corner($0.0, $0.1) } + Self.corners.map { rotateHandle(r, $0.0, $0.1, scale) }
         if let i = nearest(p, points, within: (central ? 9 : grabRadius) / scale) {
+            if i >= signs.count {
+                drag = .rotate(start: Double(atan2(p.y - r.center.y, p.x - r.center.x)), angle0: r.angle)
+                if model.cropBaseSize == nil { model.cropBaseSize = r.size }
+                return true
+            }
             let (sx, sy) = signs[i]
             grab = CGVector(dx: p.x - points[i].x, dy: p.y - points[i].y)
             drag = i < 4 ? .corner(sx: sx, sy: sy) : sx == 0 ? .edge(axis: 1, sign: sy) : .edge(axis: 0, sign: sx)
@@ -708,8 +787,8 @@ final class CropTool: CanvasTool {
             drag = .move(dx: p.x - r.center.x, dy: p.y - r.center.y)
             return true
         }
-        // outside the frame (on the image): rotate
-        if p.x >= 0, p.y >= 0, p.x <= imageSize.width, p.y <= imageSize.height {
+        // outside the frame (on the image): rotate (a finger: only the curved arrows)
+        if !isMobilePlatform, p.x >= 0, p.y >= 0, p.x <= imageSize.width, p.y <= imageSize.height {
             drag = .rotate(start: Double(atan2(p.y - r.center.y, p.x - r.center.x)), angle0: r.angle)
             if model.cropBaseSize == nil { model.cropBaseSize = r.size }
             return true
@@ -727,6 +806,7 @@ final class CropTool: CanvasTool {
         var r = model.cropRect
         let minSize: CGFloat = 16
         let ratio = model.cropAspect
+        let bounds = model.cropInside ? model.cropFrameSize : nil
         switch drag {
         case .move(let dx, let dy):
             r.center = CGPoint(x: p.x - dx, y: p.y - dy)
@@ -738,27 +818,25 @@ final class CropTool: CanvasTool {
             if let ratio {
                 if w / h > ratio { h = w / ratio } else { w = h * ratio }
             }
-            let newCenterLocal = CGPoint(x: fixed.x + sx * w / 2, y: fixed.y + sy * h / 2)
-            r.center = r.world(newCenterLocal)
-            r.size = CGSize(width: w, height: h)
+            model.setCropRect(r.dragged(to: w, h, anchor: -sx, -sy, locked: ratio != nil, in: bounds), fit: false)
+            return
         case .edge(let axis, let sign):
             let l = r.local(p)
             if axis == 0 {
                 let fixed = -sign * r.size.width / 2
                 let w = max(minSize, (l.x - fixed) * sign)
-                r.center = r.world(CGPoint(x: fixed + sign * w / 2, y: 0))
-                r.size.width = w
-                if let ratio { r.size.height = w / ratio }
+                r = r.dragged(to: w, ratio.map { w / $0 } ?? r.size.height, anchor: -sign, 0, locked: ratio != nil, in: bounds)
             } else {
                 let fixed = -sign * r.size.height / 2
                 let h = max(minSize, (l.y - fixed) * sign)
-                r.center = r.world(CGPoint(x: 0, y: fixed + sign * h / 2))
-                r.size.height = h
-                if let ratio { r.size.width = h * ratio }
+                r = r.dragged(to: ratio.map { h * $0 } ?? r.size.width, h, anchor: 0, -sign, locked: ratio != nil, in: bounds)
             }
+            model.setCropRect(r, fit: false)
+            return
         case .rotate(let start, let angle0):
             let now = Double(atan2(p.y - r.center.y, p.x - r.center.x))
             var deg = angle0 + (now - start) * 180 / .pi
+            if isMobilePlatform, abs(deg - (deg / 90).rounded() * 90) < 0.4 { deg = (deg / 90).rounded() * 90 }
             if modifiers.contains(.shift) { deg = (deg / 5).rounded() * 5 }
             r.angle = deg
             if let base = model.cropBaseSize { r.size = base }

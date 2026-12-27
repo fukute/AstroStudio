@@ -1595,3 +1595,18 @@ iOS の現像で開いています…	Opening it with the development of iOS…
 プレビューを隠す	Hide the preview
 プレビューを表示	Show the preview
 プレビューの大きさ	Size of the preview
+本体の温度：%@	Temperature of the device: %@
+\n本体の温度：%@（いちばん熱い時）	\nTemperature of the device: %@ (at its hottest)
+ふつう	Normal
+やや高い	A little high
+高い（システムが処理を遅くします）	High (the system slows the work down)
+とても高い（システムが処理を大きく遅くします）	Very high (the system slows the work down a lot)
+に %@ 秒	: %@ s
+（ほかに待っている写真 %@ 枚）	 (%@ more photos waiting)
+。写真のある場所（外付けのディスク・カードリーダー・iCloud など）からの読み込みが遅くなっています。書き出しは続いています	. Reading from where the photos are (an external disk, a card reader, iCloud …) has become slow. The export goes on
+。写真のあるディスクからの読み込みが遅くなっています（外付けディスクの発熱・スリープ・接続、iCloud Drive、ネットワークのフォルダなど）。処理は続いています	. Reading from the disk with the photos has become slow (an external disk that is hot, asleep or badly connected, iCloud Drive, a network folder …). The work goes on
+。GPU での処理に時間がかかっています：続くときは、設定の「出力」の「GPU（Metal）で処理する」をオフにして試してください	. The work on the GPU takes long: if this goes on, try with "Process with the GPU (Metal)" off (Output in the settings)
+。本体が熱くなっているため、処理が遅くなっています（冷えると速さが戻ります）	. The device is hot, so it works more slowly (the speed comes back when it has cooled down)
+\nファイルの読み込みに 5 秒以上かかった写真：%@ 枚（合わせて %@ 秒）	\nPhotos whose file took 5 s or longer to read: %@ (%@ s together)
+処理が進みにくくなっています	The work is getting on slowly
+理由を見る	Why?

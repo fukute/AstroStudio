@@ -129,8 +129,54 @@ private struct TLToolbar: View {
 
 private struct TLStatusBar: View {
     @EnvironmentObject var tl: TimelapseModel
+    /// the warning being read (it stays on the screen when the job has moved on meanwhile)
+    @State private var reading: String?
+    #if os(iOS)
+    @Environment(\.horizontalSizeClass) private var sizeClass
+    #endif
 
     var body: some View {
+        Group {
+            #if os(iOS)
+            if sizeClass == .compact && tl.busy { phone } else { wide }
+            #else
+            wide
+            #endif
+        }
+        .alert(L("処理が進みにくくなっています"), isPresented: Binding(get: { reading != nil }, set: { if !$0 { reading = nil } })) {
+            Button("OK") { reading = nil }
+        } message: {
+            Text(reading ?? "")
+        }
+    }
+
+    #if os(iOS)
+    /// iPhone, a job running: the bar and 中止 above, what is done over the whole width below; the warning is a button
+    /// (beside the rest there was room for its sign only)
+    private var phone: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            HStack(spacing: 10) {
+                ProgressView(value: tl.progress)
+                if !tl.stallNote.isEmpty {
+                    Button { reading = tl.stallNote } label: {
+                        Label(L("理由を見る"), systemImage: "exclamationmark.triangle.fill").font(.caption)
+                    }
+                    .tint(.orange)
+                    .fixedSize()
+                }
+                Button(L("中止")) { tl.cancel() }.fixedSize()
+            }
+            .buttonStyle(.bordered)
+            .controlSize(.small)
+            Text(tl.status).font(.caption).foregroundStyle(.secondary).lineLimit(2)
+                .frame(maxWidth: .infinity, alignment: .leading)
+        }
+        .padding(.horizontal, 12)
+        .frame(height: 72)
+    }
+    #endif
+
+    private var wide: some View {
         HStack(spacing: 10) {
             if tl.busy {
                 ProgressView(value: tl.progress).frame(width: 180)
@@ -143,6 +189,7 @@ private struct TLStatusBar: View {
                     .foregroundStyle(.orange)
                     .lineLimit(2)
                     .help(tl.stallNote)
+                    .onTapGesture { reading = tl.stallNote }  // (all of it, where it is cut off)
             }
             Spacer()
             if tl.hasFrames {

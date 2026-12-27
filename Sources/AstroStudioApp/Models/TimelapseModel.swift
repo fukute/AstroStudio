@@ -186,7 +186,10 @@ final class TimelapseModel: ObservableObject, CropHost, GroundHost {
     @Published private(set) var rendering = false
     @Published var progress: Double = 0 {
         didSet {
-            lastAdvance = Date()
+            let now = Date()
+            if watchTimer != nil { pace = max(now.timeIntervalSince(lastAdvance), pace * 0.9) }
+            lastAdvance = now
+            stallCause = nil
             if !stallNote.isEmpty { stallNote = "" }
         }
     }
@@ -195,6 +198,13 @@ final class TimelapseModel: ObservableObject, CropHost, GroundHost {
     @Published private(set) var stallNote = "" { didSet { logStall() } }
     private var lastStallLog: (head: String, at: Date)?
     private var lastAdvance = Date()
+    /// about the longest time between two steps of the progress lately (s; 0: none yet): a slow job is not a stopped one
+    private var pace = 0.0
+    /// the longest work on one photo since the progress moved. (What the photos do at the moment of the warning is
+    /// often not the reason: after a read of 20 s the next photos had been read for 0 s, and were blamed)
+    private var stallCause: TLActivity?
+    /// the hottest this device was during the job (iPhone / iPad: a hot one works slower)
+    private var hottest = ProcessInfo.ThermalState.nominal
     private var watchTimer: Timer?
     /// the measurement in progress (中止 ends it at once; frames still in work are left behind)
     private var analysis: (token: CancelToken, state: AnalysisState)?
@@ -1145,9 +1155,13 @@ final class TimelapseModel: ObservableObject, CropHost, GroundHost {
 
     private func stepName(_ step: TLStep) -> String { descriptor(step)?.name ?? step.componentId }
 
-    /// While a long job runs: when no frame is finished for 20 s, `stallNote` tells which file is where.
+    /// While a long job runs: when no frame is finished for 20 s (and for longer than usual in this job) and one photo
+    /// was held up somewhere, `stallNote` tells which one and where.
     func watchProgress() {
         lastAdvance = Date()
+        pace = 0
+        stallCause = nil
+        hottest = ProcessInfo.processInfo.thermalState
         stallNote = ""
         watchTimer?.invalidate()
         let timer = Timer(timeInterval: 2, repeats: true) { [weak self] timer in
@@ -1157,8 +1171,21 @@ final class TimelapseModel: ObservableObject, CropHost, GroundHost {
                 self?.stallNote = ""
                 return
             }
+            let heat = ProcessInfo.processInfo.thermalState
+            if heat.rawValue > self.hottest.rawValue {
+                self.hottest = heat
+                OpLog.write(L("タイムラプス"), L("本体の温度：%@", TLActivity.heatName(heat)))
+            }
+            let list = TLActivity.current
+            for a in list where a.isWork && a.stageSeconds > (self.stallCause?.stageSeconds ?? 0) { self.stallCause = a }
             let quiet = Date().timeIntervalSince(self.lastAdvance)
-            if quiet >= 20 { self.stallNote = TLActivity.describe(TLActivity.current, quiet: quiet) }
+            // (the first photo also waits for the GPU's program to be made)
+            guard quiet >= (self.pace > 0 ? max(20, min(90, self.pace * 2)) : 40) else { return }
+            if let c = self.stallCause, c.stageSeconds >= 10 {
+                self.stallNote = TLActivity.describe(c, among: list, quiet: quiet, heat: heat)
+            } else if list.isEmpty && quiet >= 60 {
+                self.stallNote = TLActivity.describe(nil, among: list, quiet: quiet, heat: heat)
+            }
         }
         RunLoop.main.add(timer, forMode: .common)
         watchTimer = timer
@@ -1225,6 +1252,7 @@ final class TimelapseModel: ObservableObject, CropHost, GroundHost {
                             ? L("\nメモリが足りなくなった写真：%@ 枚（ほかの写真が終わるのを待って 1 枚ずつやり直しました。これからは同時に %@ 枚まで。アプリを起動し直すと元に戻ります）",
                                 job.memoryFailures, job.memoryAtATime)
                             : "")
+                        + L("\n本体の温度：%@（いちばん熱い時）", TLActivity.heatName(self.hottest))
                     let info = ProcessInfo.processInfo
                     let os = info.operatingSystemVersion
                     let version = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "-"

@@ -4,6 +4,10 @@
 
 ## 2026-12-27
 
+* The warning during a time-lapse export names the photo and the stage that held it up (such as 20 s to read the file); it used to name
+  whatever photo was in work at that moment. It no longer appears when every photo simply takes long. On iPhone "Why?" shows all of it.
+  The report of an export has the photos that took 5 s or longer to read, and the temperature of the device
+
 * Time-lapse on iPhone: a small preview above the settings (the result is in sight while adjusting). Drag the line under it up or down
   to change its size; the button at the right hides it. With the phone on its side it is at the left of the settings. The previous and
   the next keyframe can be chosen there too

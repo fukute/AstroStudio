@@ -526,30 +526,43 @@ struct TLActivity {
         }
     }
 
-    /// "40 秒進んでいません — IMG_0012.NEF：ファイルの読み込みで 38 秒（ほかにディスクの順番待ち 7 枚）…"
-    static func describe(_ list: [TLActivity], quiet: Double) -> String {
+    /// the photo itself is worked on (not waiting for its turn)
+    var isWork: Bool { stage != "disk" && stage != "gpu-wait" }
+
+    static func heatName(_ h: ProcessInfo.ThermalState) -> String {
+        switch h {
+        case .nominal: return L("ふつう")
+        case .fair: return L("やや高い")
+        case .serious: return L("高い（システムが処理を遅くします）")
+        case .critical: return L("とても高い（システムが処理を大きく遅くします）")
+        @unknown default: return "?"
+        }
+    }
+
+    /// "40 秒進んでいません — IMG_0012.NEF：ファイルの読み込みに 38 秒（ほかに待っている写真 3 枚）。…"
+    /// cause: the longest work on one photo since the progress stopped (it may have ended just now)
+    static func describe(_ cause: TLActivity?, among list: [TLActivity], quiet: Double, heat: ProcessInfo.ThermalState) -> String {
         var text = L("%@ 秒進んでいません", Int(quiet))
-        guard let k = list.indices.max(by: { list[$0].stageSeconds < list[$1].stageSeconds }) else {
-            return text + L("（処理中のフレームはありません）")
-        }
-        let worst = list[k]
-        text += " — " + worst.file + L("：") + stageName(worst.stage) + L("で %@ 秒", Int(worst.stageSeconds))
-        var counts: [String: Int] = [:]
-        for (i, a) in list.enumerated() where i != k { counts[a.stage, default: 0] += 1 }
-        if !counts.isEmpty {
-            text += L("（ほかに") + counts.sorted { $0.value > $1.value }.map { stageName($0.key) + L(" %@ 枚", $0.value) }
-                .joined(separator: L("・")) + L("）")
-        }
-        switch worst.stage {
-        case "disk", "read":
-            text += L("。ファイルが読めていません：iCloud Drive の未ダウンロードのファイル、スリープ中や接続の不安定な外付けディスク、")
-                + L("ネットワークのフォルダでないか確認してください")
-        case "gpu-wait", "gpu":
-            text += L("。GPU で止まっています：右の「出力」の「GPU（Metal）で処理する」をオフにして試してください")
+        guard let c = cause else { return text + L("（処理中のフレームはありません）") }
+        text += " — " + c.file + L("：") + stageName(c.stage) + L("に %@ 秒", Int(c.stageSeconds))
+        let waiting = list.filter { $0.file != c.file }.count
+        if waiting > 0 { text += L("（ほかに待っている写真 %@ 枚）", waiting) }
+        switch c.stage {
+        case "read":
+            #if os(iOS)
+            text += L("。写真のある場所（外付けのディスク・カードリーダー・iCloud など）からの読み込みが遅くなっています。書き出しは続いています")
+            #else
+            text += L("。写真のあるディスクからの読み込みが遅くなっています（外付けディスクの発熱・スリープ・接続、iCloud Drive、ネットワークのフォルダなど）。処理は続いています")
+            #endif
+        case "gpu":
+            text += L("。GPU での処理に時間がかかっています：続くときは、設定の「出力」の「GPU（Metal）で処理する」をオフにして試してください")
         case "decode":
-            text += L("。RAW の展開で止まっています（このファイルが壊れていないか確認してください）")
+            text += c.stageSeconds >= 30 ? L("。RAW の展開で止まっています（このファイルが壊れていないか確認してください）") : ""
         default:
             break
+        }
+        if heat.rawValue >= ProcessInfo.ThermalState.serious.rawValue {
+            text += L("。本体が熱くなっているため、処理が遅くなっています（冷えると速さが戻ります）")
         }
         return text
     }
@@ -572,6 +585,9 @@ struct TLTimes {
     /// frames the GPU (on) could not do, and why (the last one)
     var gpuMissed = 0
     var gpuProblem = ""
+    /// photos whose file took 5 s or longer to read, and those seconds together
+    var slowReads = 0
+    var slowReadSeconds = 0.0
     /// each part (id): seconds summed over the frames, frames that had it, of them on the GPU; in order
     /// gpuSeconds: of the frames done on the GPU
     var parts: [String: (seconds: Double, count: Int, gpu: Int, amount: Double, gpuSeconds: Double)] = [:]
@@ -592,6 +608,10 @@ struct TLTimes {
         self.gpuProblem = gpuProblem
         gpuMissed = gpuProblem.isEmpty ? 0 : 1
         for s in steps {
+            if s.id == "load.read", s.seconds >= 5 {
+                slowReads += 1
+                slowReadSeconds += s.seconds
+            }
             addPart(s.id, seconds: s.seconds, count: 1, gpu: s.gpu ? 1 : 0, amount: s.amount, gpuSeconds: s.gpu ? s.seconds : 0)
         }
     }
@@ -615,6 +635,8 @@ struct TLTimes {
         frames += o.frames
         gpuFrames += o.gpuFrames
         gpuMissed += o.gpuMissed
+        slowReads += o.slowReads
+        slowReadSeconds += o.slowReadSeconds
         if !o.gpuProblem.isEmpty { gpuProblem = o.gpuProblem }
         for id in o.order {
             if let p = o.parts[id] {
@@ -679,6 +701,9 @@ struct TLTimes {
                 return item
             }
             s += L("\n内訳（秒・1 枚あたり）：") + items.joined(separator: L("・"))
+        }
+        if slowReads > 0 {
+            s += L("\nファイルの読み込みに 5 秒以上かかった写真：%@ 枚（合わせて %@ 秒）", slowReads, Int(slowReadSeconds))
         }
         if gpuMissed > 0 {
             s += L("\nGPU で処理できず CPU で処理した %@ 枚：%@", gpuMissed, gpuProblem)

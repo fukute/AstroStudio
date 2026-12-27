@@ -169,8 +169,8 @@ jobs:
           "$TOOLS/zipalign" -f -p 4 "$(find build/android -name '*.apk' | head -1)" aligned.apk
           "$TOOLS/apksigner" sign --ks "$RUNNER_TEMP/key" --ks-pass env:PASS --out "files/AstroStudio-$TAG-android-arm64.apk" aligned.apk
           "$TOOLS/apksigner" verify files/*.apk
-          "$TOOLS/aapt2" dump badging files/*.apk | grep -E "^package|application-icon-640|sdkVersion"
-          "$TOOLS/aapt2" dump badging files/*.apk | grep -q "application-icon.*ic_launcher"
+          "$TOOLS/aapt2" dump badging files/*.apk | grep -E "^package|application-icon-640|sdkVersion" | tee badging.txt
+          grep -q "application-icon-640" badging.txt   # (its file name is shortened: res/BW.xml)
       - uses: actions/upload-artifact@v4
         with:
           name: release-android

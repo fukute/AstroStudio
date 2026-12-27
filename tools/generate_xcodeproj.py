@@ -224,7 +224,7 @@ ios_common = {
     "PRODUCT_NAME": "AstroStudio",
     "PRODUCT_BUNDLE_IDENTIFIER": "$(ASTRO_IOS_BUNDLE_ID)",
     "MARKETING_VERSION": "0.5.0",
-    "CURRENT_PROJECT_VERSION": "1",
+    "CURRENT_PROJECT_VERSION": "2",
     "SDKROOT": "iphoneos",
     "SUPPORTED_PLATFORMS": "iphoneos iphonesimulator",
     "SUPPORTS_MACCATALYST": "NO",

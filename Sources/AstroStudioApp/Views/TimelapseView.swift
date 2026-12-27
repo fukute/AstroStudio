@@ -1409,7 +1409,7 @@ private struct TLTrailsPanel: View {
                 }
             }
             .padding(16)
-            .frame(width: 1040, height: 660)
+            .macSheetFrame(width: 1040, height: 660)
         }
     }
 }
@@ -1574,6 +1574,47 @@ private struct TLKeyframeWizard: View {
     @State private var count = 4
     @State private var byBrightness = true
 
+    private func place() {
+        tl.makeKeyframes(count: count, byBrightness: byBrightness)
+        dismiss()
+    }
+
+    #if os(iOS)
+    var body: some View {
+        NavigationStack {
+            Form {
+                Section {
+                    Stepper(value: $count, in: 2...max(2, min(50, tl.frames.count))) { Text(L("キーフレームの数  %@", count)) }
+                } footer: {
+                    Text(L("キーフレームで調整した値は、間のフレームでなめらかに変わります。夕暮れ・夜明けなどでは、明るさが大きく変わる所にキーフレームを置くと調整しやすくなります。"))
+                }
+                Section {
+                    Picker(L("置く場所"), selection: $byBrightness) {
+                        Text(L("明るさの変化が同じになるように")).tag(true)
+                        Text(L("等間隔")).tag(false)
+                    }
+                    .pickerStyle(.inline)
+                } footer: {
+                    if byBrightness && tl.brightness.measured.compactMap({ $0 }).count < 2 {
+                        Text(L("明るさが測定されていないので等間隔に置きます"))
+                    }
+                }
+                Section {
+                    Button(L("キーフレームを置く")) { place() }
+                    Button(L("すべてのキーフレームを削除"), role: .destructive) { tl.removeAllKeyframes(); dismiss() }
+                        .disabled(tl.project.keyframes.isEmpty)
+                } footer: {
+                    Text(L("今のキーフレームは置き換えます（同じフレームのキーフレームの値は残ります）"))
+                }
+            }
+            .navigationTitle(L("キーフレームウィザード"))
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) { Button(L("キャンセル")) { dismiss() } }
+            }
+        }
+    }
+    #else
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
             Label(L("キーフレームウィザード"), systemImage: "wand.and.stars").font(.title2.bold())
@@ -1595,8 +1636,7 @@ private struct TLKeyframeWizard: View {
                 Spacer()
                 Button(L("キャンセル")) { dismiss() }.keyboardShortcut(.cancelAction)
                 Button(L("キーフレームを置く")) {
-                    tl.makeKeyframes(count: count, byBrightness: byBrightness)
-                    dismiss()
+                    place()
                 }
                 .keyboardShortcut(.defaultAction)
             }
@@ -1604,6 +1644,7 @@ private struct TLKeyframeWizard: View {
         .padding(20)
         .frame(width: 520)
     }
+    #endif
 }
 
 // MARK: - copy adjustments to keyframes
@@ -1616,6 +1657,8 @@ private struct TLCopyKeyframesSheet: View {
     @State private var items = Set<String>()
     @State private var targets = Set<Int>()
     @State private var expanded = Set<String>()
+    /// iPhone / iPad: one list at a time (0: the adjustments, 1: the keyframes)
+    @State private var page = 0
 
     /// frames the adjustments can come from: the selected one and the keyframes
     private var sources: [Int] {
@@ -1653,10 +1696,19 @@ private struct TLCopyKeyframesSheet: View {
                 }
             }
             .frame(maxWidth: 520)
+            #if os(iOS)
+            Picker("", selection: $page) {
+                Text(L("調整") + " \(items.count)").tag(0)
+                Text(L("キーフレーム") + " \(targets.count) / \(keys.count)").tag(1)
+            }
+            .pickerStyle(.segmented)
+            .labelsHidden()
+            #endif
             HStack(alignment: .top, spacing: 14) {
+                if !isMobilePlatform || page == 0 {
                 VStack(alignment: .leading, spacing: 6) {
                     HStack {
-                        Text(L("コピーする調整（%@ 項目）", items.count)).font(.headline)
+                        if !isMobilePlatform { Text(L("コピーする調整（%@ 項目）", items.count)).font(.headline) }
                         Spacer()
                         Button(L("すべて")) { items = allItems() }
                         Button(L("なし")) { items = [] }
@@ -1667,10 +1719,12 @@ private struct TLCopyKeyframesSheet: View {
                     }
                     Text(L("▸ を開くと、項目ごとに選べます（右の数値はコピー元の値）")).font(.caption).foregroundStyle(.secondary)
                 }
-                .frame(minWidth: 400)
+                .frame(minWidth: isMobilePlatform ? nil : 400)
+                }
+                if !isMobilePlatform || page == 1 {
                 VStack(alignment: .leading, spacing: 6) {
                     HStack {
-                        Text(L("コピー先のキーフレーム（%@ / %@）", targets.count, keys.count)).font(.headline)
+                        if !isMobilePlatform { Text(L("コピー先のキーフレーム（%@ / %@）", targets.count, keys.count)).font(.headline) }
                         Spacer()
                         Button(L("すべて")) { targets = Set(keys.map(\.frame)) }
                         Button(L("前")) { targets = Set(keys.map(\.frame).filter { $0 < source }) }
@@ -1699,8 +1753,12 @@ private struct TLCopyKeyframesSheet: View {
                         }
                     }
                 }
-                .frame(minWidth: 300)
+                .frame(minWidth: isMobilePlatform ? nil : 300)
+                }
             }
+            #if os(iOS)
+            .buttonStyle(.bordered)
+            #endif
             Text(L("すべてのキーフレームに同じ値をコピーすると、その調整は動画全体で一定になります。コピーした後は ⌘Z（編集 → 取り消す）で元に戻せます"))
                 .font(.caption).foregroundStyle(.secondary)
             HStack {
@@ -1715,7 +1773,7 @@ private struct TLCopyKeyframesSheet: View {
             }
         }
         .padding(18)
-        .frame(width: 880, height: 620)
+        .macSheetFrame(width: 880, height: 620)
         .onAppear {
             source = tl.selection ?? 0
             if let only = tl.copyOnlyStep, let step = tl.project.step(only) {

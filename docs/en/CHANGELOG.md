@@ -25,6 +25,8 @@
   read is opened with the development of iOS
 * Programs for Windows, macOS, Linux, Android and iPhone / iPad on GitHub Releases
 
+* Time-lapse on iPhone and iPad: the keyframe wizard, copying adjustments and the range of the trails fit the screen
+
 ## 2026-12-26
 
 * GPU (Metal): the first iPad Pro (A9X) and others crashed in the GPU check at launch ("Dispatch Threads with

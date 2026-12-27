@@ -179,6 +179,15 @@ extension View {
         #endif
     }
 
+    /// the size of a sheet on the Mac; on iPhone / iPad it takes what the screen gives
+    @ViewBuilder func macSheetFrame(width: CGFloat, height: CGFloat) -> some View {
+        #if os(macOS)
+        frame(width: width, height: height)
+        #else
+        frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+        #endif
+    }
+
     /// .menuStyle(.borderlessButton) of the Mac
     @ViewBuilder func borderlessMenuStyle() -> some View {
         #if os(macOS)

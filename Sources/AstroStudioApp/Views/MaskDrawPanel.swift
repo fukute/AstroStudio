@@ -156,8 +156,16 @@ struct MaskDrawPanel: View {
         if let s = model.spec(key) { ParamEditor(spec: s, value: model.binding(key), componentId: "mask.shape") }
     }
 
+    /// iPhone: the settings below the picture, as wide as it
+    private var settingsWidth: CGFloat {
+        #if os(iOS)
+        if UIDevice.current.userInterfaceIdiom == .phone { return .infinity }
+        #endif
+        return 270
+    }
+
     var body: some View {
-        HStack(alignment: .top, spacing: 10) {
+        AdaptiveStack(spacing: 10) {
             VStack(spacing: 4) {
                 ZStack {
                     Color.black.opacity(0.85)
@@ -178,7 +186,7 @@ struct MaskDrawPanel: View {
                     ViewerZoomBar(controller: model.controller)
                 }
             }
-            .frame(minWidth: 360, maxWidth: .infinity)
+            .frame(minWidth: isMobilePlatform ? nil : 360, maxWidth: .infinity)
             VStack(alignment: .leading, spacing: 8) {
                 Picker(L("形"), selection: Binding(get: { shape }, set: { v in
                     model.setValues(["shape": v])
@@ -225,7 +233,7 @@ struct MaskDrawPanel: View {
                 Button(L("初期値（空 = 上、地上 = 下）に戻す")) { model.reset() }
                     .controlSize(.small)
             }
-            .frame(width: 270)
+            .frame(minWidth: 270, maxWidth: settingsWidth)
         }
     }
 

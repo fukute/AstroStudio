@@ -23,6 +23,8 @@
 * iPhone・iPad の RAW：「写真」の読み取りの許可を求め、iCloud 写真の元のファイルを読みます。LibRaw で読めない RAW は iOS の現像で開きます
 * 実行ファイルを GitHub の Releases で配布します（Windows・macOS・Linux・Android・iPhone / iPad）
 
+* iPhone・iPad のタイムラプス：キーフレームウィザード、調整のコピー、光跡の範囲の画面を、画面の幅に収まるようにしました
+
 ## 2026-12-26
 
 * GPU（Metal）：初代 iPad Pro（A9X）などで、起動時の GPU の確認で落ちていました（「Dispatch Threads with Non-Uniform

@@ -209,6 +209,7 @@ struct MaskDrawPanel: View {
                         editor("feather")
                         editor("angle")
                     }
+                    MaskTiltRows(host: model, imageSize: model.content.imageSize)
                     if shape == "brush" || model.maskOperation != .shape {
                         editor("brushSize")
                         editor("brushFeather")

@@ -88,7 +88,7 @@ final class ThumbnailCache {
             return img
         }
         // FITS (and what ImageIO cannot read): developed by the core
-        guard let a = try? AstroImage.load(path: path) else { return nil }
+        guard let a = try? AstroImage.load(path: path, fetch: false) else { return nil }
         return a.renderOverview(maxDimension: size, color: true, stretch: a.displayStretch(color: true, stretch: .automatic))
     }
 

@@ -1121,3 +1121,4 @@ GPU のメモリが足りません (OpenCL 	Not enough GPU memory (OpenCL
  GB・空き 	 GB, free 
  GB）。ストレージを空けるか、ライトフレームを減らしてください	 GB). Free some storage or use fewer light frames
 TIFF: RAW のためカメラの仕上がりに近い見え方で保存します（プレビューの「自動」表示と同じ）	TIFF: a RAW, saved with a look close to the camera's (the same as the preview's 自動 display)
+JPEG XL で圧縮された DNG（新しい iPhone の ProRAW）は読めません。撮影する iPhone の 設定 → カメラ → フォーマット で ProRAW の形式を「JPEG ロスレス（互換性優先）」にするか、TIFF に変換してください	A DNG compressed with JPEG XL (ProRAW of recent iPhones) cannot be read. On the iPhone that takes it, set the ProRAW format to JPEG Lossless (Most Compatible) in Settings → Camera → Formats, or convert it to TIFF

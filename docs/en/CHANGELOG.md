@@ -7,6 +7,13 @@
 * Image Adjustment on iPhone: the histogram moved from above the history to right below the picture. Small icons or a
   flick switch between the image's information and the histogram (and the one inside the mask); the chevron hides them
 
+* Crop / rotate and masks (iPhone, iPad): larger handles that are caught when touched nearby, without jumping under the
+  finger; while cropping there is a margin around the picture, so the corners at the screen's edge can be caught
+* The tilt is written over the picture (crop / rotate; ellipse, rectangle and linear masks). "Keep level" for masks, and
+  a tilt slider for the linear one
+* iPhone, iPad: a file in iCloud is downloaded before Image Adjustment and others read it; an original RAW that is only
+  in iCloud Photos is fetched. A ProRAW compressed with JPEG XL says why it cannot be read
+
 ## 2026-12-26
 
 * GPU (Metal): the first iPad Pro (A9X) and others crashed in the GPU check at launch ("Dispatch Threads with

@@ -1574,3 +1574,12 @@ RAW（1 枚）はカメラ・「プレビュー」に近い見え方、そのほ
 画像の情報	Image information
 マスクの中のヒストグラム	Histogram inside the mask
 隠す	Hide
+傾き	Tilt
+水平に保つ	Keep level
+iCloud からダウンロード中…	Downloading from iCloud…
+iCloud からダウンロードします: %@	Downloading from iCloud: %@
+iCloud などからファイルを取り込めませんでした（通信と、「ファイル」App で開けるかを確かめてください）: %@	The file could not be fetched from iCloud or another service (check the connection, and that it opens in the Files app): %@
+ファイルの中身が空です。保存した側の端末で iCloud へのアップロードが終わっているか確かめてください	The file is empty. Check that the device that saved it has finished uploading it to iCloud
+「写真」の元のファイルを読めません（写真へのアクセスの許可を確かめてください）	The original file in Photos cannot be read (check that access to Photos is allowed)
+iCloud 写真から読み込めません: %@	Cannot load from iCloud Photos: %@
+「写真」から読み込めません: %@	Cannot load from Photos: %@

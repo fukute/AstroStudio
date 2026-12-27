@@ -10,6 +10,54 @@ import SwiftUI
 // Shapes are stored in the parameters as fractions of the image width / height, so the same mask
 // fits the preview, the full image and the zoomed detail tiles.
 
+/// how near a handle has to be touched / clicked (points): a finger needs more than the pointer
+private let grabRadius: CGFloat = isMobilePlatform ? 30 : 9
+/// the handles are drawn larger on a touch screen
+private let handleScale: CGFloat = isMobilePlatform ? 1.6 : 1
+
+/// 水平に保つ: the rectangle / ellipse is not turned and the lines of the linear mask stay level while they are
+/// dragged. For the masks being drawn now (not kept).
+final class MaskLevel: ObservableObject {
+    static let shared = MaskLevel()
+    @Published var on = false
+}
+
+/// an angle written over the picture, upright, the same size at every zoom
+private func angleLabel(_ ctx: CGContext, _ degrees: Double, at p: CGPoint, scale: CGFloat) {
+    let v = abs(degrees) < 0.05 ? 0 : degrees
+    let text = NSAttributedString(string: String(format: "%.1f°", v), attributes: [
+        .font: PlatformFont.monospacedDigitSystemFont(ofSize: isMobilePlatform ? 15 : 12, weight: .semibold),
+        .foregroundColor: v == 0 ? PlatformColor.systemGreen : PlatformColor.white,
+    ])
+    let z = text.size()
+    ctx.saveGState()
+    ctx.translateBy(x: p.x, y: p.y)
+    ctx.scaleBy(x: 1 / scale, y: 1 / scale)
+    let box = CGRect(x: -z.width / 2 - 7, y: -z.height / 2 - 3, width: z.width + 14, height: z.height + 6)
+    ctx.addPath(CGPath(roundedRect: box, cornerWidth: 6, cornerHeight: 6, transform: nil))
+    ctx.setFillColor(PlatformColor.black.withAlphaComponent(0.65).cgColor)
+    ctx.fillPath()
+    let at = CGPoint(x: -z.width / 2, y: -z.height / 2)
+    #if os(macOS)
+    NSGraphicsContext.saveGraphicsState()
+    NSGraphicsContext.current = NSGraphicsContext(cgContext: ctx, flipped: true)
+    text.draw(at: at)
+    NSGraphicsContext.restoreGraphicsState()
+    #else
+    UIGraphicsPushContext(ctx)
+    text.draw(at: at)
+    UIGraphicsPopContext()
+    #endif
+    ctx.restoreGState()
+}
+
+/// the handle nearest to a point, near enough to be meant
+private func nearest(_ p: CGPoint, _ handles: [CGPoint], within r: CGFloat) -> Int? {
+    let d = handles.map { dist(p, $0) }
+    guard let i = d.indices.min(by: { d[$0] < d[$1] }), d[i] <= r else { return nil }
+    return i
+}
+
 private func strokePath(_ ctx: CGContext, _ path: CGPath, scale: CGFloat, dashed: Bool = false, width: CGFloat = 1.5) {
     ctx.saveGState()
     ctx.addPath(path)
@@ -25,7 +73,7 @@ private func strokePath(_ ctx: CGContext, _ path: CGPath, scale: CGFloat, dashed
 }
 
 private func handle(_ ctx: CGContext, _ p: CGPoint, scale: CGFloat, filled: Bool = true, size: CGFloat = 5) {
-    let r = size / scale
+    let r = size * handleScale / scale
     let rect = CGRect(x: p.x - r, y: p.y - r, width: 2 * r, height: 2 * r)
     ctx.saveGState()
     ctx.setFillColor((filled ? PlatformColor.white : PlatformColor.black.withAlphaComponent(0.4)).cgColor)
@@ -51,6 +99,44 @@ protocol MaskHost: AnyObject {
 
 extension MaskHost {
     var showStrokes: Bool { true }
+
+    private func param(_ k: String, _ d: Double) -> Double { Double(value(k)) ?? d }
+
+    /// how much the lines of the linear mask lean (degrees, clockwise; 0: level), in an image of this size
+    func linearTilt(in z: CGSize) -> Double {
+        let dx = (param("x2", 0.5) - param("x1", 0.5)) * Double(z.width)
+        let dy = (param("y2", 0.7) - param("y1", 0.3)) * Double(z.height)
+        guard hypot(dx, dy) > 1e-9 else { return 0 }
+        var t = atan2(dy, dx) * 180 / .pi - 90
+        while t > 90 { t -= 180 }
+        while t <= -90 { t += 180 }
+        return t
+    }
+
+    /// turns the linear mask about its middle
+    func setLinearTilt(_ deg: Double, in z: CGSize) {
+        guard z.width > 0, z.height > 0 else { return }
+        let W = Double(z.width), H = Double(z.height)
+        let x1 = param("x1", 0.5) * W, y1 = param("y1", 0.3) * H, x2 = param("x2", 0.5) * W, y2 = param("y2", 0.7) * H
+        let a = (deg - linearTilt(in: z)) * .pi / 180
+        let mx = (x1 + x2) / 2, my = (y1 + y2) / 2, hx = (x2 - x1) / 2, hy = (y2 - y1) / 2
+        let rx = hx * cos(a) - hy * sin(a), ry = hx * sin(a) + hy * cos(a)
+        func f(_ v: Double) -> String { String(format: "%.5f", v) }
+        setValues(["x1": f((mx - rx) / W), "y1": f((my - ry) / H), "x2": f((mx + rx) / W), "y2": f((my + ry) / H)])
+    }
+
+    /// the lean of the shape being edited (nil: the brush has none)
+    func maskTilt(in z: CGSize) -> Double? {
+        switch value("shape") {
+        case "brush": return nil
+        case "linear": return linearTilt(in: z)
+        default: return param("angle", 0)
+        }
+    }
+
+    func levelMask(in z: CGSize) {
+        if value("shape") == "linear" { setLinearTilt(0, in: z) } else { setValues(["angle": "0.00"]) }
+    }
 }
 
 extension WorkspaceModel: MaskHost {
@@ -67,6 +153,9 @@ final class MaskShapeTool: CanvasTool {
         case brush
     }
     private var drag: Drag?
+    /// from the handle to where it was grabbed (the handle does not jump under the finger)
+    private var grab = CGVector.zero
+    private var level: Bool { MaskLevel.shared.on }
     private var hoverPoint: CGPoint?
     private var stroke: [CGPoint] = []
     private var strokeBase = ""
@@ -177,15 +266,20 @@ final class MaskShapeTool: CanvasTool {
             strokePath(ctx, inner, scale: scale, dashed: true, width: 1)
         }
         guard handles else { return }
-        let rot = world(0, -b - 26 / scale)
-        let line = CGMutablePath()
-        line.move(to: world(0, -b))
-        line.addLine(to: rot)
-        strokePath(ctx, line, scale: scale, width: 1)
+        let rot = rotateHandle(scale)
+        if !level {
+            let line = CGMutablePath()
+            line.move(to: world(0, -b))
+            line.addLine(to: rot)
+            strokePath(ctx, line, scale: scale, width: 1)
+        }
         for p in [world(a, 0), world(-a, 0), world(0, b), world(0, -b)] { handle(ctx, p, scale: scale) }
-        handle(ctx, rot, scale: scale, filled: false)
+        if !level { handle(ctx, rot, scale: scale, filled: false) }
         handle(ctx, c, scale: scale, size: 4)
+        angleLabel(ctx, Double(num("angle", 0)), at: CGPoint(x: c.x, y: c.y + 24 / scale), scale: scale)
     }
+
+    private func rotateHandle(_ scale: CGFloat) -> CGPoint { world(0, -radii.height - (isMobilePlatform ? 38 : 26) / scale) }
 
     private func drawLinear(_ ctx: CGContext, scale: CGFloat) {
         let a = p1, b = p2
@@ -207,6 +301,9 @@ final class MaskShapeTool: CanvasTool {
         handle(ctx, a, scale: scale, size: 6)
         handle(ctx, b, scale: scale, filled: false, size: 6)
         handle(ctx, CGPoint(x: (a.x + b.x) / 2, y: (a.y + b.y) / 2), scale: scale, size: 4)
+        if let model {
+            angleLabel(ctx, model.linearTilt(in: imageSize), at: CGPoint(x: (a.x + b.x) / 2 + 48 / scale, y: (a.y + b.y) / 2), scale: scale)
+        }
     }
 
     // MARK: mouse
@@ -222,21 +319,25 @@ final class MaskShapeTool: CanvasTool {
             commitStroke()
             return true
         }
-        let hit = 8 / scale
+        let hit = grabRadius / scale
         if shape == "linear" {
             let a = p1, b = p2, m = CGPoint(x: (a.x + b.x) / 2, y: (a.y + b.y) / 2)
-            if dist(p, a) <= hit { drag = .p1 } else if dist(p, b) <= hit { drag = .p2 } else if dist(p, m) <= hit * 1.5 {
-                drag = .gradient(start: p, a: a, b: b)
-            } else {
-                return false
-            }
+            let points = [a, b, m]
+            guard let i = nearest(p, points, within: hit) else { return false }
+            grab = CGVector(dx: p.x - points[i].x, dy: p.y - points[i].y)
+            drag = i == 0 ? .p1 : i == 1 ? .p2 : .gradient(start: p, a: a, b: b)
             return true
         }
         let a = radii.width, b = radii.height
-        if dist(p, world(0, -b - 26 / scale)) <= hit { drag = .rotate; return true }
-        if dist(p, world(a, 0)) <= hit || dist(p, world(-a, 0)) <= hit { drag = .edgeX; return true }
-        if dist(p, world(0, b)) <= hit || dist(p, world(0, -b)) <= hit { drag = .edgeY; return true }
         let l = local(p)
+        // (a small shape: its middle still moves it)
+        let edgeHit = l.x * l.x / (a * a) + l.y * l.y / (b * b) < 0.25 ? min(hit, 9 / scale) : hit
+        let points = [world(a, 0), world(-a, 0), world(0, b), world(0, -b)] + (level ? [] : [rotateHandle(scale)])
+        if let i = nearest(p, points, within: edgeHit) {
+            grab = CGVector(dx: p.x - points[i].x, dy: p.y - points[i].y)
+            drag = i < 2 ? .edgeX : i < 4 ? .edgeY : .rotate
+            return true
+        }
         let inside = shape == "rect" ? (abs(l.x) <= a && abs(l.y) <= b) : (pow(l.x / a, 2) + pow(l.y / b, 2) <= 1)
         if inside || dist(p, center) <= hit {
             drag = .center(dx: p.x - center.x, dy: p.y - center.y)
@@ -245,9 +346,14 @@ final class MaskShapeTool: CanvasTool {
         return false
     }
 
-    override func mouseDragged(to p: CGPoint, scale: CGFloat, modifiers: PlatformModifiers) {
+    override func mouseDragged(to finger: CGPoint, scale: CGFloat, modifiers: PlatformModifiers) {
         guard let model, let drag else { return }
         let f = MaskShapeTool.fmt
+        var p = finger
+        switch drag {
+        case .edgeX, .edgeY, .rotate, .p1, .p2: p = CGPoint(x: finger.x - grab.dx, y: finger.y - grab.dy)
+        default: break
+        }
         switch drag {
         case .brush:
             if let last = stroke.last, dist(p, last) < max(0.75, brushRadius * 0.15) { return }
@@ -269,12 +375,22 @@ final class MaskShapeTool: CanvasTool {
             let c = center
             var deg = Double(atan2(p.y - c.y, p.x - c.x) * 180 / .pi) + 90
             if deg > 180 { deg -= 360 }
+            // a finger: level and upright are easy to hit
+            if isMobilePlatform, abs(deg - (deg / 90).rounded() * 90) < 2 { deg = (deg / 90).rounded() * 90 }
             if modifiers.contains(.shift) { deg = (deg / 15).rounded() * 15 }
             model.setValues(["angle": String(format: "%.2f", deg)])
         case .p1:
-            model.setValues(["x1": f(p.x / W), "y1": f(p.y / H)])
+            if level {
+                model.setValues(["x1": f(p.x / W), "y1": f(p.y / H), "x2": f(p.x / W)])
+            } else {
+                model.setValues(["x1": f(snapped(p, to: p2).x / W), "y1": f(p.y / H)])
+            }
         case .p2:
-            model.setValues(["x2": f(p.x / W), "y2": f(p.y / H)])
+            if level {
+                model.setValues(["x2": f(p.x / W), "y2": f(p.y / H), "x1": f(p.x / W)])
+            } else {
+                model.setValues(["x2": f(snapped(p, to: p1).x / W), "y2": f(p.y / H)])
+            }
         case .gradient(let start, let a, let b):
             let dx = p.x - start.x, dy = p.y - start.y
             model.setValues(["x1": f((a.x + dx) / W), "y1": f((a.y + dy) / H),
@@ -306,7 +422,7 @@ final class MaskShapeTool: CanvasTool {
                 : (dist(p, CGPoint(x: (p1.x + p2.x) / 2, y: (p1.y + p2.y) / 2)) <= hit * 1.5 ? PlatformCursor.openHand : nil)
         }
         let a = radii.width, b = radii.height
-        if dist(p, world(0, -b - 26 / scale)) <= hit { return PlatformCursor.pointingHand }
+        if !level, dist(p, rotateHandle(scale)) <= hit { return PlatformCursor.pointingHand }
         if dist(p, world(a, 0)) <= hit || dist(p, world(-a, 0)) <= hit || dist(p, world(0, b)) <= hit
             || dist(p, world(0, -b)) <= hit {
             return PlatformCursor.crosshair
@@ -314,6 +430,12 @@ final class MaskShapeTool: CanvasTool {
         let l = local(p)
         let inside = shape == "rect" ? (abs(l.x) <= a && abs(l.y) <= b) : (pow(l.x / a, 2) + pow(l.y / b, 2) <= 1)
         return inside ? PlatformCursor.openHand : nil
+    }
+
+    /// a finger: an end of the linear mask within 2° of level is put level
+    private func snapped(_ p: CGPoint, to other: CGPoint) -> CGPoint {
+        guard isMobilePlatform, abs(p.x - other.x) < abs(p.y - other.y) * tan(2 * .pi / 180) else { return p }
+        return CGPoint(x: other.x, y: p.y)
     }
 
     /// the painted area (スマート補修): earlier strokes, light red (erased parts dark)
@@ -515,6 +637,8 @@ final class CropTool: CanvasTool {
         case rotate(start: Double, angle0: Double)
     }
     private var drag: Drag?
+    private var grab = CGVector.zero
+    override var fitMargin: CGFloat { isMobilePlatform ? 26 : 0 }
 
     init(model: CropHost) {
         self.model = model
@@ -559,26 +683,27 @@ final class CropTool: CanvasTool {
         for (sx, sy) in [(0.0, -1.0), (1.0, 0.0), (0.0, 1.0), (-1.0, 0.0)] {
             handle(ctx, r.corner(CGFloat(sx), CGFloat(sy)), scale: scale, size: 4)
         }
+        // the lean (from the nearest quarter turn, as in the settings), inside the frame below its upper side
+        let lean = r.angle - (r.angle / 90).rounded() * 90
+        let down = min(26 / scale, r.size.height / 2)
+        angleLabel(ctx, lean, at: r.world(CGPoint(x: 0, y: -r.size.height / 2 + down)), scale: scale)
     }
 
     override func mouseDown(at p: CGPoint, scale: CGFloat, modifiers: PlatformModifiers) -> Bool {
         guard let model else { return false }
         let r = model.cropRect
-        let hit = 9 / scale
-        for (sx, sy) in [(-1.0, -1.0), (1.0, -1.0), (1.0, 1.0), (-1.0, 1.0)] where dist(p, r.corner(CGFloat(sx), CGFloat(sy))) <= hit {
-            drag = .corner(sx: CGFloat(sx), sy: CGFloat(sy))
+        let l = r.local(p)
+        // corners, then the middles of the sides (a small frame: its middle still moves it)
+        let central = abs(l.x) < r.size.width / 4 && abs(l.y) < r.size.height / 4
+        let signs: [(CGFloat, CGFloat)] = [(-1, -1), (1, -1), (1, 1), (-1, 1), (0, -1), (1, 0), (0, 1), (-1, 0)]
+        let points = signs.map { r.corner($0.0, $0.1) }
+        if let i = nearest(p, points, within: (central ? 9 : grabRadius) / scale) {
+            let (sx, sy) = signs[i]
+            grab = CGVector(dx: p.x - points[i].x, dy: p.y - points[i].y)
+            drag = i < 4 ? .corner(sx: sx, sy: sy) : sx == 0 ? .edge(axis: 1, sign: sy) : .edge(axis: 0, sign: sx)
             model.cropBaseSize = nil
             return true
         }
-        for (axis, sign) in [(1, -1.0), (0, 1.0), (1, 1.0), (0, -1.0)] {
-            let q = axis == 0 ? r.corner(CGFloat(sign), 0) : r.corner(0, CGFloat(sign))
-            if dist(p, q) <= hit {
-                drag = .edge(axis: axis, sign: CGFloat(sign))
-                model.cropBaseSize = nil
-                return true
-            }
-        }
-        let l = r.local(p)
         if abs(l.x) <= r.size.width / 2 && abs(l.y) <= r.size.height / 2 {
             drag = .move(dx: p.x - r.center.x, dy: p.y - r.center.y)
             return true
@@ -592,8 +717,13 @@ final class CropTool: CanvasTool {
         return false
     }
 
-    override func mouseDragged(to p: CGPoint, scale: CGFloat, modifiers: PlatformModifiers) {
+    override func mouseDragged(to finger: CGPoint, scale: CGFloat, modifiers: PlatformModifiers) {
         guard let model, let drag else { return }
+        var p = finger
+        switch drag {
+        case .corner, .edge: p = CGPoint(x: finger.x - grab.dx, y: finger.y - grab.dy)
+        default: break
+        }
         var r = model.cropRect
         let minSize: CGFloat = 16
         let ratio = model.cropAspect
@@ -764,5 +894,36 @@ final class GroundTool: CanvasTool {
         guard let p else { return nil }
         if hit(p, scale: scale) != nil { return modifiers.contains(.option) ? .disappearingItem : .openHand }
         return .crosshair
+    }
+}
+
+// MARK: - the lean of a mask in the settings
+
+/// 角度 of the mask being drawn (the linear mask: a slider; the others have theirs) and 水平に保つ
+struct MaskTiltRows<Host: MaskHost & ObservableObject>: View {
+    @ObservedObject var host: Host
+    let imageSize: CGSize
+    @ObservedObject private var level = MaskLevel.shared
+
+    var body: some View {
+        if let tilt = host.maskTilt(in: imageSize) {
+            VStack(alignment: .leading, spacing: 6) {
+                if host.value("shape") == "linear" {
+                    HStack {
+                        Text(L("傾き"))
+                        Spacer()
+                        Text(String(format: "%.1f°", abs(tilt) < 0.05 ? 0 : tilt)).monospacedDigit()
+                    }
+                    Slider(value: Binding(get: { tilt }, set: { host.setLinearTilt(min(89.9, max(-89.9, $0)), in: imageSize) }), in: -90...90)
+                        .disabled(level.on)
+                }
+                Toggle(L("水平に保つ"), isOn: Binding(get: { level.on }, set: { on in
+                    level.on = on
+                    if on { host.levelMask(in: imageSize) }
+                }))
+            }
+            // a mask that leans was opened: it is left as it is
+            .onAppear { if abs(tilt) > 0.05 { level.on = false } }
+        }
     }
 }

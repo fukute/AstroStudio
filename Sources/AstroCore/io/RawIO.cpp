@@ -380,6 +380,39 @@ bool readRawHeader(const std::string& path, ImageHeader& out, std::string& error
     return true;
 }
 
+/// A DNG with JPEG XL data (the ProRAW of recent iPhones; LibRaw does not decode it): looked up in the directories
+/// of the file (compression 52546), to say so instead of a general error.
+static bool isJpegXlDng(const std::vector<char>& f) {
+    const auto* d = reinterpret_cast<const unsigned char*>(f.data());
+    const size_t n = f.size();
+    if (n < 8 || !((d[0] == 'I' && d[1] == 'I') || (d[0] == 'M' && d[1] == 'M'))) return false;
+    const bool le = d[0] == 'I';
+    auto u16 = [&](size_t p) -> unsigned { return p + 2 > n ? 0u : le ? d[p] | d[p + 1] << 8 : d[p] << 8 | d[p + 1]; };
+    auto u32 = [&](size_t p) -> size_t { return p + 4 > n ? 0 : le ? u16(p) | size_t(u16(p + 2)) << 16 : size_t(u16(p)) << 16 | u16(p + 2); };
+    std::vector<size_t> todo{u32(4)};
+    for (size_t k = 0; k < todo.size() && k < 64; ++k) {
+        const size_t p = todo[k];
+        if (p < 8 || p + 2 > n) continue;
+        const size_t count = u16(p);
+        if (p + 2 + count * 12 + 4 > n) continue;
+        for (size_t i = 0; i < count; ++i) {
+            const size_t e = p + 2 + i * 12;
+            const unsigned tag = u16(e);
+            if (tag == 259 && u16(e + 8) == 52546) return true;
+            if (tag == 330) {  // SubIFDs
+                const size_t m = u32(e + 4);
+                for (size_t j = 0; j < m && j < 16; ++j) todo.push_back(u32(m == 1 ? e + 8 : u32(e + 8) + 4 * j));
+            }
+        }
+        todo.push_back(u32(p + 2 + count * 12));
+    }
+    return false;
+}
+
+static std::string jpegXlMessage() {
+    return tr("JPEG XL で圧縮された DNG（新しい iPhone の ProRAW）は読めません。撮影する iPhone の 設定 → カメラ → フォーマット で ProRAW の形式を「JPEG ロスレス（互換性優先）」にするか、TIFF に変換してください");
+}
+
 bool readRaw(const std::string& path, Image& out, std::string& error) {
     using clock = std::chrono::steady_clock;
     auto seconds = [](clock::time_point a, clock::time_point b) { return std::chrono::duration<double>(b - a).count(); };
@@ -398,7 +431,10 @@ bool readRaw(const std::string& path, Image& out, std::string& error) {
         r = openRaw(*rp, path);  // formats LibRaw only reads from a file
     }
     if (r == LIBRAW_UNSUFFICIENT_MEMORY) throw std::bad_alloc();  // (the frame is done again when there is memory)
-    if (r != LIBRAW_SUCCESS) { error = std::string(tr("RAWを開けません: ")) + libraw_strerror(r); return false; }
+    if (r != LIBRAW_SUCCESS) {
+        error = isJpegXlDng(file) ? jpegXlMessage() : std::string(tr("RAWを開けません: ")) + libraw_strerror(r);
+        return false;
+    }
     const auto t1 = clock::now();
     (void)t0;
     if (rp->imgdata.idata.filters == 9) { error = tr("X-Trans センサーは未対応です（今後対応予定）"); return false; }
@@ -407,7 +443,10 @@ bool readRaw(const std::string& path, Image& out, std::string& error) {
     }
     r = rp->unpack();
     if (r == LIBRAW_UNSUFFICIENT_MEMORY) throw std::bad_alloc();
-    if (r != LIBRAW_SUCCESS) { error = std::string(tr("RAWの展開に失敗: ")) + libraw_strerror(r); return false; }
+    if (r != LIBRAW_SUCCESS) {
+        error = isJpegXlDng(file) ? jpegXlMessage() : std::string(tr("RAWの展開に失敗: ")) + libraw_strerror(r);
+        return false;
+    }
     const auto t2 = clock::now();
 
     ImageHeader hdr;

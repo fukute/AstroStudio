@@ -202,7 +202,9 @@ final class ViewerCoordinator: NSObject {
         let contentChanged = content?.id != new.id
         mode = v.mode
         showOverlay = v.showOverlay
+        var refit = false
         if tool !== v.tool {
+            refit = (tool?.fitMargin ?? 0) != (v.tool?.fitMargin ?? 0)
             tool = v.tool
             view?.overlay.setNeedsDisplay()
         }
@@ -220,6 +222,7 @@ final class ViewerCoordinator: NSObject {
             scheduleDetail(delay: 0.05)
             publishZoom()
         }
+        if refit && fitMode { zoomToFit() }
         refreshLayers()
     }
 
@@ -328,7 +331,8 @@ final class ViewerCoordinator: NSObject {
         guard let v = view, let c = content, c.imageSize.width > 0, c.imageSize.height > 0 else { return 1 }
         let area = v.scrollView.bounds.size
         guard area.width > 0, area.height > 0 else { return 1 }
-        return min(area.width / c.imageSize.width, area.height / c.imageSize.height)
+        let m = 2 * min(tool?.fitMargin ?? 0, min(area.width, area.height) / 8)
+        return min((area.width - m) / c.imageSize.width, (area.height - m) / c.imageSize.height)
     }
 
     private func updateZoomLimits() {

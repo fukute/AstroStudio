@@ -15,6 +15,7 @@ import UniformTypeIdentifiers
 import AppKit
 
 typealias PlatformColor = NSColor
+typealias PlatformFont = NSFont
 typealias PlatformModifiers = NSEvent.ModifierFlags
 typealias PlatformCursor = NSCursor
 
@@ -24,9 +25,11 @@ extension NSEvent.ModifierFlags {
 }
 #else
 import UIKit
+import Photos
 import PhotosUI
 
 typealias PlatformColor = UIColor
+typealias PlatformFont = UIFont
 
 /// the modifier keys of a hardware keyboard (iPad); none on a touch screen
 struct PlatformModifiers: OptionSet {
@@ -702,6 +705,37 @@ func topViewController() -> UIViewController? {
 /// Files of iCloud Drive (and other file providers) that are not on the device yet: fetched before they are read
 /// (a plain read of such a file fails with an input/output error). Blocks; call it off the main thread.
 enum CloudFiles {
+    /// in iCloud and not (all) on the device yet
+    static func isAway(_ path: String) -> Bool {
+        guard let v = try? URL(fileURLWithPath: path).resourceValues(forKeys: [.isUbiquitousItemKey, .ubiquitousItemDownloadingStatusKey])
+        else { return false }
+        return v.isUbiquitousItem == true && v.ubiquitousItemDownloadingStatus != .current
+    }
+
+    /// one file outside the app, before it is read: waits until it is on the device; throws when it cannot be had
+    static func fetch(_ path: String) throws {
+        func plain(_ p: String) -> String { p.hasPrefix("/private/") ? String(p.dropFirst(8)) : p }
+        guard !plain(path).hasPrefix(plain(NSHomeDirectory())) else { return }
+        let url = URL(fileURLWithPath: path)
+        let away = isAway(path)
+        if away {
+            OpLog.write(L("ファイル"), L("iCloud からダウンロードします: %@", url.lastPathComponent))
+            try? FileManager.default.startDownloadingUbiquitousItem(at: url)
+        }
+        var error: NSError?
+        var size: Int?
+        NSFileCoordinator().coordinate(readingItemAt: url, options: [], error: &error) { u in
+            size = (try? FileManager.default.attributesOfItem(atPath: u.path))?[.size] as? Int
+        }
+        if let error {
+            throw CoreError(message: L("iCloud などからファイルを取り込めませんでした（通信と、「ファイル」App で開けるかを確かめてください）: %@",
+                                       error.localizedDescription))
+        }
+        if size == 0 {
+            throw CoreError(message: L("ファイルの中身が空です。保存した側の端末で iCloud へのアップロードが終わっているか確かめてください"))
+        }
+    }
+
     static func download(_ paths: [String], cancelled: () -> Bool, progress: (Int, Int) -> Void) {
         // (a folder in the list: the files in it)
         let fm = FileManager.default
@@ -766,9 +800,13 @@ enum PhotoImport {
             var found: [(Int, URL)] = []
             for (k, r) in results.enumerated() {
                 group.enter()
-                copy(r.itemProvider, into: folder) { url in
+                let finish: (URL?) -> Void = { url in
                     if let url { lock.lock(); found.append((k, url)); lock.unlock() }
                     group.leave()
+                }
+                copy(r.itemProvider, into: folder) { url in
+                    // (an original that is only in iCloud Photos, taken with another device: from the library itself)
+                    if url == nil, let id = r.assetIdentifier { original(id, into: folder, done: finish) } else { finish(url) }
                 }
             }
             group.notify(queue: .main) {
@@ -782,15 +820,57 @@ enum PhotoImport {
         }
     }
 
+    /// the original of a picture of the library (its RAW first), fetched from iCloud Photos when it is not here
+    private static func original(_ id: String, into folder: URL, done: @escaping (URL?) -> Void) {
+        PHPhotoLibrary.requestAuthorization(for: .readWrite) { status in
+            guard status == .authorized || status == .limited,
+                  let asset = PHAsset.fetchAssets(withLocalIdentifiers: [id], options: nil).firstObject else {
+                OpLog.write(L("ファイル"), L("「写真」の元のファイルを読めません（写真へのアクセスの許可を確かめてください）"))
+                done(nil)
+                return
+            }
+            func isRaw(_ r: PHAssetResource) -> Bool { UTType(r.uniformTypeIdentifier)?.conforms(to: .rawImage) == true }
+            // (HEIC is not read by the processing: only RAW, TIFF, JPEG, PNG)
+            let readable = PHAssetResource.assetResources(for: asset).filter { r in
+                guard r.type == .photo || r.type == .alternatePhoto || r.type == .fullSizePhoto,
+                      let t = UTType(r.uniformTypeIdentifier) else { return false }
+                return [UTType.rawImage, .tiff, .jpeg, .png].contains { t.conforms(to: $0) }
+            }
+            guard let res = readable.first(where: isRaw) ?? readable.first else { done(nil); return }
+            writing.lock()
+            let dest = FilePanel.uniqueURL(in: folder, name: res.originalFilename)
+            FileManager.default.createFile(atPath: dest.path, contents: nil)  // (the name is taken)
+            writing.unlock()
+            guard let out = try? FileHandle(forWritingTo: dest) else { done(nil); return }
+            let options = PHAssetResourceRequestOptions()
+            options.isNetworkAccessAllowed = true
+            PHAssetResourceManager.default().requestData(for: res, options: options, dataReceivedHandler: { out.write($0) },
+                                                         completionHandler: { error in
+                try? out.close()
+                if let error {
+                    OpLog.write(L("ファイル"), L("iCloud 写真から読み込めません: %@", error.localizedDescription))
+                    try? FileManager.default.removeItem(at: dest)
+                    done(nil)
+                } else {
+                    done(dest)
+                }
+            })
+        }
+    }
+
     /// the picture as a file in the app's folder (nil: it could not be read)
     private static func copy(_ p: NSItemProvider, into folder: URL, done: @escaping (URL?) -> Void) {
         let raw = UTType.rawImage.identifier
         let keep = [UTType.movie.identifier, raw, UTType.tiff.identifier, UTType.jpeg.identifier, UTType.png.identifier]
             .first { p.hasItemConformingToTypeIdentifier($0) }
         let type = keep ?? UTType.image.identifier
-        p.loadFileRepresentation(forTypeIdentifier: type) { url, _ in
+        p.loadFileRepresentation(forTypeIdentifier: type) { url, error in
             // (the file is there only during this call)
-            guard let url else { done(nil); return }
+            guard let url else {
+                OpLog.write(L("ファイル"), L("「写真」から読み込めません: %@", error?.localizedDescription ?? type))
+                done(nil)
+                return
+            }
             writing.lock()
             defer { writing.unlock() }
             let base = (p.suggestedName ?? url.deletingPathExtension().lastPathComponent)

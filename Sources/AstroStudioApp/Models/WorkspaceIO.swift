@@ -237,6 +237,9 @@ extension WorkspaceModel {
         status = L("読み込み中…")
         queue.async {
             do {
+                #if os(iOS)
+                try CloudFiles.fetch(path)
+                #endif
                 let (img, json) = try AstroImage.loadDocument(path: path)
                 let doc = try JSONDecoder().decode(WorkspaceDocument.self, from: Data(json.utf8))
                 // the images of the file layers stored with it (older files: read from the files again)

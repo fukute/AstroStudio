@@ -405,7 +405,11 @@ final class AstroImage {
     init(handle: OpaquePointer) { self.handle = handle }
     deinit { as_image_free(handle) }
 
-    static func load(path: String) throws -> AstroImage {
+    /// `fetch` (iPhone / iPad): a file that is still in iCloud is downloaded first
+    static func load(path: String, fetch: Bool = true) throws -> AstroImage {
+        #if os(iOS)
+        if fetch { try CloudFiles.fetch(path) }
+        #endif
         let (h, msg) = withErrorBuffer { as_image_load(path, $0, $1) }
         guard let h else { throw CoreError(message: msg) }
         return AstroImage(handle: h)

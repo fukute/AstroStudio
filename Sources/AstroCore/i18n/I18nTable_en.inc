@@ -190,6 +190,7 @@
 {"INDI サーバーの名前を解決できません: ", "Cannot resolve the INDI server's name: "},
 {"INDI サーバー経由", "via the INDI server"},
 {"ISO 感度", "ISO"},
+{"JPEG XL で圧縮された DNG（新しい iPhone の ProRAW）は読めません。撮影する iPhone の 設定 → カメラ → フォーマット で ProRAW の形式を「JPEG ロスレス（互換性優先）」にするか、TIFF に変換してください", "A DNG compressed with JPEG XL (ProRAW of recent iPhones) cannot be read. On the iPhone that takes it, set the ProRAW format to JPEG Lossless (Most Compatible) in Settings → Camera → Formats, or convert it to TIFF"},
 {"JSONの後ろに余分なデータがあります", "Extra data after the JSON"},
 {"L の効き (%)", "L effect (%)"},
 {"L の画像がないため RGB 合成として処理します", "No L image: combined as RGB"},

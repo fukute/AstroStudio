@@ -812,7 +812,10 @@ private struct MaskShapeEditor: View {
                 Section(L("形")) {
                     editor("feather")
                     editor("angle")
+                    MaskTiltRows(host: ws, imageSize: ws.baseSize)
                 }
+            } else if shape == "linear" {
+                Section(L("形")) { MaskTiltRows(host: ws, imageSize: ws.baseSize) }
             }
             if shape == "brush" || ws.maskOperation != .shape {
                 Section(L("ブラシ")) {

@@ -213,6 +213,9 @@ final class WorkspaceModel: ObservableObject {
         busy = true
         status = L("読み込み中…")
         queue.async {
+            #if os(iOS)
+            if CloudFiles.isAway(path) { DispatchQueue.main.async { self.status = L("iCloud からダウンロード中…") } }
+            #endif
             do {
                 let img = try AstroImage.load(path: path)
                 DispatchQueue.main.async {

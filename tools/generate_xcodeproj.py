@@ -244,6 +244,8 @@ ios_common = {
     # INDI servers (a Raspberry Pi with the cameras) on the local network; videos of a time-lapse into Photos
     "INFOPLIST_KEY_NSLocalNetworkUsageDescription":
         "ライブスタック・極軸合わせで、INDI サーバー（Raspberry Pi などにつないだカメラ）に Wi-Fi でつなぎます。",
+    "INFOPLIST_KEY_NSPhotoLibraryUsageDescription":
+        "iCloud 写真にある RAW の元のファイルを読み込みます (reads the original RAW files kept in iCloud Photos)",
     "INFOPLIST_KEY_NSPhotoLibraryAddUsageDescription":
         "書き出したタイムラプスの動画や、重ねた画像を「写真」に保存します。",
     # the app's folder in the Files app (このiPhone内 → AstroStudio): results, saved files

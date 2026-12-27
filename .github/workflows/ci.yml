@@ -248,6 +248,21 @@ jobs:
           name: AstroStudio-android-arm64
           path: dist/*.apk
 
+  ios-types:
+    # the Swift code of the iPhone / iPad app, checked without building it: the answer in two or three minutes (the
+    # job below builds it and takes pictures, and often waits long for a runner)
+    name: iPhone / iPad code (type check)
+    runs-on: macos-15-intel
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - name: Type check
+        run: |
+          find Sources/AstroStudioApp -name '*.swift' -print0 | xargs -0 xcrun -sdk iphonesimulator swiftc -typecheck \
+            -sdk "$(xcrun --sdk iphonesimulator --show-sdk-path)" -target x86_64-apple-ios16.0-simulator \
+            -swift-version 5 -parse-as-library -module-name AstroStudio -D DEBUG \
+            -import-objc-header Config/AstroStudio-Bridging-Header.h -I Sources/AstroCore/include
+
   ios:
     name: App for iPhone / iPad (SwiftUI, simulator screens)
     runs-on: macos-15

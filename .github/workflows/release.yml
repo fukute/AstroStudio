@@ -179,8 +179,8 @@ jobs:
 
   apple:
     name: macOS (universal), iPhone / iPad (unsigned IPA)
-    runs-on: macos-15
-    timeout-minutes: 90
+    runs-on: macos-15-intel   # (the arm64 runners are often not to be had; the build is for both kinds of Mac)
+    timeout-minutes: 120
     steps:
       - uses: actions/checkout@v4
         with:
@@ -188,6 +188,7 @@ jobs:
       - name: Mac app (Apple silicon and Intel)
         run: |
           mkdir -p files
+          xcodebuild -version; xcodebuild -showsdks | grep -i iphone
           tools/build_mac_app.sh || { tail -60 build/xcodebuild.log; exit 1; }
           lipo build/AstroStudio.app/Contents/MacOS/AstroStudio -verify_arch arm64 x86_64
           cp build/AstroStudio-*-macOS.zip "files/AstroStudio-$TAG-macos-universal.zip"

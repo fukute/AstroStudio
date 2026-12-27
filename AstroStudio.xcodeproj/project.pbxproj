@@ -467,6 +467,10 @@
 			isa = PBXBuildFile;
 			fileRef = D7A48D6394FA05D238A5538E /* GpuReference.cpp */;
 		};
+		516CBFD8CB63742CC129E33E /* PrivacyInfo.xcprivacy in Resources */ = {
+			isa = PBXBuildFile;
+			fileRef = 0177642B56D8120144167AF1 /* PrivacyInfo.xcprivacy */;
+		};
 		543DE7D3FFAA49F08E95F90F /* PipelineSidebar.swift in Sources */ = {
 			isa = PBXBuildFile;
 			fileRef = 4191CB6D474A981508007EFC /* PipelineSidebar.swift */;
@@ -1319,6 +1323,10 @@
 			isa = PBXBuildFile;
 			fileRef = 91822D91122DF185E463471F /* MemoryGuard.cpp */;
 		};
+		E2D063E569318F6EDBD930B6 /* PrivacyInfo.xcprivacy in Resources */ = {
+			isa = PBXBuildFile;
+			fileRef = 0177642B56D8120144167AF1 /* PrivacyInfo.xcprivacy */;
+		};
 		E2D1309D9069F1EB05AEF779 /* CalibrationComponents.cpp in Sources */ = {
 			isa = PBXBuildFile;
 			fileRef = 016FA80050076658FFA57BC9 /* CalibrationComponents.cpp */;
@@ -1549,6 +1557,13 @@
 			lastKnownFileType = sourcecode.cpp.cpp;
 			name = CalibrationComponents.cpp;
 			path = Sources/AstroCore/components/CalibrationComponents.cpp;
+			sourceTree = SOURCE_ROOT;
+		};
+		0177642B56D8120144167AF1 /* PrivacyInfo.xcprivacy */ = {
+			isa = PBXFileReference;
+			lastKnownFileType = text.xml;
+			name = PrivacyInfo.xcprivacy;
+			path = Resources/PrivacyInfo.xcprivacy;
 			sourceTree = SOURCE_ROOT;
 		};
 		022608006A0EA362BABA5F94 /* Blend.hpp */ = {
@@ -2964,6 +2979,7 @@
 			isa = PBXGroup;
 			children = (
 				33D6B4B05B2E7B29577155BF /* AstroStudio.xcassets */,
+				0177642B56D8120144167AF1 /* PrivacyInfo.xcprivacy */,
 			);
 			name = Resources;
 			sourceTree = "<group>";
@@ -3436,6 +3452,7 @@
 			buildActionMask = 2147483647;
 			files = (
 				AFA316541225B3A213257328 /* AstroStudio.xcassets in Resources */,
+				516CBFD8CB63742CC129E33E /* PrivacyInfo.xcprivacy in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -3444,6 +3461,7 @@
 			buildActionMask = 2147483647;
 			files = (
 				CA1541EECA99AB636EBC4C2C /* AstroStudio.xcassets in Resources */,
+				E2D063E569318F6EDBD930B6 /* PrivacyInfo.xcprivacy in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};

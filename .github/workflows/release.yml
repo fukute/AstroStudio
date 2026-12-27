@@ -186,8 +186,31 @@ jobs:
         with:
           ref: ${{ inputs.tag || github.ref }}
       - name: Mac app (Apple silicon and Intel)
+        env:
+          # repository secrets, all or none (docs/DEVELOPMENT.md): signed with the Developer ID and notarized
+          CERT: ${{ secrets.MAC_CERT_P12_BASE64 }}
+          CERT_PASSWORD: ${{ secrets.MAC_CERT_PASSWORD }}
+          KEY: ${{ secrets.NOTARY_KEY_P8_BASE64 }}
+          NOTARY_KEY_ID: ${{ secrets.NOTARY_KEY_ID }}
+          NOTARY_ISSUER: ${{ secrets.NOTARY_ISSUER }}
         run: |
           mkdir -p files
+          if [ -n "$CERT" ]; then
+            K="$RUNNER_TEMP/sign.keychain-db"; KP="$(uuidgen)"
+            echo "$CERT" | base64 -D > "$RUNNER_TEMP/cert.p12"
+            security create-keychain -p "$KP" "$K"
+            security set-keychain-settings -lut 7200 "$K"
+            security unlock-keychain -p "$KP" "$K"
+            security import "$RUNNER_TEMP/cert.p12" -k "$K" -P "$CERT_PASSWORD" -T /usr/bin/codesign
+            security set-key-partition-list -S apple-tool:,apple: -s -k "$KP" "$K" > /dev/null
+            security list-keychains -d user -s "$K" login.keychain-db
+            DEVELOPER_ID="$(security find-identity -v -p codesigning "$K" | sed -n 's/.*"\(Developer ID Application: .*\)"/\1/p' | head -1)"
+            [ -n "$DEVELOPER_ID" ] || { echo "::error::no Developer ID Application certificate in MAC_CERT_P12_BASE64"; exit 1; }
+            export DEVELOPER_ID NOTARY_KEY="$RUNNER_TEMP/notary.p8"
+            echo "$KEY" | base64 -D > "$NOTARY_KEY"
+          else
+            echo "::warning::no MAC_CERT_P12_BASE64 secret: the Mac app is not signed with a Developer ID"
+          fi
           xcodebuild -version; xcodebuild -showsdks | grep -i iphone
           tools/build_mac_app.sh || { tail -60 build/xcodebuild.log; exit 1; }
           lipo build/AstroStudio.app/Contents/MacOS/AstroStudio -verify_arch arm64 x86_64

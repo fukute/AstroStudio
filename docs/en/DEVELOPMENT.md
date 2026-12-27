@@ -426,3 +426,13 @@ The documents are written in Japanese (`README.md`, `docs/*.md`) and translated 
 * Moon and planets: tune the edge strength after stacking and similar, with RegiStax and PIPP as references
 * Live stacking and polar alignment: checks and tuning with real cameras (ZWO, INDI) under the real sky, direct
   connection of digital cameras (ImageCaptureCore)
+
+### Signed distribution (Apple Developer Program)
+
+* **Mac (Developer ID, notarized)**: with these five Actions secrets the Mac app of a release is signed and notarized
+  (without them it is not signed): `MAC_CERT_P12_BASE64` (the "Developer ID Application" certificate with its key as .p12,
+  base64), `MAC_CERT_PASSWORD`, and an App Store Connect API team key: `NOTARY_KEY_P8_BASE64`, `NOTARY_KEY_ID`, `NOTARY_ISSUER`.
+  On your own Mac: see the top of `tools/build_mac_app.sh`
+* **iPhone / iPad (TestFlight)**: put `ASTRO_IOS_TEAM` and your own `ASTRO_IOS_BUNDLE_ID` into
+  `Config/AstroStudio.local.xcconfig`, make the app with that Bundle ID in App Store Connect, then Product → Archive →
+  Distribute App → TestFlight in Xcode. The declared API uses are in `Resources/PrivacyInfo.xcprivacy`

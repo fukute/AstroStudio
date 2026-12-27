@@ -362,3 +362,14 @@ Intel Mac では、CPU とメモリを共有する GPU（内蔵 GPU）があれ�
 * 月・惑星：実際の惑星の動画（SER・AVI）での調整（合わせる点の大きさ・評価の初期値）、自動の切り抜き（惑星）、ProRes・HEVC の動画の書き出し（回転する木星の動画など）
 * 月・惑星：スタック後のエッジの強さなどを RegiStax・PIPP を参考に調整
 * ライブスタック・極軸合わせ：実際のカメラ（ZWO・INDI）・実際の空での確認と調整、デジカメの直接の接続（ImageCaptureCore）
+
+### 署名して配布する（Apple Developer Program）
+
+* **Mac（Developer ID＋公証）**：GitHub の Settings → Secrets and variables → Actions に次の 5 つを入れると、リリースの Mac 版は
+  署名と公証つきになります（ないときは署名なし）。`MAC_CERT_P12_BASE64`（「Developer ID Application」の証明書と秘密鍵を
+  キーチェーンアクセスから書き出した .p12 を `base64 -i cert.p12 | pbcopy`）、`MAC_CERT_PASSWORD`（書き出しのパスワード）、
+  `NOTARY_KEY_P8_BASE64`・`NOTARY_KEY_ID`・`NOTARY_ISSUER`（App Store Connect の API のチームキー）。
+  手元で作るときは `tools/build_mac_app.sh` の先頭の説明の通り
+* **iPhone・iPad（TestFlight）**：`Config/AstroStudio.local.xcconfig` に `ASTRO_IOS_TEAM` と自分の `ASTRO_IOS_BUNDLE_ID` を書き、
+  App Store Connect で同じ Bundle ID のアプリを作ってから、Xcode の Product → Archive → Distribute App → TestFlight。
+  API の利用の申告は `Resources/PrivacyInfo.xcprivacy` です

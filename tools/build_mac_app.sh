@@ -5,8 +5,12 @@
 #   tools/build_mac_app.sh                 # -> build/AstroStudio.app, build/AstroStudio-<version>-macOS.zip
 #   ARCHS=x86_64 tools/build_mac_app.sh    # one architecture only
 #
-# The app is signed "to run locally" (ad hoc), not with a Developer ID: on another Mac, macOS asks once
-# (System Settings > Privacy & Security > Open Anyway), see README.md.
+# The app is signed "to run locally" (ad hoc): on another Mac, macOS asks once (System Settings > Privacy &
+# Security > Open Anyway), see README.md. With a Developer ID (Apple Developer Program) it is signed for
+# distribution, and notarized, so that it opens without that:
+#   DEVELOPER_ID="Developer ID Application: NAME (TEAMID)" NOTARY_PROFILE=AstroStudio tools/build_mac_app.sh
+# (once before: xcrun notarytool store-credentials AstroStudio). Or an App Store Connect API key:
+#   NOTARY_KEY=AuthKey_X.p8 NOTARY_KEY_ID=X NOTARY_ISSUER=… instead of NOTARY_PROFILE.
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
@@ -84,13 +88,38 @@ cp ThirdParty/LibRaw/LICENSE.CDDL ThirdParty/LibRaw/LICENSE.LGPL ThirdParty/LibR
 [ -f ThirdParty/LibRaw/VERSION ] && cp ThirdParty/LibRaw/VERSION "$LIC/LibRaw-VERSION"
 
 # sign again after adding the files (ad hoc: "Sign to Run Locally")
-codesign --force --deep --sign - "$APP"
+if [ -n "${DEVELOPER_ID:-}" ]; then
+    codesign --force --options runtime --timestamp --entitlements Config/AstroStudio-Mac.entitlements \
+        --sign "$DEVELOPER_ID" "$APP"
+else
+    codesign --force --deep --sign - "$APP"
+fi
 codesign --verify --deep --strict "$APP"
 
 VERSION="$(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' "$APP/Contents/Info.plist" 2>/dev/null || echo dev)"
 ZIP="build/AstroStudio-$VERSION-macOS.zip"
 rm -f "$ZIP"
 ditto -c -k --sequesterRsrc --keepParent "$APP" "$ZIP"
+
+NOTARY=()
+if [ -n "${NOTARY_PROFILE:-}" ]; then
+    NOTARY=(--keychain-profile "$NOTARY_PROFILE")
+elif [ -n "${NOTARY_KEY:-}" ]; then
+    NOTARY=(--key "$NOTARY_KEY" --key-id "$NOTARY_KEY_ID" --issuer "$NOTARY_ISSUER")
+fi
+if [ -n "${DEVELOPER_ID:-}" ] && [ ${#NOTARY[@]} -gt 0 ]; then
+    echo "Notarizing (some minutes)…"
+    xcrun notarytool submit "$ZIP" "${NOTARY[@]}" --wait | tee build/notary.log
+    if ! grep -q "status: Accepted" build/notary.log; then
+        ID="$(awk '/^ *id:/ {print $2; exit}' build/notary.log)"
+        [ -n "$ID" ] && xcrun notarytool log "$ID" "${NOTARY[@]}" || true
+        exit 1
+    fi
+    xcrun stapler staple "$APP"
+    rm -f "$ZIP"
+    ditto -c -k --sequesterRsrc --keepParent "$APP" "$ZIP"
+    spctl --assess --type execute --verbose "$APP"
+fi
 
 echo
 echo "Architectures: $(lipo -archs "$BIN")"

@@ -31,6 +31,7 @@ FILE_TYPES = {
     ".py": "text.script.python",
     ".swiftpm": "text",
     ".xcassets": "folder.assetcatalog",
+    ".xcprivacy": "text.xml",
 }
 
 
@@ -67,7 +68,7 @@ extra = ["Config/AstroStudio.xcconfig", "Config/AstroStudio-Bridging-Header.h", 
 extra = [e for e in extra if os.path.exists(os.path.join(ROOT, e))]
 test_sources = {"core_tests": "Tests/CoreTests/core_tests.cpp", "stack_stress": "Tests/CoreTests/stack_stress.cpp"}
 # the app icon (tools/icon/make_icons.py) for both apps
-app_resources = [r for r in ["Resources/AstroStudio.xcassets"] if os.path.exists(os.path.join(ROOT, r))]
+app_resources = [r for r in ["Resources/AstroStudio.xcassets", "Resources/PrivacyInfo.xcprivacy"] if os.path.exists(os.path.join(ROOT, r))]
 test_headers = files_under("Tests/CoreTests", {".hpp"})
 
 objects = {}  # id -> (section, comment, dict)

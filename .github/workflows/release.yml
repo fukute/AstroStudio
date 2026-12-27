@@ -256,6 +256,10 @@ jobs:
           cat SHA256SUMS.txt
           if gh release view "$TAG" -R "$GITHUB_REPOSITORY" > /dev/null 2>&1; then
             gh release upload "$TAG" * --clobber -R "$GITHUB_REPOSITORY"
+            # (made by hand on the Releases page: the description, when it was left empty)
+            if [ -z "$(gh release view "$TAG" -R "$GITHUB_REPOSITORY" --json body -q .body)" ]; then
+              gh release edit "$TAG" --notes-file ../docs/RELEASE_NOTES.md -R "$GITHUB_REPOSITORY"
+            fi
           else
             gh release create "$TAG" * --verify-tag --title "AstroStudio $TAG" --notes-file ../docs/RELEASE_NOTES.md -R "$GITHUB_REPOSITORY"
           fi

@@ -8,20 +8,27 @@ import SwiftUI
 struct ParamSlider: View {
     @Binding var value: Double
     let range: ClosedRange<Double>
+    let step: Double?
     /// true when it begins to be moved, false when it is let go
     let onEditingChanged: (Bool) -> Void
 
-    init(value: Binding<Double>, in range: ClosedRange<Double>, onEditingChanged: @escaping (Bool) -> Void = { _ in }) {
+    init(value: Binding<Double>, in range: ClosedRange<Double>, step: Double? = nil,
+         onEditingChanged: @escaping (Bool) -> Void = { _ in }) {
         _value = value
         self.range = range
+        self.step = step
         self.onEditingChanged = onEditingChanged
     }
 
     var body: some View {
         #if os(macOS)
-        Slider(value: $value, in: range, onEditingChanged: onEditingChanged)
+        if let step {
+            Slider(value: $value, in: range, step: step, onEditingChanged: onEditingChanged)
+        } else {
+            Slider(value: $value, in: range, onEditingChanged: onEditingChanged)
+        }
         #else
-        TouchSlider(value: $value, range: range, onEditingChanged: onEditingChanged)
+        TouchSlider(value: $value, range: range, step: step, onEditingChanged: onEditingChanged)
         #endif
     }
 }
@@ -31,6 +38,7 @@ struct ParamSlider: View {
 struct TouchSlider: View {
     @Binding var value: Double
     let range: ClosedRange<Double>
+    var step: Double?
     /// a coloured line (white balance …) and the mark of the default; a double tap goes back to it
     var gradient: Gradient?
     var defaultValue: Double?
@@ -43,7 +51,7 @@ struct TouchSlider: View {
 
     private func set(_ v: Double) {
         // steps finer than a finger moves (a white balance: 10 K, as with the mouse)
-        let st = gradient != nil ? ParamGradients.step(for: span) : pow(10, floor(log10(span)) - 3)
+        let st = step ?? (gradient != nil ? ParamGradients.step(for: span) : pow(10, floor(log10(span)) - 3))
         let r = range.lowerBound + ((v - range.lowerBound) / st).rounded() * st
         // (without the noise of the division: 0.30000000000000004)
         let digits = 1 / min(1, st) * 100
@@ -103,7 +111,7 @@ struct TouchSlider: View {
         .frame(height: 32)
         .accessibilityElement()
         .accessibilityValue(String(format: "%g", (value * 1000).rounded() / 1000))
-        .accessibilityAdjustableAction { d in set(value + (d == .increment ? 1.0 : -1.0) * span / 50) }
+        .accessibilityAdjustableAction { d in set(value + (d == .increment ? 1.0 : -1.0) * max(step ?? 0, span / 50)) }
     }
 }
 

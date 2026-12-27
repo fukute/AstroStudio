@@ -4,6 +4,17 @@
 
 ## 2026-12-27
 
+* Time-lapse on iPhone: a small preview above the settings (the result is in sight while adjusting). Drag the line under it up or down
+  to change its size; the button at the right hides it. With the phone on its side it is at the left of the settings. The previous and
+  the next keyframe can be chosen there too
+* iPhone / iPad: scrolling the settings no longer changes the values of the sliders and of the tone curve that the finger touches. A
+  slider follows only a finger moving sideways, by as much as it moves (no jump to where it is touched). A curve moves only when one of
+  its points is held; a tap on an empty place adds a point
+* iPhone / iPad: coming back to the settings from another part of the screen, they are where they were scrolled to, with the same
+  processes folded (time-lapse, Moon / planets, live stacking, polar alignment)
+* Time-lapse on iPhone: the switch before / both / after has icons (○ before, ◑ side by side, ● after). The controls of the video preview
+  are in two rows, with the slider of the position over the whole width
+
 * Image Adjustment on iPhone: the histogram moved from above the history to right below the picture. Small icons or a
   flick switch between the image's information and the histogram (and the one inside the mask); the chevron hides them
 

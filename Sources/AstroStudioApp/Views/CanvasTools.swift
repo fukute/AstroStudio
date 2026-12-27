@@ -1003,7 +1003,7 @@ struct MaskTiltRows<Host: MaskHost & ObservableObject>: View {
                         Spacer()
                         Text(String(format: "%.1f°", abs(tilt) < 0.05 ? 0 : tilt)).monospacedDigit()
                     }
-                    Slider(value: Binding(get: { tilt }, set: { host.setLinearTilt(min(89.9, max(-89.9, $0)), in: imageSize) }), in: -90...90)
+                    ParamSlider(value: Binding(get: { tilt }, set: { host.setLinearTilt(min(89.9, max(-89.9, $0)), in: imageSize) }), in: -90...90)
                         .disabled(level.on)
                 }
                 Toggle(L("水平に保つ"), isOn: Binding(get: { level.on }, set: { on in

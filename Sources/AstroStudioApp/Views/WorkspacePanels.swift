@@ -1349,7 +1349,7 @@ struct ExportSheet: View {
                 if format == .jpeg {
                     LabeledContent(L("画質")) {
                         HStack {
-                            Slider(value: $quality, in: 0.4...1.0)
+                            ParamSlider(value: $quality, in: 0.4...1.0)
                             Text("\(Int(quality * 100))").monospacedDigit().frame(width: 34)
                         }
                     }

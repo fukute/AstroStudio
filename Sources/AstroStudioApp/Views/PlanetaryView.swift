@@ -230,6 +230,7 @@ private struct PlanetarySidebar: View {
             }
             .padding(14)
         }
+        .keepsScroll("planetary")
     }
 
     private func header(_ title: String, _ icon: String) -> some View {
@@ -290,7 +291,7 @@ private struct PlanetarySidebar: View {
             VStack(alignment: .leading, spacing: 2) {
                 Text(L("良いフレームの上位 %@%", Int(pm.keepPercent.rounded())) + (pm.analyzed ? L("（%@ 枚）", pm.keepCount) : ""))
                     .font(.callout)
-                Slider(value: $pm.keepPercent, in: 1...100, step: 1)
+                ParamSlider(value: $pm.keepPercent, in: 1...100, step: 1)
             }
             Picker(L("合わせる点の大きさ"), selection: $pm.apSize) {
                 Text(L("使わない（全体だけ）")).tag(0)
@@ -343,13 +344,13 @@ private struct PlanetarySidebar: View {
                 VStack(alignment: .leading, spacing: 1) {
                     HStack {
                         Text("\(size) px").font(.caption.monospacedDigit()).frame(width: 40, alignment: .leading)
-                        Slider(value: number("gain\(j + 1)", 1), in: 0...10)
+                        ParamSlider(value: number("gain\(j + 1)", 1), in: 0...10)
                         Text(String(format: "%.1f", Double(pm.wavelet["gain\(j + 1)"] ?? "1") ?? 1))
                             .font(.caption.monospacedDigit()).frame(width: 30, alignment: .trailing)
                     }
                     HStack {
                         Text(L("ノイズ")).font(.caption2).foregroundStyle(.secondary).frame(width: 40, alignment: .leading)
-                        Slider(value: number("denoise\(j + 1)", 0), in: 0...1)
+                        ParamSlider(value: number("denoise\(j + 1)", 0), in: 0...1)
                             .controlSize(.mini)
                         Text(String(format: "%.2f", Double(pm.wavelet["denoise\(j + 1)"] ?? "0") ?? 0))
                             .font(.caption2.monospacedDigit()).frame(width: 30, alignment: .trailing)

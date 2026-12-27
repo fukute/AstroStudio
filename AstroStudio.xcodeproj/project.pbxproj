@@ -395,6 +395,10 @@
 			isa = PBXBuildFile;
 			fileRef = 279A21E7CD7AE7DF784F62F8 /* OutputComponents.cpp */;
 		};
+		4498276356B519EE1A102EE2 /* TouchControls.swift in Sources */ = {
+			isa = PBXBuildFile;
+			fileRef = B4203F1E8D6C74347E8E4D9F /* TouchControls.swift */;
+		};
 		449C87B7B87196F2847BBFFC /* Camera.cpp in Sources */ = {
 			isa = PBXBuildFile;
 			fileRef = F95EAC0D71B76FAF6E9F401B /* Camera.cpp */;
@@ -822,6 +826,10 @@
 		8640E071D5A3F9C6D3BCECA2 /* InputComponents.cpp in Sources */ = {
 			isa = PBXBuildFile;
 			fileRef = 5BFA4F2871DF1AAE853762CA /* InputComponents.cpp */;
+		};
+		86A9C4BF662C6A1809116837 /* TouchControls.swift in Sources */ = {
+			isa = PBXBuildFile;
+			fileRef = B4203F1E8D6C74347E8E4D9F /* TouchControls.swift */;
 		};
 		8920DB3E0DFF1BA6C7650EAF /* Pipeline.cpp in Sources */ = {
 			isa = PBXBuildFile;
@@ -2476,6 +2484,13 @@
 			path = Sources/AstroCore/components/RepairComponents.cpp;
 			sourceTree = SOURCE_ROOT;
 		};
+		B4203F1E8D6C74347E8E4D9F /* TouchControls.swift */ = {
+			isa = PBXFileReference;
+			lastKnownFileType = sourcecode.swift;
+			name = TouchControls.swift;
+			path = Sources/AstroStudioApp/Views/TouchControls.swift;
+			sourceTree = SOURCE_ROOT;
+		};
 		B46B5F835B52C695C18E030B /* WorkspaceIO.swift */ = {
 			isa = PBXFileReference;
 			lastKnownFileType = sourcecode.swift;
@@ -3165,6 +3180,7 @@
 				471B8D3A3BF1DB21830CF908 /* StepInspectorView.swift */,
 				065C255E4046802CBE1727C5 /* TimelapseView.swift */,
 				9C0F2805482212968FFD6B26 /* ToolColumns.swift */,
+				B4203F1E8D6C74347E8E4D9F /* TouchControls.swift */,
 				794B575225C12235EEF878DC /* WorkspacePanels.swift */,
 				F374D8589D7A7AB56AD989BF /* WorkspaceView.swift */,
 				6DF72146176062C3FB45E036 /* ZoomableImageView.swift */,
@@ -3535,6 +3551,7 @@
 				2FD70391E31D8BFC1CA7666D /* StepInspectorView.swift in Sources */,
 				B654336DEC56658A43C1D034 /* TimelapseView.swift in Sources */,
 				8FFD26EE9CD037139E996B35 /* ToolColumns.swift in Sources */,
+				4498276356B519EE1A102EE2 /* TouchControls.swift in Sources */,
 				303E2EE180D27C075B1C62EA /* WorkspacePanels.swift in Sources */,
 				1E522742205634A6C1921C39 /* WorkspaceView.swift in Sources */,
 				9DB479AC5589A8772A778CC3 /* ZoomableImageView.swift in Sources */,
@@ -3659,6 +3676,7 @@
 				E90F0B223F445F0FB8E5E8B0 /* StepInspectorView.swift in Sources */,
 				237A1D5A6BF9E06BDD6FC5A4 /* TimelapseView.swift in Sources */,
 				62C4E33A51F85A53F52492BC /* ToolColumns.swift in Sources */,
+				86A9C4BF662C6A1809116837 /* TouchControls.swift in Sources */,
 				E0E1732F44658688FC1B5D4C /* WorkspacePanels.swift in Sources */,
 				CCDFE5870ADF655B5E42AFD3 /* WorkspaceView.swift in Sources */,
 				203833F1ACF725C0ED073B86 /* ZoomableImageView.swift in Sources */,
@@ -3962,7 +3980,7 @@
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				CODE_SIGN_IDENTITY = "Apple Development";
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 2;
+				CURRENT_PROJECT_VERSION = 3;
 				DEVELOPMENT_TEAM = "$(ASTRO_IOS_TEAM)";
 				ENABLE_HARDENED_RUNTIME = NO;
 				ENABLE_USER_SCRIPT_SANDBOXING = NO;
@@ -4178,7 +4196,7 @@
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				CODE_SIGN_IDENTITY = "Apple Development";
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 2;
+				CURRENT_PROJECT_VERSION = 3;
 				DEVELOPMENT_TEAM = "$(ASTRO_IOS_TEAM)";
 				ENABLE_HARDENED_RUNTIME = NO;
 				ENABLE_USER_SCRIPT_SANDBOXING = NO;

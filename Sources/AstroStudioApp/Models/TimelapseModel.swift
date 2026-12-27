@@ -242,6 +242,8 @@ final class TimelapseModel: ObservableObject, CropHost, GroundHost {
     @Published var showRenderSheet = false
     @Published var showKeyframeWizard = false
     @Published var showCopySheet = false
+    /// processes folded in the settings (kept while other parts of the screen are shown)
+    @Published var foldedSteps = Set<UUID>()
     /// the copy sheet starts with only this process chosen (nil: all)
     var copyOnlyStep: String?
 

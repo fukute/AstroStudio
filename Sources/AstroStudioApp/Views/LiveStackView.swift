@@ -190,6 +190,7 @@ private struct LiveSettingsSidebar: View {
             }
             .padding(14)
         }
+        .keepsScroll("live")
     }
 
     private func header(_ title: String, _ icon: String) -> some View {
@@ -258,13 +259,13 @@ private struct LiveSettingsSidebar: View {
             Toggle(isOn: $lm.filterFwhm) {
                 Text(L("星がぼけたフレーム（基準の %@ 倍より太い）", String(format: "%.1f", lm.maxFwhmRatio)))
             }
-            Slider(value: $lm.maxFwhmRatio, in: 1.2...3, step: 0.1)
+            ParamSlider(value: $lm.maxFwhmRatio, in: 1.2...3, step: 0.1)
                 .disabled(!lm.filterFwhm)
                 .help(L("風・ピントずれ・追尾の失敗"))
             Toggle(isOn: $lm.filterStars) {
                 Text(L("星が少ないフレーム（基準の %@% 未満）", Int((lm.minStarsRatio * 100).rounded())))
             }
-            Slider(value: $lm.minStarsRatio, in: 0.1...0.9, step: 0.05)
+            ParamSlider(value: $lm.minStarsRatio, in: 0.1...0.9, step: 0.05)
                 .disabled(!lm.filterStars)
                 .help(L("雲・夜露・明るくなった空"))
         }
@@ -277,7 +278,7 @@ private struct LiveSettingsSidebar: View {
                 Text(L("飛び出した値を外す（κ %@）", String(format: "%.1f", lm.kappa)))
             }
             .help(L("人工衛星・飛行機・宇宙線を、5 枚目から外します。オフ：ただの平均"))
-            Slider(value: $lm.kappa, in: 1.5...4, step: 0.1)
+            ParamSlider(value: $lm.kappa, in: 1.5...4, step: 0.1)
                 .disabled(!lm.sigmaClip)
             Toggle(L("空の明るさをそろえる"), isOn: $lm.matchBackground)
                 .help(L("薄明・月明かりで空の明るさが変わっても、むらにしません"))
@@ -748,7 +749,7 @@ struct CameraControlRow: View {
                     .labelsHidden()
                 Spacer()
             } else {
-                Slider(value: $value, in: control.min...max(control.min + 1e-9, control.max), onEditingChanged: { e in
+                ParamSlider(value: $value, in: control.min...max(control.min + 1e-9, control.max), onEditingChanged: { e in
                     editing = e
                     if !e { commit(value) }
                 })
@@ -879,6 +880,7 @@ private struct LiveDisplayPanel: View {
             }
             .padding(.trailing, 4)
         }
+        .keepsScroll("live.display")
     }
 
     private func level(_ title: String, value: Double, range: ClosedRange<Double>, log: Bool, digits: Int,
@@ -923,7 +925,7 @@ private struct LevelSlider: View {
     let set: (Double) -> Void
 
     var body: some View {
-        Slider(value: Binding(get: { position(value) }, set: { set(valueAt($0)) }), in: 0...1)
+        ParamSlider(value: Binding(get: { position(value) }, set: { set(valueAt($0)) }), in: 0...1)
     }
 
     private func position(_ v: Double) -> Double {

@@ -177,6 +177,15 @@ enum DemoLaunch {
         }
         if let folder = d.string(forKey: "AstroDemoTimelapse") {
             timelapse.openFolder(folder)
+            // -AstroDemoSheet keyframes / copy
+            switch d.string(forKey: "AstroDemoSheet") {
+            case "keyframes": DispatchQueue.main.asyncAfter(deadline: .now() + 6) { timelapse.showKeyframeWizard = true }
+            case "copy": DispatchQueue.main.asyncAfter(deadline: .now() + 6) {
+                timelapse.makeKeyframes(count: 3, byBrightness: false)
+                timelapse.showCopySheet = true
+            }
+            default: break
+            }
         }
         if let folder = d.string(forKey: "AstroDemoPlanetary"),
            let names = try? FileManager.default.contentsOfDirectory(atPath: folder) {

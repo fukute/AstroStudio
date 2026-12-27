@@ -1592,3 +1592,6 @@ iCloud 写真から読み込めません: %@	Cannot load from iCloud Photos: %@
 ファイルを開けません	The file cannot be opened
 iOS の現像で開いています…	Opening it with the development of iOS…
 この RAW は直接読めないため、iOS で現像した画像（16 ビット）を開きました	This RAW cannot be read directly: the picture developed by iOS (16-bit) was opened
+プレビューを隠す	Hide the preview
+プレビューを表示	Show the preview
+プレビューの大きさ	Size of the preview

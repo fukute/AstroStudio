@@ -741,6 +741,9 @@ struct CurveEditorView: View {
     /// the points while a finger / the mouse moves one: the drag's own copy (the view's points of the last
     /// drawing can be behind the drag — a point just added was taken for the end point on iPhone)
     @State private var dragPoints: [CGPoint]?
+    /// iPhone / iPad: from the finger to the point it took (the point moves as far as the finger, and does not
+    /// jump under it: a touch alone changes nothing)
+    @State private var grab = CGSize.zero
 
     private var key: String { ["curve", "curveR", "curveG", "curveB"][channel] }
 
@@ -775,17 +778,27 @@ struct CurveEditorView: View {
                                  with: .color(.accentColor))
                     }
                 }
+                #if os(iOS)
+                // a finger on a point moves it at once; elsewhere the panel scrolls, and a tap adds a point
+                .overlay {
+                    TouchPad(grabs: { p, z in Self.nearest(CurveMath.parse(params.get(key)), p, z) != nil },
+                             moved: { from, to in drag(from: from, to: to, size: size) },
+                             ended: { endDrag() },
+                             tapped: { p in drag(from: p, to: p, size: size); endDrag() })
+                }
+                #else
                 .contentShape(Rectangle())
                 .gesture(
                     DragGesture(minimumDistance: 0)
-                        .onChanged { v in drag(v, size: size) }
-                        .onEnded { _ in dragIndex = nil; removed = false; dragPoints = nil }
+                        .onChanged { v in drag(from: v.startLocation, to: v.location, size: size) }
+                        .onEnded { _ in endDrag() }
                 )
+                #endif
             }
             .aspectRatio(1, contentMode: .fit)
             .overlay(RoundedRectangle(cornerRadius: 4).stroke(Color.gray.opacity(0.4)))
             #if os(iOS)
-            // a finger on the graph moves points, not the panel: a smaller graph, room beside it to scroll
+            // (a smaller graph: room for the settings around it)
             .frame(maxWidth: 230)
             .frame(maxWidth: .infinity)
             #endif
@@ -803,8 +816,27 @@ struct CurveEditorView: View {
         }
     }
 
-    private func drag(_ v: DragGesture.Value, size: CGSize) {
+    private func endDrag() {
+        dragIndex = nil
+        removed = false
+        dragPoints = nil
+        grab = .zero
+    }
+
+    /// the point of the curve near a place of the graph (a finger is less exact than the mouse)
+    private static func nearest(_ pts: [CGPoint], _ at: CGPoint, _ size: CGSize) -> Int? {
+        let reach: CGFloat = isMobilePlatform ? 26 : 12
+        var best: (Int, CGFloat)? = nil
+        for (i, p) in pts.enumerated() {
+            let d = hypot(p.x * size.width - at.x, (1 - p.y) * size.height - at.y)
+            if d < reach && (best == nil || d < best!.1) { best = (i, d) }
+        }
+        return best?.0
+    }
+
+    private func drag(from start: CGPoint, to finger: CGPoint, size: CGSize) {
         if removed { return }
+        var held = grab
         var pts = dragPoints ?? CurveMath.parse(params.get(key))
         defer { if !removed { dragPoints = pts } }
         func toCurve(_ p: CGPoint) -> CGPoint {
@@ -812,17 +844,14 @@ struct CurveEditorView: View {
         }
         if dragIndex == nil {
             // pick the nearest point, or insert a new one
-            // (a finger is less exact than the mouse)
-            let reach: CGFloat = isMobilePlatform ? 22 : 12
-            var best: (Int, CGFloat)? = nil
-            for (i, p) in pts.enumerated() {
-                let d = hypot(p.x * size.width - v.startLocation.x, (1 - p.y) * size.height - v.startLocation.y)
-                if d < reach && (best == nil || d < best!.1) { best = (i, d) }
-            }
-            if let b = best {
-                dragIndex = b.0
+            if let b = Self.nearest(pts, start, size) {
+                dragIndex = b
+                if isMobilePlatform {
+                    held = CGSize(width: pts[b].x * size.width - start.x, height: (1 - pts[b].y) * size.height - start.y)
+                    grab = held
+                }
             } else {
-                let np = toCurve(v.startLocation)
+                let np = toCurve(start)
                 let idx = pts.firstIndex { $0.x > np.x } ?? pts.count
                 if idx == 0 || idx == pts.count { return }  // outside the end points
                 if np.x - pts[idx - 1].x < 0.01 || pts[idx].x - np.x < 0.01 { return }
@@ -831,8 +860,9 @@ struct CurveEditorView: View {
             }
         }
         guard let i = dragIndex, i < pts.count else { return }
-        let outside = v.location.x < -24 || v.location.y < -24 || v.location.x > size.width + 24
-            || v.location.y > size.height + 24
+        let location = CGPoint(x: finger.x + held.width, y: finger.y + held.height)
+        let outside = location.x < -24 || location.y < -24 || location.x > size.width + 24
+            || location.y > size.height + 24
         if outside && i != 0 && i != pts.count - 1 && pts.count > 2 {
             pts.remove(at: i)
             removed = true
@@ -841,7 +871,7 @@ struct CurveEditorView: View {
             params.set(key, CurveMath.format(pts))
             return
         }
-        var p = toCurve(v.location)
+        var p = toCurve(location)
         let lo: CGFloat = i == 0 ? 0 : pts[i - 1].x + 0.01
         let hi: CGFloat = i == pts.count - 1 ? 1 : pts[i + 1].x - 0.01
         p.x = min(hi, max(lo, p.x))
@@ -859,6 +889,9 @@ struct LevelsEditorView: View {
     let input: AstroImage?
     @State private var channel = 0
     @State private var dragging: Int?  // 0 black, 1 mid, 2 white
+    #if os(iOS)
+    @State private var touchStart = CGPoint.zero
+    #endif
 
     private var suffix: String { ["", "R", "G", "B"][channel] }
 
@@ -908,14 +941,27 @@ struct LevelsEditorView: View {
                         ctx.stroke(tri, with: .color(.gray), lineWidth: 1)
                     }
                 }
+                #if os(iOS)
+                // moved sideways; up or down scrolls the panel
+                .overlay {
+                    TouchPad(sideways: true, began: { touchStart = $0 },
+                             moved: { _, to in
+                                 drag(from: touchStart.x, to: to.x, width: size.width, b: value("black"), m: value("mid"), w: value("white"))
+                             },
+                             ended: { dragging = nil })
+                }
+                #else
                 .contentShape(Rectangle())
                 .gesture(
                     DragGesture(minimumDistance: 0)
-                        .onChanged { v in drag(v, width: size.width, b: value("black"), m: value("mid"), w: value("white")) }
+                        .onChanged { v in
+                            drag(from: v.startLocation.x, to: v.location.x, width: size.width, b: value("black"), m: value("mid"), w: value("white"))
+                        }
                         .onEnded { _ in dragging = nil }
                 )
+                #endif
             }
-            .frame(height: isMobilePlatform ? 140 : 200)  // (a finger on the graph moves the points, not the panel)
+            .frame(height: isMobilePlatform ? 140 : 200)
             .overlay(RoundedRectangle(cornerRadius: 4).stroke(Color.gray.opacity(0.4)))
 
             Grid(alignment: .leading, horizontalSpacing: 10, verticalSpacing: 6) {
@@ -951,14 +997,14 @@ struct LevelsEditorView: View {
             .multilineTextAlignment(.trailing)
     }
 
-    private func drag(_ v: DragGesture.Value, width: CGFloat, b: Double, m: Double, w: Double) {
-        let x = Double(min(1, max(0, v.location.x / max(1, width))))
+    private func drag(from startX: CGFloat, to nowX: CGFloat, width: CGFloat, b: Double, m: Double, w: Double) {
+        let x = Double(min(1, max(0, nowX / max(1, width))))
         if dragging == nil {
             let xs = [b, b + m * (w - b), w].map { min(1, max(0, $0)) }
-            let start = Double(v.startLocation.x / max(1, width))
+            let start = Double(startX / max(1, width))
             var best = 0
             for k in 1..<3 where abs(xs[k] - start) < abs(xs[best] - start) { best = k }
-            guard abs(xs[best] - start) * Double(width) < 16 else { return }
+            guard abs(xs[best] - start) * Double(width) < (isMobilePlatform ? 30 : 16) else { return }
             dragging = best
         }
         switch dragging {

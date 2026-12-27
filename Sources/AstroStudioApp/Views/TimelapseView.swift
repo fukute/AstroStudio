@@ -539,6 +539,12 @@ private struct TLPreview: View {
     @EnvironmentObject var tl: TimelapseModel
     @State private var video = false
     @AppStorage("AstroStudio.tl.histogram") private var showHistogram = true
+    #if os(iOS)
+    @Environment(\.horizontalSizeClass) private var sizeClass
+    private var phone: Bool { sizeClass == .compact }
+    #else
+    private var phone: Bool { false }
+    #endif
 
     var body: some View {
         VStack(spacing: 0) {
@@ -564,7 +570,7 @@ private struct TLPreview: View {
         HStack(spacing: 8) {
             Picker("", selection: $video) {
                 Label(L("写真"), systemImage: "photo").tag(false)
-                Label(L("動画プレビュー"), systemImage: "play.rectangle").tag(true)
+                Label(phone ? L("動画") : L("動画プレビュー"), systemImage: "play.rectangle").tag(true)
             }
             .pickerStyle(.segmented)
             .labelsHidden()
@@ -572,14 +578,7 @@ private struct TLPreview: View {
             if video {
                 TLVideoComparePicker(player: tl.player)
             } else if !tl.wholePhoto {
-                Picker("", selection: $tl.compare) {
-                    Text(L("調整後")).tag(CompareMode.after)
-                    Text(L("左右で比較")).tag(CompareMode.split)
-                    Text(L("調整前")).tag(CompareMode.before)
-                }
-                .pickerStyle(.segmented)
-                .labelsHidden()
-                .frame(maxWidth: 250)
+                CompareSwitch(choices: TLCompare.photo, selection: $tl.compare, maxWidth: 250)
                 .help(L("調整前 = 現像だけ（レシピ・露出の補正・デフリッカーなし）"))
             }
             Spacer()
@@ -616,6 +615,7 @@ private struct TLPreview: View {
                 }
                 .padding(8)
                 Spacer()
+                if phone && !tl.wholePhoto { TLCompareCaption(mode: tl.compare) }
             }
         }
     }
@@ -655,14 +655,216 @@ private struct TLVideoComparePicker: View {
     @ObservedObject var player: TLVideoPreview
 
     var body: some View {
-        Picker("", selection: $player.compare) {
-            ForEach(TLVideoPreview.Compare.allCases) { Text($0.label).tag($0) }
+        CompareSwitch(choices: TLCompare.video, selection: $player.compare, maxWidth: 320)
+    }
+}
+
+// MARK: before / after switches
+
+struct CompareChoice<Value: Hashable>: Identifiable {
+    let value: Value
+    let title: String
+    let icon: String
+    /// place among the icons (before, both, after — as they are on the picture)
+    let place: Int
+    var id: Value { value }
+}
+
+/// The switch before / both / after: names on the Mac and on iPad where they fit; icons on iPhone (the names were
+/// cut off): ○ before, ◑ both halves, ● after
+struct CompareSwitch<Value: Hashable>: View {
+    let choices: [CompareChoice<Value>]
+    @Binding var selection: Value
+    var maxWidth: CGFloat = 250
+    #if os(iOS)
+    @Environment(\.horizontalSizeClass) private var sizeClass
+    #endif
+
+    private var names: some View {
+        Picker("", selection: $selection) {
+            ForEach(choices) { Text($0.title).tag($0.value) }
         }
         .pickerStyle(.segmented)
         .labelsHidden()
-        .frame(maxWidth: 320)
+    }
+
+    #if os(iOS)
+    private var icons: some View {
+        Picker("", selection: $selection) {
+            ForEach(choices.sorted { $0.place < $1.place }) { c in
+                Image(systemName: c.icon).accessibilityLabel(c.title).tag(c.value)
+            }
+        }
+        .pickerStyle(.segmented)
+        .labelsHidden()
+        .frame(width: CGFloat(choices.count) * 40)
+    }
+    #endif
+
+    var body: some View {
+        #if os(iOS)
+        if sizeClass == .compact {
+            icons
+        } else {
+            ViewThatFits(in: .horizontal) {
+                names.fixedSize()
+                icons
+            }
+        }
+        #else
+        names.frame(maxWidth: maxWidth)
+        #endif
     }
 }
+
+private enum TLCompare {
+    static var photo: [CompareChoice<CompareMode>] {
+        [CompareChoice(value: .after, title: L("調整後"), icon: "circle.fill", place: 2),
+         CompareChoice(value: .split, title: L("左右で比較"), icon: "circle.righthalf.filled", place: 1),
+         CompareChoice(value: .before, title: L("調整前"), icon: "circle", place: 0)]
+    }
+
+    static var video: [CompareChoice<TLVideoPreview.Compare>] {
+        TLVideoPreview.Compare.allCases.map { c in
+            switch c {
+            case .after: return CompareChoice(value: c, title: c.label, icon: "circle.fill", place: 2)
+            case .before: return CompareChoice(value: c, title: c.label, icon: "circle", place: 0)
+            case .split: return CompareChoice(value: c, title: c.label, icon: "circle.righthalf.filled", place: 1)
+            case .side: return CompareChoice(value: c, title: c.label, icon: "rectangle.split.2x1", place: 3)
+            }
+        }
+    }
+}
+
+/// iPhone: which side of the picture is which, in words (the switch has only icons)
+private struct TLCompareCaption: View {
+    let mode: CompareMode
+
+    private func label(_ t: String) -> some View {
+        Text(t).font(.caption2.bold()).padding(.horizontal, 6).padding(.vertical, 2)
+            .background(.black.opacity(0.55), in: RoundedRectangle(cornerRadius: 4)).foregroundStyle(.white)
+    }
+
+    var body: some View {
+        HStack {
+            if mode != .after { label(L("調整前")) }
+            Spacer()
+            if mode != .before { label(L("調整後")) }
+        }
+        .padding(6)
+        .allowsHitTesting(false)
+    }
+}
+
+#if os(iOS)
+/// iPhone: the photo over the settings (its own page is a flick away: every look at the result left the place in
+/// the settings). It stays while the settings scroll below; the line under it makes it larger or smaller, the
+/// button at the right hides it.
+private struct TLSmallPreview: View {
+    @EnvironmentObject var tl: TimelapseModel
+    /// the screen upright: above the settings; on its side: beside them
+    let above: Bool
+    let room: CGSize
+    @StateObject private var viewer = ViewerController()
+    @AppStorage("AstroStudio.tl.smallPreview") private var shown = true
+    @AppStorage("AstroStudio.tl.smallPreviewHeight") private var height = 200.0
+    @State private var dragStart: Double?
+
+    private var tallest: Double { max(110, Double(room.height) * 0.55) }
+    private var fitted: CGFloat { CGFloat(min(tallest, max(100, height))) }
+
+    var body: some View {
+        VStack(spacing: 0) {
+            if shown {
+                picture.frame(height: above ? fitted : nil)
+                if above { grip }
+            }
+            bar
+            if above { Divider() } else if !shown { Spacer(minLength: 0) }
+        }
+        .frame(width: above ? nil : (shown ? room.width * 0.45 : 200))
+    }
+
+    private var picture: some View {
+        ZStack {
+            Color.black
+            if tl.preview.after != nil {
+                ZoomableImageView(content: tl.preview, mode: tl.wholePhoto ? .after : tl.compare, controller: viewer)
+            } else if !tl.previewMessage.isEmpty {
+                Text(tl.previewMessage).font(.caption).foregroundStyle(.secondary).padding()
+            }
+            VStack {
+                HStack {
+                    Spacer()
+                    if tl.previewBusy { ProgressView().controlSize(.small).tint(.white).padding(6) }
+                }
+                Spacer()
+                if !tl.wholePhoto { TLCompareCaption(mode: tl.compare) }
+            }
+        }
+        .clipped()
+    }
+
+    /// dragged up or down: the height of the picture
+    private var grip: some View {
+        Capsule().fill(Color.secondary.opacity(dragStart == nil ? 0.5 : 0.9))
+            .frame(width: 44, height: 5)
+            .frame(maxWidth: .infinity)
+            .frame(height: 18)
+            .contentShape(Rectangle())
+            .highPriorityGesture(
+                DragGesture(minimumDistance: 1, coordinateSpace: .global)
+                    .onChanged { g in
+                        let from = dragStart ?? Double(fitted)
+                        dragStart = from
+                        height = min(tallest, max(100, from + Double(g.translation.height)))
+                    }
+                    .onEnded { _ in dragStart = nil }
+            )
+            .accessibilityLabel(L("プレビューの大きさ"))
+    }
+
+    private var bar: some View {
+        HStack(spacing: 4) {
+            if shown {
+                CompareSwitch(choices: TLCompare.photo, selection: $tl.compare).disabled(tl.wholePhoto)
+            } else {
+                Text(L("プレビュー")).font(.caption).foregroundStyle(.secondary)
+            }
+            Spacer(minLength: 4)
+            if let s = tl.selection, s < tl.frames.count, above {
+                Text("\(s + 1) / \(tl.frames.count)").font(.caption.monospacedDigit()).foregroundStyle(.secondary).lineLimit(1)
+            }
+            if above || !shown { keyframeButtons }
+            Button { withAnimation(.easeInOut(duration: 0.2)) { shown.toggle() } } label: {
+                Image(systemName: shown ? "chevron.up" : "photo").frame(width: 34, height: 30).contentShape(Rectangle())
+            }
+            .accessibilityLabel(shown ? L("プレビューを隠す") : L("プレビューを表示"))
+        }
+        .buttonStyle(.borderless)
+        .padding(.horizontal, 8)
+        .padding(.top, shown && above ? 0 : 4)
+        .padding(.bottom, 4)
+    }
+
+    private var keyframeButtons: some View {
+        HStack(spacing: 0) {
+            Button { tl.selectKeyframe(next: false) } label: {
+                Image(systemName: "chevron.left").frame(width: 32, height: 30).contentShape(Rectangle())
+            }
+            .accessibilityLabel(L("前のキーフレーム"))
+            Button { if let s = tl.selection { tl.toggleKeyframe(s) } } label: {
+                Image(systemName: tl.editingKeyframe ? "diamond.fill" : "diamond").frame(width: 32, height: 30).contentShape(Rectangle())
+            }
+            .accessibilityLabel(L("選んでいるフレームをキーフレームにする / やめる"))
+            Button { tl.selectKeyframe(next: true) } label: {
+                Image(systemName: "chevron.right").frame(width: 32, height: 30).contentShape(Rectangle())
+            }
+            .accessibilityLabel(L("次のキーフレーム"))
+        }
+    }
+}
+#endif
 
 /// the corrections applied to the selected photo (shown over the preview)
 private struct TLCorrectionBadges: View {
@@ -776,20 +978,79 @@ private struct TLVideoControls: View {
         String(format: "%d:%05.2f", Int(seconds) / 60, seconds.truncatingRemainder(dividingBy: 60))
     }
 
+    private func slider(_ t: TLTiming) -> some View {
+        Slider(value: Binding(get: { Double(min(player.position, max(0, t.videoFrames - 1))) },
+                              set: { player.pause(); player.position = Int($0.rounded()) }),
+               in: 0...Double(max(1, t.videoFrames - 1)))
+    }
+
+    private func time(_ t: TLTiming) -> some View {
+        Text(clock(Double(player.position) / max(1, t.fps)) + " / " + clock(t.seconds))
+            .font(.caption.monospacedDigit())
+    }
+
+    @ViewBuilder private var playButtons: some View {
+        Button { player.step(-1) } label: { Image(systemName: "backward.frame.fill") }
+        Button { player.togglePlay() } label: {
+            Image(systemName: player.playing ? "pause.fill" : "play.fill").frame(width: 18)
+        }
+        Button { player.step(1) } label: { Image(systemName: "forward.frame.fill") }
+    }
+
+    #if os(iOS)
+    @Environment(\.horizontalSizeClass) private var sizeClass
+
     var body: some View {
+        if sizeClass == .compact { narrow } else { wide }
+    }
+
+    /// iPhone: the slider over the whole width, the buttons below
+    private var narrow: some View {
         let t = TLTiming(output: tl.project.output, frames: tl.frames)
-        VStack(spacing: 5) {
+        return VStack(spacing: 6) {
             HStack(spacing: 8) {
-                Button { player.step(-1) } label: { Image(systemName: "backward.frame.fill") }
-                Button { player.togglePlay() } label: {
-                    Image(systemName: player.playing ? "pause.fill" : "play.fill").frame(width: 18)
+                slider(t)
+                time(t).fixedSize()
+            }
+            .disabled(player.isEmpty)
+            HStack(spacing: 18) {
+                Group {
+                    playButtons
+                    Toggle(isOn: $player.loop) { Image(systemName: "repeat") }
+                        .toggleStyle(.button).controlSize(.small)
+                        .accessibilityLabel(L("繰り返し"))
                 }
-                Button { player.step(1) } label: { Image(systemName: "forward.frame.fill") }
-                Slider(value: Binding(get: { Double(min(player.position, max(0, t.videoFrames - 1))) },
-                                      set: { player.pause(); player.position = Int($0.rounded()) }),
-                       in: 0...Double(max(1, t.videoFrames - 1)))
-                Text(clock(Double(player.position) / max(1, t.fps)) + " / " + clock(t.seconds))
-                    .font(.caption.monospacedDigit())
+                .disabled(player.isEmpty)
+                Spacer(minLength: 0)
+                Picker(L("大きさ"), selection: $player.maxSide) {
+                    ForEach([480, 640, 960, 1280], id: \.self) { Text(String($0)).tag($0) }
+                }
+                .labelsHidden()
+                .fixedSize()
+                .disabled(player.building)
+                if !player.isEmpty && !player.building { TLBuildPreviewButton(player: player).labelStyle(.iconOnly) }
+            }
+            if player.stale && !player.building {
+                Label(L("設定・適用した補正が変わりました。作り直すと反映されます"), systemImage: "exclamationmark.arrow.circlepath")
+                    .font(.caption).foregroundStyle(.orange)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+            }
+        }
+        .padding(.horizontal, 10)
+        .padding(.vertical, 5)
+    }
+    #else
+    var body: some View { wide }
+    #endif
+
+    private var wide: some View {
+        let t = TLTiming(output: tl.project.output, frames: tl.frames)
+        return VStack(spacing: 5) {
+            HStack(spacing: 8) {
+                playButtons
+                slider(t)
+                time(t)
                 Toggle(L("繰り返し"), isOn: $player.loop).checkboxToggleStyle().controlSize(.small)
             }
             .disabled(player.isEmpty)
@@ -927,7 +1188,30 @@ private struct TLSettingsPanel: View {
     @EnvironmentObject var tl: TimelapseModel
     @Binding var tab: String
 
+    #if os(iOS)
+    @Environment(\.horizontalSizeClass) private var sizeClass
+    @Environment(\.verticalSizeClass) private var heightClass
+
     var body: some View {
+        if sizeClass == .compact || heightClass == .compact {
+            // iPhone: the photo stays in sight (upright: above, on its side: at the left)
+            GeometryReader { geo in
+                let above = heightClass != .compact
+                let layout = above ? AnyLayout(VStackLayout(spacing: 0)) : AnyLayout(HStackLayout(spacing: 0))
+                layout {
+                    TLSmallPreview(above: above, room: geo.size)
+                    panels
+                }
+            }
+        } else {
+            panels
+        }
+    }
+    #else
+    var body: some View { panels }
+    #endif
+
+    private var panels: some View {
         VStack(spacing: 0) {
             Picker("", selection: $tab) {
                 Text(L("調整")).tag("adjust")
@@ -1029,6 +1313,7 @@ private struct TLRecipePanel: View {
         }
         .formStyle(.grouped)
         .scrollBarsAlwaysShown()
+        .keepsScroll("timelapse.adjust")
     }
 }
 
@@ -1036,7 +1321,7 @@ private struct TLStepSection: View {
     @EnvironmentObject var tl: TimelapseModel
     @Environment(\.undoManager) private var undoManager
     let step: TLStep
-    @State private var expanded = true
+    private var expanded: Bool { !tl.foldedSteps.contains(step.id) }
 
     private var index: Int? { tl.project.steps.firstIndex { $0.id == step.id } }
 
@@ -1072,7 +1357,7 @@ private struct TLStepSection: View {
                 }
             } header: {
                 HStack(spacing: 6) {
-                    Button { expanded.toggle() } label: {
+                    Button { if expanded { tl.foldedSteps.insert(step.id) } else { tl.foldedSteps.remove(step.id) } } label: {
                         Image(systemName: expanded ? "chevron.down" : "chevron.right").frame(width: 12)
                     }
                     .buttonStyle(.plain)
@@ -1277,6 +1562,7 @@ private struct TLDeflickerPanel: View {
         }
         .formStyle(.grouped)
         .scrollBarsAlwaysShown()
+        .keepsScroll("timelapse.brightness")
     }
 }
 
@@ -1354,7 +1640,7 @@ struct LabeledSlider: View {
                 Spacer()
                 Text(String(format: format, value)).monospacedDigit().foregroundStyle(.secondary)
             }
-            Slider(value: $value, in: range)
+            ParamSlider(value: $value, in: range)
         }
     }
 }
@@ -1399,6 +1685,7 @@ private struct TLTrailsPanel: View {
         }
         .formStyle(.grouped)
         .scrollBarsAlwaysShown()
+        .keepsScroll("timelapse.trails")
         .sheet(isPresented: $drawing) {
             VStack(alignment: .leading, spacing: 10) {
                 Text(L("光跡を付ける範囲")).font(.title3.bold())
@@ -1563,6 +1850,7 @@ private struct TLOutputPanel: View {
         }
         .formStyle(.grouped)
         .scrollBarsAlwaysShown()
+        .keepsScroll("timelapse.output")
     }
 }
 

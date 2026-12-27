@@ -130,6 +130,11 @@ struct GradientSlider: View {
 
     private let thumb: CGFloat = 14
 
+    #if os(iOS)
+    var body: some View {
+        TouchSlider(value: $value, range: range, gradient: gradient, defaultValue: defaultValue)
+    }
+    #else
     var body: some View {
         GeometryReader { geo in
             let w = max(1, geo.size.width - thumb)
@@ -167,4 +172,5 @@ struct GradientSlider: View {
         .frame(height: 20)
         .help(L("ダブルクリックで初期値に戻ります"))
     }
+    #endif
 }

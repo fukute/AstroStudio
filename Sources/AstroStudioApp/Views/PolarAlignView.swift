@@ -59,6 +59,7 @@ private struct PolarSidebar: View {
             }
             .padding(14)
         }
+        .keepsScroll("polar")
         .onAppear {
             if link.list.cameras.isEmpty { link.refresh() }
             fovText = pm.fov > 0 ? String(format: "%.2f", pm.fov) : ""
@@ -398,6 +399,7 @@ private struct PolarMethodPanel: View {
                 }
                 .padding(.trailing, 4)
             }
+            .keepsScroll("polar.method")
         }
         .padding(12)
     }

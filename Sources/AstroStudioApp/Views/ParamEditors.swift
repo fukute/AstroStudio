@@ -156,7 +156,7 @@ private struct NumberField: View {
                 }
             }
             if !integer, spec.isBounded, spec.maxValue - spec.minValue <= 1000 {
-                Slider(value: Binding(get: { Double(value) ?? 0 },
+                ParamSlider(value: Binding(get: { Double(value) ?? 0 },
                                       set: { value = Self.format($0) }),
                        in: spec.minValue...spec.maxValue)
             }

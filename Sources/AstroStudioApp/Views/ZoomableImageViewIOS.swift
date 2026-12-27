@@ -319,6 +319,7 @@ final class ViewerCoordinator: NSObject {
         }
         if let tool {
             ctx.saveGState()
+            tool.visible = visibleRect
             tool.draw(ctx, scale: scale)
             ctx.restoreGState()
         }

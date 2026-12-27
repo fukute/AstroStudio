@@ -40,6 +40,11 @@ Windows・Linux・Android の画面は Qt 6（`apps/qt`）です（iPhone・iPad
 `python3 tools/i18n_app.py table`・`python3 tools/i18n_qt.py table` で表を作り直します
 （新しい文字列は `wrap` で翻訳の対象にし、`check` で漏れを確認します）。
 
+## ダウンロード
+
+[Releases](https://github.com/fukute/AstroStudio/releases/latest) に Windows・macOS・Linux・Android の実行ファイルと、iPhone・iPad の署名なし IPA があります
+（入れ方は各リリースの説明に）。
+
 ## 動作環境
 
 * macOS 13 以降、Apple silicon と Intel の Mac（ビルドに Xcode 15 以降）

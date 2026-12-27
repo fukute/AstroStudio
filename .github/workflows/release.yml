@@ -1,0 +1,234 @@
+name: Release
+
+# The programs of every platform, published on the Releases page:
+#   git tag v0.5.0 && git push origin v0.5.0       (or: Actions > Release > Run workflow, with an existing tag)
+# A job that got no runner: "Re-run failed jobs"; the release is made when all have succeeded.
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Tag to publish (it has to exist)
+        required: true
+
+permissions:
+  contents: read
+
+env:
+  TAG: ${{ inputs.tag || github.ref_name }}
+
+jobs:
+  windows:
+    name: Windows (x64)
+    runs-on: windows-2022
+    env:
+      VCPKG_DEFAULT_BINARY_CACHE: ${{ github.workspace }}\vcpkg-cache
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.tag || github.ref }}
+      - uses: actions/cache@v4
+        with:
+          path: vcpkg-cache
+          key: vcpkg-windows-${{ hashFiles('vcpkg.json') }}-v1
+      - uses: jurplel/install-qt-action@v4
+        with:
+          version: '6.8.*'
+          arch: win64_msvc2022_64
+          cache: true
+      - uses: ilammy/msvc-dev-cmd@v1
+      - name: Build and test
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force vcpkg-cache | Out-Null
+          $env:VCPKG_ROOT = $env:VCPKG_INSTALLATION_ROOT
+          $env:QTDIR = $env:QT_ROOT_DIR
+          cmake --preset windows
+          if ($LASTEXITCODE) { exit 1 }
+          cmake --build --preset windows --parallel
+          if ($LASTEXITCODE) { exit 1 }
+          ctest --preset windows
+          if ($LASTEXITCODE) { exit 1 }
+      - name: Package
+        shell: pwsh
+        run: |
+          $out = "dist\AstroStudio"
+          New-Item -ItemType Directory -Force $out, files | Out-Null
+          Copy-Item build\windows\apps\qt\AstroStudio.exe $out
+          windeployqt --release --qmldir apps\qt\qml --no-translations --no-system-d3d-compiler --no-opengl-sw `
+            "$out\AstroStudio.exe"
+          Copy-Item "$env:VCToolsRedistDir\x64\Microsoft.VC143.CRT\*.dll" $out
+          Copy-Item LICENSE, THIRD_PARTY_NOTICES.md, README.md $out
+          Compress-Archive -Path $out -DestinationPath "files\AstroStudio-$env:TAG-windows-x64.zip"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: release-windows
+          path: files/*
+          if-no-files-found: error
+
+  linux:
+    name: Linux (x86_64, AppImage)
+    runs-on: ubuntu-22.04   # (an older glibc: it runs on Ubuntu 22.04 and later and others of that age)
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.tag || github.ref }}
+      - run: |
+          sudo apt-get update
+          sudo apt-get install -y ninja-build zlib1g-dev pkg-config libgl-dev opencl-headers ocl-icd-opencl-dev libfuse2 \
+            libxkbcommon-x11-0 libxcb-cursor0 libxcb-icccm4 libxcb-image0 libxcb-keysyms1 libxcb-randr0 \
+            libxcb-render-util0 libxcb-shape0 libxcb-xinerama0 libxcb-xkb1 libegl1 libdbus-1-3
+      - uses: jurplel/install-qt-action@v4
+        with:
+          version: '6.8.*'
+          cache: true
+      - name: Build and test
+        run: |
+          cmake -S . -B build/rel -G Ninja -DCMAKE_BUILD_TYPE=Release -DASTRO_LIBRAW_FROM_SOURCE=ON \
+            -DCMAKE_PREFIX_PATH="$QT_ROOT_DIR"
+          cmake --build build/rel --parallel
+          ctest --test-dir build/rel --output-on-failure
+          test -x build/rel/apps/qt/AstroStudio
+      - name: AppImage
+        run: |
+          B=https://github.com/linuxdeploy
+          curl -fsSLo linuxdeploy "$B/linuxdeploy/releases/download/continuous/linuxdeploy-x86_64.AppImage"
+          curl -fsSLo linuxdeploy-plugin-qt "$B/linuxdeploy-plugin-qt/releases/download/continuous/linuxdeploy-plugin-qt-x86_64.AppImage"
+          chmod +x linuxdeploy linuxdeploy-plugin-qt
+          export APPIMAGE_EXTRACT_AND_RUN=1 PATH="$PWD:$PATH" QMAKE="$QT_ROOT_DIR/bin/qmake"
+          export QML_SOURCES_PATHS="$PWD/apps/qt/qml" EXTRA_PLATFORM_PLUGINS="libqoffscreen.so"
+          cp apps/qt/resources/icons/astrostudio-256.png astrostudio.png
+          printf '[Desktop Entry]\nType=Application\nName=AstroStudio\nExec=AstroStudio\nIcon=astrostudio\nCategories=Graphics;Science;Astronomy;\n' \
+            > astrostudio.desktop
+          mkdir -p AppDir/usr/share/doc/astrostudio files
+          cp LICENSE THIRD_PARTY_NOTICES.md AppDir/usr/share/doc/astrostudio/
+          export LDAI_OUTPUT="files/AstroStudio-$TAG-linux-x86_64.AppImage" OUTPUT="files/AstroStudio-$TAG-linux-x86_64.AppImage"
+          ./linuxdeploy --appdir AppDir -e build/rel/apps/qt/AstroStudio -d astrostudio.desktop -i astrostudio.png \
+            --plugin qt --output appimage
+          chmod +x files/*.AppImage
+      - name: It starts (without the installed Qt)
+        run: |
+          env -u QT_PLUGIN_PATH -u QML2_IMPORT_PATH -u LD_LIBRARY_PATH APPIMAGE_EXTRACT_AND_RUN=1 \
+            QT_QPA_PLATFORM=offscreen ASTRO_SCREENSHOT="$PWD/shot.png:3000" timeout 90 files/*.AppImage
+          python3 -m pip install --quiet pillow
+          python3 tools/check_screenshot.py shot.png
+      - uses: actions/upload-artifact@v4
+        with:
+          name: release-linux
+          path: files/*
+          if-no-files-found: error
+
+  android:
+    name: Android (arm64 APK)
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.tag || github.ref }}
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - run: sudo apt-get update && sudo apt-get install -y ninja-build
+      - uses: jurplel/install-qt-action@v4
+        with:
+          version: '6.9.*'      # (6.9 and later put the launcher icon into the app)
+          host: all_os
+          target: android
+          arch: android_arm64_v8a
+          extra: '--autodesktop'
+          cache: true
+      - name: Build
+        run: |
+          NDK="$(ls -d "$ANDROID_SDK_ROOT"/ndk/27.* 2>/dev/null | sort -V | tail -1)"
+          [ -n "$NDK" ] || NDK="${ANDROID_NDK_HOME:-$ANDROID_NDK_LATEST_HOME}"
+          "$QT_ROOT_DIR/bin/qt-cmake" -S . -B build/android -G Ninja -DCMAKE_BUILD_TYPE=Release \
+            -DANDROID_SDK_ROOT="$ANDROID_SDK_ROOT" -DANDROID_NDK_ROOT="$NDK" -DQT_HOST_PATH="$(dirname "$QT_ROOT_DIR")/gcc_64"
+          cmake --build build/android --parallel
+          cmake --build build/android --target apk
+      - name: Sign
+        env:
+          # repository secrets: a key of one's own (base64 of the keystore), so that a new version installs over the old
+          KEYSTORE: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          PASS: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+        run: |
+          TOOLS="$(ls -d "$ANDROID_SDK_ROOT"/build-tools/* | sort -V | tail -1)"
+          if [ -n "$KEYSTORE" ]; then
+            echo "$KEYSTORE" | base64 -d > "$RUNNER_TEMP/key"
+          else
+            echo "::warning::no ANDROID_KEYSTORE_BASE64 secret: signed with a key made for this build"
+            PASS=android
+            keytool -genkeypair -keystore "$RUNNER_TEMP/key" -alias astrostudio -storepass android -keypass android \
+              -keyalg RSA -keysize 2048 -validity 3650 -dname "CN=AstroStudio" -noprompt
+          fi
+          export PASS
+          mkdir -p files
+          "$TOOLS/zipalign" -f -p 4 "$(find build/android -name '*.apk' | head -1)" aligned.apk
+          "$TOOLS/apksigner" sign --ks "$RUNNER_TEMP/key" --ks-pass env:PASS --out "files/AstroStudio-$TAG-android-arm64.apk" aligned.apk
+          "$TOOLS/apksigner" verify files/*.apk
+          "$TOOLS/aapt2" dump badging files/*.apk | grep -E "^package|application-icon-640|sdkVersion"
+          "$TOOLS/aapt2" dump badging files/*.apk | grep -q "application-icon.*ic_launcher"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: release-android
+          path: files/*.apk
+          if-no-files-found: error
+
+  apple:
+    name: macOS (universal), iPhone / iPad (unsigned IPA)
+    runs-on: macos-15
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.tag || github.ref }}
+      - name: Mac app (Apple silicon and Intel)
+        run: |
+          mkdir -p files
+          tools/build_mac_app.sh || { tail -60 build/xcodebuild.log; exit 1; }
+          lipo build/AstroStudio.app/Contents/MacOS/AstroStudio -verify_arch arm64 x86_64
+          cp build/AstroStudio-*-macOS.zip "files/AstroStudio-$TAG-macos-universal.zip"
+      - name: iPhone / iPad app
+        run: |
+          tools/build_libraw.sh --ios
+          xcodebuild -quiet -project AstroStudio.xcodeproj -scheme "AstroStudio iOS" -configuration Release \
+            -sdk iphoneos -destination 'generic/platform=iOS' -derivedDataPath build/ios CODE_SIGNING_ALLOWED=NO build
+          mkdir -p ipa/Payload
+          cp -R build/ios/Build/Products/Release-iphoneos/AstroStudio.app ipa/Payload/
+          cp LICENSE THIRD_PARTY_NOTICES.md ipa/Payload/AstroStudio.app/
+          (cd ipa && zip -qry "../files/AstroStudio-$TAG-ios-unsigned.ipa" Payload)
+      - uses: actions/upload-artifact@v4
+        with:
+          name: release-apple
+          path: files/*
+          if-no-files-found: error
+
+  publish:
+    name: Publish
+    needs: [windows, linux, android, apple]
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.tag || github.ref }}
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: release-*
+          path: files
+          merge-multiple: true
+      - name: Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cd files
+          test "$(ls | wc -l)" = 5
+          sha256sum * > SHA256SUMS.txt
+          cat SHA256SUMS.txt
+          if gh release view "$TAG" -R "$GITHUB_REPOSITORY" > /dev/null 2>&1; then
+            gh release upload "$TAG" * --clobber -R "$GITHUB_REPOSITORY"
+          else
+            gh release create "$TAG" * --verify-tag --title "AstroStudio $TAG" --notes-file ../docs/RELEASE_NOTES.md -R "$GITHUB_REPOSITORY"
+          fi

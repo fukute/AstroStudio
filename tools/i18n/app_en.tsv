@@ -1589,3 +1589,6 @@ iCloud 写真から読み込めません: %@	Cannot load from iCloud Photos: %@
 元のファイルを読む許可がありません。設定 → アプリ → AstroStudio → 写真 を「フルアクセス」にしてください	No permission to read the original file. Set Settings → Apps → AstroStudio → Photos to Full Access
 アプリのフォルダーに書き込めません	Cannot write to the app's folder
 「写真」から読み込み中…（iCloud にあるときはダウンロードします）	Loading from Photos… (downloaded when it is in iCloud)
+ファイルを開けません	The file cannot be opened
+iOS の現像で開いています…	Opening it with the development of iOS…
+この RAW は直接読めないため、iOS で現像した画像（16 ビット）を開きました	This RAW cannot be read directly: the picture developed by iOS (16-bit) was opened

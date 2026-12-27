@@ -2,6 +2,7 @@ name: CI
 
 on:
   push:
+    branches: ['**']   # (a tag: release.yml)
   pull_request:
 
 jobs:

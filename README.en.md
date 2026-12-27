@@ -40,6 +40,11 @@ shared by macOS, Windows and Linux) and `tools/i18n/qt_en.tsv` (texts of the Win
 rebuild the tables with `python3 tools/i18n_core.py table`, `python3 tools/i18n_app.py table` and
 `python3 tools/i18n_qt.py table` (`wrap` marks new texts for translation, `check` finds missing ones).
 
+## Download
+
+[Releases](https://github.com/fukute/AstroStudio/releases/latest) has the programs for Windows, macOS, Linux and Android, and an unsigned IPA for iPhone and iPad
+(how to install them is written there).
+
 ## Requirements
 
 * macOS 13 or later on Apple silicon or Intel Macs (Xcode 15 or later to build)

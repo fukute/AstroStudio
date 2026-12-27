@@ -222,10 +222,26 @@ final class WorkspaceModel: ObservableObject {
                     self.start(img, title: (path as NSString).lastPathComponent, source: path)
                 }
             } catch {
+                var message = error.localizedDescription
+                #if os(iOS)
+                if PhotoImport.isRawName(path) {
+                    DispatchQueue.main.async { self.status = L("iOS の現像で開いています…") }
+                    if let tiff = PhotoImport.developRaw(path), let img = try? AstroImage.load(path: tiff) {
+                        OpLog.write(L("画像の調整"), message + " → " + tiff)
+                        DispatchQueue.main.async {
+                            self.start(img, title: (path as NSString).lastPathComponent, source: tiff)
+                            self.message = L("この RAW は直接読めないため、iOS で現像した画像（16 ビット）を開きました")
+                        }
+                        return
+                    }
+                    message += " (" + PhotoImport.describe(path) + ")"
+                }
+                OpLog.write(L("画像の調整"), message)
+                #endif
                 DispatchQueue.main.async {
                     self.busy = false
                     self.status = ""
-                    self.message = error.localizedDescription
+                    self.message = message
                 }
             }
         }

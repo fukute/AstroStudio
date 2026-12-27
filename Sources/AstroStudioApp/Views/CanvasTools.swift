@@ -680,20 +680,31 @@ final class CropTool: CanvasTool {
     }
     private var drag: Drag?
     private var grab = CGVector.zero
-    override var fitMargin: CGFloat { isMobilePlatform ? 40 : 0 }
-    /// the curved arrows outside the corners: how far from the corner (points)
+    override var fitMargin: CGFloat { isMobilePlatform ? 12 : 0 }
+    /// the curved arrows at the corners: how far from the corner (points)
     private static let rotateDistance: CGFloat = isMobilePlatform ? 34 : 24
+    private static let rotateDistanceInside: CGFloat = 48
     private static let corners: [(CGFloat, CGFloat)] = [(-1, -1), (1, -1), (1, 1), (-1, 1)]
 
-    private func rotateHandle(_ r: CropRect, _ sx: CGFloat, _ sy: CGFloat, _ scale: CGFloat) -> CGPoint {
+    /// outside the corner; inside where there is no room for it on the screen (so the picture need not get smaller).
+    /// A small frame: always outside.
+    private func arrowInside(_ r: CropRect, _ sx: CGFloat, _ sy: CGFloat, _ scale: CGFloat) -> Bool {
+        guard let visible, min(r.size.width, r.size.height) * scale > 150 else { return false }
         let d = Self.rotateDistance / scale / 2.squareRoot()
+        let p = r.world(CGPoint(x: sx * (r.size.width / 2 + d), y: sy * (r.size.height / 2 + d)))
+        return !visible.insetBy(dx: 9 / scale, dy: 9 / scale).contains(p)
+    }
+
+    private func rotateHandle(_ r: CropRect, _ sx: CGFloat, _ sy: CGFloat, _ scale: CGFloat) -> CGPoint {
+        let d = (arrowInside(r, sx, sy, scale) ? -Self.rotateDistanceInside : Self.rotateDistance) / scale / 2.squareRoot()
         return r.world(CGPoint(x: sx * (r.size.width / 2 + d), y: sy * (r.size.height / 2 + d)))
     }
 
     /// a curved arrow with a head at both ends, around the corner
     private func drawRotateHandle(_ ctx: CGContext, _ r: CropRect, _ sx: CGFloat, _ sy: CGFloat, _ scale: CGFloat) {
-        let c = r.corner(sx, sy), radius = Self.rotateDistance / scale
-        let mid = atan2(sy, sx) + CGFloat(r.angle * .pi / 180), half: CGFloat = 0.5
+        let inside = arrowInside(r, sx, sy, scale)
+        let c = r.corner(sx, sy), radius = (inside ? Self.rotateDistanceInside : Self.rotateDistance) / scale
+        let mid = atan2(sy, sx) + CGFloat(r.angle * .pi / 180) + (inside ? .pi : 0), half: CGFloat = inside ? 0.38 : 0.5
         let head = (isMobilePlatform ? 10 : 7) / scale
         let shape = CGMutablePath()
         shape.addArc(center: c, radius: radius, startAngle: mid - half, endAngle: mid + half, clockwise: false)

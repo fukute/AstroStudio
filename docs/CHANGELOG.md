@@ -18,6 +18,11 @@
   つかんで回す曲がった矢印を付けました（iPhone・iPad では、枠の外のドラッグでは回りません）
 * iPhone・iPad の「写真」：iCloud 写真にある元の画像のダウンロードの進み具合とキャンセルを出し、読めないときは理由を出します
 
+* 切り抜き・回転（iPhone・iPad）：写真を大きく表示したまま、回転の矢印は置き場所がない角では枠の内側に出します。iPhone では
+  写真の下の目盛りを左右に動かして 0.1° 単位で回せます
+* iPhone・iPad の RAW：「写真」の読み取りの許可を求め、iCloud 写真の元のファイルを読みます。LibRaw で読めない RAW は iOS の現像で開きます
+* 実行ファイルを GitHub の Releases で配布します（Windows・macOS・Linux・Android・iPhone / iPad）
+
 ## 2026-12-26
 
 * GPU（Metal）：初代 iPad Pro（A9X）などで、起動時の GPU の確認で落ちていました（「Dispatch Threads with Non-Uniform

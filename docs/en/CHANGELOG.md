@@ -19,6 +19,12 @@
 * Photos on iPhone and iPad: the download of an original in iCloud Photos shows its progress and can be cancelled, and a
   picture that cannot be read says why
 
+* Crop / rotate (iPhone, iPad): the picture stays large; a rotate arrow without room outside its corner is drawn inside.
+  On iPhone a scale below the picture turns it in steps of 0.1°
+* RAW on iPhone and iPad: the app asks to read Photos and takes the original from iCloud Photos; a RAW that LibRaw cannot
+  read is opened with the development of iOS
+* Programs for Windows, macOS, Linux, Android and iPhone / iPad on GitHub Releases
+
 ## 2026-12-26
 
 * GPU (Metal): the first iPad Pro (A9X) and others crashed in the GPU check at launch ("Dispatch Threads with

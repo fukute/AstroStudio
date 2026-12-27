@@ -25,6 +25,7 @@ extension NSEvent.ModifierFlags {
 }
 #else
 import UIKit
+import CoreImage
 import Photos
 import PhotosUI
 
@@ -854,7 +855,11 @@ enum PhotoImport {
 
     /// videos: videos can be chosen too (kept as they are); into: the folder for the files (else Photos)
     static func pick(multiple: Bool, videos: Bool = false, into: URL? = nil, completion: @escaping ([URL]) -> Void) {
-        Task { @MainActor in present(multiple: multiple, videos: videos, into: into ?? folder, completion: completion) }
+        // the picker alone needs no permission, but what it gives of a RAW in iCloud Photos cannot always be read:
+        // asked once, before the first use; without it the picker's copy is used
+        PHPhotoLibrary.requestAuthorization(for: .readWrite) { _ in
+            Task { @MainActor in present(multiple: multiple, videos: videos, into: into ?? folder, completion: completion) }
+        }
     }
 
     @MainActor
@@ -982,13 +987,64 @@ enum PhotoImport {
                         : keep == UTType.png.identifier ? "png" : "tif")
                     : url.pathExtension
                 let dest = FilePanel.uniqueURL(in: folder, name: base + "." + ext)
-                do { try FileManager.default.copyItem(at: url, to: dest); done(dest) } catch { done(nil) }
+                do {
+                    try FileManager.default.copyItem(at: url, to: dest)
+                    // (a RAW that is not whole or something else: the original of the library is tried)
+                    if keep == raw, case .failure(let e) = ImageHeaderInfo.read(path: dest.path), developable(dest) == false {
+                        job.failed(L("「写真」から読み込めません: %@", e.localizedDescription + " (" + describe(dest.path) + ")"))
+                        try? FileManager.default.removeItem(at: dest)
+                        done(nil)
+                    } else {
+                        done(dest)
+                    }
+                } catch {
+                    job.failed(L("「写真」から読み込めません: %@", error.localizedDescription))
+                    done(nil)
+                }
             } else {
                 done(writeTIFF(from: url, name: base, into: folder))
             }
         }
         watch = progress.observe(\.fractionCompleted) { q, _ in job.set(part, q.fractionCompleted) }
         job.onCancel { progress.cancel() }
+    }
+
+    private static func developable(_ url: URL) -> Bool { CIRAWFilter(imageURL: url)?.outputImage != nil }
+
+    static func isRawName(_ name: String) -> Bool { rawExtensions.contains((name as NSString).pathExtension.lowercased()) }
+
+    /// A RAW that LibRaw cannot read (JPEG XL, a new camera …): developed by the system, as a 16 bit TIFF in the
+    /// app's folder. nil: the system cannot read it either.
+    static func developRaw(_ path: String) -> String? {
+        guard let f = CIRAWFilter(imageURL: URL(fileURLWithPath: path)), let img = f.outputImage, !img.extent.isInfinite,
+              img.extent.width > 1, let cs = CGColorSpace(name: CGColorSpace.sRGB) else { return nil }
+        writing.lock()
+        defer { writing.unlock() }
+        let base = ((path as NSString).lastPathComponent as NSString).deletingPathExtension
+        let dest = FilePanel.uniqueURL(in: folder, name: base + " (iOS).tif")
+        do {
+            try CIContext(options: [.cacheIntermediates: false])
+                .writeTIFFRepresentation(of: img, to: dest, format: .RGBA16, colorSpace: cs, options: [:])
+            return dest.path
+        } catch {
+            try? FileManager.default.removeItem(at: dest)
+            return nil
+        }
+    }
+
+    /// what a file that could not be read is: its size and what it begins with (for the message)
+    static func describe(_ path: String) -> String {
+        let size = (try? FileManager.default.attributesOfItem(atPath: path))?[.size] as? Int
+        guard let size, let h = FileHandle(forReadingAtPath: path) else { return L("ファイルを開けません") }
+        let d = [UInt8]((try? h.read(upToCount: 16)) ?? Data())
+        try? h.close()
+        let kind: String
+        if d.starts(with: [0xFF, 0xD8]) { kind = "JPEG" }
+        else if d.starts(with: [0x89, 0x50]) { kind = "PNG" }
+        else if d.count >= 12, d[4...7].elementsEqual(Array("ftyp".utf8)) { kind = "ftyp " + String(decoding: d[8...11], as: UTF8.self) }
+        else if d.starts(with: [0x49, 0x49]) || d.starts(with: [0x4D, 0x4D]) { kind = "TIFF/RAW" }
+        else { kind = d.prefix(8).map { String(format: "%02X", $0) }.joined(separator: " ") }
+        return String(format: "%.1f MB, ", Double(size) / 1_048_576) + kind
     }
 
     /// HEIC, JPEG, PNG …: upright, as TIFF (16 bit when the picture has more than 8)

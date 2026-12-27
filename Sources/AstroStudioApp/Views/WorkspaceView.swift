@@ -143,7 +143,9 @@ struct WorkspaceView: View {
             Divider()
             imageArea
             Divider()
-            if phone {
+            if phone && ws.isGeometryProcess {
+                CropDial()  // turning with the finger below the picture, not on it
+            } else if phone {
                 PhoneInfoBar(page: $phoneInfoPage, shown: $phoneInfoShown)
             } else {
                 statusBar
@@ -151,7 +153,7 @@ struct WorkspaceView: View {
         }
         .clipped()
         // room for the histogram, so that the picture does not lose all of it
-        let extra: CGFloat = phoneInfoShown && phoneInfoPage != .info ? 50 : 0
+        let extra: CGFloat = ws.isGeometryProcess ? 70 : phoneInfoShown && phoneInfoPage != .info ? 50 : 0
         // the parts never wider than the screen (a setting too wide for the panel would push all of it sideways)
         if upright {
             VStack(spacing: 0) {
@@ -526,6 +528,75 @@ private struct RightPanel: View {
 }
 
 #if os(iOS)
+/// iPhone, 切り抜き・回転: a scale moved sideways turns the frame finely (0.1° for 1 point), quarter turns beside it;
+/// a double tap: 0°
+private struct CropDial: View {
+    @EnvironmentObject var ws: WorkspaceModel
+    @State private var start: Double?
+
+    private var angle: Double { Double(ws.value("angle")) ?? 0 }
+    private var quarter: Double { (angle / 90).rounded() * 90 }
+    private var fine: Double { angle - quarter }
+
+    private func set(_ f: Double, quarter q: Double) { ws.setCropAngle(q + min(44.9, max(-44.9, f))) }
+
+    var body: some View {
+        HStack(spacing: 6) {
+            turn("rotate.left", L("左に 90°"), clockwise: false)
+            VStack(spacing: 1) {
+                Text(String(format: "%.1f°", abs(fine) < 0.05 ? 0 : fine))
+                    .font(.callout.monospacedDigit().weight(.semibold))
+                    .foregroundStyle(abs(fine) < 0.05 ? Color.green : Color.primary)
+                Canvas { ctx, size in
+                    let mid = size.width / 2
+                    for k in -45...45 {
+                        let x = mid + CGFloat(Double(k) - fine) * 10
+                        guard x >= 0, x <= size.width else { continue }
+                        let h: CGFloat = k % 10 == 0 ? 16 : k % 5 == 0 ? 11 : 6
+                        var p = Path()
+                        p.move(to: CGPoint(x: x, y: size.height - h))
+                        p.addLine(to: CGPoint(x: x, y: size.height))
+                        ctx.stroke(p, with: .color(k == 0 ? .green : .secondary), lineWidth: k == 0 ? 2 : 1)
+                    }
+                    var needle = Path()
+                    needle.move(to: CGPoint(x: mid, y: 0))
+                    needle.addLine(to: CGPoint(x: mid, y: size.height))
+                    ctx.stroke(needle, with: .color(.accentColor), lineWidth: 2)
+                }
+                .frame(height: 24)
+            }
+            .contentShape(Rectangle())
+            .highPriorityGesture(
+                DragGesture(minimumDistance: 2)
+                    .onChanged { v in
+                        if start == nil { start = fine }
+                        var f = (start ?? 0) - Double(v.translation.width) / 10
+                        if abs(f) < 0.15 { f = 0 }
+                        set(f, quarter: quarter)
+                    }
+                    .onEnded { _ in start = nil }
+            )
+            .onTapGesture(count: 2) { set(0, quarter: quarter) }
+            .accessibilityElement()
+            .accessibilityLabel(L("傾きの補正"))
+            .accessibilityValue(String(format: "%.1f°", fine))
+            .accessibilityAdjustableAction { d in set(fine + (d == .increment ? 0.5 : -0.5), quarter: quarter) }
+            turn("rotate.right", L("右に 90°"), clockwise: true)
+        }
+        .padding(.horizontal, 6)
+        .frame(height: 58)
+    }
+
+    private func turn(_ icon: String, _ title: String, clockwise: Bool) -> some View {
+        Button { ws.cropRotate90(clockwise: clockwise) } label: {
+            Image(systemName: icon).font(.system(size: 18)).frame(width: 40, height: 44).contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .foregroundStyle(Color.accentColor)
+        .accessibilityLabel(title)
+    }
+}
+
 /// what PhoneInfoBar shows
 enum PhoneInfoPage: String {
     case info, histogram, mask

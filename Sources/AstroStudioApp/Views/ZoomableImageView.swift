@@ -66,6 +66,8 @@ class CanvasTool {
     var imageSize: CGSize = .zero
     /// iPhone / iPad: points left around the picture when it fits the view (handles at its corners need room)
     var fitMargin: CGFloat { 0 }
+    /// iPhone / iPad: the part of the image on the screen (it can go past the image), set before drawing
+    var visible: CGRect?
 
     func draw(_ ctx: CGContext, scale: CGFloat) {}
     /// true: the tool handles this drag (otherwise the image is moved)

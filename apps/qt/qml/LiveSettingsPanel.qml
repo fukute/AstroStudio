@@ -120,7 +120,7 @@ Rectangle {
                     Button { text: I18n.t("選ぶ…"); onClicked: root.chooseFolder() }
                 }
                 Label {
-                    text: root.st.folder !== "" ? root.st.folder : I18n.t("撮影ソフト（SharpCap・NINA・APT・ASIAIR など）の保存先")
+                    text: root.st.folder !== "" ? Live.folderTitle(root.st.folder) : I18n.t("撮影ソフト（SharpCap・NINA・APT・ASIAIR など）の保存先")
                     color: root.st.folder !== "" ? Theme.text : Theme.secondary
                     font.pixelSize: 11
                     wrapMode: Text.WrapAnywhere
@@ -137,6 +137,7 @@ Rectangle {
                     ToolTip.text: I18n.t("オフ：始めた後に保存されたフレームだけ。オン：フォルダにすでにあるフレームから（撮影順）")
                 }
                 WrapCheckBox {
+                    visible: !Files.mobile
                     text: I18n.t("サブフォルダも見る")
                     checked: root.st.includeSubfolders === true
                     onToggled: Live.setSetting("includeSubfolders", checked)

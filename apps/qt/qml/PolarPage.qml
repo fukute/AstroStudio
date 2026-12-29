@@ -30,16 +30,22 @@ Item {
         anchors.fill: parent
         spacing: 0
 
-        SplitView {
+        AdaptivePanes {
             Layout.fillWidth: true
             Layout.fillHeight: true
-            orientation: Qt.Horizontal
+            id: panes
+            leftTitle: I18n.t("カメラ")
+            rightTitle: I18n.t("合わせ方")
+            leftWidth: 310
+            leftMinimum: 280
+            leftMaximum: 400
+            centerMinimum: 460
+            rightWidth: 380
+            rightMinimum: 340
+            rightMaximum: 500
 
             // ---------------------------------------------------------------- the camera and the settings
-            Rectangle {
-                SplitView.preferredWidth: 310
-                SplitView.minimumWidth: 280
-                SplitView.maximumWidth: 400
+            settingsPane: Rectangle {
                 color: Theme.window
                 ScrollView {
                     id: side
@@ -247,18 +253,14 @@ Item {
             }
 
             // ---------------------------------------------------------------- the picture
-            ColumnLayout {
-                SplitView.fillWidth: true
-                SplitView.minimumWidth: 460
+            picturePane: ColumnLayout {
                 spacing: 0
                 Rectangle {
                     Layout.fillWidth: true
-                    implicitHeight: 36
+                    implicitHeight: Theme.controlHeight + 10
                     color: Theme.window
-                    RowLayout {
+                    ScrollRow {
                         anchors.fill: parent
-                        anchors.leftMargin: 10
-                        anchors.rightMargin: 10
                         spacing: 10
                         Segmented {
                             model: [{ value: 1, text: I18n.t("全体") }, { value: 2, text: "×2" }, { value: 4, text: "×4" }, { value: 8, text: "×8" }]
@@ -289,10 +291,7 @@ Item {
             }
 
             // ---------------------------------------------------------------- the methods
-            Rectangle {
-                SplitView.preferredWidth: 380
-                SplitView.minimumWidth: 340
-                SplitView.maximumWidth: 500
+            resultsPane: Rectangle {
                 color: Theme.window
                 ColumnLayout {
                     anchors.fill: parent

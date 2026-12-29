@@ -11,8 +11,7 @@
 
 画像処理はすべて移植できる C++17 のコア（`Sources/AstroCore`）にあり、画面は C API
 （`Sources/AstroCore/include/AstroCore.h`）を呼ぶだけです。macOS と iPhone・iPad の画面は SwiftUI（同じソース）、
-Windows・Linux・Android の画面は Qt 6（`apps/qt`）です（iPhone・iPad・Android は今は「画像処理」と「画像の調整」。
-[移植の計画](docs/DEVELOPMENT.md#移植の計画)）。
+Windows・Linux・Android の画面は Qt 6（`apps/qt`）です（[移植の計画](docs/DEVELOPMENT.md#移植の計画)）。
 
 ## 主な機能
 
@@ -25,7 +24,7 @@ Windows・Linux・Android の画面は Qt 6（`apps/qt`）です（iPhone・iPad
 | 合成 | 比較明・比較暗・加算平均・動体除去・超解像、チャンネル合成（LRGB・SHO・HOO） |
 | タイムラプス | RAW の現像、キーフレームでの調整、光跡、H.264・HEVC・ProRes の書き出し |
 | 月・惑星 | SER・AVI（OpenDML の 4 GB 超も）・MP4・MOV、良いフレームの選択、合わせる点ごとの位置合わせ、壊れたフレームの除外 |
-| ライブスタック | 撮りながら重ねる（フォルダ監視、ZWO・INDI のカメラ、シミュレーター） |
+| ライブスタック | 撮りながら重ねる（フォルダ監視、ZWO・Player One・INDI のカメラ、シミュレーター） |
 | 極軸合わせ | 天の極付近の写真の解析（プレートソルブ）、回転・レチクル・ドリフトの 3 方式、大気差の補正 |
 
 詳しくは [機能と使い方](docs/MANUAL.md) を見てください。
@@ -53,9 +52,9 @@ Windows・Linux・Android の画面は Qt 6（`apps/qt`）です（iPhone・iPad
 * iPhone・iPad（iOS・iPadOS 16 以降。ビルドに Xcode 15 以降）
 * Android 9 以降（64 ビットの ARM。ビルドに Qt 6.8 for Android）
 
-Windows・Linux 版はすべての画面（画像処理・画像の調整・月・惑星・タイムラプス・ライブスタック・極軸合わせ）が使えます。
-iPhone・iPad・Android は移植の途中で、今は「画像処理」と「画像の調整」です（[使い方](docs/MANUAL.md#スマートフォンタブレットandroidiphoneipad)、
-ビルドは開発者向けメモの [iPhone・iPad](docs/DEVELOPMENT.md#iphoneipadswiftui)・[Android](docs/DEVELOPMENT.md#androidqt-6)）。
+どの版でも、すべての画面（画像処理・画像の調整・月・惑星・タイムラプス・ライブスタック・極軸合わせ）が使えます。
+iPhone・iPad・Android での操作の違いは[使い方](docs/MANUAL.md#スマートフォンタブレットandroidiphoneipad)、
+ビルドは開発者向けメモの [iPhone・iPad](docs/DEVELOPMENT.md#iphoneipadswiftui)・[Android](docs/DEVELOPMENT.md#androidqt-6)を見てください。
 
 ## ビルド（macOS）
 

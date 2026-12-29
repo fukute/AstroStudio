@@ -2,6 +2,16 @@
 
 **English** | [日本語](../CHANGELOG.md)
 
+## 2026-12-30
+
+* New: **all screens on Android** (Moon & Planets, Time-lapse, Live Stack, Polar Alignment). The picture is above the
+  settings and its size changes by dragging the line between them. Folders and files of other apps can be opened. The
+  time-lapse makes MP4 (H.264, HEVC) with the encoder of the device (not tried on a device yet). USB cameras cannot be
+  used (INDI, a watched folder, the simulator)
+* Windows, Linux and Android have a **new look**: buttons, sliders, tabs, menus and dialogs are closer to the Mac and
+  iPhone, and the screens are chosen with icons
+* New: **Player One cameras** (Windows and Linux, through Player One's SDK; not tried with a camera yet)
+
 ## 2026-12-28
 
 * Time-lapse export on the CPU: the development (demosaic) and the downscale are done together in bands of rows instead of the whole photo

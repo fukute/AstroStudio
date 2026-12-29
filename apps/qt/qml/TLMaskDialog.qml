@@ -8,8 +8,9 @@ Dialog {
     id: root
     modal: true
     title: I18n.t("光跡のマスク")
-    width: parent ? parent.width - 60 : 1000
-    height: parent ? parent.height - 60 : 700
+    readonly property bool upright: parent !== null && parent.width < 700 && parent.height > parent.width  // (phones)
+    width: parent ? parent.width - (parent.width < 1000 ? 16 : 60) : 1000
+    height: parent ? parent.height - (parent.width < 1000 ? 16 : 60) : 700
     standardButtons: Dialog.NoButton
     padding: 10
 
@@ -37,9 +38,11 @@ Dialog {
         tool = shape === "brush" ? "paint" : "shape"
     }
 
-    RowLayout {
+    GridLayout {
         anchors.fill: parent
-        spacing: 10
+        columns: root.upright ? 1 : 2
+        columnSpacing: 10
+        rowSpacing: 10
         Item {
             Layout.fillWidth: true
             Layout.fillHeight: true
@@ -62,7 +65,9 @@ Dialog {
         ScrollView {
             id: side
             Layout.preferredWidth: 300
-            Layout.fillHeight: true
+            Layout.fillWidth: root.upright
+            Layout.fillHeight: !root.upright
+            Layout.preferredHeight: root.upright ? root.height * 0.45 : -1
             contentWidth: availableWidth
             clip: true
             ColumnLayout {

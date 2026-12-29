@@ -295,6 +295,7 @@ public:
     };
 
 private:
+    QString folderName() const;
     enum Change { Settings = 1, Recipe = 2, Brightness = 4, Crop = 8, Develop = 16, Output = 32 };
     void changed(int what);
     void setStatus(const QString& s);
@@ -320,6 +321,8 @@ private:
     QVector<TLFrame> frames_;
     TLProject project_;
     QString projectPath_;
+    QString copiedFolder_;                           // the folder whose photos are copied (Android)
+    std::shared_ptr<std::atomic<bool>> loadCancel_;  // the folder being copied / read (Android)
     TLFrameList* list_;
     TLVideoImages* images_;
     int selection_ = -1;

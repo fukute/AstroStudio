@@ -16,7 +16,7 @@ std::mutex& settingsLock() {
     return m;
 }
 
-std::vector<Driver*> drivers() { return {detail::zwoDriver(), detail::indiDriver(), detail::simulatorDriver()}; }
+std::vector<Driver*> drivers() { return {detail::zwoDriver(), detail::playerOneDriver(), detail::indiDriver(), detail::simulatorDriver()}; }
 
 std::vector<CameraInfo> listAll(std::vector<std::string>& notes) {
     std::vector<CameraInfo> out;

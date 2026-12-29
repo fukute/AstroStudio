@@ -141,16 +141,17 @@ void PolarAlignModel::setExposure(double s) {
     emit cameraChanged();
 }
 
-// the drivers' settings (those of the live stack: INDI, the ZWO SDK) and the site
+// the drivers' settings (those of the live stack: INDI, the ZWO and Player One SDKs) and the site
 void PolarAlignModel::configureDrivers() {
     QSettings st;
     const ObservingSite site = Sites::instance().current();
     QStringList libs;
     const QString lib = st.value(QStringLiteral("zwo/library")).toString();
     if (!lib.isEmpty()) libs << lib;
+    const QString po = st.value(QStringLiteral("playerone/library")).toString();
     CameraDevice::configure(st.value(QStringLiteral("indi/enabled"), false).toBool(),
                             st.value(QStringLiteral("indi/host"), QStringLiteral("localhost")).toString(),
-                            st.value(QStringLiteral("indi/port"), 7624).toInt(), libs, site.latitude, site.longitude);
+                            st.value(QStringLiteral("indi/port"), 7624).toInt(), libs, po.isEmpty() ? QStringList() : QStringList{po}, site.latitude, site.longitude);
 }
 
 void PolarAlignModel::refreshCameras() {

@@ -22,3 +22,6 @@ Config/AstroStudio.local.xcconfig
 # ZWO's ASI Camera SDK for Windows, unzipped by the user (apps/qt/CMakeLists.txt copies its DLL next to the exe)
 ThirdParty/ZWO/*
 !ThirdParty/ZWO/README.md
+# Player One's Camera SDK for Windows, the same
+ThirdParty/PlayerOne/*
+!ThirdParty/PlayerOne/README.md

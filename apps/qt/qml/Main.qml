@@ -6,8 +6,7 @@ import AstroCore
 
 ApplicationWindow {
     id: window
-    // Android, iPhone / iPad: Image Processing and Image Adjustment for now (the screens with cameras later)
-    // (Files.mobile: also the tests on the desktop, ASTRO_FILES_TEST)
+    // phones and tablets (Files.mobile: also the tests on the desktop, ASTRO_FILES_TEST)
     readonly property bool mobile: Qt.platform.os === "android" || Qt.platform.os === "ios" || Files.mobile
     // phones (and tablets upright): the screens one above the other, the screens as tabs at the bottom, the
     // menus behind "…" (tablets across: the desktop layout)
@@ -46,18 +45,60 @@ ApplicationWindow {
     readonly property var livePage: livePageItem
     readonly property var polarPage: polarPageItem
     readonly property var pages: [
-        { title: I18n.t("画像処理"), summary: "" },
-        { title: I18n.t("画像の調整"),
+        { title: I18n.t("画像処理"), short: I18n.t("画像処理"), icon: "stackUp", summary: "" },
+        { title: I18n.t("画像の調整"), short: I18n.t("調整"), icon: "wand",
           summary: I18n.t("1枚の画像に処理・フィルターを重ねて、プレビューを見ながら仕上げます。") },
-        { title: I18n.t("月・惑星"),
+        { title: I18n.t("月・惑星"), short: I18n.t("月・惑星"), icon: "moon",
           summary: I18n.t("動画（SER・AVI）や画像の連続から良いフレームを選んでスタックし、ウェーブレットで仕上げます。") },
-        { title: I18n.t("タイムラプス"),
+        { title: I18n.t("タイムラプス"), short: I18n.t("タイムラプス"), icon: "film",
           summary: I18n.t("連続写真に処理を揃えてかけ、明るさのちらつきを抑えた動画にします。") },
-        { title: I18n.t("ライブスタック"),
+        { title: I18n.t("ライブスタック"), short: I18n.t("ライブ"), icon: "sparkles",
           summary: I18n.t("カメラ（ZWO ASI・INDI）や監視フォルダの画像を、撮りながら位置合わせしてスタックします。") },
-        { title: I18n.t("極軸合わせ"),
+        { title: I18n.t("極軸合わせ"), short: I18n.t("極軸"), icon: "scope",
           summary: I18n.t("カメラの画像から星の位置を解析し、極軸のずれを表示します。") }
     ]
+
+    // a screen in the side bar, or in the bar at the bottom of phones: its icon above its name
+    component PageButton: AbstractButton {
+        id: pageButton
+        property var page
+        property string title
+        property bool chosen: false
+        property bool bar: false
+        width: parent ? parent.width : 0
+        implicitHeight: 58
+        hoverEnabled: true
+        focusPolicy: Qt.NoFocus
+        background: Rectangle {
+            radius: 10
+            color: pageButton.bar ? "transparent"
+                 : pageButton.chosen ? Qt.rgba(Theme.accent.r, Theme.accent.g, Theme.accent.b, Theme.dark ? 0.24 : 0.14)
+                 : Theme.fill(pageButton.down ? 0.1 : pageButton.hovered ? 0.05 : 0)
+        }
+        contentItem: Item {
+            Column {
+                anchors.centerIn: parent
+                width: parent.width
+                spacing: 4
+                Icon {
+                    anchors.horizontalCenter: parent.horizontalCenter
+                    width: 23
+                    height: 23
+                    name: pageButton.page.icon
+                    color: pageButton.chosen ? Theme.accent : Theme.secondary
+                }
+                Label {
+                    width: parent.width
+                    horizontalAlignment: Text.AlignHCenter
+                    elide: Text.ElideRight
+                    text: pageButton.title
+                    font.pixelSize: pageButton.bar ? 10 : 11
+                    font.weight: pageButton.chosen ? Font.DemiBold : Font.Normal
+                    color: pageButton.chosen ? (pageButton.bar ? Theme.accent : Theme.text) : Theme.secondary
+                }
+            }
+        }
+    }
 
     SystemPalette { id: pal }
     SystemPalette { id: palOff; colorGroup: SystemPalette.Disabled }
@@ -218,14 +259,16 @@ ApplicationWindow {
                 Layout.fillWidth: true
             }
             Repeater {  // (phones across: the screens here, not as tabs at the bottom)
-                model: window.compactLow ? window.pages.slice(0, 2) : []
-                ToolButton {
-                    text: modelData.title
-                    checked: window.page === index
-                    font.bold: checked
+                model: window.compactLow ? window.pages : []
+                IconButton {
+                    iconName: modelData.icon
+                    iconSize: 20
+                    tint: window.page === index ? Theme.accent : Theme.secondary
+                    on: window.page === index
                     onClicked: window.page = index
                 }
             }
+            Label { visible: window.compactLow; text: window.pages[window.page].title; font.weight: Font.DemiBold; leftPadding: 6 }
             Item { visible: window.compactLow; Layout.fillWidth: true }
             ToolButton {
                 visible: window.page === 0
@@ -299,37 +342,15 @@ ApplicationWindow {
         Rectangle {
             visible: !window.compact
             Layout.fillHeight: true
-            Layout.preferredWidth: 124
+            Layout.preferredWidth: 100
             color: Theme.sidebar
             Column {
                 anchors.fill: parent
-                anchors.topMargin: 8
-                spacing: 2
+                anchors.margins: 6
+                spacing: 4
                 Repeater {
                     model: window.pages
-                    delegate: ItemDelegate {
-                        width: parent.width
-                        implicitHeight: visible ? 50 : 0
-                        visible: !window.mobile || index <= 1
-                        highlighted: window.page === index
-                        onClicked: window.page = index
-                        contentItem: Label {
-                            text: modelData.title
-                            horizontalAlignment: Text.AlignHCenter
-                            verticalAlignment: Text.AlignVCenter
-                            wrapMode: Text.WordWrap
-                            font.bold: window.page === index
-                        }
-                        Rectangle {
-                            visible: window.page === index
-                            width: 3
-                            height: parent.height - 12
-                            anchors.left: parent.left
-                            anchors.verticalCenter: parent.verticalCenter
-                            radius: 1.5
-                            color: Theme.accent
-                        }
-                    }
+                    delegate: PageButton { page: modelData; title: modelData.title; chosen: window.page === index; onClicked: window.page = index }
                 }
             }
             Label {
@@ -379,16 +400,26 @@ ApplicationWindow {
             }
         }
         // phones: the screens
-        TabBar {
+        Rectangle {
             visible: window.compact && !window.compactLow
             Layout.fillWidth: true
-            currentIndex: window.page
-            Repeater {
-                model: window.pages.slice(0, 2)
-                TabButton {
-                    text: modelData.title
-                    implicitHeight: 44  // (a finger)
-                    onClicked: window.page = index
+            implicitHeight: 58
+            color: Theme.sidebar
+            Rectangle { width: parent.width; height: 1; color: Theme.separator }
+            Row {
+                anchors.fill: parent
+                anchors.topMargin: 1
+                Repeater {
+                    model: window.pages
+                    PageButton {
+                        width: parent.width / window.pages.length
+                        height: parent.height
+                        bar: true
+                        page: modelData
+                        title: modelData.short
+                        chosen: window.page === index
+                        onClicked: window.page = index
+                    }
                 }
             }
         }

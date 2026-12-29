@@ -1,5 +1,5 @@
 // Writing the frames of a time-lapse: numbered images (TIFF 16 bit, PNG, JPEG) everywhere; MP4 (H.264,
-// HEVC, HEVC 10 bit) with Media Foundation on Windows (the encoders of Windows and the graphics card);
+// HEVC, HEVC 10 bit) with Media Foundation on Windows (the encoders of Windows and the graphics card), and with MediaCodec on Android (H.264, HEVC);
 // MOV, ProRes and video on Linux through ffmpeg when it is installed (in the PATH or next to the app).
 #pragma once
 

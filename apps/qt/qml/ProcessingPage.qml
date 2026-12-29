@@ -43,6 +43,7 @@ Item {
             spacing: 0
             TabBar {
                 Layout.fillWidth: true
+                Layout.margins: 8
                 currentIndex: page.section
                 TabButton { text: I18n.t("工程"); implicitHeight: 40; onClicked: page.section = 0 }
                 TabButton { text: I18n.t("設定"); implicitHeight: 40; onClicked: page.section = 1 }

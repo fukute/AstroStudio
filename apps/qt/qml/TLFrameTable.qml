@@ -19,8 +19,9 @@ Rectangle {
     readonly property color cResult: "#34c759"
     readonly property color cKey: "#ffcc00"
 
+    readonly property int rowHeight: Files.mobile ? 36 : 22  // (a finger)
     component Cell: Label {
-        height: 22
+        height: root.rowHeight
         font.pixelSize: 11
         font.family: "monospace"
         verticalAlignment: Text.AlignVCenter
@@ -80,7 +81,7 @@ Rectangle {
             }
             delegate: Rectangle {
                 width: Math.max(ListView.view.width, ListView.view.contentWidth)
-                height: 22
+                height: root.rowHeight
                 color: index === Timelapse.selection ? Qt.rgba(Theme.accent.r, Theme.accent.g, Theme.accent.b, Theme.dark ? 0.45 : 0.25)
                        : (index % 2 ? Qt.rgba(Theme.text.r, Theme.text.g, Theme.text.b, 0.03) : "transparent")
                 MouseArea {

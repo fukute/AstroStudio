@@ -163,6 +163,10 @@
 			isa = PBXBuildFile;
 			fileRef = A33E2548FC708BA4EFA00036 /* ContentView.swift */;
 		};
+		1E0D196243D9C381197E68FD /* PlayerOne.cpp in Sources */ = {
+			isa = PBXBuildFile;
+			fileRef = 58EAAA3698CA3F7E270C54CB /* PlayerOne.cpp */;
+		};
 		1E522742205634A6C1921C39 /* WorkspaceView.swift in Sources */ = {
 			isa = PBXBuildFile;
 			fileRef = F374D8589D7A7AB56AD989BF /* WorkspaceView.swift */;
@@ -735,6 +739,10 @@
 			isa = PBXBuildFile;
 			fileRef = FDE0C3F1CD9AF50B96BAF147 /* BlendComponents.cpp */;
 		};
+		7852558F2BBF14A1782E18FD /* PlayerOne.cpp in Sources */ = {
+			isa = PBXBuildFile;
+			fileRef = 58EAAA3698CA3F7E270C54CB /* PlayerOne.cpp */;
+		};
 		795353B24C46AF75B0EB59AA /* Align.cpp in Sources */ = {
 			isa = PBXBuildFile;
 			fileRef = DB61B8284CB8F989BD3D1029 /* Align.cpp */;
@@ -1007,6 +1015,10 @@
 			isa = PBXBuildFile;
 			fileRef = C98ECFCD6E8E7E3A4D52A511 /* Warp.cpp */;
 		};
+		A0854C49ABED0B0AD35A6B04 /* PlayerOne.cpp in Sources */ = {
+			isa = PBXBuildFile;
+			fileRef = 58EAAA3698CA3F7E270C54CB /* PlayerOne.cpp */;
+		};
 		A2B301A40FB36BF51F2E9616 /* Resample.cpp in Sources */ = {
 			isa = PBXBuildFile;
 			fileRef = E44C2C7EE1074D2828FA4E61 /* Resample.cpp */;
@@ -1222,6 +1234,10 @@
 		CCDFE5870ADF655B5E42AFD3 /* WorkspaceView.swift in Sources */ = {
 			isa = PBXBuildFile;
 			fileRef = F374D8589D7A7AB56AD989BF /* WorkspaceView.swift */;
+		};
+		CDDA13ECF249E95193360929 /* PlayerOne.cpp in Sources */ = {
+			isa = PBXBuildFile;
+			fileRef = 58EAAA3698CA3F7E270C54CB /* PlayerOne.cpp */;
 		};
 		D0CFDEFCCEFDCF59639BFF2A /* CApi.cpp in Sources */ = {
 			isa = PBXBuildFile;
@@ -1728,6 +1744,13 @@
 			path = Config/AstroStudio.xcconfig;
 			sourceTree = SOURCE_ROOT;
 		};
+		20DB0F66BB2B10070A8A4A71 /* SdkLibrary.hpp */ = {
+			isa = PBXFileReference;
+			lastKnownFileType = sourcecode.cpp.h;
+			name = SdkLibrary.hpp;
+			path = Sources/AstroCore/camera/SdkLibrary.hpp;
+			sourceTree = SOURCE_ROOT;
+		};
 		22B6CF44A5F427B7A7D512E0 /* MaskComponents.cpp */ = {
 			isa = PBXFileReference;
 			lastKnownFileType = sourcecode.cpp.cpp;
@@ -2027,6 +2050,13 @@
 			lastKnownFileType = sourcecode.cpp.h;
 			name = Stats.hpp;
 			path = Sources/AstroCore/core/Stats.hpp;
+			sourceTree = SOURCE_ROOT;
+		};
+		58EAAA3698CA3F7E270C54CB /* PlayerOne.cpp */ = {
+			isa = PBXFileReference;
+			lastKnownFileType = sourcecode.cpp.cpp;
+			name = PlayerOne.cpp;
+			path = Sources/AstroCore/camera/PlayerOne.cpp;
 			sourceTree = SOURCE_ROOT;
 		};
 		592BF0E3BCFD55184C12BF0F /* ZoomableImageViewIOS.swift */ = {
@@ -3309,6 +3339,8 @@
 				F95EAC0D71B76FAF6E9F401B /* Camera.cpp */,
 				CF07F1468DE2F4C27AD360B1 /* Camera.hpp */,
 				DC30885C99F2175AE628A651 /* Indi.cpp */,
+				58EAAA3698CA3F7E270C54CB /* PlayerOne.cpp */,
+				20DB0F66BB2B10070A8A4A71 /* SdkLibrary.hpp */,
 				E360268DA833618C0D1B03BB /* Simulator.cpp */,
 				B7B78DB6B149BC7F653717A2 /* Simulator.hpp */,
 				66D3E4EA1CE0D84B86D4761F /* Zwo.cpp */,
@@ -3573,6 +3605,7 @@
 				742FCA5569B759B1BCB5FC04 /* Wavelet.cpp in Sources */,
 				81E1501A973D4456C7D45587 /* Camera.cpp in Sources */,
 				F018ABA86FD2D535E486734F /* Indi.cpp in Sources */,
+				7852558F2BBF14A1782E18FD /* PlayerOne.cpp in Sources */,
 				EB32579F1332DCCE612452D5 /* Simulator.cpp in Sources */,
 				A3FAD1FB15D7CE54F5ED1799 /* Zwo.cpp in Sources */,
 				D0CFDEFCCEFDCF59639BFF2A /* CApi.cpp in Sources */,
@@ -3698,6 +3731,7 @@
 				1678BDDC344B68BA8254DD4A /* Wavelet.cpp in Sources */,
 				5483AC4D387F309A238BBC9C /* Camera.cpp in Sources */,
 				7AF019AF6B3F64582BA798A3 /* Indi.cpp in Sources */,
+				A0854C49ABED0B0AD35A6B04 /* PlayerOne.cpp in Sources */,
 				BA97D755E7A46AA38D3B971C /* Simulator.cpp in Sources */,
 				C7110E355B40A6DAE424E8E6 /* Zwo.cpp in Sources */,
 				D732A63E8FA775C4E9A37865 /* CApi.cpp in Sources */,
@@ -3777,6 +3811,7 @@
 				3A2C9AEF10C0B4CB90A46B12 /* Wavelet.cpp in Sources */,
 				6671F32D053293B2F740CF87 /* Camera.cpp in Sources */,
 				63D9ABBE0276B9E4D0244DCE /* Indi.cpp in Sources */,
+				CDDA13ECF249E95193360929 /* PlayerOne.cpp in Sources */,
 				24ECD501F507A925FDE37160 /* Simulator.cpp in Sources */,
 				40ACE7AF93DD0872893F3E0D /* Zwo.cpp in Sources */,
 				EA453A82C2AAFC46F45BF8E6 /* CApi.cpp in Sources */,
@@ -3856,6 +3891,7 @@
 				5F2D755D5412AE55EC81635B /* Wavelet.cpp in Sources */,
 				449C87B7B87196F2847BBFFC /* Camera.cpp in Sources */,
 				83DA85D3B555C6057A8B778D /* Indi.cpp in Sources */,
+				1E0D196243D9C381197E68FD /* PlayerOne.cpp in Sources */,
 				931BA4169E3917A7838EBCF5 /* Simulator.cpp in Sources */,
 				90AC00A7E06EE90ECDBD2701 /* Zwo.cpp in Sources */,
 				70E09256772C072FFAF95512 /* CApi.cpp in Sources */,

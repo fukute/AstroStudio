@@ -32,7 +32,9 @@
 #include <thread>
 
 #include "Exif.h"
+#include "FileAccess.h"
 #include "I18n.h"
+#include "KeepAwake.h"
 #include "Icon.h"
 #include "VideoWriter.h"
 
@@ -777,6 +779,7 @@ void TimelapseModel::setProgress(double p) {
 
 void TimelapseModel::setBusyFlags(bool* flag, bool on) {
     *flag = on;
+    KeepAwake::set(this, busy());
     emit busyChanged();
 }
 
@@ -800,17 +803,21 @@ void TimelapseModel::setSelection(int i) {
 
 // ---------------------------------------------------------------- folder and project
 
-void TimelapseModel::openFolder(const QUrl& url) { loadFrames(url.isLocalFile() ? url.toLocalFile() : url.toString(), false); }
+void TimelapseModel::openFolder(const QUrl& url) { loadFrames(url.isLocalFile() ? url.toLocalFile() : url.toString(QUrl::FullyEncoded), false); }
 
 void TimelapseModel::loadFrames(const QString& folder, bool keepProject) {
-    QDir dir(folder);
-    if (!dir.exists()) {
-        setStatus(L("フォルダを読めません: ") + folder);
+    const bool foreign = FileAccess::isForeign(folder);  // Android: a folder of another app
+    if (!FileAccess::isFolder(folder)) {
+        setStatus(L("フォルダを読めません: ") + (foreign ? FileAccess::displayName(QUrl(folder)) : folder));
         return;
     }
     QStringList names;
-    for (const QString& n : dir.entryList(QDir::Files | QDir::NoDotAndDotDot))
-        if (!n.startsWith(QLatin1Char('.')) && isSupported(n)) names << n;
+    QHash<QString, FileAccess::Listed> files;
+    for (const FileAccess::Listed& f : FileAccess::listFolder(folder))
+        if (!f.name.startsWith(QLatin1Char('.')) && isSupported(f.name)) {
+            names << f.name;
+            files.insert(f.name, f);
+        }
     if (names.isEmpty()) {
         setStatus(L("このフォルダには読み込める画像がありません"));
         return;
@@ -838,8 +845,32 @@ void TimelapseModel::loadFrames(const QString& folder, bool keepProject) {
                 pick = it.key();
             }
     QStringList list;
+    qint64 bytes = 0;
     for (const QString& n : names)
-        if (QFileInfo(n).suffix().toLower() == pick) list << dir.filePath(n);
+        if (QFileInfo(n).suffix().toLower() == pick) {
+            list << files[n].path;
+            bytes += files[n].size;
+        }
+    if (loadCancel_) loadCancel_->store(true);
+    auto cancel = std::make_shared<std::atomic<bool>>(false);
+    loadCancel_ = cancel;
+    if (foreign && folder != copiedFolder_) {
+        // the photos are copied into the app's storage: those of the folder before go first
+        images_->clear();
+        frames_.clear();
+        list_->reset();
+        selection_ = -1;
+        emit framesChanged();
+        emit playerChanged();
+        FileAccess::cleanArea(QStringLiteral("timelapse"));
+        copiedFolder_ = folder;
+        const qint64 free = FileAccess::freeSpace();
+        if (free >= 0 && free < bytes + (qint64(512) << 20)) {
+            setStatus(L("空き容量が足りません：写真を取り込むのに %@ GB 必要です（空き %@ GB）", QString::number(double(bytes) / 1073741824.0 + 0.5, 'f', 1),
+                        QString::number(double(free) / 1073741824.0, 'f', 1)));
+            return;
+        }
+    }
     if (!keepProject) {
         TLProject p = TLProject::standard();
         p.output = project_.output;
@@ -851,12 +882,34 @@ void TimelapseModel::loadFrames(const QString& folder, bool keepProject) {
         projectPath_.clear();
         emit projectPathChanged();
     }
-    project_.folder = dir.absolutePath();
+    project_.folder = foreign ? folder : QDir(folder).absolutePath();
     setStatus(L("撮影データを読み込み中…"));
     base_.reset();
     baseIndex_ = -1;
     QPointer<TimelapseModel> self(this);
-    (void)QtConcurrent::run([self, list, pick, keepProject]() {
+    (void)QtConcurrent::run([self, sources = list, pick, keepProject, foreign, cancel]() {
+        QStringList list, failed;
+        if (foreign) {
+            for (int i = 0; i < sources.size(); ++i) {
+                if (cancel->load()) return;
+                if (i % 5 == 0)
+                    onMain([self, cancel, i, n = int(sources.size())]() {
+                        if (self && !cancel->load()) self->setStatus(L("写真を取り込み中… %@ / %@", i + 1, n));
+                    });
+                QString error;
+                const QString p = FileAccess::readable(sources[i], &error, QStringLiteral("timelapse"));
+                if (p.isEmpty()) failed << error;
+                else list << p;
+            }
+            if (list.isEmpty()) {
+                onMain([self, cancel, failed]() {
+                    if (self && !cancel->load()) self->setStatus(failed.value(0));
+                });
+                return;
+            }
+        } else {
+            list = sources;
+        }
         QVector<TLFrame> out(list.size());
         QVector<int> idx(list.size());
         std::iota(idx.begin(), idx.end(), 0);
@@ -873,14 +926,14 @@ void TimelapseModel::loadFrames(const QString& folder, bool keepProject) {
             f.width = s.width;
             f.height = s.height;
         });
-        onMain([self, out, pick, keepProject]() {
-            if (!self) return;
+        onMain([self, out, pick, keepProject, cancel, failed]() {
+            if (!self || cancel->load()) return;
             self->images_->clear();
             ++self->playerGeneration_;
             self->frames_ = out;
             self->list_->reset();
             self->selection_ = -1;
-            self->setStatus(L("%@ 枚（%@）", int(out.size()), pick.toUpper()));
+            self->setStatus(L("%@ 枚（%@）", int(out.size()), pick.toUpper()) + (failed.isEmpty() ? QString() : QStringLiteral("  ") + failed.first()));
             // the frame of the video follows its ratio
             if (!keepProject || self->project_.output.crop.value("aspect") != self->outputAspectKey())
                 self->setCropAspect(self->outputAspectKey());
@@ -893,10 +946,10 @@ void TimelapseModel::loadFrames(const QString& folder, bool keepProject) {
 }
 
 void TimelapseModel::openProject(const QUrl& url) {
-    const QString path = url.isLocalFile() ? url.toLocalFile() : url.toString();
-    QFile f(path);
+    const QString path = FileAccess::isForeign(url) ? url.toString(QUrl::FullyEncoded) : FileAccess::fileNameOf(url);
+    QFile f(FileAccess::fileNameOf(url));
     if (!f.open(QIODevice::ReadOnly)) {
-        setStatus(L("開けません: ") + path);
+        setStatus(L("開けません: ") + FileAccess::displayName(url));
         return;
     }
     QJsonParseError e;
@@ -911,16 +964,22 @@ void TimelapseModel::openProject(const QUrl& url) {
     loadFrames(project_.folder, true);
 }
 
+// the name of the photos' folder (Android: as the app of the folder shows it)
+QString TimelapseModel::folderName() const {
+    return FileAccess::isForeign(project_.folder) ? FileAccess::displayName(QUrl(project_.folder)) : QFileInfo(project_.folder).fileName();
+}
+
 QString TimelapseModel::suggestedName(const QString& extension) const {
-    const QString base = QFileInfo(project_.folder).fileName();
+    const QString base = folderName();
     return (base.isEmpty() ? QStringLiteral("timelapse") : base) + QLatin1Char('.') + extension;
 }
 
 void TimelapseModel::saveProject(const QUrl& url) {
-    QString path = url.isEmpty() ? projectPath_ : (url.isLocalFile() ? url.toLocalFile() : url.toString());
+    QString path = url.isEmpty() ? projectPath_ : FileAccess::isForeign(url) ? url.toString(QUrl::FullyEncoded) : FileAccess::fileNameOf(url);
     if (path.isEmpty()) return;
-    if (!path.endsWith(QLatin1String(".astrotl"), Qt::CaseInsensitive)) path += QStringLiteral(".astrotl");
-    QFile f(path);
+    const bool foreign = FileAccess::isForeign(path);  // (a document of another app keeps the name it has)
+    if (!foreign && !path.endsWith(QLatin1String(".astrotl"), Qt::CaseInsensitive)) path += QStringLiteral(".astrotl");
+    QFile f(foreign ? FileAccess::fileNameOf(QUrl(path)) : path);
     if (!f.open(QIODevice::WriteOnly | QIODevice::Truncate)) {
         setStatus(L("保存できません: ") + f.errorString());
         return;
@@ -928,7 +987,7 @@ void TimelapseModel::saveProject(const QUrl& url) {
     f.write(QJsonDocument(project_.toJson()).toJson(QJsonDocument::Indented));
     projectPath_ = path;
     emit projectPathChanged();
-    setStatus(L("保存しました: ") + QFileInfo(path).fileName());
+    setStatus(L("保存しました: ") + (foreign ? FileAccess::displayName(QUrl(path)) : QFileInfo(path).fileName()));
 }
 
 // ---------------------------------------------------------------- changes
@@ -2106,7 +2165,12 @@ QVariantMap TimelapseModel::video() const {
 
 QVariantList TimelapseModel::formats() const {
     QVariantList out;
-    for (const auto& f : TLVideo::formats()) out << QVariantMap{{"id", f.id}, {"label", f.label}, {"ext", f.ext}, {"video", f.video}};
+    for (const auto& f : TLVideo::formats()) {
+#ifdef Q_OS_ANDROID
+        if (!::formatUnavailable(f.id).isEmpty()) continue;  // (MOV, ProRes, 10 bit: not on phones)
+#endif
+        out << QVariantMap{{"id", f.id}, {"label", f.label}, {"ext", f.ext}, {"video", f.video}};
+    }
     return out;
 }
 
@@ -2132,7 +2196,7 @@ QString TimelapseModel::formatUnavailable(const QString& format) const { return 
 
 QString TimelapseModel::exportName() const {
     const TLVideo::Format f = TLVideo::format(project_.output.format);
-    const QString base = QFileInfo(project_.folder).fileName().isEmpty() ? QStringLiteral("timelapse") : QFileInfo(project_.folder).fileName();
+    const QString base = folderName().isEmpty() ? QStringLiteral("timelapse") : folderName();
     return f.video ? base + QLatin1Char('.') + f.ext : base;
 }
 
@@ -2367,7 +2431,8 @@ void TimelapseModel::openLogFolder() const {
 
 void TimelapseModel::exportTo(const QUrl& url) {
     if (frames_.isEmpty() || busy()) return;
-    const QString path = url.isLocalFile() ? url.toLocalFile() : url.toString();
+    const FileAccess::Output target = FileAccess::output(url, exportName());  // (Android: written, then copied to the document)
+    const QString path = target.path;
     auto cancel = std::make_shared<std::atomic<bool>>(false);
     cancel_ = cancel;
     setBusyFlags(&rendering_, true);
@@ -2494,6 +2559,8 @@ void TimelapseModel::exportTo(const QUrl& url) {
             return finishWith(L("書き出せません: ") + error, {}, fresh);
         }
         if (!writer->finish(&error)) return finishWith(L("書き出せません: ") + error, {}, fresh);
+        writer.reset();
+        if (!FileAccess::finish(target, &error)) return finishWith(L("書き出せません: ") + error, {}, fresh);
         int smoothed = 0;
         for (int i : photos) smoothed += i < base.measures.size() && base.measures[i] ? 1 : 0;
         QString report = QString::asprintf(L("%@：%d 枚を %.0f 秒（%.2f 枚/秒、%d 枚同時、%@）\n").replace(QStringLiteral("%@"), QStringLiteral("%s"))
@@ -2522,7 +2589,8 @@ void TimelapseModel::exportTo(const QUrl& url) {
                                         fresh.isEmpty() ? ""
                                                         : QString::asprintf(L("（書き出しの前に %d 枚を測定、%.0f 秒）").toUtf8().constData(),
                                                                             int(fresh.size()), adaptiveSeconds).toUtf8().constData());
-        finishWith(L("書き出しました: ") + QFileInfo(path).fileName() + QString::asprintf(L("（%.0f 秒）").toUtf8().constData(), seconds),
+        const QString where = !target.foreign && FileAccess::instance().mobile() ? L("（アプリのフォルダ）") : QString();
+        finishWith(L("書き出しました: ") + QFileInfo(path).fileName() + where + QString::asprintf(L("（%.0f 秒）").toUtf8().constData(), seconds),
                    report, fresh);
     });
 }

@@ -12,7 +12,9 @@
 #include <cmath>
 #include <vector>
 
+#include "FileAccess.h"
 #include "I18n.h"
+#include "KeepAwake.h"
 
 namespace {
 
@@ -119,6 +121,15 @@ double PlanetaryModel::threshold() const {
 
 void PlanetaryModel::open(const QVariantList& urls) {
     if (running_ || urls.isEmpty()) return;
+    if (FileAccess::anyForeign(urls)) {  // Android: documents of other apps are copied first
+        const QStringList exts = Catalog::instance().supportedExtensions() + QStringList{"ser", "avi", "mp4", "mov", "m4v"};
+        FileAccess::instance().importFiles(urls, exts, this, [this](const QStringList& files) {
+            QVariantList local;
+            for (const QString& f : files) local << QUrl::fromLocalFile(f);
+            open(local);
+        });
+        return;
+    }
     QStringList paths;
     for (const QVariant& v : urls)
         paths << (v.toUrl().isLocalFile() ? v.toUrl().toLocalFile() : v.toString());
@@ -130,7 +141,7 @@ void PlanetaryModel::open(const QVariantList& urls) {
         l = as_lucky_open_video(first.toUtf8().constData(), err, sizeof err);
     } else if (paths.size() == 1 && (ext == QLatin1String("mp4") || ext == QLatin1String("mov") ||
                                      ext == QLatin1String("m4v"))) {
-        status_ = L("MP4・MOV は Windows・Linux 版ではまだ開けません（SER か無圧縮の AVI を使ってください）");
+        status_ = L("MP4・MOV は Windows・Linux・Android 版ではまだ開けません（SER か無圧縮の AVI を使ってください）");
         emit progressChanged();
         return;
     } else {
@@ -237,6 +248,7 @@ void PlanetaryModel::report(double fraction, const QString& message) {
 void PlanetaryModel::setRunning(bool r) {
     if (r == running_) return;
     running_ = r;
+    KeepAwake::set(this, r);
     emit runningChanged();
 }
 
@@ -478,12 +490,15 @@ QString PlanetaryModel::adjustTitle() const {
 bool PlanetaryModel::save(const QUrl& url) {
     const CoreImage img = finished_ ? finished_ : stacked_;
     if (!img) return false;
-    const QString path = url.isLocalFile() ? url.toLocalFile() : url.toString();
+    const FileAccess::Output out = FileAccess::output(url, QStringLiteral("stack.tif"));
+    const QString path = out.path;
     char err[1024] = {0};
     const QByteArray p = path.toUtf8();
     const bool fits = QFileInfo(path).suffix().toLower().startsWith(QLatin1String("fit"));
-    const bool ok = fits ? as_image_export_fits(img.get(), p.constData(), -32, 0, err, sizeof err) == 1
+    bool ok = fits ? as_image_export_fits(img.get(), p.constData(), -32, 0, err, sizeof err) == 1
                          : as_image_save_tiff(img.get(), p.constData(), 16, 0, err, sizeof err) == 1;
-    report(progress_, ok ? L("保存しました: %@", QFileInfo(path).fileName()) : L("エラー: %@", QString::fromUtf8(err)));
+    QString error = QString::fromUtf8(err);
+    if (ok) ok = FileAccess::finish(out, &error);
+    report(progress_, ok ? L("保存しました: %@", FileAccess::displayName(url)) : L("エラー: %@", error));
     return ok;
 }

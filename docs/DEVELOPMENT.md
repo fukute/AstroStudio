@@ -217,7 +217,7 @@ Artifacts **AstroStudio-android-arm64** に）、iPhone・iPad（SwiftUI のア�
     （測定・プレビュー・動画プレビュー・書き出しは別スレッド、調整のちらつき防止は `TimelapseAdaptive.swift` の移植）。QML からは `Timelapse`
   * `src/VideoWriter` … 動画の書き出し：Windows は Media Foundation（`IMFSinkWriter`、H.264・HEVC、HEVC 10 bit は P010）、
     MOV・ProRes と Linux は ffmpeg（標準入力に生の画素を送る）、連番 TIFF 16 bit・PNG・JPEG。`src/Exif` … 写真の撮影データ（露出・時刻）
-  * `src/Camera` … カメラ（コアの ZWO・INDI・シミュレーター：一覧・接続・設定・露出）。`src/LiveStackModel`（QML の `Live`）・
+  * `src/Camera` … カメラ（コアの ZWO・Player One・INDI・シミュレーター：一覧・接続・設定・露出）。`src/LiveStackModel`（QML の `Live`）・
     `src/PolarAlignModel`（`Polar`、画像は `image://polar/…`）が使います。`src/Sites` … 撮影場所（`Sites`、設定に保存）
   * `qml/` … 画面（Fusion スタイル、macOS 版の配色）。`Main`（左に画面の切り替え）、`ProcessingPage`（処理シーケンス・
     設定・プレビューの 3 列）、`AdjustPage`（`ToolRail`・`FunctionPanel`・`ImageOverlays`（切り抜き枠・マスクの形・ブラシ）・
@@ -288,8 +288,8 @@ xcodebuild -project AstroStudio.xcodeproj -scheme "AstroStudio iOS" -sdk iphoneo
 
 ### Android（Qt 6）
 
-Windows・Linux と同じ `apps/qt` を、Qt for Android（6.8）の `qt-cmake` で構成します。今は「画像処理」と
-「画像の調整」だけを出します（`Main.qml` の `mobile`。カメラを使う画面は後で）。
+Windows・Linux と同じ `apps/qt` を、Qt for Android（6.8）の `qt-cmake` で構成します。画面は同じです
+（カメラは INDI とシミュレーター。メーカーの USB の SDK は使いません）。
 
 ```bash
 # Android（Qt 6.8 の android_arm64_v8a とデスクトップの Qt、Android SDK・NDK 26、JDK 17）
@@ -311,6 +311,12 @@ cmake --build build/android --target apk      # build/android/apps/qt/android-bu
   - ファイル選択の絞り込み（`nameFilters`）は、スマートフォンでは使いません（FITS・RAW を知らないピッカーで選べなくなるため）。
     読み込みの時に拡張子で外します
   - 画像処理の出力はアプリのフォルダーの `Processing`（`Android/data/<パッケージ>/files/Documents`）に固定
+  - タイムラプスのフォルダは写真をすべて `timelapse/` へコピーしてから読みます。ライブスタックの監視フォルダは 1 枚ずつ
+    `live/` へコピーし、重ねたら消します（どちらも起動時に空にします。`cleanArea`）
+* 動画の書き出しは `VideoWriter` の `MediaCodecWriter`（NDK の AMediaCodec・AMediaMuxer、NV12・BT.709）。
+  時間のかかる処理の間は `KeepAwake` が画面を消さないようにします
+* 見た目：部品は `apps/qt/style/AstroStyle`（Qt Quick Controls のスタイル。ない部品は Fusion）、色と大きさは `src/Theme`。
+  `AdaptivePanes` が、パソコンの左・中央・右の並びと、スマートフォンの画像・設定の上下（横置きは左右）を切り替えます
 * 画面：`Main.qml` の `compact`（スマートフォン・タブレットの縦置き）で、メニューバーの代わりに上のツールバーと「…」の
   メニュー（同じ `Action`）、画面は下のタブ（横置きは上）。`ProcessingPage` はタブ（`Loader` で並べ替え）、`AdjustPage` は
   `GridLayout` の行・列を変えて同じ部品を並べ直します。`ImageView` はタッチを自分で扱います（1 本で移動・タップ・ダブルタップ、

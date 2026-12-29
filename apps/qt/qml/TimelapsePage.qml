@@ -15,14 +15,12 @@ Item {
 
     component Bar: Rectangle {
         Layout.fillWidth: true
-        implicitHeight: 40
+        implicitHeight: Theme.controlHeight + 12
         color: Theme.window
-        default property alias content: row.data
-        RowLayout {
+        default property alias content: row.content
+        ScrollRow {
             id: row
             anchors.fill: parent
-            anchors.leftMargin: 10
-            anchors.rightMargin: 10
             spacing: 8
         }
         Rectangle { anchors.bottom: parent.bottom; width: parent.width; height: 1; color: Theme.separator }
@@ -137,7 +135,7 @@ Item {
             Layout.fillWidth: true
             Layout.fillHeight: true
             spacing: 12
-            Item { Layout.fillHeight: true }
+            Item { Layout.fillHeight: true; Layout.fillWidth: true }
             Icon { name: "film"; color: Theme.secondary; implicitWidth: 56; implicitHeight: 56; Layout.alignment: Qt.AlignHCenter }
             Label { text: I18n.t("タイムラプス"); font.pixelSize: 20; font.bold: true; Layout.alignment: Qt.AlignHCenter }
             Label {
@@ -164,29 +162,32 @@ Item {
         }
 
         // ---------------------------------------------------------------- photos | preview | settings
-        SplitView {
+        AdaptivePanes {
             visible: Timelapse.hasFrames
             Layout.fillWidth: true
             Layout.fillHeight: true
-            orientation: Qt.Horizontal
+            id: panes
+            leftTitle: I18n.t("写真")
+            rightTitle: I18n.t("設定")
+            section: 1
+            leftWidth: 470
+            leftMinimum: 300
+            leftMaximum: 900
+            centerMinimum: 360
+            rightWidth: 340
+            rightMinimum: 300
+            rightMaximum: 480
 
-            ColumnLayout {
-                SplitView.preferredWidth: 470
-                SplitView.minimumWidth: 300
+            settingsPane: ColumnLayout {
                 spacing: 0
                 TLFrameTable { Layout.fillWidth: true; Layout.fillHeight: true }
                 Rectangle { Layout.fillWidth: true; implicitHeight: 1; color: Theme.separator }
-                TLGraph { Layout.fillWidth: true; Layout.preferredHeight: 190 }
+                TLGraph { Layout.fillWidth: true; Layout.preferredHeight: panes.compact ? 130 : 190 }
             }
-            TLPreview {
+            picturePane: TLPreview {
                 id: preview
-                SplitView.fillWidth: true
-                SplitView.minimumWidth: 360
             }
-            Rectangle {
-                SplitView.preferredWidth: 340
-                SplitView.minimumWidth: 300
-                SplitView.maximumWidth: 480
+            resultsPane: Rectangle {
                 color: Theme.window
                 ColumnLayout {
                     anchors.fill: parent
@@ -244,7 +245,7 @@ Item {
                     Layout.fillWidth: true
                 }
                 Label {
-                    visible: Timelapse.hasFrames
+                    visible: Timelapse.hasFrames && !panes.compact
                     readonly property var v: Timelapse.video
                     text: (v.width || 0) + "×" + (v.height || 0) + "  " + (v.fps || 0) + " fps  "
                           + I18n.t("%@ フレーム", [v.frames || 0]) + "  " + Number(v.seconds || 0).toFixed(1) + I18n.t(" 秒")
@@ -267,6 +268,11 @@ Item {
             page.tab = "output"
             return
         }
+        // phones: numbered images go into a new folder of the app (a document of another app is one file)
+        if (Files.mobile && !Timelapse.video.isVideo) {
+            Timelapse.exportTo(Files.newOutputFolder(Timelapse.exportName()) + "/" + encodeURIComponent(Timelapse.exportName()))
+            return
+        }
         exportDialog.currentFile = "file:///" + Timelapse.exportName()
         exportDialog.open()
     }
@@ -284,7 +290,7 @@ Item {
         id: openProjectDialog
         title: I18n.t("プロジェクトを開く")
         fileMode: FileDialog.OpenFile
-        nameFilters: [I18n.t("タイムラプスのプロジェクト") + " (*.astrotl)", I18n.t("すべてのファイル") + " (*)"]
+        nameFilters: !Files.nameFilters ? [] : [I18n.t("タイムラプスのプロジェクト") + " (*.astrotl)", I18n.t("すべてのファイル") + " (*)"]
         onAccepted: Timelapse.openProject(selectedFile)
     }
     FileDialog {

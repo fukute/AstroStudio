@@ -474,14 +474,14 @@ RCD は星のような細かい点像で、バイリニアより誤差がおよ�
 
 | 部分 | 内容 |
 |---|---|
-| カメラ | **ZWO ASI**（ZWO の ASI Camera SDK の `libASICamera2.dylib` を `/usr/local/lib` などに入れる、または場所を指定。Apple silicon では `tools/install_zwo_sdk.sh` で入ります。Windows は SDK の `lib\x64\ASICamera2.dll` を `AstroStudio.exe` の隣に置く（SDK を [`ThirdParty/ZWO`](../ThirdParty/ZWO/README.md) に展開するとビルドのたびにコピー）と、ZWO の ASI カメラドライバー）、**INDI**（indiserver・KStars/Ekos・StellarMate・Astroberry の CCD。キヤノン・ニコン・ソニーのデジカメも INDI の gPhoto ドライバーで）、**シミュレーター**（極軸カメラ・カラーの星野カメラ：練習・試験用）。↻ で探し直し、「接続」 |
+| カメラ | **ZWO ASI**（ZWO の ASI Camera SDK の `libASICamera2.dylib` を `/usr/local/lib` などに入れる、または場所を指定。Apple silicon では `tools/install_zwo_sdk.sh` で入ります。Windows は SDK の `lib\x64\ASICamera2.dll` を `AstroStudio.exe` の隣に置く（SDK を [`ThirdParty/ZWO`](../ThirdParty/ZWO/README.md) に展開するとビルドのたびにコピー）と、ZWO の ASI カメラドライバー）、**Player One**（Windows・Linux 版。SDK の `lib\x64\PlayerOneCamera.dll` を `AstroStudio.exe` の隣に置く（[`ThirdParty/PlayerOne`](../ThirdParty/PlayerOne/README.md) に展開するとビルドのたびにコピー）と、Player One のカメラドライバー。Linux は `libPlayerOneCamera.so` を `/usr/local/lib` に）、**INDI**（indiserver・KStars/Ekos・StellarMate・Astroberry の CCD。キヤノン・ニコン・ソニーのデジカメも INDI の gPhoto ドライバーで）、**シミュレーター**（極軸カメラ・カラーの星野カメラ：練習・試験用）。↻ で探し直し、「接続」 |
 | 設定 | 露出時間（秒・よく使う値のメニュー）と、カメラが持つもの：ゲイン・オフセット（ブラックレベル）・ISO・ビニング・冷却（目標温度・冷却の強さ・センサー温度は 5 秒ごとに更新）・USB の帯域・ヒーター。ゲイン・オフセット・冷却は撮影中も変えられます（次のフレームから） |
 | 撮影 | 「撮影開始」で 1 枚ずつ撮り、**FITS（16 bit）で保存**（保存先 / 対象名_日時 / Light_0001.fits …、FITS に OBJECT・露出・ゲイン・OFFSET・ISO・画素の大きさ・撮影場所 SITELAT / SITELONG・日時）してから重ねます。重ねている間に次を露出します（遅れたら 2 枚まで待たせる）。枚数を決めて止める・一時停止・リセット。保存しないで重ねるだけにもできます |
 | マスター | カメラで**ダーク**（今の露出時間）・**フラット**（露出を自動で探して明るさ約 45%）・**バイアス**（最短の露出）を枚数分撮り、飛び出した値を除いた平均で作って「Masters」フォルダに保存し、そのまま使います。バイアスはフラットから引きます |
-| 接続の設定 | INDI のホスト・ポート（7624）、ZWO の SDK の場所 |
+| 接続の設定 | INDI のホスト・ポート（7624）、ZWO・Player One の SDK の場所 |
 
 デジカメを USB でつなぐ方法（ImageCaptureCore）はまだ入れていません。INDI（gPhoto）を使うか、メーカーのテザー撮影ソフト（Nikon NX Tether・Sony Imaging Edge・EOS Utility）の保存先を「フォルダを見る」で見てください。
-ZWO はカメラがない環境で作ったので、ASICamera2.h のとおりの呼び出しですが、実機では未確認です。
+ZWO と Player One はカメラがない環境で作ったので、ASICamera2.h・PlayerOneCamera.h のとおりの呼び出しですが、実機では未確認です。
 
 #### 表示の調整
 
@@ -522,7 +522,7 @@ ZWO はカメラがない環境で作ったので、ASICamera2.h のとおりの
 ## スマートフォン・タブレット（Android・iPhone・iPad）
 
 iPhone・iPad は Mac のすべての画面（画像処理・画像の調整・タイムラプス・月・惑星・ライブスタック・極軸合わせ）が使えます。
-Android は今は「画像処理」と「画像の調整」です（ほかの画面は後で）。
+Android も Windows・Linux と同じすべての画面が使えます。
 
 ### iPhone・iPad
 
@@ -589,16 +589,23 @@ Windows・Linux と同じ Qt の画面です。
   （工程を選ぶとその設定へ、実行するとプレビューとログへ移ります。右上の「▶ 実行」）。画像の調整は画像が上、左のレールと
   機能が下で、何も選んでいないときはヒストグラムと履歴が出ます（レールのいちばん上の時計の形が「履歴」）。横に持つと
   レール・機能・画像が横に並びます。画面の切り替えは下のタブ（横置きでは上）、処理フローの保存・言語・外観は右上の「…」。
-  タブレットの横置きはパソコンと同じ並びです
+  タブレットの横置きはパソコンと同じ並びです。月・惑星、タイムラプス、ライブスタック、極軸合わせは、画像が上、設定が下です。
+  境の横線をドラッグすると画像の大きさが変わり、右の「∧」で画像をたたみます
 * **タッチ**：1 本の指で移動、2 本の指で拡大・縮小、ダブルタップで 100%／全体、タップでその画素の値。戻るボタンは
   画像処理のタブ・画像の調整の機能・最初の画面の順に戻ります
 * **ファイルを開く**：「追加…」「開く」はシステムのファイル選択です（端末・SD カード・Google ドライブなど。「フォルダを
-  追加…」でフォルダーの画像をまとめて）。対応していない形式のファイルも選べますが、読み込みの時に外します
+  追加…」でフォルダーの画像をまとめて）。フォルダの選択に出るのは、フォルダを渡せるアプリだけです（Android の仕組み）。
+  Dropbox・OneDrive などが出ないときは、「追加…」でファイルを複数選ぶか、端末にダウンロードしたフォルダを選んでください。対応していない形式のファイルも選べますが、読み込みの時に外します
 * **取り込み**：ほかのアプリの書類を選ぶと、まずアプリの中へコピーします（「ファイルを取り込み中… 3 / 40」）。
   コピーは使っている間残り、処理フローから外したものは次に起動したときに消えます。空き容量はファイルの大きさ＋64 MB 必要です
 * **保存と書き出し**：保存先を選ぶ画面が出ます。AstroStudio ファイルの「保存」は、開いたファイルに上書きします
 * **画像処理の出力**：アプリのフォルダーの Processing に保存します（出力フォルダは選べません）。パソコンに USB でつなぐと
   Android/data/io.github.fukute.astrostudio/files/Documents に見えます。結果は「画像の調整で開く」から書き出せます
+* **タイムラプス**：フォルダの写真をすべてアプリの中へコピーしてから始めます（写真の合計の大きさ＋512 MB の空きが必要です。
+  別のフォルダを開くと前のコピーは消えます）。書き出しは MP4（H.264・HEVC。端末の動画の機能で作ります）と連番画像です。
+  動画は保存先を選び、連番画像はアプリのフォルダーの新しいフォルダに入ります。書き出しの間は画面が消えません
+* **ライブスタック・極軸合わせのカメラ**：USB のカメラ（ZWO・Player One など）は直接使えません。INDI サーバーに Wi-Fi で
+  つなぐか、監視フォルダ、シミュレーターを使ってください。撮ったフレームとマスターはアプリのフォルダーに保存します
 * メモリ：大きな画像を多く重ねるとメモリが足りなくなることがあります（そのときは「メモリが足りません」と出ます）。
   ライトの枚数を減らすか、画像処理の「メモリ上限」を小さくしてください
 
@@ -624,6 +631,6 @@ Linux：`~/.local/share/AstroStudio/AstroStudio/logs`。約 1 MB で `timelapse.
 
 * 富士フイルム X-Trans、Foveon、4色CFA は未対応
 * ダーク係数の自動最適化、バッドカラム補正は未実装
-* Android は「画像処理」と「画像の調整」だけです（ほかの画面は順に）。iPhone・iPad では USB のカメラは使えません（INDI・シミュレーター）
+* iPhone・iPad・Android では USB のカメラは使えません（INDI・シミュレーター）
 * Windows・Linux 版の撮影場所の検索は日本の地名・住所だけです（Mac 版は世界）。タイムラプスの動画は、Windows では MP4（H.264・HEVC）を Windows の機能で作り、MOV・ProRes には ffmpeg（`ffmpeg.exe` を PATH か
   AstroStudio.exe の隣に）が要ります。Linux の動画は ffmpeg で作ります（連番画像はなくても作れます）。GPU は OpenCL です

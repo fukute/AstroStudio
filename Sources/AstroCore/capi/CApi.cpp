@@ -2230,6 +2230,10 @@ void as_camera_configure(const char* json) {
             s.zwoLibraries.clear();
             for (const auto& it : libs->items()) s.zwoLibraries.push_back(it.toText());
         }
+        if (const Json* libs = o.get("playerOneLibraries")) {
+            s.playerOneLibraries.clear();
+            for (const auto& it : libs->items()) s.playerOneLibraries.push_back(it.toText());
+        }
     } catch (...) {  // nothing leaves the C API (out of memory …): the failure value
     }
 }

@@ -187,3 +187,20 @@ CPU %@ スレッド  メモリ %@ GB	CPU %@ threads  memory %@ GB
 空き容量が足りません（%@ 必要です）	Not enough free space (%@ needed)
 ダブルタップで再調整、チェックで有効／無効（レイヤーは目のアイコン）、行の左端をドラッグして順番を変更（マスク・レイヤーの中へも移動できます）。	Double-tap to adjust again, the check box (a layer: the eye) turns on / off, drag the left end of a row to change the order (also into a mask or layer).
 工程	Steps
+Android では USB のカメラ（ZWO・Player One など）を直接は使えません。Raspberry Pi などの INDI サーバーに Wi-Fi でつなぐか、監視フォルダを使ってください	USB cameras (ZWO, Player One …) cannot be used directly on Android. Connect over Wi-Fi to an INDI server (a Raspberry Pi …), or watch a folder
+Dropbox・OneDrive などがフォルダの選択に出ないときは、「追加…」のファイルの選択を使ってください（複数まとめて選べます）	When Dropbox, OneDrive … are not listed for folders, choose the files with "Add…" (several at once)
+MP4・MOV は Windows・Linux・Android 版ではまだ開けません（SER か無圧縮の AVI を使ってください）	MP4 and MOV cannot be opened in the Windows, Linux and Android versions yet (use SER or uncompressed AVI)
+Player One SDK（PlayerOneCamera.dll）	Player One SDK (PlayerOneCamera.dll)
+Player One SDK（libPlayerOneCamera）	Player One SDK (libPlayerOneCamera)
+Player One の SDK の libPlayerOneCamera.so を /usr/local/lib に入れると自動で使います	libPlayerOneCamera.so of Player One's SDK is used automatically when it is in /usr/local/lib
+Player One の SDK の lib\x64\PlayerOneCamera.dll を AstroStudio.exe の隣に置くと自動で使います（ThirdParty/PlayerOne に SDK を展開するとビルドのたびにコピー）。カメラには Player One のカメラドライバーも必要です	lib\x64\PlayerOneCamera.dll of Player One's SDK is used automatically when it is next to AstroStudio.exe (unzip the SDK into ThirdParty/PlayerOne and each build copies it). The camera also needs Player One's camera driver
+この形式は Android では書き出せません。MP4（H.264・HEVC）か連番画像を選んでください	This format cannot be exported on Android. Choose MP4 (H.264, HEVC) or numbered images
+この端末では、この大きさの動画を作れません（%@×%@）。出力の大きさを小さくするか、H.264 を選んでください	This device cannot make a video of this size (%@×%@). Choose a smaller output or H.264
+ライブ	Live
+写真を取り込み中… %@ / %@	Importing photos… %@ / %@
+接続の設定（INDI・ZWO・Player One）	Connection settings (INDI, ZWO, Player One)
+極軸	Polar
+画像をたたむ	Fold the image
+画像を表示	Show the image
+空き容量が足りません：写真を取り込むのに %@ GB 必要です（空き %@ GB）	Not enough free storage: importing the photos needs %@ GB (%@ GB free)
+（アプリのフォルダ）	 (in the app's folder)

@@ -49,10 +49,12 @@ Dialog {
             }
         }
         SplitView {
+            orientation: root.width < 500 ? Qt.Vertical : Qt.Horizontal
             Layout.fillWidth: true
             Layout.fillHeight: true
             ColumnLayout {
                 SplitView.preferredWidth: parent.width * 0.62
+                SplitView.preferredHeight: parent.height * 0.6
                 spacing: 4
                 RowLayout {
                     Label { text: I18n.t("コピーする設定"); font.bold: true; Layout.fillWidth: true }
@@ -107,6 +109,7 @@ Dialog {
             }
             ColumnLayout {
                 SplitView.fillWidth: true
+                SplitView.fillHeight: true
                 spacing: 4
                 RowLayout {
                     Label { text: I18n.t("コピー先"); font.bold: true; Layout.fillWidth: true }
@@ -144,6 +147,7 @@ Dialog {
                                                                                     Object.keys(root.chosenTargets).filter(k => root.chosenTargets[k]).length]) }
                 color: Theme.secondary
                 font.pixelSize: 11
+                wrapMode: Text.Wrap
                 Layout.fillWidth: true
             }
             Button { text: I18n.t("キャンセル"); onClicked: root.close() }

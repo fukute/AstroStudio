@@ -56,16 +56,18 @@ Item {
         anchors.fill: parent
         spacing: 0
 
-        SplitView {
+        AdaptivePanes {
             Layout.fillWidth: true
             Layout.fillHeight: true
-            orientation: Qt.Horizontal
+            id: panes
+            leftTitle: I18n.t("設定")
+            leftWidth: 330
+            leftMinimum: 300
+            leftMaximum: 440
+            centerMinimum: 520
 
             // ---------------------------------------------------------------- the settings
-            Rectangle {
-                SplitView.preferredWidth: 330
-                SplitView.minimumWidth: 300
-                SplitView.maximumWidth: 440
+            settingsPane: Rectangle {
                 color: Theme.window
                 ScrollView {
                     id: scroll
@@ -329,15 +331,11 @@ Item {
             }
 
             // ---------------------------------------------------------------- the frames and the result
-            ColumnLayout {
-                SplitView.fillWidth: true
-                SplitView.minimumWidth: 520
+            picturePane: ColumnLayout {
                 spacing: 0
-                RowLayout {
+                ScrollRow {
                     Layout.fillWidth: true
-                    Layout.leftMargin: 10
-                    Layout.rightMargin: 10
-                    Layout.preferredHeight: 34
+                    Layout.preferredHeight: Theme.controlHeight + 10
                     Layout.fillHeight: false
                     spacing: 8
                     Segmented {
@@ -465,6 +463,7 @@ Item {
                     Label {
                         text: Planetary.frameNote
                         font.pixelSize: 11
+                        visible: !panes.compact
                         Layout.minimumWidth: 210
                         elide: Text.ElideRight
                     }
@@ -472,8 +471,9 @@ Item {
                 Rectangle { Layout.fillWidth: true; implicitHeight: 1; color: Theme.separator }
                 // the quality of every frame (click: show it)
                 ColumnLayout {
+                    visible: !panes.compact || Planetary.quality.length > 0
                     Layout.fillWidth: true
-                    Layout.preferredHeight: 118
+                    Layout.preferredHeight: panes.compact ? 76 : 118
                     Layout.fillHeight: false
                     spacing: 3
                     RowLayout {
@@ -483,7 +483,7 @@ Item {
                         Label { text: I18n.t("フレームの良さ"); font.pixelSize: 11; font.weight: Font.DemiBold }
                         Label { text: I18n.t("■ 重ねるフレーム（上位 %@ 枚）", [Planetary.keepCount]); font.pixelSize: 10; color: "#ff9500" }
                         Label { text: I18n.t("■ ほか"); font.pixelSize: 10; color: Theme.secondary }
-                        Label { text: I18n.t("クリックでそのフレームを表示"); font.pixelSize: 10; color: Theme.secondary }
+                        Label { visible: !panes.compact; text: I18n.t("クリックでそのフレームを表示"); font.pixelSize: 10; color: Theme.secondary }
                     }
                     QualityGraph {
                         Layout.fillWidth: true
@@ -534,6 +534,7 @@ Item {
         title: I18n.t("開く…")
         fileMode: FileDialog.OpenFiles
         nameFilters: {
+            if (!Files.nameFilters) return []  // (phones: the pickers know few of the formats)
             const exts = ["ser", "avi"].concat(Catalog.extensions)
             return [I18n.t("動画・画像") + " (" + exts.map(e => "*." + e).concat(exts.map(e => "*." + e.toUpperCase())).join(" ") + ")",
                     I18n.t("すべてのファイル") + " (*)"]
@@ -545,6 +546,7 @@ Item {
         title: I18n.t("保存…")
         fileMode: FileDialog.SaveFile
         defaultSuffix: "tif"
+        currentFile: "file:///" + Planetary.suggestedName("tif")
         nameFilters: ["TIFF 16 bit (*.tif)", "FITS 32 bit float (*.fits)"]
         onAccepted: Planetary.save(selectedFile)
     }

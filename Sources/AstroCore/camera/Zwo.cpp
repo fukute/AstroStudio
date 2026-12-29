@@ -12,16 +12,11 @@
 #include <vector>
 
 #include "camera/Camera.hpp"
+#include "camera/SdkLibrary.hpp"
 #include "i18n/I18n.hpp"
 
 #if defined(__APPLE__)
 #include <TargetConditionals.h>
-#endif
-
-#ifdef _WIN32
-#include <windows.h>
-#else
-#include <dlfcn.h>
 #endif
 
 namespace astro {
@@ -98,45 +93,6 @@ std::mutex& sdkLock() {
     return m;
 }
 
-// why: the reason the system gives when the file is there but cannot be loaded
-void* loadLibrary(const std::string& path, std::string* why = nullptr) {
-#ifdef _WIN32
-    // (UTF-8 paths: folders with Japanese names)
-    std::wstring wide(MultiByteToWideChar(CP_UTF8, 0, path.c_str(), -1, nullptr, 0), L'\0');
-    MultiByteToWideChar(CP_UTF8, 0, path.c_str(), -1, wide.data(), int(wide.size()));
-    HMODULE lib = LoadLibraryW(wide.c_str());
-    if (!lib && why) {
-        const DWORD code = GetLastError();
-        *why = code == ERROR_BAD_EXE_FORMAT ? "32-bit" : code == ERROR_MOD_NOT_FOUND ? "not found" : "error " + std::to_string(code);
-    }
-    return reinterpret_cast<void*>(lib);
-#else
-    void* lib = dlopen(path.c_str(), RTLD_NOW | RTLD_LOCAL);
-    if (!lib && why) {
-        const char* e = dlerror();
-        *why = e ? e : "";
-    }
-    return lib;
-#endif
-}
-
-bool fileExists(const std::string& path) {
-    if (path.empty() || path.find_first_of("/\\") == std::string::npos) return false;
-    if (FILE* f = std::fopen(path.c_str(), "rb")) {
-        std::fclose(f);
-        return true;
-    }
-    return false;
-}
-
-void* symbol(void* lib, const char* name) {
-#ifdef _WIN32
-    return reinterpret_cast<void*>(GetProcAddress(reinterpret_cast<HMODULE>(lib), name));
-#else
-    return dlsym(lib, name);
-#endif
-}
-
 Sdk& sdk() {
     static Sdk s;
     if (s.loaded) return s;
@@ -147,19 +103,7 @@ Sdk& sdk() {
     }
 #ifdef _WIN32
     // next to AstroStudio.exe (the build copies it from ThirdParty/ZWO), then the folders of the PATH
-    {
-        wchar_t exe[MAX_PATH];
-        const DWORD n = GetModuleFileNameW(nullptr, exe, MAX_PATH);
-        if (n > 0 && n < MAX_PATH) {
-            std::wstring dir(exe, n);
-            dir.erase(dir.find_last_of(L"\\/") + 1);
-            dir += L"ASICamera2.dll";
-            std::string utf8(WideCharToMultiByte(CP_UTF8, 0, dir.c_str(), -1, nullptr, 0, nullptr, nullptr), '\0');
-            WideCharToMultiByte(CP_UTF8, 0, dir.c_str(), -1, utf8.data(), int(utf8.size()), nullptr, nullptr);
-            utf8.resize(std::strlen(utf8.c_str()));
-            paths.push_back(utf8);
-        }
-    }
+    if (const std::string own = besideProgram(L"ASICamera2.dll"); !own.empty()) paths.push_back(own);
     paths.push_back("ASICamera2.dll");
 #elif defined(__APPLE__)
     // tools/install_zwo_sdk.sh puts it in Application Support
@@ -427,6 +371,10 @@ public:
     bool available(std::string& note) override {
 #if defined(__APPLE__) && TARGET_OS_IPHONE
         // iPhone / iPad: there is no SDK (no USB cameras for apps); the app tells about INDI instead
+        (void)note;
+        return false;
+#elif defined(__ANDROID__)
+        // Android gives USB devices to an app through Java only: not connected to the SDK yet (the app tells about INDI)
         (void)note;
         return false;
 #else

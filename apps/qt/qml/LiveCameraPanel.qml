@@ -114,7 +114,7 @@ ColumnLayout {
             delegate: Note { text: modelData; font.pixelSize: 10 }
         }
         Disclosure {
-            title: I18n.t("接続の設定（INDI・ZWO）")
+            title: I18n.t("接続の設定（INDI・ZWO・Player One）")
             open: root.showConnection
             onOpenChanged: root.showConnection = open
             enabled: !Live.connected
@@ -143,22 +143,27 @@ ColumnLayout {
                     onEditingFinished: Live.setSetting("indiPort", parseInt(text))
                 }
             }
-            Label { text: Qt.platform.os === "windows" ? I18n.t("ZWO ASI SDK（ASICamera2.dll）") : I18n.t("ZWO ASI SDK（libASICamera2）"); font.pixelSize: 11 }
-            RowLayout {
-                Layout.fillWidth: true
-                TextField {
-                    Layout.fillWidth: true
-                    placeholderText: Qt.platform.os === "windows" ? I18n.t("自動（AstroStudio.exe の隣・PATH）") : I18n.t("自動（/usr/local/lib など）")
-                    text: root.st.zwoLibrary
-                    onEditingFinished: Live.setSetting("zwoLibrary", text)
-                }
-                Button { text: I18n.t("選ぶ…"); onClicked: libraryDialog.open() }
-            }
+            // phones: the makers' SDKs are for computers (the USB camera of a phone is reached through an INDI server)
             Note {
-                text: Qt.platform.os === "windows"
+                visible: Files.mobile
+                text: I18n.t("Android では USB のカメラ（ZWO・Player One など）を直接は使えません。Raspberry Pi などの INDI サーバーに Wi-Fi でつなぐか、監視フォルダを使ってください")
+                font.pixelSize: 11
+            }
+            SdkField {
+                title: Qt.platform.os === "windows" ? I18n.t("ZWO ASI SDK（ASICamera2.dll）") : I18n.t("ZWO ASI SDK（libASICamera2）")
+                key: "zwoLibrary"
+                library: Qt.platform.os === "windows" ? "ASICamera2.dll" : "libASICamera2"
+                help: Qt.platform.os === "windows"
                       ? I18n.t("ZWO の SDK の lib\\x64\\ASICamera2.dll を AstroStudio.exe の隣に置くと自動で使います（ThirdParty/ZWO に SDK を展開するとビルドのたびにコピー）。カメラには ZWO の ASI カメラドライバーも必要です。設定を変えたら ↻ で探し直します")
                       : I18n.t("ZWO の SDK の lib/x64（Raspberry Pi などは armv8）の libASICamera2.so を /usr/local/lib に入れると自動で使います（libusb も必要です）。設定を変えたら ↻ で探し直します")
-                font.pixelSize: 10
+            }
+            SdkField {
+                title: Qt.platform.os === "windows" ? I18n.t("Player One SDK（PlayerOneCamera.dll）") : I18n.t("Player One SDK（libPlayerOneCamera）")
+                key: "playerOneLibrary"
+                library: Qt.platform.os === "windows" ? "PlayerOneCamera.dll" : "libPlayerOneCamera"
+                help: Qt.platform.os === "windows"
+                      ? I18n.t("Player One の SDK の lib\\x64\\PlayerOneCamera.dll を AstroStudio.exe の隣に置くと自動で使います（ThirdParty/PlayerOne に SDK を展開するとビルドのたびにコピー）。カメラには Player One のカメラドライバーも必要です")
+                      : I18n.t("Player One の SDK の libPlayerOneCamera.so を /usr/local/lib に入れると自動で使います")
             }
         }
     }
@@ -268,13 +273,14 @@ ColumnLayout {
         RowLayout {
             Layout.fillWidth: true
             Label {
-                text: root.st.captureFolder !== "" ? root.st.captureFolder : I18n.t("保存先：未設定")
+                text: Files.mobile ? Files.appFolderTitle : root.st.captureFolder !== "" ? root.st.captureFolder : I18n.t("保存先：未設定")
                 color: root.st.captureFolder !== "" ? Theme.text : Theme.secondary
                 font.pixelSize: 11
-                elide: Text.ElideMiddle
+                elide: Files.mobile ? Text.ElideNone : Text.ElideMiddle
+                wrapMode: Files.mobile ? Text.Wrap : Text.NoWrap
                 Layout.fillWidth: true
             }
-            Button { text: I18n.t("選ぶ…"); enabled: !Live.cameraBusy; onClicked: root.chooseCaptureFolder() }
+            Button { visible: !Files.mobile; text: I18n.t("選ぶ…"); enabled: !Live.cameraBusy; onClicked: root.chooseCaptureFolder() }
         }
         Label {
             visible: Live.sessionFolder !== ""
@@ -286,6 +292,7 @@ ColumnLayout {
             MouseArea {
                 anchors.fill: parent
                 cursorShape: Qt.PointingHandCursor
+                enabled: !Files.mobile  // (phones have no app that shows this folder)
                 onClicked: Qt.openUrlExternally("file:///" + Live.sessionFolder.replace(/\\/g, "/").replace(/^\//, ""))
             }
         }
@@ -336,14 +343,47 @@ ColumnLayout {
         }
     }
 
+    // the library of a camera maker's SDK
+    component SdkField: ColumnLayout {
+        id: sdk
+        property string title
+        property string key
+        property string library
+        property string help
+        visible: !Files.mobile
+        Layout.fillWidth: true
+        spacing: 4
+        Label { text: sdk.title; font.pixelSize: 11 }
+        RowLayout {
+            Layout.fillWidth: true
+            TextField {
+                Layout.fillWidth: true
+                placeholderText: Qt.platform.os === "windows" ? I18n.t("自動（AstroStudio.exe の隣・PATH）") : I18n.t("自動（/usr/local/lib など）")
+                text: root.st[sdk.key]
+                onEditingFinished: Live.setSetting(sdk.key, text)
+            }
+            Button {
+                text: I18n.t("選ぶ…")
+                onClicked: {
+                    libraryDialog.key = sdk.key
+                    libraryDialog.library = sdk.library
+                    libraryDialog.open()
+                }
+            }
+        }
+        Note { text: sdk.help; font.pixelSize: 10 }
+    }
+
     FileDialog {
         id: libraryDialog
-        title: Qt.platform.os === "windows" ? "ASICamera2.dll" : "libASICamera2"
+        property string key
+        property string library
+        title: library
         fileMode: FileDialog.OpenFile
-        nameFilters: Qt.platform.os === "windows" ? ["ASICamera2.dll (*.dll)"] : ["libASICamera2 (*.so* *.dylib)"]
+        nameFilters: Qt.platform.os === "windows" ? [library + " (*.dll)"] : [library + " (*.so* *.dylib)"]
         onAccepted: {
             const u = selectedFile.toString()
-            Live.setSetting("zwoLibrary", decodeURIComponent(u.replace(/^file:\/\/\//, Qt.platform.os === "windows" ? "" : "/")))
+            Live.setSetting(key, decodeURIComponent(u.replace(/^file:\/\/\//, Qt.platform.os === "windows" ? "" : "/")))
         }
     }
 }

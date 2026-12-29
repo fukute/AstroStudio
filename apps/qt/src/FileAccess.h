@@ -7,12 +7,14 @@
 // ASTRO_FILES_TEST=ios still tests a picker without a save dialog: saved in the app's folder, then offered.)
 #pragma once
 
+#include <QDateTime>
 #include <QJSValue>
 #include <QObject>
 #include <QSet>
 #include <QStringList>
 #include <QUrl>
 #include <QVariantList>
+#include <QVector>
 #include <functional>
 #include <mutex>
 
@@ -49,8 +51,21 @@ public:
     // the name for QFile (local path or the document's URL)
     static QString fileNameOf(const QUrl& url);
     // a path the core can read; documents of other apps are copied first (any thread, blocks while copying)
-    static QString readable(const QUrl& url, QString* error = nullptr);
-    static QString readable(const QString& pathOrUrl, QString* error = nullptr);
+    // (area: a folder of its own for the copies, emptied with cleanArea() and at the start; "": the shared one)
+    static QString readable(const QUrl& url, QString* error = nullptr, const QString& area = QString());
+    static QString readable(const QString& pathOrUrl, QString* error = nullptr, const QString& area = QString());
+    // the copies of an area go, but for these paths
+    static void cleanArea(const QString& area, const QStringList& keep = {});
+    static qint64 freeSpace();  // of the storage of the copies (-1: unknown)
+
+    // the files of a folder (also one of another app, whose files are given as URLs for readable())
+    struct Listed {
+        QString path, name;
+        qint64 size = 0;
+        QDateTime date;
+    };
+    static QVector<Listed> listFolder(const QString& pathOrUrl);
+    static bool isFolder(const QString& pathOrUrl);
 
     // saving: write to `path`, then finish() (copies into the document chosen; iPhone / iPad: offers
     // "ファイルに保存" for a file of newOutput())
@@ -67,6 +82,8 @@ public:
     // phones: a new file of that name in the app's folder (unique name); saved files are offered with
     // "ファイルに保存" (iPhone / iPad)
     Q_INVOKABLE QUrl newOutput(const QString& name);
+    // phones: a new folder of that name there, for several files (unique name)
+    Q_INVOKABLE QUrl newOutputFolder(const QString& name);
     Q_INVOKABLE QUrl toUrl(const QString& path) const { return QUrl::fromLocalFile(path); }
     // a file for QML (ParamEditor, layer image): done(path) when it can be read ("" when not)
     Q_INVOKABLE void importFile(const QUrl& url, const QJSValue& done);
@@ -77,6 +94,10 @@ public:
     // are copied in the background, done() is called on the thread of `context` (right away when nothing is
     // copied)
     void importImages(const QVariantList& urls, QObject* context, std::function<void(const QStringList&)> done);
+    // the same for files with these extensions
+    void importFiles(const QVariantList& urls, const QStringList& exts, QObject* context,
+                     std::function<void(const QStringList&)> done);
+    static bool anyForeign(const QVariantList& urls);
 
     // at the start: copies of documents that no setting refers to any more go (texts: the saved settings)
     void cleanImports(const QStringList& keepTexts);

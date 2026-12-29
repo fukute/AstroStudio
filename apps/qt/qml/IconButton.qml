@@ -13,8 +13,8 @@ AbstractButton {
     property string tip
     property bool showTitle: text !== ""
 
-    implicitWidth: showTitle ? content.implicitWidth + 12 : iconSize + 18
-    implicitHeight: Math.max(iconSize + 14, 26)
+    implicitWidth: showTitle ? content.implicitWidth + 14 : Math.max(iconSize + 14, Theme.controlHeight)
+    implicitHeight: Math.max(iconSize + 12, Theme.controlHeight)
     hoverEnabled: true
     opacity: enabled ? 1 : 0.4
     focusPolicy: Qt.NoFocus
@@ -25,10 +25,10 @@ AbstractButton {
 
     background: Rectangle {
         radius: 7
-        color: root.on ? Qt.rgba(root.tint.r, root.tint.g, root.tint.b, 0.25)
+        color: root.on ? Qt.rgba(root.tint.r, root.tint.g, root.tint.b, Qt.colorEqual(root.tint, Theme.text) ? 0.14 : 0.25)
                        : (root.pressed ? Qt.rgba(Theme.text.r, Theme.text.g, Theme.text.b, 0.12)
                                        : (root.hovered ? Qt.rgba(Theme.text.r, Theme.text.g, Theme.text.b, 0.06) : "transparent"))
-        border.color: root.on ? root.tint : "transparent"
+        border.color: root.on && !Qt.colorEqual(root.tint, Theme.text) ? root.tint : "transparent"
         border.width: 1.5
     }
     contentItem: Item {

@@ -9,8 +9,9 @@ Dialog {
     id: root
     modal: true
     title: I18n.t("撮影場所")
+    readonly property bool narrow: parent !== null && parent.width < 700  // (phones upright)
     width: Math.min(900, parent ? parent.width - 40 : 900)
-    height: Math.min(700, parent ? parent.height - 40 : 700)
+    height: Math.min(narrow ? 820 : 700, parent ? parent.height - (narrow ? 16 : 40) : 700)
     standardButtons: Dialog.NoButton
     property int selected: 0
     property var draft: ({})
@@ -52,14 +53,18 @@ Dialog {
     ColumnLayout {
         anchors.fill: parent
         spacing: 10
-        RowLayout {
+        GridLayout {
             Layout.fillWidth: true
             Layout.fillHeight: true
-            spacing: 12
+            columns: root.narrow ? 1 : 3
+            columnSpacing: 12
+            rowSpacing: 8
             // the list
             ColumnLayout {
                 Layout.preferredWidth: 230
-                Layout.fillHeight: true
+                Layout.fillWidth: root.narrow
+                Layout.fillHeight: !root.narrow
+                Layout.preferredHeight: root.narrow ? 120 : -1
                 spacing: 6
                 ListView {
                     Layout.fillWidth: true
@@ -106,7 +111,7 @@ Dialog {
                     }
                 }
             }
-            Rectangle { Layout.fillHeight: true; implicitWidth: 1; color: Theme.separator }
+            Rectangle { visible: !root.narrow; Layout.fillHeight: true; implicitWidth: 1; color: Theme.separator }
             // the chosen one: search, map, fields
             ColumnLayout {
                 Layout.fillWidth: true
@@ -164,7 +169,7 @@ Dialog {
                     id: siteMap
                     Layout.fillWidth: true
                     Layout.fillHeight: true
-                    Layout.minimumHeight: 220
+                    Layout.minimumHeight: root.narrow ? 110 : 220
                     radius: 6
                     latitude: root.draft.latitude !== undefined ? root.draft.latitude : 35.6812
                     longitude: root.draft.longitude !== undefined ? root.draft.longitude : 139.7671
@@ -172,17 +177,19 @@ Dialog {
                     onPicked: function(lat, lon) { root.moveTo(lat, lon, "") }
                 }
                 Label {
+                    wrapMode: Text.Wrap
+                    Layout.fillWidth: true
                     text: I18n.t("地図をクリックした所に場所を移します（ドラッグで移動、ホイールで拡大）")
                     color: Theme.secondary
                     font.pixelSize: 10
                 }
                 GridLayout {
                     Layout.fillWidth: true
-                    columns: 4
+                    columns: root.narrow ? 2 : 4
                     columnSpacing: 8
                     rowSpacing: 6
                     Label { text: I18n.t("名前") }
-                    TextField { id: nameField; Layout.fillWidth: true; Layout.columnSpan: 3; onAccepted: root.commit() }
+                    TextField { id: nameField; Layout.fillWidth: true; Layout.columnSpan: root.narrow ? 1 : 3; onAccepted: root.commit() }
                     Label { text: I18n.t("緯度") }
                     ColumnLayout {
                         spacing: 0
@@ -214,6 +221,7 @@ Dialog {
                     Button { text: I18n.t("変更を保存"); onClicked: root.commit() }
                     Item { Layout.fillWidth: true }
                     Label {
+                        visible: !root.narrow
                         text: I18n.t("緯度・経度は 35°40′52″ の形でも入力できます")
                         color: Theme.secondary
                         font.pixelSize: 10

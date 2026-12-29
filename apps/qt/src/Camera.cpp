@@ -67,11 +67,13 @@ CameraDevice::~CameraDevice() {
 }
 
 void CameraDevice::configure(bool indi, const QString& host, int port, const QStringList& zwoLibraries,
+                             const QStringList& playerOneLibraries,
                              double latitude, double longitude) {
     const QJsonObject o{{"indi", indi ? 1 : 0},
                         {"indiHost", host},
                         {"indiPort", port},
                         {"zwoLibraries", QJsonArray::fromStringList(zwoLibraries)},
+                        {"playerOneLibraries", QJsonArray::fromStringList(playerOneLibraries)},
                         {"latitude", latitude},
                         {"longitude", longitude}};
     as_camera_configure(QJsonDocument(o).toJson(QJsonDocument::Compact).constData());

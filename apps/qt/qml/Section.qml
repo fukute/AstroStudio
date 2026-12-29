@@ -28,9 +28,9 @@ ColumnLayout {
     Rectangle {
         Layout.fillWidth: true
         implicitHeight: body.implicitHeight + 20
-        radius: 6
+        radius: 10
         color: Theme.panel
-        border.color: Theme.separator
+        border.color: Theme.dark ? "transparent" : Theme.separator
         ColumnLayout {
             id: body
             x: 10

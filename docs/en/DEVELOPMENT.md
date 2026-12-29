@@ -345,8 +345,8 @@ xcodebuild -project AstroStudio.xcodeproj -scheme "AstroStudio iOS" -sdk iphoneo
 
 ### Android (Qt 6)
 
-The same `apps/qt` as on Windows and Linux, configured with `qt-cmake` of Qt for Android (6.8). For now only Image
-Processing and Image Adjustment are shown (`mobile` in `Main.qml`; the screens with cameras follow).
+The same `apps/qt` as on Windows and Linux, configured with `qt-cmake` of Qt for Android (6.8). The screens
+are the same (cameras: INDI and the simulator; the USB SDKs of the camera makers are not used).
 
 ```bash
 # Android (Qt 6.8 android_arm64_v8a and the desktop Qt, Android SDK, NDK 26, JDK 17)
@@ -369,6 +369,13 @@ cmake --build build/android --target apk      # build/android/apps/qt/android-bu
   - the pickers get no `nameFilters` on phones (pickers that do not know FITS or RAW would not let them be chosen); the
     extensions are checked when the files are read
   - the outputs of Image Processing go to `Processing` in the app's folder (`Android/data/<package>/files/Documents`)
+  - the photos of a time-lapse folder are all copied to `timelapse/` before they are read; the watched folder of Live
+    Stack is copied one file at a time to `live/` and deleted once stacked (both are emptied at the start, `cleanArea`)
+* Video export: `MediaCodecWriter` in `VideoWriter` (AMediaCodec and AMediaMuxer of the NDK, NV12, BT.709).
+  `KeepAwake` keeps the screen on during long work
+* Look: the controls are `apps/qt/style/AstroStyle` (a Qt Quick Controls style, Fusion for the controls it lacks), colors
+  and sizes in `src/Theme`. `AdaptivePanes` switches between left, center and right on computers and the picture with
+  the settings below it (across: beside it) on phones
 * Layout: `compact` in `Main.qml` (phones, tablets upright) replaces the menu bar with a tool bar and a "…" menu (the
   same `Action`s); the screens are tabs at the bottom (across: at the top). `ProcessingPage` has tabs (a `Loader` of
   each arrangement), `AdjustPage` changes the rows and columns of its `GridLayout` to arrange the same parts.

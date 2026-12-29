@@ -17,15 +17,18 @@ Item {
         anchors.fill: parent
         spacing: 0
 
-        SplitView {
+        AdaptivePanes {
             Layout.fillWidth: true
             Layout.fillHeight: true
-            orientation: Qt.Horizontal
+            id: panes
+            leftTitle: I18n.t("設定")
+            rightTitle: I18n.t("結果")
+            leftWidth: 320
+            leftMinimum: 290
+            leftMaximum: 420
+            centerMinimum: 420
 
-            LiveSettingsPanel {
-                SplitView.preferredWidth: 320
-                SplitView.minimumWidth: 290
-                SplitView.maximumWidth: 420
+            settingsPane: LiveSettingsPanel {
                 onChooseFolder: folderDialog.open()
                 onChooseCaptureFolder: { page.afterFolder = ""; captureFolderDialog.open() }
                 onChooseMaster: function(kind) { masterDialog.kind = kind; masterDialog.open() }
@@ -33,19 +36,15 @@ Item {
                 onOpenInAdjust: page.openInAdjust()
             }
 
-            ColumnLayout {
-                SplitView.fillWidth: true
-                SplitView.minimumWidth: 420
+            picturePane: ColumnLayout {
                 spacing: 0
                 // the view bar
                 Rectangle {
                     Layout.fillWidth: true
-                    implicitHeight: 36
+                    implicitHeight: Theme.controlHeight + 10
                     color: Theme.window
-                    RowLayout {
+                    ScrollRow {
                         anchors.fill: parent
-                        anchors.leftMargin: 10
-                        anchors.rightMargin: 10
                         spacing: 8
                         Segmented {
                             model: [{ value: "stack", text: I18n.t("重ねた像") }, { value: "frame", text: I18n.t("最後のフレーム") }]
@@ -59,7 +58,7 @@ Item {
                             valueRole: "id"
                             currentIndex: Math.max(0, Studio.stretchModes.findIndex(m => m.id === Live.stretchMode))
                             onActivated: Live.stretchMode = currentValue
-                            Layout.preferredWidth: 210
+                            Layout.preferredWidth: panes.compact ? 130 : 150
                             ToolTip.visible: hovered
                             ToolTip.delay: 600
                             ToolTip.text: I18n.t("自動のときの見え方（重ねたデータはそのまま）。細かくは右の「表示の調整」で")
@@ -128,6 +127,7 @@ Item {
                         }
                         Button {
                             visible: Live.source === "camera" && !Live.connected
+                            highlighted: true  // (on the black of the picture)
                             text: I18n.t("カメラを探す")
                             enabled: !Live.listing
                             Layout.alignment: Qt.AlignHCenter
@@ -157,11 +157,8 @@ Item {
                 }
             }
 
-            LiveResultsPanel {
+            resultsPane: LiveResultsPanel {
                 id: results
-                SplitView.preferredWidth: 360
-                SplitView.minimumWidth: 300
-                SplitView.maximumWidth: 520
             }
         }
 
@@ -255,7 +252,7 @@ Item {
         property string kind: "dark"
         title: ({ dark: I18n.t("ダーク"), flat: I18n.t("フラット"), bias: I18n.t("バイアス") })[kind] + I18n.t("（マスター）")
         fileMode: FileDialog.OpenFile
-        nameFilters: [I18n.t("画像") + " (" + Catalog.extensions.map(e => "*." + e).join(" ") + ")", I18n.t("すべてのファイル") + " (*)"]
+        nameFilters: !Files.nameFilters ? [] : [I18n.t("画像") + " (" + Catalog.extensions.map(e => "*." + e).join(" ") + ")", I18n.t("すべてのファイル") + " (*)"]
         onAccepted: Live.setMaster(kind, selectedFile)
     }
     FileDialog {

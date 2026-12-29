@@ -16,7 +16,9 @@
 #include <algorithm>
 #include <cmath>
 
+#include "FileAccess.h"
 #include "I18n.h"
+#include "KeepAwake.h"
 #include "Sites.h"
 
 // ---------------------------------------------------------------- the core's stacker
@@ -89,7 +91,7 @@ const char* kOutputFolder = "LiveStack";
 const std::pair<const char*, const char*> kStored[] = {
     {"exposureSeconds", "live/exposure"}, {"objectName", "live/object"},   {"captureFolder", "live/captureFolder"},
     {"indiEnabled", "indi/enabled"},      {"indiHost", "indi/host"},       {"indiPort", "indi/port"},
-    {"zwoLibrary", "zwo/library"},        {"source", "live/source"},       {"cameraId", "live/camera"}};
+    {"zwoLibrary", "zwo/library"}, {"playerOneLibrary", "playerone/library"},        {"source", "live/source"},       {"cameraId", "live/camera"}};
 
 QVariantList histogramOf(const CoreImage& img) {
     QVariantList out;
@@ -152,7 +154,7 @@ LiveStackModel::LiveStackModel(QObject* parent) : QObject(parent) {
     QSettings st;
     settings_ = {{"exposureSeconds", 5.0},  {"frameLimit", 0},         {"saveFrames", true},      {"objectName", QString()},
                  {"captureFolder", QString()}, {"indiEnabled", false}, {"indiHost", QStringLiteral("localhost")},
-                 {"indiPort", 7624},         {"zwoLibrary", QString()}, {"masterCount", 20},      {"flatExposure", 0.1},
+                 {"indiPort", 7624},         {"zwoLibrary", QString()}, {"playerOneLibrary", QString()}, {"masterCount", 20},      {"flatExposure", 0.1},
                  {"flatAuto", true},         {"folder", QString()},     {"includeExisting", false},
                  {"includeSubfolders", false}, {"autoSave", true}};
     for (const auto& k : kStored) {
@@ -165,6 +167,9 @@ LiveStackModel::LiveStackModel(QObject* parent) : QObject(parent) {
             settings_[QLatin1String(k.first)] = typed;
         }
     }
+    // phones: the frames go into the app's folder (the folders of other apps cannot be written by path)
+    if (FileAccess::instance().mobile()) settings_["captureFolder"] = FileAccess::documentsFolder();
+    connect(this, &LiveStackModel::stateChanged, this, [this] { KeepAwake::set(this, watching_ || capturing_); });
     source_ = st.value(QStringLiteral("live/source"), QStringLiteral("camera")).toString();
     if (source_ != QLatin1String("folder")) source_ = QStringLiteral("camera");
     cameraId_ = st.value(QStringLiteral("live/camera")).toString();
@@ -325,6 +330,7 @@ void LiveStackModel::setSetting(const QString& key, const QVariant& value) {
     if (key == QLatin1String("folder") || key == QLatin1String("captureFolder")) {
         const QUrl u = value.toUrl();
         if (u.isLocalFile()) v = QDir::toNativeSeparators(u.toLocalFile());
+        else if (FileAccess::isForeign(u)) v = u.toString(QUrl::FullyEncoded);  // (Android: a folder of another app)
         else v = QDir::toNativeSeparators(value.toString());
         if (key == QLatin1String("folder") && watching_) stop();
     } else {
@@ -333,7 +339,7 @@ void LiveStackModel::setSetting(const QString& key, const QVariant& value) {
     settings_[key] = v;
     for (const auto& k : kStored)
         if (key == QLatin1String(k.first)) QSettings().setValue(QLatin1String(k.second), v);
-    if (key == QLatin1String("folder") && !v.toString().isEmpty()) setStatus(L("フォルダ: %@", v.toString()));
+    if (key == QLatin1String("folder") && !v.toString().isEmpty()) setStatus(L("フォルダ: %@", folderTitle(v.toString())));
     emit settingsChanged();
 }
 
@@ -348,6 +354,11 @@ void LiveStackModel::setOption(const QString& key, const QVariant& value) {
 void LiveStackModel::setFolder(const QUrl& url) { setSetting(QStringLiteral("folder"), url); }
 
 void LiveStackModel::setMaster(const QString& kind, const QUrl& url) {
+    if (FileAccess::isForeign(url)) {
+        const QStringList exts = Catalog::instance().supportedExtensions();
+        FileAccess::instance().importFiles({url}, exts, this, [this, kind](const QStringList& files) { setOption(kind, files.first()); });
+        return;
+    }
     const QString path = url.isEmpty() ? QString() : QDir::toNativeSeparators(url.isLocalFile() ? url.toLocalFile() : url.toString());
     setOption(kind, path);
 }
@@ -414,7 +425,7 @@ void LiveStackModel::start() {
             return a.date != b.date ? a.date < b.date : a.path < b.path;
         });
         for (const Listed& f : sorted)
-            if (!seen_.contains(f.path)) enqueue(f.path);
+            if (!seen_.contains(f.path)) enqueue(f.path, f.name);
     } else {
         for (const Listed& f : existing) seen_.insert(f.path);
     }
@@ -477,6 +488,14 @@ void LiveStackModel::reset() {
 }
 
 void LiveStackModel::addFiles(const QVariantList& urls) {
+    if (FileAccess::anyForeign(urls)) {
+        FileAccess::instance().importImages(urls, this, [this](const QStringList& files) {
+            QVariantList local;
+            for (const QString& f : files) local << QUrl::fromLocalFile(f);
+            addFiles(local);
+        });
+        return;
+    }
     if (!stacker_ && !makeStacker()) return;
     const QStringList exts = Catalog::instance().supportedExtensions();
     int n = 0;
@@ -499,12 +518,12 @@ void LiveStackModel::addFiles(const QVariantList& urls) {
     pump();
 }
 
-void LiveStackModel::enqueue(const QString& path) {
+void LiveStackModel::enqueue(const QString& path, const QString& name) {
     seen_.insert(path);
     Entry e;
     e.id = ++nextId_;
     e.path = path;
-    e.name = QFileInfo(path).fileName();
+    e.name = name.isEmpty() ? QFileInfo(path).fileName() : name;
     entries_.push_back(e);
     waiting_.push_back(e.id);
 }
@@ -512,9 +531,14 @@ void LiveStackModel::enqueue(const QString& path) {
 QVector<LiveStackModel::Listed> LiveStackModel::listFiles(const QString& folder, bool subfolders) {
     QVector<Listed> out;
     const QStringList exts = Catalog::instance().supportedExtensions();
+    if (FileAccess::isForeign(folder)) {  // (Android: the folder itself, without its subfolders)
+        for (const FileAccess::Listed& f : FileAccess::listFolder(folder))
+            if (exts.contains(QFileInfo(f.name).suffix().toLower())) out.push_back({f.path, f.name, f.size, f.date});
+        return out;
+    }
     auto take = [&](const QFileInfo& fi) {
         if (!fi.isFile() || !exts.contains(fi.suffix().toLower())) return;
-        out.push_back({QDir::toNativeSeparators(fi.absoluteFilePath()), fi.size(), fi.lastModified()});
+        out.push_back({QDir::toNativeSeparators(fi.absoluteFilePath()), fi.fileName(), fi.size(), fi.lastModified()});
     };
     if (subfolders) {
         const QString root = QDir(folder).absolutePath();
@@ -567,7 +591,7 @@ void LiveStackModel::poll() {
             std::sort(ready.begin(), ready.end(), [](const Listed& a, const Listed& b) {
                 return a.date != b.date ? a.date < b.date : a.path < b.path;
             });
-            for (const Listed& f : ready) enqueue(f.path);
+            for (const Listed& f : ready) enqueue(f.path, f.name);
             if (!ready.isEmpty()) {
                 emit entriesChanged();
                 pump();
@@ -587,7 +611,7 @@ void LiveStackModel::pump() {
     }
     working_ = true;
     it->state = 1;
-    const QString path = it->path, name = it->name;
+    const QString source = it->path, name = it->name;
     const CoreImage image = pendingImages_.take(id);  // a camera frame (in memory)
     backlog_->store(int(waiting_.size()) + 1);
     const bool wantFrame = viewMode_ == QLatin1String("frame");
@@ -596,10 +620,21 @@ void LiveStackModel::pump() {
     emit stateChanged();
     emit entriesChanged();
     workPool_.start([=] {
-        const Report r = image ? s->add(image, name) : s->addFile(path);
+        // (Android: a file of another app is copied for the time it is read)
+        const bool foreign = !image && FileAccess::isForeign(source);
+        QString copyError;
+        const QString path = foreign ? FileAccess::readable(source, &copyError, QStringLiteral("live")) : source;
+        Report r;
+        if (path.isEmpty() && !image) {
+            r.name = name;
+            r.reason = copyError;
+        } else {
+            r = image ? s->add(image, name) : s->addFile(path);
+        }
         const CoreImage snap = r.accepted ? s->snapshot() : nullptr;
         CoreImage frame = image;
         if (!frame && wantFrame) frame = loadImage(path, nullptr);
+        if (foreign) FileAccess::cleanArea(QStringLiteral("live"));
         const int st = s->stacked(), rj = s->rejected();
         const double ex = s->exposure();
         onMain([=] {
@@ -848,6 +883,10 @@ QString LiveStackModel::baseName() const {
     return L("LiveStack_%@_%@枚", stamp(startedAt_.isValid() ? startedAt_ : QDateTime::currentDateTime()), stacked_);
 }
 
+QString LiveStackModel::folderTitle(const QString& folder) {
+    return FileAccess::isForeign(folder) ? FileAccess::displayName(QUrl(folder)) : folder;
+}
+
 QString LiveStackModel::suggestedName(const QString& ext) const {
     const QString dir = settings_.value("folder").toString();
     const QString name = baseName() + QLatin1Char('.') + ext;
@@ -884,10 +923,10 @@ bool LiveStackModel::write(const CoreImage& img, const QString& path, QString* e
 
 bool LiveStackModel::save(const QUrl& url) {
     if (!stackImage_) return false;
-    const QString path = url.isLocalFile() ? url.toLocalFile() : url.toString();
+    const FileAccess::Output out = FileAccess::output(url, suggestedName(QStringLiteral("fits")));
     QString error;
-    if (write(stackImage_, path, &error)) {
-        setStatus(L("保存しました: %@", QFileInfo(path).fileName()));
+    if (write(stackImage_, out.path, &error) && FileAccess::finish(out, &error)) {
+        setStatus(L("保存しました: %@", FileAccess::displayName(url)));
         return true;
     }
     setStatus(L("保存できません: %@", error));
@@ -898,7 +937,7 @@ bool LiveStackModel::save(const QUrl& url) {
 void LiveStackModel::autoSaveStack() {
     const QString folder = !sessionFolder_.isEmpty() ? sessionFolder_ : settings_.value("folder").toString();
     if (!stackImage_ || folder.isEmpty()) return;
-    const QString dir = QDir(folder).filePath(QLatin1String(kOutputFolder));
+    const QString dir = QDir(FileAccess::isForeign(folder) ? FileAccess::documentsFolder() : folder).filePath(QLatin1String(kOutputFolder));
     const QString path = QDir(dir).filePath(baseName() + QStringLiteral(".fits"));
     QString error;
     if (QDir().mkpath(dir) && write(stackImage_, path, &error))
@@ -923,8 +962,9 @@ void LiveStackModel::configureCameras() {
     QStringList libs;
     const QString lib = settings_.value("zwoLibrary").toString();
     if (!lib.isEmpty()) libs << lib;
+    const QString po = settings_.value("playerOneLibrary").toString();
     CameraDevice::configure(settings_.value("indiEnabled").toBool(), settings_.value("indiHost").toString(),
-                            settings_.value("indiPort").toInt(), libs, site.latitude, site.longitude);
+                            settings_.value("indiPort").toInt(), libs, po.isEmpty() ? QStringList() : QStringList{po}, site.latitude, site.longitude);
 }
 
 void LiveStackModel::refreshCameras() {

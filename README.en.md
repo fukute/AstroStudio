@@ -11,8 +11,7 @@ stacking and polar alignment in one app.
 
 All image processing is in a portable C++17 core (`Sources/AstroCore`); the user interface only calls its C API
 (`Sources/AstroCore/include/AstroCore.h`). The macOS, iPhone and iPad interface is SwiftUI (the same sources), the
-Windows, Linux and Android interface is Qt 6 (`apps/qt`) (iPhone, iPad and Android have Image Processing and Image
-Adjustment for now; [porting plan](docs/en/DEVELOPMENT.md#porting-plan)).
+Windows, Linux and Android interface is Qt 6 (`apps/qt`) ([porting plan](docs/en/DEVELOPMENT.md#porting-plan)).
 
 ## Features
 
@@ -53,10 +52,9 @@ rebuild the tables with `python3 tools/i18n_core.py table`, `python3 tools/i18n_
 * iPhone and iPad (iOS / iPadOS 16 or later; Xcode 15 or later to build)
 * Android 9 or later (64-bit ARM; Qt 6.8 for Android to build)
 
-The Windows and Linux versions have all screens (Image Processing, Image Adjustment, Moon & Planets, Time-lapse,
-Live Stack, Polar Alignment). iPhone, iPad and Android are being ported and have Image Processing and Image Adjustment
-for now ([usage](docs/en/MANUAL.md#phones-and-tablets-android-iphone-ipad); building in the developer notes:
-[iPhone and iPad](docs/en/DEVELOPMENT.md#iphone-and-ipad-swiftui), [Android](docs/en/DEVELOPMENT.md#android-qt-6)).
+All versions have all screens (Image Processing, Image Adjustment, Moon & Planets, Time-lapse,
+Live Stack, Polar Alignment). What is different on iPhone, iPad and Android: [usage](docs/en/MANUAL.md#phones-and-tablets-android-iphone-ipad); building, in the developer notes:
+[iPhone and iPad](docs/en/DEVELOPMENT.md#iphone-and-ipad-swiftui), [Android](docs/en/DEVELOPMENT.md#android-qt-6).
 
 ## Building (macOS)
 

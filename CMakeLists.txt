@@ -189,6 +189,11 @@ if(ASTRO_BUILD_TESTS)
     if(MSVC)
         target_compile_options(core_tests PRIVATE /utf-8)
     endif()
+    # a stand-in for Player One's SDK library, which the tests load like the real one
+    add_library(fake_playerone MODULE Tests/FakeSdk/FakePlayerOneCamera.cpp)
+    add_dependencies(core_tests fake_playerone)
+    target_compile_definitions(core_tests PRIVATE ASTRO_FAKE_PLAYERONE="$<TARGET_FILE:fake_playerone>")
+    set_target_properties(fake_playerone PROPERTIES FOLDER "Tests")
     add_test(NAME core_tests COMMAND core_tests)
 
     # large-count test: stack_stress [N] [width] [height] [workdir]

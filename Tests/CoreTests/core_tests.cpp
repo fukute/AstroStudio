@@ -6339,6 +6339,49 @@ void testPolar() {
 void testCameras(const fs::path& base) {
     std::printf("[cameras: simulator, master frames, INDI]\n");
     std::string err;
+#ifdef ASTRO_FAKE_PLAYERONE
+    // Player One: the driver with a stand-in for the SDK library
+    {
+        cam::settings().playerOneLibraries = {ASTRO_FAKE_PLAYERONE};
+        std::vector<std::string> notes;
+        std::string id;
+        for (const auto& c : cam::listAll(notes))
+            if (c.driver == "Player One") {
+                id = c.id;
+                CHECK(c.name == "Fake-C Pro [Juno]" && c.width == 640 && c.height == 480 && c.color && c.bayer == CFAPattern::RGGB &&
+                          c.bits == 12 && c.cooler && std::fabs(c.pixelSize - 2.9) < 1e-9,
+                      "Player One: properties (%s)", c.name.c_str());
+            }
+        CHECK(id == "playerone:SN0001", "Player One: camera listed (%s)", id.c_str());
+        auto c = cam::open(id, err);
+        CHECK(c != nullptr, "Player One: open %s", err.c_str());
+        if (c) {
+            auto control = [&](const char* name) {
+                for (const auto& k : c->controls())
+                    if (k.id == name) return k;
+                return cam::Control{};
+            };
+            CHECK(control("gain").max == 500 && control("exposure").max == 2000 && control("target").min == -40 && control("temperature").value == 21.5,
+                  "Player One: ranges");
+            CHECK(c->set("gain", 200, err) && control("gain").value == 200 && !c->set("gain", 900, err), "Player One: gain");
+            CHECK(c->set("cooler", 1, err) && control("cooler").value == 1 && c->set("target", -10, err) && control("target").value == -10,
+                  "Player One: cooler");
+            Image f;
+            CHECK(cam::capture(*c, 0.05, false, f, err) && f.width == 640 && f.height == 480 && f.cfa == CFAPattern::RGGB &&
+                      std::fabs(f.at(100, 7) * 65535 - 1300) < 0.01 && f.meta.gain == 200 && f.meta.temperature == 21.5,
+                  "Player One: 16 bit frame %s", err.c_str());
+            CHECK(c->set("bin", 1, err) && cam::capture(*c, 0.05, true, f, err) && f.width == 320 && f.height == 240 && f.meta.imageType == "DARK",
+                  "Player One: 2x2 dark %s", err.c_str());
+            CHECK(c->set("bits", 0, err) && cam::capture(*c, 0.01, false, f, err) && std::fabs(f.at(0, 0) * 255 - 4) < 0.01, "Player One: 8 bit %s", err.c_str());
+            // stopped, then the next exposure
+            double p = 0;
+            CHECK(c->start(5, false, err) && c->state(p) == cam::State::Exposing, "Player One: exposing");
+            c->abort();
+            CHECK(c->state(p) == cam::State::Idle && cam::capture(*c, 0.01, false, f, err), "Player One: after a stop %s", err.c_str());
+        }
+        cam::settings().playerOneLibraries.clear();
+    }
+#endif
     // the simulator
     {
         std::vector<std::string> notes;

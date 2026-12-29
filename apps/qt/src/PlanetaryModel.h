@@ -98,6 +98,9 @@ public:
     Q_INVOKABLE void analyze();
     Q_INVOKABLE void stack();
     Q_INVOKABLE void cancel();
+    Q_INVOKABLE QString suggestedName(const QString& ext) const {
+        return (sourceTitle_.isEmpty() ? QStringLiteral("stack") : sourceTitle_.section(QLatin1Char(' '), 0, 0) + QStringLiteral("_stack")) + QLatin1Char('.') + ext;
+    }
     Q_INVOKABLE bool save(const QUrl& url);
     Q_INVOKABLE ImageHandle* finishedImage() const;  // for "画像の調整で開く" (looked at as it is: display-referred)
     Q_INVOKABLE QString adjustTitle() const;         // its title there ("jupiter（1147 枚を重ねた結果）")

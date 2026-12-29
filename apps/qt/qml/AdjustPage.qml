@@ -151,7 +151,7 @@ Item {
                 Layout.fillWidth: true
                 Layout.leftMargin: 10
                 Layout.rightMargin: 10
-                Layout.preferredHeight: 34
+                Layout.preferredHeight: Theme.controlHeight + 8
                 Layout.fillHeight: false
                 spacing: 8
                 Flickable {  // the view settings (a narrow window: moved sideways; the zoom bar stays)
@@ -301,8 +301,8 @@ Item {
                     anchors.right: parent.right
                     anchors.bottom: parent.bottom
                     anchors.margins: 12
-                    width: 330
-                    height: 260
+                    width: Math.min(330, parent.width * 0.45)
+                    height: width * 0.79
                     radius: 8
                     color: Qt.rgba(Theme.window.r, Theme.window.g, Theme.window.b, 0.85)
                     border.color: Theme.separator
@@ -322,10 +322,10 @@ Item {
                 }
                 ColumnLayout {
                     anchors.centerIn: parent
-                    width: Math.min(parent.width - 60, 560)
+                    width: Math.min(parent.width - 40, 560)
                     visible: !Adjust.hasImage
                     spacing: 12
-                    Icon { name: "wand"; color: Theme.secondary; implicitWidth: 44; implicitHeight: 44; Layout.alignment: Qt.AlignHCenter }
+                    Icon { visible: !page.upright; name: "wand"; color: Theme.secondary; implicitWidth: 44; implicitHeight: 44; Layout.alignment: Qt.AlignHCenter }
                     Label {
                         text: I18n.t("「開く」から画像（FITS・TIFF・RAW）や AstroStudio ファイルを選ぶか、メインウインドウのプレビュー中の画像を開いてください")
                         color: Theme.secondary
@@ -333,15 +333,18 @@ Item {
                         horizontalAlignment: Text.AlignHCenter
                         Layout.fillWidth: true
                     }
-                    RowLayout {
+                    GridLayout {
+                        columns: page.compact ? 1 : 3
                         Layout.alignment: Qt.AlignHCenter
-                        Button { text: I18n.t("ファイルを開く…"); onClicked: openDialog.open() }
+                        Button { Layout.fillWidth: true; highlighted: true; text: I18n.t("ファイルを開く…"); onClicked: openDialog.open() }
                         Button {
+                            Layout.fillWidth: true
+                            visible: !page.compact || enabled
                             text: I18n.t("プレビュー中の画像を開く")
                             enabled: Studio.previewImage !== null
                             onClicked: Adjust.openImage(Studio.previewImage, Studio.previewTitle)
                         }
-                        Button { text: I18n.t("複数ファイルの合成…"); onClicked: compositeDialog.open() }
+                        Button { Layout.fillWidth: true; text: I18n.t("複数ファイルの合成…"); onClicked: compositeDialog.open() }
                     }
                 }
                 DropArea {

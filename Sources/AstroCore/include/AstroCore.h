@@ -287,8 +287,9 @@ AS_API void as_lucky_stack_roi(const ASLucky* l, int* x, int* y, int* w, int* h,
 AS_API int as_lucky_points(const ASLucky* l, double* xysf, int maxPoints);
 
 /* ---- カメラ -----------------------------------------------------------------------------------------
-   ZWO ASI (ZWO's SDK library, loaded when present), any camera of an INDI server, and a simulator.
+   ZWO ASI and Player One (their SDK libraries, loaded when present), any camera of an INDI server, and a simulator.
    configure: {"indi": 1, "indiHost": "localhost", "indiPort": 7624, "zwoLibraries": ["/path/libASICamera2.dylib"],
+               "playerOneLibraries": ["/path/libPlayerOneCamera.dylib"],
                "latitude": 35.6, "longitude": 139.7}
    list: JSON {"cameras": [{"id","name","driver","width","height","color","bayer","pixelSize","bits","cooler","note"}],
                 "notes": ["…"]} (may take a moment: the INDI server, USB)

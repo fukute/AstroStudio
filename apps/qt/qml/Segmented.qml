@@ -12,10 +12,9 @@ Rectangle {
     signal activated(var value)
 
     implicitWidth: row.implicitWidth + 4
-    implicitHeight: 26
-    radius: 6
-    color: Theme.dark ? Qt.rgba(1, 1, 1, 0.08) : Qt.rgba(0, 0, 0, 0.06)
-    border.color: Theme.separator
+    implicitHeight: Files.mobile ? 34 : 28
+    radius: Theme.radius
+    color: Theme.fill(0.08)
     opacity: enabled ? 1 : 0.5
 
     RowLayout {
@@ -29,9 +28,9 @@ Rectangle {
                 readonly property bool on: root.current === modelData.value
                 Layout.fillWidth: root.stretch
                 Layout.fillHeight: true
-                implicitWidth: label.implicitWidth + 16
+                implicitWidth: label.implicitWidth + (Files.mobile ? 22 : 18)
                 radius: 5
-                color: on ? (Theme.dark ? Qt.rgba(1, 1, 1, 0.22) : "white") : "transparent"
+                color: on ? Theme.segment : "transparent"
                 border.color: on && !Theme.dark ? Qt.rgba(0, 0, 0, 0.12) : "transparent"
                 Label {
                     id: label

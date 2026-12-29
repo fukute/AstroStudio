@@ -161,11 +161,42 @@ QString FileAccess::appFolderTitle() const {
 
 // ---------------------------------------------------------------- reading
 
-QString FileAccess::readable(const QString& s, QString* error) {
-    return isForeign(s) ? readable(QUrl(s), error) : s;
+QString FileAccess::readable(const QString& s, QString* error, const QString& area) {
+    return isForeign(s) ? readable(QUrl(s), error, area) : s;
 }
 
-QString FileAccess::readable(const QUrl& url, QString* error) {
+void FileAccess::cleanArea(const QString& area, const QStringList& keep) {
+    if (area.isEmpty()) return;
+    QSet<QString> used;
+    for (const QString& k : keep) used.insert(QFileInfo(k).absoluteDir().dirName());
+    for (const QFileInfo& d : QDir(cacheFolder() + QLatin1Char('/') + area).entryInfoList(QDir::Dirs | QDir::NoDotAndDotDot))
+        if (!used.contains(d.fileName())) QDir(d.absoluteFilePath()).removeRecursively();
+}
+
+qint64 FileAccess::freeSpace() {
+    QDir().mkpath(cacheFolder());
+    return QStorageInfo(cacheFolder()).bytesAvailable();
+}
+
+bool FileAccess::isFolder(const QString& s) { return QFileInfo(isForeign(s) ? fileNameOf(QUrl(s)) : s).isDir(); }
+
+QVector<FileAccess::Listed> FileAccess::listFolder(const QString& folder) {
+    QVector<Listed> out;
+    const QUrl url(folder);
+    const bool foreign = isForeign(folder);
+    for (const QFileInfo& f : QDir(foreign ? fileNameOf(url) : folder).entryInfoList(QDir::Files | QDir::NoDotAndDotDot, QDir::Name)) {
+        QString path = f.absoluteFilePath();  // (Android: the document's URL)
+        if (foreign && url.scheme() == kTestScheme) {
+            QUrl u = QUrl::fromLocalFile(path);
+            u.setScheme(kTestScheme);
+            path = u.toString(QUrl::FullyEncoded);
+        }
+        out.push_back({path, f.fileName(), f.size(), f.lastModified()});
+    }
+    return out;
+}
+
+QString FileAccess::readable(const QUrl& url, QString* error, const QString& area) {
     if (!isForeign(url)) return url.isLocalFile() ? url.toLocalFile() : url.toString();
     QFile in(fileNameOf(url));
     const QString name = displayName(url);
@@ -180,7 +211,7 @@ QString FileAccess::readable(const QUrl& url, QString* error) {
     hash.addData(url.toString(QUrl::FullyEncoded).toUtf8());
     hash.addData(QByteArray::number(size));
     hash.addData(QByteArray::number(info.lastModified().toMSecsSinceEpoch()));
-    const QString dir = importFolder() + QLatin1Char('/') + QString::fromLatin1(hash.result().toHex().left(16));
+    const QString dir = (area.isEmpty() ? importFolder() : cacheFolder() + QLatin1Char('/') + area) + QLatin1Char('/') + QString::fromLatin1(hash.result().toHex().left(16));
     const QString dest = dir + QLatin1Char('/') + safeName(name, QStringLiteral("image"));
     if (size > 0 && QFileInfo(dest).size() == size) return dest;
     if (!QDir().mkpath(dir)) {
@@ -220,19 +251,9 @@ QStringList FileAccess::expand(const QVariantList& urls, const QStringList& exts
     for (const QVariant& v : urls) {
         const QUrl url = v.canConvert<QUrl>() ? v.toUrl() : QUrl(v.toString());
         if (isForeign(url)) {
-            const QString name = fileNameOf(url);
-            const QFileInfo fi(name);
-            if (fi.isDir()) {  // Android: a folder chosen in the picker (its image files, by name)
-                for (const QFileInfo& f : QDir(name).entryInfoList(QDir::Files, QDir::Name)) {
-                    if (!exts.contains(f.suffix().toLower())) continue;
-                    if (url.scheme() == kTestScheme) {
-                        QUrl u = QUrl::fromLocalFile(f.absoluteFilePath());
-                        u.setScheme(kTestScheme);
-                        out << u.toString(QUrl::FullyEncoded);
-                    } else {
-                        out << f.absoluteFilePath();  // (the document's URL)
-                    }
-                }
+            if (QFileInfo(fileNameOf(url)).isDir()) {  // Android: a folder chosen in the picker (its files, by name)
+                for (const Listed& f : listFolder(url.toString(QUrl::FullyEncoded)))
+                    if (exts.contains(QFileInfo(f.name).suffix().toLower())) out << f.path;
             } else if (exts.contains(QFileInfo(displayName(url)).suffix().toLower())) {
                 out << url.toString(QUrl::FullyEncoded);
             }
@@ -251,10 +272,18 @@ QStringList FileAccess::expand(const QVariantList& urls, const QStringList& exts
 }
 
 void FileAccess::importImages(const QVariantList& urls, QObject* context, std::function<void(const QStringList&)> done) {
-    const QStringList exts = Catalog::instance().supportedExtensions();
-    bool foreign = false;
-    for (const QVariant& v : urls) foreign = foreign || isForeign(v.canConvert<QUrl>() ? v.toUrl() : QUrl(v.toString()));
-    if (!foreign) {
+    importFiles(urls, Catalog::instance().supportedExtensions(), context, std::move(done));
+}
+
+bool FileAccess::anyForeign(const QVariantList& urls) {
+    for (const QVariant& v : urls)
+        if (isForeign(v.canConvert<QUrl>() ? v.toUrl() : QUrl(v.toString()))) return true;
+    return false;
+}
+
+void FileAccess::importFiles(const QVariantList& urls, const QStringList& exts, QObject* context,
+                             std::function<void(const QStringList&)> done) {
+    if (!anyForeign(urls)) {
         done(expand(urls, exts));
         return;
     }
@@ -321,6 +350,8 @@ void FileAccess::importImageFiles(const QVariantList& urls, const QJSValue& done
 
 void FileAccess::cleanImports(const QStringList& keepTexts) {
     QDir(outFolder()).removeRecursively();  // (unfinished saves)
+    cleanArea(QStringLiteral("timelapse"));
+    cleanArea(QStringLiteral("live"));
     const QDir root(importFolder());
     for (const QFileInfo& d : root.entryInfoList(QDir::Dirs | QDir::NoDotAndDotDot)) {
         bool used = false;
@@ -386,6 +417,14 @@ QUrl FileAccess::newOutput(const QString& name) {
         std::lock_guard<std::mutex> lock(mutex_);
         offers_.insert(QFileInfo(path).absoluteFilePath());
     }
+    return QUrl::fromLocalFile(path);
+}
+
+QUrl FileAccess::newOutputFolder(const QString& name) {
+    const QString base = documentsFolder() + QLatin1Char('/') + safeName(name, QStringLiteral("AstroStudio"));
+    QString path = base;
+    for (int n = 2; QFileInfo::exists(path); ++n) path = base + QStringLiteral(" %1").arg(n);
+    QDir().mkpath(path);
     return QUrl::fromLocalFile(path);
 }
 

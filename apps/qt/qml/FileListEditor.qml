@@ -167,6 +167,16 @@ ColumnLayout {
         }
     }
 
+    // (the folder picker of Android lists only the storage apps that offer folders)
+    Label {
+        visible: Files.mobile
+        text: I18n.t("Dropbox・OneDrive などがフォルダの選択に出ないときは、「追加…」のファイルの選択を使ってください（複数まとめて選べます）")
+        color: Theme.secondary
+        font.pixelSize: 11
+        wrapMode: Text.Wrap
+        Layout.fillWidth: true
+    }
+
     FileDialog {
         id: fileDialog
         title: I18n.t("%@ファイル（またはフォルダ）を選択", [root.title])

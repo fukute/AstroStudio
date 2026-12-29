@@ -603,15 +603,15 @@ ASIAIR saves).
 
 | Part | Details |
 |---|---|
-| Camera | **ZWO ASI** (put `libASICamera2.dylib` of ZWO's ASI Camera SDK in `/usr/local/lib` or similar, or give its location; on Apple silicon `tools/install_zwo_sdk.sh` installs it; on Windows put the SDK's `lib\x64\ASICamera2.dll` next to `AstroStudio.exe` (unzip the SDK into [`ThirdParty/ZWO`](../../ThirdParty/ZWO/README.md) and each build copies it) and install ZWO's ASI camera driver), **INDI** (CCDs of indiserver, KStars/Ekos, StellarMate, Astroberry; Canon, Nikon and Sony cameras through INDI's gPhoto driver), **simulator** (a polar camera and a color deep-sky camera, for practice and tests). ↻ searches again; "Connect" |
+| Camera | **ZWO ASI** (put `libASICamera2.dylib` of ZWO's ASI Camera SDK in `/usr/local/lib` or similar, or give its location; on Apple silicon `tools/install_zwo_sdk.sh` installs it; on Windows put the SDK's `lib\x64\ASICamera2.dll` next to `AstroStudio.exe` (unzip the SDK into [`ThirdParty/ZWO`](../../ThirdParty/ZWO/README.md) and each build copies it) and install ZWO's ASI camera driver), **Player One** (Windows and Linux: put the SDK's `lib\x64\PlayerOneCamera.dll` next to `AstroStudio.exe` (unzip the SDK into [`ThirdParty/PlayerOne`](../../ThirdParty/PlayerOne/README.md) and each build copies it) and install Player One's camera driver; on Linux put `libPlayerOneCamera.so` in `/usr/local/lib`), **INDI** (CCDs of indiserver, KStars/Ekos, StellarMate, Astroberry; Canon, Nikon and Sony cameras through INDI's gPhoto driver), **simulator** (a polar camera and a color deep-sky camera, for practice and tests). ↻ searches again; "Connect" |
 | Settings | Exposure time (seconds, with a menu of common values) and what the camera has: gain, offset (black level), ISO, binning, cooling (target temperature, cooler power; the sensor temperature updates every 5 seconds), USB bandwidth, heater. Gain, offset and cooling can be changed while capturing (from the next frame) |
 | Capture | "Start capture" takes one frame at a time, **saves it as FITS (16-bit)** (destination / target_date-time / Light_0001.fits …, with OBJECT, exposure, gain, OFFSET, ISO, pixel size, site SITELAT / SITELONG and date in the FITS header) and then stacks it. The next exposure runs while stacking (up to 2 frames wait if it falls behind). Stop after a number of frames, pause, reset. Stacking without saving is possible too |
 | Masters | Captures **darks** (at the current exposure), **flats** (exposure found automatically for about 45% brightness) and **bias** (the shortest exposure) with the camera, makes masters by averaging without outliers, saves them to the "Masters" folder and uses them right away. The bias is subtracted from the flats |
-| Connection settings | INDI host and port (7624), location of the ZWO SDK |
+| Connection settings | INDI host and port (7624), location of the ZWO and Player One SDKs |
 
 Connecting a digital camera directly over USB (ImageCaptureCore) is not implemented yet. Use INDI (gPhoto), or
 watch the folder of the maker's tethering software (Nikon NX Tether, Sony Imaging Edge, EOS Utility) with "Watch a
-folder". ZWO support was written without a camera: the calls follow ASICamera2.h, but it has not been tried with
+folder". ZWO and Player One support was written without a camera: the calls follow ASICamera2.h and PlayerOneCamera.h, but it has not been tried with
 real hardware yet.
 
 #### Display adjustments
@@ -666,7 +666,7 @@ drawn over it, ×2 to ×8 zoom); right: the method.
 ## Phones and tablets (Android, iPhone, iPad)
 
 An iPhone or iPad has all the screens of the Mac (Image Processing, Image Adjustment, Time-lapse, Moon & Planets, Live
-Stack, Polar Alignment). Android has Image Processing and Image Adjustment for now (the other screens follow).
+Stack, Polar Alignment). Android has all screens of Windows and Linux too.
 
 ### iPhone and iPad
 
@@ -742,13 +742,16 @@ The same Qt interface as on Windows and Linux.
   Adjustment has the image above and the rail with the panel below; when nothing is chosen, the histogram and the
   history are shown (the clock at the top of the rail is "History"). Held across, the rail, the panel and the image
   are side by side. The screens are the tabs at the bottom (across: at the top); saving the processing flow, the
-  language and the appearance are behind "…" at the top right. A tablet held across has the layout of a computer
+  language and the appearance are behind "…" at the top right. A tablet held across has the layout of a computer.
+  Moon & Planets, Time-lapse, Live Stack and Polar Alignment have the picture above and the settings below: drag the
+  line between them to change the size, "∧" folds the picture
 * **Touch**: one finger moves, two fingers zoom, a double tap switches between 100% and the whole image, a tap shows
   the values of the pixel. The back button goes back: the tabs of Image Processing, the panel of Image Adjustment,
   the first screen
 * **Opening files**: "Add…" and "Open" use the system's picker (the device, SD cards, Google Drive …; "Add Folder…"
   adds the images of a folder). Files of formats that are not supported can be chosen too, but are left out when
-  they are read
+  they are read. Only apps that can give a folder are listed for folders (a rule of Android): when Dropbox,
+  OneDrive … are missing there, choose several files with "Add…", or a folder downloaded to the device
 * **Importing**: a document of another app is first copied into the app ("Importing files… 3 / 40"). The copies stay
   while they are used; the ones taken out of the processing flow go at the next start. The free space needed is the
   size of the file plus 64 MB
@@ -757,6 +760,12 @@ The same Qt interface as on Windows and Linux.
 * **Outputs of Image Processing**: saved in Processing in the app's folder (the output folder cannot be chosen); on a
   computer connected with USB: Android/data/io.github.fukute.astrostudio/files/Documents. Results can be exported
   with "Open in Image Adjustment"
+* **Time-lapse**: all photos of the folder are copied into the app first (free space: their size plus 512 MB; the copies
+  go when another folder is opened). The export makes MP4 (H.264, HEVC, with the video encoder of the device) and
+  numbered images. A video goes where you choose, numbered images into a new folder in the app's folder. The screen
+  stays on during an export
+* **Cameras of Live Stack and Polar Alignment**: USB cameras (ZWO, Player One …) cannot be used directly. Use an INDI
+  server over Wi-Fi, a watched folder or the simulator. Frames and masters are saved in the app's folder
 * Memory: stacking many large images can run out of memory ("Not enough memory" is shown). Use fewer lights or a
   smaller memory limit in Image Processing
 
@@ -785,8 +794,7 @@ free memory during the export (at the start and at its lowest) and the most memo
 
 * Fujifilm X-Trans, Foveon and four-color CFAs are not supported
 * Automatic optimization of the dark scale and bad column correction are not implemented
-* Android has Image Processing and Image Adjustment only (the other screens follow). An iPhone or iPad cannot use USB
-  cameras (INDI, the simulator)
+* iPhone, iPad and Android cannot use USB cameras (INDI, the simulator)
 * On Windows and Linux the search of observing sites finds places in Japan only (worldwide on the Mac). Time-lapse
   video: on Windows MP4
   (H.264, HEVC) is made with Windows itself; MOV and ProRes need ffmpeg (`ffmpeg.exe` on the PATH or next to

@@ -163,6 +163,8 @@ public:
     Q_INVOKABLE void setValue(int step, const QString& key, const QString& value);
 
     // saving
+    // the folder in words (Android: a folder of another app has a URL)
+    Q_INVOKABLE static QString folderTitle(const QString& folder);
     Q_INVOKABLE QString suggestedName(const QString& ext) const;
     Q_INVOKABLE bool save(const QUrl& url);
     Q_INVOKABLE ImageHandle* stackForAdjust();  // 画像の調整で開く
@@ -200,7 +202,7 @@ private:
         Report report;
     };
     struct Listed {
-        QString path;
+        QString path, name;
         qint64 size = 0;
         QDateTime date;
     };
@@ -215,7 +217,7 @@ private:
     void optionChanged();
     QString optionsJson() const;
     bool makeStacker();
-    void enqueue(const QString& path);
+    void enqueue(const QString& path, const QString& name = QString());
     void pump();
     void poll();
     static QVector<Listed> listFiles(const QString& folder, bool subfolders);

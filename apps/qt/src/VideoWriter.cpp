@@ -30,6 +30,16 @@
 #include <codecapi.h>
 #endif
 
+#ifdef Q_OS_ANDROID
+#include <fcntl.h>
+#include <media/NdkMediaCodec.h>
+#include <media/NdkMediaFormat.h>
+#include <media/NdkMediaMuxer.h>
+#include <unistd.h>
+
+#include <algorithm>
+#endif
+
 namespace {
 
 // ---------------------------------------------------------------- numbered images
@@ -308,6 +318,196 @@ private:
 };
 #endif
 
+#ifdef Q_OS_ANDROID
+// MP4 with the encoders of the phone (MediaCodec): frames in NV12, BT.709, limited range
+class MediaCodecWriter : public FrameWriter {
+public:
+    ~MediaCodecWriter() override { close(); }
+
+    bool start(const QString& path, const TLOutput& o, QSize size, QString* error) {
+        size_ = size;
+        path_ = path;
+        const bool hevc = o.format == QLatin1String("hevc");
+        const char* mime = hevc ? "video/hevc" : "video/avc";
+        const auto rate = TLVideo::rate(o);
+        scale_ = rate.scale;
+        duration_ = rate.duration;
+        const long wanted = TLVideo::bitrate(o, size.width(), size.height(), rate.fps, hevc ? 0.6 : 1.0);
+        // the encoder of the chip, then Android's own; a bit rate that is too high for it is lowered
+        const char* software = hevc ? "c2.android.hevc.encoder" : "c2.android.avc.encoder";
+        for (int own = 0; own < 2 && !codec_; ++own)
+            for (int half = 0; half < 4 && !codec_; ++half) {
+                codec_ = own ? AMediaCodec_createCodecByName(software) : AMediaCodec_createEncoderByType(mime);
+                if (!codec_) break;
+                AMediaFormat* f = AMediaFormat_new();
+                AMediaFormat_setString(f, "mime", mime);
+                AMediaFormat_setInt32(f, "width", size.width());
+                AMediaFormat_setInt32(f, "height", size.height());
+                AMediaFormat_setInt32(f, "color-format", 21);  // COLOR_FormatYUV420SemiPlanar
+                AMediaFormat_setInt32(f, "bitrate", int32_t(std::min<long>(wanted >> half, 0x7FFFFFFF)));
+                AMediaFormat_setInt32(f, "frame-rate", std::max(1, int(rate.fps + 0.5)));
+                AMediaFormat_setInt32(f, "i-frame-interval", 1);
+                AMediaFormat_setInt32(f, "color-standard", 1);  // BT.709
+                AMediaFormat_setInt32(f, "color-transfer", 3);  // SDR video
+                AMediaFormat_setInt32(f, "color-range", 2);     // limited
+                const bool ok = AMediaCodec_configure(codec_, f, nullptr, nullptr, AMEDIACODEC_CONFIGURE_FLAG_ENCODE) == AMEDIA_OK &&
+                                AMediaCodec_start(codec_) == AMEDIA_OK;
+                AMediaFormat_delete(f);
+                if (!ok) {
+                    AMediaCodec_delete(codec_);
+                    codec_ = nullptr;
+                }
+            }
+        if (!codec_) {
+            *error = L("この端末では、この大きさの動画を作れません（%@×%@）。出力の大きさを小さくするか、H.264 を選んでください", size.width(), size.height());
+            return false;
+        }
+        // where the encoder wants the rows
+        stride_ = size.width();
+        rows_ = size.height();
+        if (AMediaFormat* in = AMediaCodec_getInputFormat(codec_)) {
+            int32_t v = 0;
+            if (AMediaFormat_getInt32(in, "stride", &v) && v >= stride_) stride_ = v;
+            if (AMediaFormat_getInt32(in, "slice-height", &v) && v >= rows_) rows_ = v;
+            AMediaFormat_delete(in);
+        }
+        fd_ = ::open(QFile::encodeName(path).constData(), O_RDWR | O_CREAT | O_TRUNC, 0644);
+        if (fd_ >= 0) muxer_ = AMediaMuxer_new(fd_, AMEDIAMUXER_OUTPUT_FORMAT_MPEG_4);
+        if (!muxer_) {
+            *error = L("動画ファイルを作れません");
+            return false;
+        }
+        return true;
+    }
+
+    bool append(const CoreImage& image, int index, QString* error) override {
+        const int w = size_.width(), h = size_.height();
+        pixels_.resize(size_t(w) * size_t(h) * 4);
+        if (as_image_get_bgra8(image.get(), pixels_.data(), w * 4) != 1) return fail(error);
+        ssize_t slot = -1;
+        if (!inputSlot(slot, error)) return false;
+        size_t room = 0;
+        uint8_t* data = AMediaCodec_getInputBuffer(codec_, size_t(slot), &room);
+        const size_t bytes = size_t(stride_) * size_t(rows_) + size_t(stride_) * size_t(h / 2);
+        if (!data || room + size_t(stride_ - w) < bytes) return fail(error);
+        toNv12(data, w, h);
+        if (AMediaCodec_queueInputBuffer(codec_, size_t(slot), 0, std::min(room, bytes), timeOf(index), 0) != AMEDIA_OK) return fail(error);
+        last_ = index;
+        return drain(false, error);
+    }
+
+    bool finish(QString* error) override {
+        ssize_t slot = -1;
+        if (!inputSlot(slot, error)) return false;
+        AMediaCodec_queueInputBuffer(codec_, size_t(slot), 0, 0, timeOf(last_ + 1), AMEDIACODEC_BUFFER_FLAG_END_OF_STREAM);
+        if (!drain(true, error)) return false;
+        const bool ok = track_ >= 0 && AMediaMuxer_stop(muxer_) == AMEDIA_OK;
+        track_ = -1;
+        close();
+        if (!ok) *error = L("動画を完成できませんでした");
+        return ok;
+    }
+
+    void cancel() override {
+        close();
+        QFile::remove(path_);
+    }
+
+private:
+    static bool fail(QString* error) {
+        *error = L("フレームを書き込めません");
+        return false;
+    }
+    uint64_t timeOf(int index) const { return uint64_t(double(index) * double(duration_) * 1e6 / double(scale_) + 0.5); }
+
+    // a free input buffer (the encoder gives one back once its output is taken); 20 s without one: it hangs
+    bool inputSlot(ssize_t& slot, QString* error) {
+        for (int i = 0; i < 1000; ++i) {
+            slot = AMediaCodec_dequeueInputBuffer(codec_, 20000);
+            if (slot >= 0) return true;
+            if (slot != AMEDIACODEC_INFO_TRY_AGAIN_LATER) break;
+            if (!drain(false, error)) return false;
+        }
+        return fail(error);
+    }
+
+    // the encoded frames into the file; toEnd: until the last one
+    bool drain(bool toEnd, QString* error) {
+        for (int idle = 0; idle < 1000;) {
+            AMediaCodecBufferInfo info{};
+            const ssize_t out = AMediaCodec_dequeueOutputBuffer(codec_, &info, toEnd ? 20000 : 0);
+            if (out == AMEDIACODEC_INFO_TRY_AGAIN_LATER) {
+                if (!toEnd) return true;
+                ++idle;
+                continue;
+            }
+            if (out == AMEDIACODEC_INFO_OUTPUT_FORMAT_CHANGED) {
+                AMediaFormat* f = AMediaCodec_getOutputFormat(codec_);
+                track_ = AMediaMuxer_addTrack(muxer_, f);
+                AMediaFormat_delete(f);
+                if (track_ < 0 || AMediaMuxer_start(muxer_) != AMEDIA_OK) return fail(error);
+                continue;
+            }
+            if (out == AMEDIACODEC_INFO_OUTPUT_BUFFERS_CHANGED) continue;
+            if (out < 0) return fail(error);
+            idle = 0;
+            size_t n = 0;
+            const uint8_t* data = AMediaCodec_getOutputBuffer(codec_, size_t(out), &n);
+            bool ok = true;
+            // (the codec's configuration is in the track's format)
+            if (data && info.size > 0 && !(info.flags & AMEDIACODEC_BUFFER_FLAG_CODEC_CONFIG))
+                ok = track_ >= 0 && AMediaMuxer_writeSampleData(muxer_, size_t(track_), data, &info) == AMEDIA_OK;
+            const bool end = info.flags & AMEDIACODEC_BUFFER_FLAG_END_OF_STREAM;
+            AMediaCodec_releaseOutputBuffer(codec_, size_t(out), false);
+            if (!ok) return fail(error);
+            if (end) return true;
+        }
+        return fail(error);
+    }
+
+    void toNv12(uint8_t* data, int w, int h) const {
+        uint8_t* uv = data + size_t(stride_) * size_t(rows_);
+        for (int y = 0; y < h; ++y) {
+            const uint8_t* p = pixels_.data() + size_t(y) * size_t(w) * 4;
+            uint8_t* o = data + size_t(y) * size_t(stride_);
+            for (int x = 0; x < w; ++x, p += 4) o[x] = uint8_t((1048576 + 32768 + 11966 * p[2] + 40254 * p[1] + 4064 * p[0]) >> 16);
+        }
+        for (int y = 0; y + 1 < h; y += 2) {
+            const uint8_t* p = pixels_.data() + size_t(y) * size_t(w) * 4;
+            const uint8_t* q = p + size_t(w) * 4;
+            uint8_t* o = uv + size_t(y / 2) * size_t(stride_);
+            for (int x = 0; x + 1 < w; x += 2, p += 8, q += 8) {
+                const int b = p[0] + p[4] + q[0] + q[4], g = p[1] + p[5] + q[1] + q[5], r = p[2] + p[6] + q[2] + q[6];
+                o[x] = uint8_t((33554432 + 131072 - 6596 * r - 22189 * g + 28785 * b) >> 18);
+                o[x + 1] = uint8_t((33554432 + 131072 + 28785 * r - 26145 * g - 2640 * b) >> 18);
+            }
+        }
+    }
+
+    void close() {
+        if (codec_) {
+            AMediaCodec_stop(codec_);
+            AMediaCodec_delete(codec_);
+            codec_ = nullptr;
+        }
+        if (muxer_) AMediaMuxer_delete(muxer_);
+        muxer_ = nullptr;
+        if (fd_ >= 0) ::close(fd_);
+        fd_ = -1;
+    }
+
+    AMediaCodec* codec_ = nullptr;
+    AMediaMuxer* muxer_ = nullptr;
+    ssize_t track_ = -1;
+    int fd_ = -1, stride_ = 0, rows_ = 0, last_ = -1;
+    QSize size_;
+    QString path_;
+    int scale_ = 30000;
+    qint64 duration_ = 1000;
+    std::vector<uint8_t> pixels_;
+};
+#endif
+
 bool viaMediaFoundation(const QString& f) {
 #ifdef _WIN32
     return f == QLatin1String("h264") || f == QLatin1String("hevc") || f == QLatin1String("hevc10");
@@ -336,6 +536,10 @@ QString ffmpegPath() {
 
 QString formatUnavailable(const QString& format) {
     if (!TLVideo::format(format).video || viaMediaFoundation(format)) return QString();
+#ifdef Q_OS_ANDROID
+    if (format == QLatin1String("h264") || format == QLatin1String("hevc")) return QString();
+    return L("この形式は Android では書き出せません。MP4（H.264・HEVC）か連番画像を選んでください");
+#endif
     if (!ffmpegPath().isEmpty()) return QString();
 #ifdef _WIN32
     return L("この形式には ffmpeg が必要です（ffmpeg.exe を PATH の通った場所か AstroStudio.exe と同じフォルダに置いてください）。MP4（H.264・HEVC）は Windows の機能で作れます");
@@ -354,7 +558,18 @@ std::unique_ptr<FrameWriter> makeFrameWriter(const QString& path, const TLOutput
         return w;
     }
 #endif
-#if QT_CONFIG(process)
+#ifdef Q_OS_ANDROID
+    if (const QString no = formatUnavailable(output.format); !no.isEmpty()) {
+        *error = no;
+        return nullptr;
+    }
+    auto w = std::make_unique<MediaCodecWriter>();
+    if (!w->start(path, output, size, error)) {
+        w->cancel();
+        return nullptr;
+    }
+    return w;
+#elif QT_CONFIG(process)
     const QString exe = ffmpegPath();
     if (exe.isEmpty()) {
         *error = formatUnavailable(output.format);

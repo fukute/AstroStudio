@@ -69,6 +69,9 @@ Dialog {
         RowLayout {
             Layout.fillWidth: true
             Button {
+                Layout.fillWidth: true
+                Layout.minimumWidth: 0
+                Layout.maximumWidth: implicitWidth
                 text: I18n.t("すべてのキーフレームを削除")
                 enabled: Timelapse.keyframes.length > 0
                 onClicked: { Timelapse.removeAllKeyframes(); root.close() }

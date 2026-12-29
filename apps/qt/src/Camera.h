@@ -1,4 +1,4 @@
-// Cameras through the core (ZWO ASI SDK, INDI, the simulator): CameraDevice of the macOS app. Shared by the live
+// Cameras through the core (ZWO ASI SDK, Player One SDK, INDI, the simulator): CameraDevice of the macOS app. Shared by the live
 // stack and polar alignment. Open cameras are thread safe in the core; take exposures from one thread at a time.
 #pragma once
 
@@ -47,8 +47,9 @@ struct CameraControl {
 class CameraDevice {
 public:
     ~CameraDevice();
-    // the drivers' settings: the INDI server, the ZWO SDK, the site (the simulator, FITS headers)
-    static void configure(bool indi, const QString& host, int port, const QStringList& zwoLibraries, double latitude,
+    // the drivers' settings: the INDI server, the ZWO and Player One SDKs, the site (the simulator, FITS headers)
+    static void configure(bool indi, const QString& host, int port, const QStringList& zwoLibraries,
+                          const QStringList& playerOneLibraries, double latitude,
                           double longitude);
     static CameraListing list();  // (may take a moment: USB, the INDI server)
     static std::shared_ptr<CameraDevice> open(const CameraItem& item, QString* error);

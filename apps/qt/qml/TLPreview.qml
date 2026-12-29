@@ -9,7 +9,8 @@ import AstroCore
 Item {
     id: root
     property bool video: false
-    property bool showHistogram: true
+    readonly property bool compact: ApplicationWindow.window !== null && ApplicationWindow.window.compact === true
+    property bool showHistogram: !compact
     property string videoCompare: "split"   // after / before / split / side
     property real videoSplit: 0.5
     readonly property var shown: Timelapse.shownFrame
@@ -165,11 +166,10 @@ Item {
                 opacity: running ? 1 : 0
             }
         }
-        RowLayout {
+        ScrollRow {
             visible: !root.video
             Layout.fillWidth: true
-            Layout.leftMargin: 8
-            Layout.rightMargin: 8
+            margin: 8
             Layout.topMargin: 3
             Layout.bottomMargin: 3
             spacing: 8
@@ -400,10 +400,9 @@ Item {
 
         Rectangle { Layout.fillWidth: true; implicitHeight: 1; color: Theme.separator }
         // photo / video, the comparison, the histogram
-        RowLayout {
+        ScrollRow {
             Layout.fillWidth: true
-            Layout.leftMargin: 8
-            Layout.rightMargin: 8
+            margin: 8
             Layout.topMargin: 5
             Layout.bottomMargin: 5
             spacing: 8

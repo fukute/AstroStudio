@@ -1,5 +1,7 @@
 #include "Theme.h"
 
+#include "FileAccess.h"
+
 #include <QGuiApplication>
 #include <QPalette>
 #include <QSettings>
@@ -9,6 +11,8 @@ Theme& Theme::instance() {
     static Theme* t = new Theme();
     return *t;
 }
+
+int Theme::controlHeight() const { return FileAccess::instance().mobile() ? 38 : 28; }
 
 bool Theme::systemDark() const {
 #if QT_VERSION >= QT_VERSION_CHECK(6, 5, 0)
@@ -53,12 +57,12 @@ void Theme::apply() {
     p.setColor(QPalette::Window, window());
     p.setColor(QPalette::WindowText, text());
     p.setColor(QPalette::Base, panel());
-    p.setColor(QPalette::AlternateBase, dark_ ? QColor(38, 38, 38) : QColor(244, 245, 245));
+    p.setColor(QPalette::AlternateBase, dark_ ? QColor(48, 48, 52) : QColor(244, 245, 245));
     p.setColor(QPalette::ToolTipBase, dark_ ? QColor(58, 58, 60) : QColor(250, 250, 250));
     p.setColor(QPalette::ToolTipText, text());
     p.setColor(QPalette::PlaceholderText, secondary());
     p.setColor(QPalette::Text, text());
-    p.setColor(QPalette::Button, dark_ ? QColor(85, 85, 87) : QColor(255, 255, 255));
+    p.setColor(QPalette::Button, dark_ ? QColor(66, 66, 70) : QColor(255, 255, 255));
     p.setColor(QPalette::ButtonText, text());
     p.setColor(QPalette::BrightText, Qt::white);
     p.setColor(QPalette::Light, dark_ ? QColor(100, 100, 102) : QColor(255, 255, 255));

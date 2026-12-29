@@ -24,7 +24,7 @@ qt_add_qml_module(AstroStudio
     VERSION 1.0
     RESOURCE_PREFIX /qt/qml
     NO_RESOURCE_TARGET_PATH
-    QML_FILES qml/Main.qml qml/ProcessingPage.qml qml/StepList.qml qml/ComponentPicker.qml qml/Inspector.qml
+    QML_FILES qml/Main.qml qml/AdaptivePanes.qml qml/ScrollRow.qml qml/ProcessingPage.qml qml/StepList.qml qml/ComponentPicker.qml qml/Inspector.qml
               qml/ParamEditor.qml qml/FileListEditor.qml qml/CurvesEditor.qml qml/PreviewPane.qml qml/FlowDialogs.qml
               qml/ComingSoon.qml qml/Section.qml qml/AdjustPage.qml qml/Histogram.qml qml/PlanetaryPage.qml qml/QualityGraph.qml
               qml/Segmented.qml qml/IconButton.qml qml/CurveDraw.js qml/LevelsEditor.qml qml/TransferCurve.qml
@@ -39,6 +39,10 @@ qt_add_qml_module(AstroStudio
               qml/PolarPage.qml qml/PolarImageArea.qml qml/PolarStepRow.qml qml/PolarRotatePanel.qml
               qml/PolarReticlePanel.qml qml/PolarDriftPanel.qml qml/SitePicker.qml qml/SitesDialog.qml
 )
+
+# the look of the controls (the Qt Quick Controls style "AstroStyle", set in main.cpp)
+file(GLOB _astro_style CONFIGURE_DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/style/AstroStyle/*.qml")
+qt_add_resources(AstroStudio "astrostyle" PREFIX "/qt/qml" BASE style FILES style/AstroStyle/qmldir ${_astro_style})
 
 # the app icon (tools/icon/make_icons.py): the window icon, AstroStudio.exe's icon, Android's launcher icon
 qt_add_resources(AstroStudio "appicon"
@@ -80,34 +84,41 @@ if(WIN32)
     endif()
     set_property(DIRECTORY ${CMAKE_SOURCE_DIR} PROPERTY VS_STARTUP_PROJECT AstroStudio)
 
-    # ZWO's ASI Camera SDK for Windows, unzipped into ThirdParty/ZWO (not in git): its 64-bit ASICamera2.dll is
-    # copied next to AstroStudio.exe after each build, where the app loads it (the SDK is not needed to build)
+    # The camera makers' SDKs for Windows, unzipped into ThirdParty/ZWO and ThirdParty/PlayerOne (not in git): their
+    # 64-bit DLL is copied next to AstroStudio.exe after each build, where the app loads it (not needed to build)
+    function(astro_camera_sdk title folder dll)
+        file(GLOB_RECURSE found CONFIGURE_DEPENDS "${folder}/${dll}")
+        string(REPLACE "." "\\." pattern "${dll}")
+        list(FILTER found INCLUDE REGEX "[/\\]x64[/\\]${pattern}$")
+        if(found)
+            list(GET found 0 file)
+            message(STATUS "${title}: ${file} (copied next to AstroStudio.exe)")
+            add_custom_command(TARGET AstroStudio POST_BUILD
+                COMMAND ${CMAKE_COMMAND} -E copy_if_different "${file}" "$<TARGET_FILE_DIR:AstroStudio>"
+                COMMENT "${title}: ${dll} next to AstroStudio.exe")
+        else()
+            message(STATUS "${title}: not in ${folder} (its cameras need ${dll} next to AstroStudio.exe)")
+        endif()
+    endfunction()
     set(ASTRO_ZWO_SDK_DIR "${PROJECT_SOURCE_DIR}/ThirdParty/ZWO" CACHE PATH "ZWO ASI Camera SDK for Windows (unzipped)")
-    file(GLOB_RECURSE _astro_asi_dlls CONFIGURE_DEPENDS "${ASTRO_ZWO_SDK_DIR}/ASICamera2.dll")
-    list(FILTER _astro_asi_dlls INCLUDE REGEX "[/\\\\]x64[/\\\\]ASICamera2\\.dll$")
-    if(_astro_asi_dlls)
-        list(GET _astro_asi_dlls 0 _astro_asi_dll)
-        message(STATUS "ZWO ASI SDK: ${_astro_asi_dll} (copied next to AstroStudio.exe)")
-        add_custom_command(TARGET AstroStudio POST_BUILD
-            COMMAND ${CMAKE_COMMAND} -E copy_if_different "${_astro_asi_dll}" "$<TARGET_FILE_DIR:AstroStudio>"
-            COMMENT "ZWO ASI SDK: ASICamera2.dll next to AstroStudio.exe")
-    else()
-        message(STATUS "ZWO ASI SDK: not in ${ASTRO_ZWO_SDK_DIR} (ZWO cameras need ASICamera2.dll next to AstroStudio.exe)")
-    endif()
+    set(ASTRO_PLAYERONE_SDK_DIR "${PROJECT_SOURCE_DIR}/ThirdParty/PlayerOne" CACHE PATH "Player One Camera SDK for Windows (unzipped)")
+    astro_camera_sdk("ZWO ASI SDK" "${ASTRO_ZWO_SDK_DIR}" ASICamera2.dll)
+    astro_camera_sdk("Player One SDK" "${ASTRO_PLAYERONE_SDK_DIR}" PlayerOneCamera.dll)
 endif()
 
-# Android, iPhone / iPad (Qt for Android / iOS, configured with its qt-cmake): Image Processing and Image
-# Adjustment first (the screens with cameras later)
+# Android, iPhone / iPad (Qt for Android / iOS, configured with its qt-cmake): the same screens
+# as on computers (cameras: INDI servers)
 if(ANDROID)
     set_target_properties(AstroStudio PROPERTIES
         QT_ANDROID_PACKAGE_NAME "io.github.fukute.astrostudio"
         QT_ANDROID_APP_NAME "AstroStudio"
         QT_ANDROID_TARGET_SDK_VERSION 35
         QT_ANDROID_VERSION_NAME "0.5.0"
-        QT_ANDROID_VERSION_CODE 5
+        QT_ANDROID_VERSION_CODE 6
         # the launcher icon: android/res (an adaptive icon and the older one; Qt 6.9 and later put it in the manifest)
         QT_ANDROID_PACKAGE_SOURCE_DIR "${CMAKE_CURRENT_SOURCE_DIR}/android"
         QT_ANDROID_APP_ICON "@mipmap/ic_launcher")
+    target_link_libraries(AstroStudio PRIVATE mediandk)  # the video of the time-lapse (VideoWriter.cpp)
 endif()
 
 if(NOT ANDROID)

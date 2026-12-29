@@ -1,4 +1,4 @@
-// Cameras: astronomy cameras (ZWO ASI through its SDK), any camera an INDI server drives (ZWO, QHY, Player One,
+// Cameras: astronomy cameras (ZWO ASI and Player One through their SDKs), any camera an INDI server drives (ZWO, QHY, Player One,
 // ToupTek, DSLR / mirrorless through gPhoto …), and a simulator (a star field, or the sky around the pole
 // with an adjustable polar misalignment: polar alignment can be tried without a camera).
 // A camera gives raw frames (mosaic for colour sensors) as Image, normalized to 0..1.
@@ -18,7 +18,7 @@ namespace cam {
 struct CameraInfo {
     std::string id;        // "<driver>:<camera>" (unique while the program runs)
     std::string name;      // shown
-    std::string driver;    // "シミュレーター", "ZWO ASI", "INDI"
+    std::string driver;    // "シミュレーター", "ZWO ASI", "Player One", "INDI"
     int width = 0, height = 0;
     bool color = false;
     CFAPattern bayer = CFAPattern::None;
@@ -70,6 +70,7 @@ struct Settings {
     std::string indiHost = "localhost";
     int indiPort = 7624;
     bool indiEnabled = false;
+    std::vector<std::string> playerOneLibraries;  // the same for Player One's
     std::vector<std::string> zwoLibraries;  // where the ZWO SDK library may be (besides the usual places)
     double latitude = 35.0, longitude = 139.0;  // the simulator's site
 };
@@ -95,6 +96,7 @@ std::vector<unsigned char> base64Decode(const std::string& text);
 namespace detail {
 Driver* simulatorDriver();
 Driver* zwoDriver();
+Driver* playerOneDriver();
 Driver* indiDriver();
 }  // namespace detail
 

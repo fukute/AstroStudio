@@ -52,7 +52,13 @@ jobs:
             timeout 60 build/linux/apps/qt/AstroStudio
           ASTRO_EVAL="width = 860; height = 412; page = 1" ASTRO_SCREENSHOT="linux-phone-adjust.png:2500" \
             timeout 60 build/linux/apps/qt/AstroStudio
-          python3 tools/check_screenshot.py --min 400x400 linux-phone-processing.png linux-phone-adjust.png
+          n=2
+          for name in planetary timelapse live polar; do
+            ASTRO_EVAL="width = 412; height = 860; page = $n" ASTRO_SCREENSHOT="linux-phone-$name.png:2500" \
+              timeout 60 build/linux/apps/qt/AstroStudio
+            n=$((n + 1))
+          done
+          python3 tools/check_screenshot.py --min 400x400 linux-phone-*.png
       - uses: actions/upload-artifact@v4
         with:
           name: screenshots-linux

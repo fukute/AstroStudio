@@ -1,4 +1,4 @@
-// AstroStudio (Qt): Windows / Linux (later Android, iPhone, iPad). The same core as the macOS app.
+// AstroStudio (Qt): Windows / Linux, Android. The same core as the macOS app.
 #include <QGuiApplication>
 #include <QIcon>
 #include <QQmlApplicationEngine>
@@ -36,7 +36,9 @@ int main(int argc, char* argv[]) {
             icon.addFile(QStringLiteral(":/icons/astrostudio-%1.png").arg(px), QSize(px, px));
         app.setWindowIcon(icon);
     }
-    QQuickStyle::setStyle(QStringLiteral("Fusion"));
+    // the app's own controls (style/AstroStyle); the few it does not have come from Fusion
+    QQuickStyle::setStyle(QStringLiteral("AstroStyle"));
+    QQuickStyle::setFallbackStyle(QStringLiteral("Fusion"));
     Theme::instance().start();  // the colors of macOS, light or dark like the system
 
     // the language before anything of the core is read (names of the processes …)
@@ -73,6 +75,7 @@ int main(int argc, char* argv[]) {
     qmlRegisterAnonymousType<ImageHandle>("AstroCore", 1);
 
     QQmlApplicationEngine engine;
+    engine.addImportPath(QStringLiteral("qrc:/qt/qml"));  // (AstroStyle)
     AstroNetworkFactory networkFactory;  // the map tiles: the app's User-Agent, a disk cache
     engine.setNetworkAccessManagerFactory(&networkFactory);
     engine.addImageProvider(QStringLiteral("tlvideo"), timelapse->imageProvider());

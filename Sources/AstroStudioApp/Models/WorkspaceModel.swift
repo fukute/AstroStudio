@@ -1569,6 +1569,7 @@ final class WorkspaceModel: ObservableObject {
             if !files.isEmpty {
                 let s0 = core.addStep("input.files", at: nil)
                 core.setParam(s0, "lights", files.joined(separator: "\n"))
+                core.setParam(s0, "fit", "true")  // (photos: upright and across, HEIC and RAW …)
                 if params["align"] == "stars" {
                     core.addStep("register.stars", at: nil)
                 }
@@ -1597,6 +1598,8 @@ final class WorkspaceModel: ObservableObject {
                 } else {
                     self.status = ""
                     self.message = failure
+                    // (the line below the image is easily missed on a phone)
+                    if !token.isCancelled { PlatformAlert.show(L("合成できませんでした"), failure) }
                 }
             }
         }

@@ -15,6 +15,8 @@ class ImageView : public QQuickPaintedItem {
     Q_OBJECT
     Q_PROPERTY(ImageHandle* image READ image WRITE setImage NOTIFY imageChanged)
     Q_PROPERTY(double zoom READ zoom NOTIFY viewChanged)          // screen pixels per image pixel
+    Q_PROPERTY(double minZoom READ minZoom NOTIFY viewChanged)    // the range of the zoom
+    Q_PROPERTY(double maxZoom READ maxZoom CONSTANT)
     Q_PROPERTY(bool fitting READ fitting NOTIFY viewChanged)      // the whole image is shown
     Q_PROPERTY(bool detailShown READ detailShown NOTIFY viewChanged)
     // comparison: the image before, shown left of the line at `split` (0..1 of the width; < 0: no comparison)
@@ -36,6 +38,8 @@ public:
     void setCompareImage(ImageHandle* image);
     double split() const { return split_; }
     void setSplit(double s);
+    double minZoom() const { return std::min(fitScale(), 1.0) * 0.5 / std::max(1.0, dpr()); }
+    double maxZoom() const { return 32; }
     double zoom() const { return scale_ / std::max(1.0, dpr()); }
     bool fitting() const { return fitting_; }
     bool detailShown() const { return !detail_.isNull(); }
@@ -52,6 +56,7 @@ public:
 
     Q_INVOKABLE void fit();
     Q_INVOKABLE void actualSize();               // 1 image pixel = 1 screen pixel
+    Q_INVOKABLE void pinch(double x0, double y0, double x1, double y1, double factor);  // two fingers over the view
     Q_INVOKABLE void zoomBy(double factor);       // around the centre
 
     void paint(QPainter* painter) override;
@@ -90,7 +95,7 @@ private:
     void viewMoved();
     void requestDetail();
     // the pointer (mouse or one finger)
-    void pointerPress(QPointF p);
+    void pointerPress(QPointF p, bool touch = false);
     void pointerMove(QPointF p);
     void pointerRelease(QPointF p, bool touch);
     void toggleZoom(QPointF p);  // double click / double tap
@@ -101,6 +106,7 @@ private:
     int viewRevision_ = 0;
     QPointF pressPos_;
     bool moved_ = false;
+    double slop_ = 3;          // how far a press moves before it is a drag
     double split_ = -1;
     bool draggingSplit_ = false;
     double scale_ = 1;      // device pixels per image pixel

@@ -944,6 +944,7 @@ void AdjustModel::begin(const QString& componentId, const QHash<QString, QString
     editingId_.clear();
     editingLayerMask_.clear();
     activeTitle_ = title;
+    if (componentId == QLatin1String("repair.heal")) setMaskTool(QStringLiteral("paint"));
     params_ = defaults(componentId);
     for (auto it = preset.constBegin(); it != preset.constEnd(); ++it) params_.insert(it.key(), it.value());
     showMask_ = true;
@@ -964,6 +965,7 @@ void AdjustModel::edit(const QString& uid) {
     activeTitle_ = it->title;
     params_ = defaults(it->componentId);
     for (auto p = it->params.constBegin(); p != it->params.constEnd(); ++p) params_.insert(p.key(), p.value());
+    if (it->componentId == QLatin1String("repair.heal")) setMaskTool(QStringLiteral("paint"));
     if (isMaskOp(it->componentId)) {
         target_ = uid;
         setMaskTool(params_.value("shape") == QLatin1String("brush") ? QStringLiteral("paint") : QStringLiteral("shape"));
@@ -1603,6 +1605,7 @@ void AdjustModel::composite(const QStringList& files, const QString& componentId
         as_pipeline_set_output_mode(p, "overwrite");
         if (!files.isEmpty()) {
             const int s0 = as_pipeline_add_step(p, "input.files", -1);
+            as_pipeline_set_param(p, s0, "fit", "true");  // (photos: upright and across …)
             as_pipeline_set_param(p, s0, "lights", files.join(QLatin1Char('\n')).toUtf8().constData());
             if (params.value("align").toString() == QLatin1String("stars")) as_pipeline_add_step(p, "register.stars", -1);
         }
@@ -1640,7 +1643,7 @@ void AdjustModel::composite(const QStringList& files, const QString& componentId
         }
         as_pipeline_destroy(p);
         const int count = int(files.size());
-        QMetaObject::invokeMethod(qApp, [self, result, failure, name, count]() {
+        QMetaObject::invokeMethod(qApp, [self, result, failure, name, count, outcome]() {
             if (!self) return;
             self->compositeCancel_.reset();
             self->setBusy(false);
@@ -1651,6 +1654,7 @@ void AdjustModel::composite(const QStringList& files, const QString& componentId
             } else {
                 self->setStatus(QString());
                 self->setMessage(failure);
+                if (outcome != AS_RUN_CANCELLED) FileAccess::report(L("合成できませんでした") + QLatin1Char('\n') + failure);
             }
         }, Qt::QueuedConnection);
     });

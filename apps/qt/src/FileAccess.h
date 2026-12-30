@@ -7,6 +7,8 @@
 // ASTRO_FILES_TEST=ios still tests a picker without a save dialog: saved in the app's folder, then offered.)
 #pragma once
 
+#include <atomic>
+#include <memory>
 #include <QDateTime>
 #include <QJSValue>
 #include <QObject>
@@ -32,6 +34,10 @@ class FileAccess : public QObject {
     Q_PROPERTY(QString appFolderTitle READ appFolderTitle CONSTANT)
     // "ファイルを取り込み中… 3 / 40" while documents of other apps are copied ("": nothing)
     Q_PROPERTY(QString busyText READ busyText NOTIFY busyTextChanged)
+    // the file being copied: its name, and how much of it is here (0…1; -1: opening, a cloud downloads it first)
+    Q_PROPERTY(QString busyFile READ busyFile NOTIFY busyTextChanged)
+    Q_PROPERTY(QString busyAmount READ busyAmount NOTIFY busyTextChanged)
+    Q_PROPERTY(double busyFraction READ busyFraction NOTIFY busyTextChanged)
 
 public:
     static FileAccess& instance();
@@ -42,6 +48,15 @@ public:
     bool folders() const;
     QString appFolderTitle() const;
     QString busyText() const;
+    QString busyFile() const;
+    QString busyAmount() const;
+    double busyFraction() const;
+    // stops the copying (what is already here is not used)
+    Q_INVOKABLE void cancelImport();
+    // the value of a slider moved by a finger (style Slider.qml): the bindings of the page stay
+    Q_INVOKABLE void setSliderValue(QObject* slider, double value) { if (slider) slider->setProperty("value", value); }
+    // an error to show in a window (any thread)
+    static void report(const QString& text);
 
     // a document of another app that the core cannot open by path (Android content://)
     static bool isForeign(const QUrl& url);
@@ -108,12 +123,21 @@ signals:
 
 private:
     FileAccess() = default;
-    void setBusyText(const QString& text);
+    struct Import {  // a copy in the background
+        std::atomic<bool> cancelled{false};
+    };
+    std::shared_ptr<Import> beginImport();
+    // (worker thread) nothing once it was cancelled or another one began
+    void setBusy(const std::shared_ptr<Import>& job, const QString& text, const QString& file = QString(),
+                 qint64 done = -1, qint64 size = 0);
+    void endImport(const std::shared_ptr<Import>& job);
     static QString importFolder();
     static QStringList expand(const QVariantList& urls, const QStringList& exts);  // (worker thread)
     void offerExport(const QString& path);
 
     mutable std::mutex mutex_;
-    QString busyText_;
+    QString busyText_, busyFile_, busyAmount_;
+    double busyFraction_ = -1;
+    std::shared_ptr<Import> import_;
     QSet<QString> offers_;  // files of newOutput() (iPhone / iPad: "ファイルに保存" after saving)
 };

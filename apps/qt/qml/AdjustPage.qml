@@ -17,7 +17,9 @@ Item {
     readonly property bool panelOpen: panel !== "" || Adjust.activeId !== ""
     readonly property bool geometry: Adjust.activeId === "geometry.crop"
     readonly property bool maskProcess: Adjust.activeId === "mask.shape" || Adjust.activeId === "mask.create"
-    readonly property string viewerMode: geometry || maskProcess ? "before" : (Adjust.activeId === "" ? "after" : Adjust.compare)
+    readonly property bool repair: Adjust.activeId === "repair.heal"  // painted on the result (no line to compare)
+    readonly property string viewerMode: geometry || maskProcess ? "before"
+                                         : Adjust.activeId === "" || repair && Adjust.compare === "split" ? "after" : Adjust.compare
     // phones (tablets upright): upright — the image above, the rail and the panel (or the history) below;
     // across — the rail, the panel (or the history), the image
     readonly property bool compact: ApplicationWindow.window !== null && ApplicationWindow.window.compact === true
@@ -72,7 +74,7 @@ Item {
             Layout.columnSpan: page.upright ? 3 : 1
             Layout.fillWidth: true
             Layout.fillHeight: !page.upright
-            Layout.preferredHeight: page.upright ? Math.max(260, page.height * 0.5) : -1
+            Layout.preferredHeight: page.upright ? Math.max(280, page.height * 0.54) + (phoneHistogram.folded ? 0 : 60) : -1
             Layout.minimumWidth: page.compact ? 0 : 420
             spacing: 0
 
@@ -171,9 +173,9 @@ Item {
                     spacing: 8
                 Segmented {
                     visible: Adjust.activeId !== "" && !page.geometry && !page.maskProcess
-                    model: [{ value: "split", text: I18n.t("比較") }, { value: "after", text: I18n.t("調整後") },
-                            { value: "before", text: I18n.t("調整前") }]
-                    current: Adjust.compare
+                    model: (page.repair ? [] : [{ value: "split", text: I18n.t("比較") }])
+                           .concat([{ value: "after", text: I18n.t("調整後") }, { value: "before", text: I18n.t("調整前") }])
+                    current: page.viewerMode
                     onActivated: function(v) { Adjust.compare = v }
                 }
                 Label { text: I18n.t("表示") }
@@ -195,7 +197,7 @@ Item {
                     ToolTip.text: I18n.t("現像前の RAW を、カメラの色（撮影時のホワイトバランスとカメラのカラーマトリクス）で表示します。表示だけで、データには「ホワイトバランス」「カラーマトリクス」の処理で適用します。オフ：センサーの色のまま")
                 }
                 CheckBox {
-                    visible: Adjust.maskImage !== null && !page.geometry
+                    visible: Adjust.maskImage !== null && !page.geometry && !page.compact
                     text: I18n.t("マスク表示")
                     checked: Adjust.showMask
                     onToggled: Adjust.showMask = checked
@@ -204,7 +206,7 @@ Item {
                     ToolTip.text: I18n.t("マスクの部分を赤く表示します。表示だけで、結果には影響しません")
                 }
                 CheckBox {
-                    visible: page.geometry
+                    visible: page.geometry && !page.compact
                     text: I18n.t("仕上がりを右下に表示")
                     checked: page.cropResultShown
                     onToggled: page.cropResultShown = checked
@@ -226,29 +228,7 @@ Item {
                 Item { Layout.fillWidth: true }
                 }
                 }
-                // the zoom bar
-                IconButton { iconName: "zoomOut"; tint: Theme.text; enabled: Adjust.hasImage; onClicked: viewer.zoomBy(1 / 1.5); tip: I18n.t("縮小") }
-                Label {
-                    text: Math.round(viewer.zoom * 100) + "%"
-                    color: Theme.secondary
-                    horizontalAlignment: Text.AlignHCenter
-                    Layout.preferredWidth: 44
-                }
-                IconButton { iconName: "zoomIn"; tint: Theme.text; enabled: Adjust.hasImage; onClicked: viewer.zoomBy(1.5); tip: I18n.t("拡大") }
-                IconButton {
-                    iconName: "fit"
-                    tint: Theme.text
-                    enabled: Adjust.hasImage
-                    on: viewer.fitting
-                    onClicked: viewer.fit()
-                    tip: I18n.t("全体を表示")
-                }
-                Button {
-                    text: "100%"
-                    flat: true
-                    enabled: Adjust.hasImage
-                    onClicked: viewer.actualSize()
-                }
+                ZoomBar { visible: !page.compact; viewer: viewer; Layout.fillWidth: false; Layout.preferredWidth: 300 }
             }
             Rectangle { Layout.fillWidth: true; implicitHeight: 1; color: Theme.separator }
 
@@ -287,11 +267,11 @@ Item {
                     Badge {
                         text: page.geometry ? I18n.t("切り抜き・回転：枠をドラッグして範囲を指定")
                               : page.maskProcess ? I18n.t("マスク：赤い部分に効果がかかります")
-                              : Adjust.compare === "after" ? parent.afterText : parent.beforeText
+                              : page.viewerMode === "after" ? parent.afterText : parent.beforeText
                     }
                     Item { Layout.fillWidth: true }
                     Badge {
-                        visible: !page.geometry && !page.maskProcess && Adjust.compare === "split"
+                        visible: page.viewerMode === "split"
                         text: parent.afterText
                     }
                 }
@@ -301,7 +281,7 @@ Item {
                     anchors.right: parent.right
                     anchors.bottom: parent.bottom
                     anchors.margins: 12
-                    width: Math.min(330, parent.width * 0.45)
+                    width: Math.min(330, parent.width * (page.compact ? 0.38 : 0.45))
                     height: width * 0.79
                     radius: 8
                     color: Qt.rgba(Theme.window.r, Theme.window.g, Theme.window.b, 0.85)
@@ -310,13 +290,64 @@ Item {
                         anchors.fill: parent
                         anchors.margins: 8
                         spacing: 4
-                        Label { text: I18n.t("仕上がり（回転・切り抜き後）"); font.pixelSize: 11; color: Theme.secondary }
+                        RowLayout {
+                            Layout.fillWidth: true
+                            Label {
+                                text: page.compact ? I18n.t("仕上がり") : I18n.t("仕上がり（回転・切り抜き後）")
+                                font.pixelSize: 11
+                                color: Theme.secondary
+                                elide: Text.ElideRight
+                                Layout.fillWidth: true
+                            }
+                            IconButton {
+                                iconName: "closeFill"
+                                tint: Theme.secondary
+                                implicitWidth: page.compact ? 32 : 22
+                                implicitHeight: page.compact ? 28 : 20
+                                onClicked: page.cropResultShown = false
+                                tip: I18n.t("仕上がりを隠す")
+                            }
+                        }
                         AstroImageView {
                             Layout.fillWidth: true
                             Layout.fillHeight: true
                             fillColor: Theme.imageBackground
                             image: page.geometry ? Adjust.afterImage : null
                             enabled: false
+                        }
+                    }
+                }
+                // phones: what is drawn over the image, on / off (the switches of the bar above are off its side)
+                Rectangle {
+                    id: overlaySwitch
+                    readonly property bool forMask: !page.geometry && !page.repair && Adjust.maskImage !== null
+                    readonly property bool on: page.geometry ? page.cropResultShown : page.repair ? Adjust.showRepairStrokes : Adjust.showMask
+                    visible: page.compact && Adjust.hasImage && (page.geometry || page.repair || forMask)
+                    anchors.left: parent.left
+                    anchors.bottom: parent.bottom
+                    anchors.margins: 8
+                    width: overlayRow.implicitWidth + 20
+                    height: 36
+                    radius: 18
+                    color: Qt.rgba(0, 0, 0, 0.6)
+                    border.color: Qt.rgba(1, 1, 1, 0.3)
+                    RowLayout {
+                        id: overlayRow
+                        anchors.centerIn: parent
+                        spacing: 6
+                        Icon { name: overlaySwitch.on ? "eye" : "eyeSlash"; color: "white"; implicitWidth: 17; implicitHeight: 17 }
+                        Label {
+                            text: page.geometry ? I18n.t("仕上がり") : page.repair ? I18n.t("なぞった跡") : I18n.t("マスク表示")
+                            color: "white"
+                            font.pixelSize: 12
+                        }
+                    }
+                    MouseArea {
+                        anchors.fill: parent
+                        onClicked: {
+                            if (page.geometry) page.cropResultShown = !page.cropResultShown
+                            else if (page.repair) Adjust.showRepairStrokes = !Adjust.showRepairStrokes
+                            else Adjust.showMask = !Adjust.showMask
                         }
                     }
                 }
@@ -358,6 +389,26 @@ Item {
             }
             Rectangle { Layout.fillWidth: true; implicitHeight: 1; color: Theme.separator }
 
+            ZoomBar {
+                visible: page.compact && Adjust.hasImage
+                viewer: viewer
+                small: true
+                Layout.fillWidth: true
+                Layout.leftMargin: 10
+                Layout.rightMargin: 6
+            }
+            Histogram {  // phones: below the image, shown / hidden with its title
+                id: phoneHistogram
+                visible: page.compact && Adjust.hasImage
+                foldable: true
+                folded: true
+                plotHeight: 56
+                Layout.fillWidth: true
+                Layout.leftMargin: 10
+                Layout.rightMargin: 6
+                bins: page.compact ? Adjust.histogram : []
+                title: Adjust.activeId !== "" ? I18n.t("（%@ の結果）", [Adjust.activeTitle]) : ""
+            }
             // the status: the image, the display, then two lines of messages (always the same height)
             ColumnLayout {
                 Layout.fillWidth: true
@@ -392,7 +443,7 @@ Item {
                 }
                 Item {
                     Layout.fillWidth: true
-                    implicitHeight: 30
+                    implicitHeight: page.compact && Adjust.message === "" ? 15 : 30
                     ColumnLayout {
                         anchors.fill: parent
                         spacing: 1
@@ -455,13 +506,15 @@ Item {
             Layout.maximumWidth: page.upright ? Number.POSITIVE_INFINITY : (page.compact ? 320 : page.rightWidth)
             spacing: 0
             Histogram {
+                visible: !page.compact
                 Layout.fillWidth: true
                 Layout.margins: 10
                 bins: Adjust.histogram
                 title: Adjust.activeId !== "" ? I18n.t("（%@ の結果）", [Adjust.activeTitle]) : ""
             }
-            Rectangle { Layout.fillWidth: true; implicitHeight: 1; color: Theme.separator }
+            Rectangle { visible: !page.compact; Layout.fillWidth: true; implicitHeight: 1; color: Theme.separator }
             HistoryPanel {
+                compact: page.compact
                 Layout.fillWidth: true
                 Layout.fillHeight: true
                 Layout.margins: 10

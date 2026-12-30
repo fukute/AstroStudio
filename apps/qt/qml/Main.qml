@@ -436,10 +436,39 @@ ApplicationWindow {
         closePolicy: Popup.NoAutoClose
         visible: Files.busyText !== ""
         padding: 16
-        contentItem: RowLayout {
-            spacing: 12
-            BusyIndicator { running: filesBusy.visible; implicitWidth: 32; implicitHeight: 32 }
-            Label { text: Files.busyText }
+        width: Math.min(window.width - 40, 380)
+        property int seconds: 0
+        onAboutToShow: seconds = 0
+        Timer { interval: 1000; repeat: true; running: filesBusy.visible; onTriggered: filesBusy.seconds += 1 }
+        contentItem: ColumnLayout {
+            spacing: 10
+            RowLayout {
+                spacing: 12
+                BusyIndicator { running: filesBusy.visible; implicitWidth: 32; implicitHeight: 32 }
+                ColumnLayout {
+                    spacing: 2
+                    Label { text: Files.busyText; font.weight: Font.DemiBold; Layout.fillWidth: true; wrapMode: Text.WordWrap }
+                    Label {
+                        visible: text !== ""
+                        text: Files.busyFile
+                        color: Theme.secondary
+                        font.pixelSize: 12
+                        elide: Text.ElideMiddle
+                        Layout.fillWidth: true
+                    }
+                }
+            }
+            ProgressBar { Layout.fillWidth: true; indeterminate: Files.busyFraction < 0; value: Math.max(0, Files.busyFraction) }
+            Label {
+                Layout.fillWidth: true
+                wrapMode: Text.WordWrap
+                color: Theme.secondary
+                font.pixelSize: 12
+                text: Files.busyFraction >= 0 ? Files.busyAmount + "  (" + Math.round(Files.busyFraction * 100) + "%)"
+                      : Files.busyAmount !== "" ? Files.busyAmount
+                      : I18n.t("ファイルを待っています（クラウドのファイルは先にダウンロードされます）… %@ 秒", [filesBusy.seconds])
+            }
+            Button { text: I18n.t("キャンセル"); Layout.alignment: Qt.AlignRight; onClicked: Files.cancelImport() }
         }
     }
     Dialog {

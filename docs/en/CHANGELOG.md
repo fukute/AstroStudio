@@ -2,6 +2,16 @@
 
 **English** | [日本語](../CHANGELOG.md)
 
+## 2026-12-31 (0.5.1)
+
+* Android, from reports of its use with fingers:
+  * **Scrolling no longer changes adjustments**: sliders and levels follow only a sideways move, curves only a point that is held
+  * **Smart repair** can be painted (it only moved the image; Windows and Linux too). Two fingers zoom and move
+  * Image Adjustment: buttons on the image hide the small result of the crop and the mask. The histogram folds, the history list is larger
+  * Image Processing: the preview is larger, its controls and the log are smaller, and there is a zoom slider (Windows and Linux too)
+  * Importing files (from a cloud …) shows the name, the progress and "Cancel". Moon & Planets says in a window why a file cannot be opened
+* **Multi-file composites**: photos of different sizes and orientations are fitted to the first one. A failure is shown in a window
+
 ## 2026-12-30
 
 * New: **all screens on Android** (Moon & Planets, Time-lapse, Live Stack, Polar Alignment). The picture is above the

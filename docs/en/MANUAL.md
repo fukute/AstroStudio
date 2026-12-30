@@ -737,14 +737,19 @@ The same Qt interface as on Windows and Linux.
 
 * **Installing**: the APK of the GitHub Actions artifact **AstroStudio-android-arm64** (signed for testing; allow
   apps from unknown sources in the settings of the device; 64-bit ARM devices)
-* **Screens**: on phones (and tablets upright) Image Processing switches with the tabs Steps, Settings and Preview at
+* **Screens**: on phones (and tablets upright) Image Processing switches with the tabs Processing Flow, Settings and Preview at
   the top (choosing a step opens its settings, a run shows the preview and the log; "▶ Run" at the top right). Image
-  Adjustment has the image above and the rail with the panel below; when nothing is chosen, the histogram and the
-  history are shown (the clock at the top of the rail is "History"). Held across, the rail, the panel and the image
+  Adjustment has the image above and the rail with the panel below; when nothing is chosen, the
+  history is shown (the clock at the top of the rail is "History"). Held across, the rail, the panel and the image
   are side by side. The screens are the tabs at the bottom (across: at the top); saving the processing flow, the
   language and the appearance are behind "…" at the top right. A tablet held across has the layout of a computer.
   Moon & Planets, Time-lapse, Live Stack and Polar Alignment have the picture above and the settings below: drag the
-  line between them to change the size, "∧" folds the picture
+  line between them to change the size, "∧" folds the picture.
+  In Image Adjustment a tap on "Histogram" below the image shows or hides it, and the eye button at the lower left
+  of the image shows or hides the mask, the result of the crop and the strokes of a repair
+* **Sliders**: the value changes only after a clearly sideways move (scrolling over a slider changes nothing); a double
+  tap sets the default
+* **Smart repair, the brush of masks**: one finger paints, two fingers zoom and move
 * **Touch**: one finger moves, two fingers zoom, a double tap switches between 100% and the whole image, a tap shows
   the values of the pixel. The back button goes back: the tabs of Image Processing, the panel of Image Adjustment,
   the first screen
@@ -752,7 +757,7 @@ The same Qt interface as on Windows and Linux.
   adds the images of a folder). Files of formats that are not supported can be chosen too, but are left out when
   they are read. Only apps that can give a folder are listed for folders (a rule of Android): when Dropbox,
   OneDrive … are missing there, choose several files with "Add…", or a folder downloaded to the device
-* **Importing**: a document of another app is first copied into the app ("Importing files… 3 / 40"). The copies stay
+* **Importing**: a document of another app is first copied into the app (its name and the amount, "12 MB / 850 MB", are shown; "Cancel" stops it). The copies stay
   while they are used; the ones taken out of the processing flow go at the next start. The free space needed is the
   size of the file plus 64 MB
 * **Saving and exporting**: the system's dialog to choose the place. **Save** of an AstroStudio file writes over the

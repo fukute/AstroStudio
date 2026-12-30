@@ -113,7 +113,9 @@ Item {
                 onMoved: if (!pressed) commit()
                 onPressedChanged: if (!pressed) commit()
                 // double-click: the default value
+                onDoubleTapped: root.set(root.spec.defaultValue)  // (a finger)
                 TapHandler {
+                    enabled: !Files.mobile
                     acceptedButtons: Qt.LeftButton
                     onDoubleTapped: root.set(root.spec.defaultValue)
                 }

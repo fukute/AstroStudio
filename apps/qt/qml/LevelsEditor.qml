@@ -89,22 +89,39 @@ ColumnLayout {
         }
         MouseArea {
             anchors.fill: parent
-            preventStealing: true
+            // (a finger: a mark follows after a sideways move, so that scrolling the panel over it changes nothing)
+            property bool following: false
+            property real startX
+            property real startY
+            property real offset
+            preventStealing: !Files.mobile || following
             onPressed: function(mouse) {
                 const xs = [root.b, root.b + root.m * (root.w - root.b), root.w].map(x => Math.min(1, Math.max(0, x)))
                 const start = mouse.x / Math.max(1, width)
                 let best = 0
                 for (let k = 1; k < 3; ++k) if (Math.abs(xs[k] - start) < Math.abs(xs[best] - start)) best = k
-                root.dragging = Math.abs(xs[best] - start) * width < 16 ? best : -1
+                root.dragging = Math.abs(xs[best] - start) * width < (Files.mobile ? 26 : 16) ? best : -1
+                following = !Files.mobile
+                startX = mouse.x
+                startY = mouse.y
+                offset = Files.mobile ? xs[best] * width - mouse.x : 0
             }
             onPositionChanged: function(mouse) {
-                const x = Math.min(1, Math.max(0, mouse.x / Math.max(1, width)))
+                if (root.dragging < 0) return
+                if (!following) {
+                    const dx = Math.abs(mouse.x - startX)
+                    if (dx < 8 || dx < 1.5 * Math.abs(mouse.y - startY)) return
+                    following = true
+                    offset += startX - mouse.x
+                }
+                const x = Math.min(1, Math.max(0, (mouse.x + offset) / Math.max(1, width)))
                 if (root.dragging === 0) root.set("black", Math.min(x, root.w - 0.002))
                 else if (root.dragging === 2) root.set("white", Math.max(x, root.b + 0.002))
                 else if (root.dragging === 1)
                     root.set("mid", Math.min(0.999, Math.max(0.001, (x - root.b) / Math.max(1e-6, root.w - root.b))))
             }
-            onReleased: root.dragging = -1
+            onReleased: { root.dragging = -1; following = false }
+            onCanceled: { root.dragging = -1; following = false }
         }
     }
 

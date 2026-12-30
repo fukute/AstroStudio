@@ -120,33 +120,48 @@ ColumnLayout {
         }
         MouseArea {
             anchors.fill: parent
-            preventStealing: true
+            // (a finger: scrolling the panel over the curve changes nothing; a tap adds a point, a point is dragged)
+            preventStealing: !Files.mobile || root.dragIndex >= 0
             function toCurve(mx, my) {
                 return { x: Math.min(1, Math.max(0, mx / width)), y: Math.min(1, Math.max(0, 1 - my / height)) }
             }
             onPressed: function(mouse) {
                 root.removed = false
-                let best = -1, bestD = 12
+                let best = -1, bestD = Files.mobile ? 24 : 12
                 for (let i = 0; i < root.pts.length; ++i) {
                     const d = Math.hypot(root.pts[i].x * width - mouse.x, (1 - root.pts[i].y) * height - mouse.y)
                     if (d < bestD) { bestD = d; best = i }
                 }
-                if (best >= 0) {
-                    root.dragIndex = best
-                } else {
-                    const np = toCurve(mouse.x, mouse.y)
-                    let idx = root.pts.findIndex(p => p.x > np.x)
-                    if (idx < 0) idx = root.pts.length
-                    if (idx === 0 || idx === root.pts.length) return  // outside the end points
-                    if (np.x - root.pts[idx - 1].x < 0.01 || root.pts[idx].x - np.x < 0.01) return
-                    let list = root.pts.slice()
-                    list.splice(idx, 0, np)
-                    root.pts = list
-                    root.dragIndex = idx
-                    root.target.setValue(root.step, root.key, root.format(list))
-                }
+                hadPoint = best >= 0
+                press = Qt.point(mouse.x, mouse.y)
+                offset = Files.mobile && best >= 0 ? Qt.point(root.pts[best].x * width - mouse.x, (1 - root.pts[best].y) * height - mouse.y)
+                                                   : Qt.point(0, 0)
+                if (best >= 0) root.dragIndex = best
+                else if (!Files.mobile) add(mouse)
                 canvas.requestPaint()
             }
+            property bool hadPoint: false
+            property point press
+            property point offset
+            onClicked: function(mouse) {
+                if (!Files.mobile || hadPoint || Math.hypot(mouse.x - press.x, mouse.y - press.y) > 12) return
+                add(mouse)
+                root.dragIndex = -1
+            }
+            function add(mouse) {
+                const np = toCurve(mouse.x, mouse.y)
+                let idx = root.pts.findIndex(p => p.x > np.x)
+                if (idx < 0) idx = root.pts.length
+                if (idx === 0 || idx === root.pts.length) return  // outside the end points
+                if (np.x - root.pts[idx - 1].x < 0.01 || root.pts[idx].x - np.x < 0.01) return
+                let list = root.pts.slice()
+                list.splice(idx, 0, np)
+                root.pts = list
+                root.dragIndex = idx
+                root.target.setValue(root.step, root.key, root.format(list))
+                canvas.requestPaint()
+            }
+            onCanceled: { root.dragIndex = -1; root.removed = false; canvas.requestPaint() }
             onPositionChanged: function(mouse) {
                 const i = root.dragIndex
                 if (i < 0 || root.removed) return
@@ -161,7 +176,7 @@ ColumnLayout {
                     canvas.requestPaint()
                     return
                 }
-                let p = toCurve(mouse.x, mouse.y)
+                let p = toCurve(mouse.x + offset.x, mouse.y + offset.y)
                 const lo = i === 0 ? 0 : list[i - 1].x + 0.01
                 const hi = i === list.length - 1 ? 1 : list[i + 1].x - 0.01
                 p.x = Math.min(hi, Math.max(lo, p.x))

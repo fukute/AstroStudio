@@ -1610,3 +1610,4 @@ iOS の現像で開いています…	Opening it with the development of iOS…
 \nファイルの読み込みに 5 秒以上かかった写真：%@ 枚（合わせて %@ 秒）	\nPhotos whose file took 5 s or longer to read: %@ (%@ s together)
 処理が進みにくくなっています	The work is getting on slowly
 理由を見る	Why?
+合成できませんでした	The images could not be combined

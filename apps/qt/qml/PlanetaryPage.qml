@@ -403,7 +403,21 @@ Item {
                     }
                     ColumnLayout {
                         anchors.centerIn: parent
-                        visible: !Planetary.opened
+                        visible: Planetary.opening !== ""
+                        width: parent.width - 40
+                        spacing: 10
+                        BusyIndicator { running: parent.visible; Layout.alignment: Qt.AlignHCenter }
+                        Label {
+                            text: Planetary.opening
+                            color: "white"
+                            wrapMode: Text.WrapAnywhere
+                            horizontalAlignment: Text.AlignHCenter
+                            Layout.fillWidth: true
+                        }
+                    }
+                    ColumnLayout {
+                        anchors.centerIn: parent
+                        visible: !Planetary.opened && Planetary.opening === ""
                         width: Math.min(parent.width - 60, 520)
                         spacing: 12
                         Icon { name: "moon"; color: "#8e8e93"; implicitWidth: 44; implicitHeight: 44; Layout.alignment: Qt.AlignHCenter }

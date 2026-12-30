@@ -66,6 +66,8 @@ class AdjustModel : public QObject {
     Q_PROPERTY(QString display READ display WRITE setDisplay NOTIFY displayChanged)  // automatic / stretch / asIs
     Q_PROPERTY(bool cameraColors READ cameraColors WRITE setCameraColors NOTIFY displayChanged)
     Q_PROPERTY(bool showMask READ showMask WRITE setShowMask NOTIFY displayChanged)
+    // スマート補修: the painted places are drawn over the image
+    Q_PROPERTY(bool showRepairStrokes READ showRepairStrokes WRITE setShowRepairStrokes NOTIFY displayChanged)
     Q_PROPERTY(ImageHandle* afterImage READ afterImage NOTIFY resultChanged)
     Q_PROPERTY(ImageHandle* beforeImage READ beforeImage NOTIFY resultChanged)
     Q_PROPERTY(ImageHandle* maskImage READ maskImage NOTIFY resultChanged)   // the mask of the active process
@@ -119,6 +121,12 @@ public:
     bool cameraColors() const { return cameraColors_; }
     void setCameraColors(bool on);
     bool showMask() const { return showMask_; }
+    bool showRepairStrokes() const { return showRepairStrokes_; }
+    void setShowRepairStrokes(bool on) {
+        if (on == showRepairStrokes_) return;
+        showRepairStrokes_ = on;
+        emit displayChanged();
+    }
     void setShowMask(bool on);
     ImageHandle* afterImage() const { return after_; }
     ImageHandle* beforeImage() const { return before_; }
@@ -339,6 +347,7 @@ private:
     QString display_ = QStringLiteral("automatic");
     bool cameraColors_ = true;
     bool showMask_ = true;
+    bool showRepairStrokes_ = true;
     QPointer<ImageHandle> after_, before_, mask_;
     CoreImage afterImage_, beforeImage_, maskData_;
     CoreImage inputPreview_;  // input of the active process (preview size): 自動 of the levels

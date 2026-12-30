@@ -19,7 +19,9 @@ Item {
     readonly property real imgH: viewer ? Math.max(1, viewer.imageHeight) : 1
     readonly property real scale: { vrev; return viewer ? viewer.itemScale() : 1 }
     readonly property string shape: { rev; return maskShape ? root.target.value(-1, "shape") : "" }
-    readonly property bool brushing: maskShape && (shape === "brush" || maskTool !== "shape")
+    property bool repair: Adjust.activeId === "repair.heal"  // スマート補修: the places to repair are painted
+    property bool repairStrokes: Adjust.showRepairStrokes    // (they are drawn over the image)
+    readonly property bool brushing: repair || maskShape && (shape === "brush" || maskTool !== "shape")
 
     function num(key, d) { rev; const v = parseFloat(root.target.value(-1, key)); return isNaN(v) ? d : v }
     function fmt(d) { const t = Number(d).toFixed(5).replace(/0+$/, "").replace(/\.$/, ""); return t === "-0" ? "0" : t }
@@ -370,6 +372,37 @@ Item {
         readonly property real radius: root.num("brushSize", 4) / 100 * Math.min(root.imgW, root.imgH) * root.scale
         property var points: []
         property bool erase: false
+        // スマート補修: what has been painted (light red, erased parts dark)
+        Canvas {
+            id: painted
+            anchors.fill: parent
+            readonly property string text: { root.rev; return root.repair && root.repairStrokes ? root.target.value(-1, "strokes") : "" }
+            readonly property int view: root.vrev
+            onTextChanged: requestPaint()
+            onViewChanged: if (text !== "") requestPaint()
+            onPaint: {
+                const ctx = getContext("2d")
+                ctx.reset()
+                if (text === "") return
+                ctx.lineCap = "round"
+                ctx.lineJoin = "round"
+                const side = Math.min(root.imgW, root.imgH) * root.scale
+                for (const item of text.split("|")) {
+                    const colon = item.indexOf(":")
+                    if (colon < 2) continue
+                    const pts = item.substring(colon + 1).split(";").map(t => t.split(" ").map(Number)).filter(p => p.length === 2)
+                        .map(p => root.viewer.fractionToItem(p[0], p[1]))
+                    if (pts.length === 0) continue
+                    ctx.lineWidth = 2 * parseFloat(item.substring(1)) * side
+                    ctx.strokeStyle = item[0] === "-" ? "rgba(0,0,0,0.25)" : "rgba(255,59,48,0.22)"
+                    ctx.beginPath()
+                    ctx.moveTo(pts[0].x, pts[0].y)
+                    for (let k = 1; k < pts.length; ++k) ctx.lineTo(pts[k].x, pts[k].y)
+                    if (pts.length === 1) ctx.lineTo(pts[0].x + 0.1, pts[0].y)
+                    ctx.stroke()
+                }
+            }
+        }
         Canvas {
             id: strokeCanvas
             anchors.fill: parent
@@ -400,43 +433,90 @@ Item {
             border.color: "white"
             border.width: 1
         }
+        function begin(x, y, other) {
+            erase = (root.maskTool === "erase") !== other
+            points = [Qt.point(x, y)]
+            strokeCanvas.requestPaint()
+        }
+        function extend(x, y) {
+            const pts = points
+            if (pts.length === 0) return
+            const last = pts[pts.length - 1]
+            if (Math.hypot(x - last.x, y - last.y) < 2) return
+            pts.push(Qt.point(x, y))
+            points = pts
+            strokeCanvas.requestPaint()
+        }
+        function drop() {
+            points = []
+            strokeCanvas.requestPaint()
+        }
+        function finish() {
+            const pts = points
+            if (pts.length > 0) {
+                const r = root.num("brushSize", 4) / 100
+                const feather = Math.min(1, Math.max(0, root.num("brushFeather", 50) / 100))
+                const flow = Math.min(1, Math.max(0.01, root.num("brushFlow", 100) / 100))
+                let text = (erase ? "-" : "+") + r.toFixed(5) + "," + feather.toFixed(3) + "," + flow.toFixed(3) + ":"
+                text += pts.map(p => {
+                    const f = root.viewer.itemToFraction(p.x, p.y)
+                    return root.fmt(f.x) + " " + root.fmt(f.y)
+                }).join(";")
+                root.addStroke(text)
+            }
+            drop()
+        }
         MouseArea {
             id: brushArea
             anchors.fill: parent
             hoverEnabled: true
             cursorShape: Qt.CrossCursor
-            enabled: root.brushing
-            onPressed: function(m) {
-                const alt = (m.modifiers & Qt.AltModifier) !== 0
-                brushTool.erase = (root.maskTool === "erase") !== alt
-                brushTool.points = [Qt.point(m.x, m.y)]
-                strokeCanvas.requestPaint()
+            enabled: root.brushing && !Files.mobile
+            onPressed: function(m) { brushTool.begin(m.x, m.y, (m.modifiers & Qt.AltModifier) !== 0) }
+            onPositionChanged: function(m) { if (pressed) brushTool.extend(m.x, m.y) }
+            onReleased: brushTool.finish()
+            onCanceled: brushTool.drop()
+        }
+        // fingers: one paints, two zoom and move the image (the stroke begun by the first is dropped)
+        MultiPointTouchArea {
+            id: fingers
+            anchors.fill: parent
+            enabled: root.brushing && Files.mobile
+            maximumTouchPoints: 2
+            property bool pinching: false
+            property point middle
+            property real distance
+            touchPoints: [TouchPoint { id: f1 }, TouchPoint { id: f2 }]
+            function measure() {
+                middle = Qt.point((f1.x + f2.x) / 2, (f1.y + f2.y) / 2)
+                distance = Math.hypot(f1.x - f2.x, f1.y - f2.y)
             }
-            onPositionChanged: function(m) {
-                if (!pressed) return
-                const pts = brushTool.points
-                const last = pts[pts.length - 1]
-                if (Math.hypot(m.x - last.x, m.y - last.y) < 2) return
-                pts.push(Qt.point(m.x, m.y))
-                brushTool.points = pts
-                strokeCanvas.requestPaint()
+            onPressed: {
+                if (f1.pressed && f2.pressed) {
+                    brushTool.drop()
+                    pinching = true
+                    measure()
+                } else if (!pinching) {
+                    const p = f1.pressed ? f1 : f2
+                    brushTool.begin(p.x, p.y, false)
+                }
+            }
+            onUpdated: {
+                if (pinching) {
+                    if (!f1.pressed || !f2.pressed) return
+                    const m = middle, d = distance
+                    measure()
+                    root.viewer.pinch(m.x, m.y, middle.x, middle.y, d > 8 && distance > 8 ? distance / d : 1)
+                } else {
+                    const p = f1.pressed ? f1 : f2
+                    brushTool.extend(p.x, p.y)
+                }
             }
             onReleased: {
-                const pts = brushTool.points
-                if (pts.length > 0) {
-                    const r = root.num("brushSize", 4) / 100
-                    const feather = Math.min(1, Math.max(0, root.num("brushFeather", 50) / 100))
-                    const flow = Math.min(1, Math.max(0.01, root.num("brushFlow", 100) / 100))
-                    let text = (brushTool.erase ? "-" : "+") + r.toFixed(5) + "," + feather.toFixed(3) + "," + flow.toFixed(3) + ":"
-                    text += pts.map(p => {
-                        const f = root.viewer.itemToFraction(p.x, p.y)
-                        return root.fmt(f.x) + " " + root.fmt(f.y)
-                    }).join(";")
-                    root.addStroke(text)
-                }
-                brushTool.points = []
-                strokeCanvas.requestPaint()
+                if (!pinching) brushTool.finish()
+                else if (!f1.pressed && !f2.pressed) pinching = false
             }
+            onCanceled: { brushTool.drop(); pinching = false }
         }
     }
 }

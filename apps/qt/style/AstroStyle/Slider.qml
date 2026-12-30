@@ -38,4 +38,46 @@ T.Slider {
             color: Theme.accent
         }
     }
+
+    // phones and tablets: a finger that scrolls the panel starts on a slider now and then. The value changes only
+    // after a clearly sideways move, by the distance moved (the knob does not jump under the finger).
+    signal doubleTapped()
+    MouseArea {
+        id: finger
+        anchors.fill: parent
+        visible: Files.mobile && control.horizontal
+        enabled: visible && control.enabled
+        property bool sliding: false
+        property real startX
+        property real startY
+        property real startValue
+        preventStealing: sliding
+        function end() {
+            if (!sliding) return
+            sliding = false
+            control.pressed = false
+        }
+        onPressed: function(m) { startX = m.x; startY = m.y; sliding = false }
+        onPositionChanged: function(m) {
+            const dx = m.x - startX, dy = m.y - startY
+            if (!sliding) {
+                if (Math.abs(dx) < 8 || Math.abs(dx) < 1.5 * Math.abs(dy)) return
+                sliding = true
+                startX = m.x
+                startValue = control.value
+                control.pressed = true
+                return
+            }
+            const length = Math.max(20, control.availableWidth - control.handle.width)
+            let v = startValue + (control.mirrored ? -1 : 1) * (m.x - startX) / length * (control.to - control.from)
+            if (control.stepSize > 0) v = control.from + Math.round((v - control.from) / control.stepSize) * control.stepSize
+            v = Math.min(Math.max(v, Math.min(control.from, control.to)), Math.max(control.from, control.to))
+            if (v === control.value) return
+            Files.setSliderValue(control, v)  // (an assignment here would end the binding of the page)
+            control.moved()
+        }
+        onReleased: end()
+        onCanceled: end()
+        onDoubleClicked: control.doubleTapped()
+    }
 }

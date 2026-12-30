@@ -282,7 +282,8 @@ void ImageView::endPointer() {
     unsetCursor();
 }
 
-void ImageView::pointerPress(QPointF p) {
+void ImageView::pointerPress(QPointF p, bool touch) {
+    slop_ = touch ? 12 : 3;  // (a finger is never still: a tap stays a tap)
     // the comparison line can be grabbed ±12 px around it; in the whole view (nothing to move) anywhere
     if (compare_ && split_ >= 0 && (std::abs(p.x() - split_ * width()) <= 12 || fitting_)) {
         draggingSplit_ = true;
@@ -303,7 +304,10 @@ void ImageView::pointerMove(QPointF p) {
         return;
     }
     if (!dragging_ || !image_) return;
-    if ((p - pressPos_).manhattanLength() > 3) moved_ = true;
+    if ((p - pressPos_).manhattanLength() > slop_ && !moved_) {
+        moved_ = true;
+        dragStart_ = p;  // (no jump)
+    }
     if (!moved_) return;
     const double d = dpr();
     const QPointF delta = p - dragStart_;
@@ -324,6 +328,16 @@ void ImageView::pointerRelease(QPointF p, bool touch) {
             emit clicked(x, y);
         }
     }
+}
+
+void ImageView::pinch(double x0, double y0, double x1, double y1, double factor) {
+    if (!image_) return;
+    if (factor > 0) zoomAround(QPointF(x1, y1), factor);
+    const double d = dpr();
+    origin_ -= QPointF((x1 - x0) * d / scale_, (y1 - y0) * d / scale_);
+    fitting_ = false;
+    clampOffset();
+    viewMoved();
 }
 
 void ImageView::toggleZoom(QPointF p) {
@@ -373,7 +387,7 @@ void ImageView::touchEvent(QTouchEvent* e) {
     const QPointF p = points[0].position();
     switch (e->type()) {
     case QEvent::TouchBegin:
-        pointerPress(p);
+        pointerPress(p, true);
         break;
     case QEvent::TouchUpdate:
         pointerMove(p);

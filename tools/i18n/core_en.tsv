@@ -1128,3 +1128,7 @@ Player One の SDK（	Player One's SDK (
 ）は 32 bit 用です。SDK の lib\x64 の PlayerOneCamera.dll を使ってください	) is the 32-bit one. Use PlayerOneCamera.dll of the SDK's lib\x64
 Player One の SDK が古いか壊れています（	Player One's SDK is old or broken (
 Player One のカメラが見つかりません	No Player One camera found
+大きさの違う画像を、最初の画像の大きさに合わせました（中央を残して拡大・縮小）: 	Images of another size were fitted to the first one (scaled, the middle kept): 
+RAW と現像済みの画像（JPEG・HEIC など）が混ざっています。明るさがそろわないことがあります	RAW and developed images (JPEG, HEIC …) are mixed: their brightness may not match
+大きさの違う画像を最初の画像に合わせる	Fit images of another size to the first one
+写真の合成用。中央を残して拡大・縮小します。位置を合わせて重ねる天体写真ではオフのままにします	For composites of photos: scaled, the middle kept. Leave it off for astrophotos that are aligned and stacked

@@ -65,7 +65,17 @@ QString sizeText(qint64 bytes) {
 }
 
 // copies `in` (open) into `out` (open); false with the error of the side that failed
+// who follows a copy of this thread: done bytes of size (-1: not begun, the file is being opened); false: stop
+thread_local std::function<bool(qint64 done, qint64 size)> copyProgress;
+
+struct CopyProgress {
+    explicit CopyProgress(std::function<bool(qint64, qint64)> f) { copyProgress = std::move(f); }
+    ~CopyProgress() { copyProgress = nullptr; }
+};
+
 bool copyData(QFile& in, QFile& out, QString* error) {
+    const qint64 size = in.size();
+    qint64 done = 0;
     QByteArray buf(4 << 20, Qt::Uninitialized);
     for (;;) {
         const qint64 n = in.read(buf.data(), buf.size());
@@ -74,6 +84,10 @@ bool copyData(QFile& in, QFile& out, QString* error) {
             return false;
         }
         if (n == 0) return true;
+        if (copyProgress && !copyProgress(done += n, size)) {
+            if (error) *error = L("中止しました");
+            return false;
+        }
         if (out.write(buf.constData(), n) != n) {
             if (error) *error = out.errorString();
             return false;
@@ -99,13 +113,64 @@ QString FileAccess::busyText() const {
     return busyText_;
 }
 
-void FileAccess::setBusyText(const QString& text) {
+QString FileAccess::busyFile() const {
+    std::lock_guard<std::mutex> lock(mutex_);
+    return busyFile_;
+}
+
+QString FileAccess::busyAmount() const {
+    std::lock_guard<std::mutex> lock(mutex_);
+    return busyAmount_;
+}
+
+double FileAccess::busyFraction() const {
+    std::lock_guard<std::mutex> lock(mutex_);
+    return busyFraction_;
+}
+
+std::shared_ptr<FileAccess::Import> FileAccess::beginImport() {
+    auto job = std::make_shared<Import>();
     {
         std::lock_guard<std::mutex> lock(mutex_);
-        if (busyText_ == text) return;
+        import_ = job;
+    }
+    setBusy(job, L("ファイルを取り込み中…"));
+    return job;
+}
+
+void FileAccess::setBusy(const std::shared_ptr<Import>& job, const QString& text, const QString& file, qint64 done,
+                         qint64 size) {
+    {
+        std::lock_guard<std::mutex> lock(mutex_);
+        if (job != import_) return;
         busyText_ = text;
+        busyFile_ = file;
+        busyFraction_ = done >= 0 && size > 0 ? std::min(1.0, double(done) / double(size)) : -1;
+        busyAmount_ = done < 0 ? QString() : size > 0 ? sizeText(done) + QStringLiteral(" / ") + sizeText(size) : sizeText(done);
     }
     QMetaObject::invokeMethod(this, [this] { emit busyTextChanged(); }, Qt::QueuedConnection);
+}
+
+void FileAccess::endImport(const std::shared_ptr<Import>& job) {
+    setBusy(job, QString());
+    std::lock_guard<std::mutex> lock(mutex_);
+    if (job == import_) import_.reset();
+}
+
+void FileAccess::cancelImport() {
+    std::shared_ptr<Import> job;
+    {
+        std::lock_guard<std::mutex> lock(mutex_);
+        job = import_;
+    }
+    if (!job) return;
+    job->cancelled = true;
+    endImport(job);  // (a cloud that is still downloading is not waited for)
+}
+
+void FileAccess::report(const QString& text) {
+    FileAccess& a = instance();
+    QMetaObject::invokeMethod(&a, [&a, text] { emit a.message(text); }, Qt::QueuedConnection);
 }
 
 // ---------------------------------------------------------------- names
@@ -287,19 +352,28 @@ void FileAccess::importFiles(const QVariantList& urls, const QStringList& exts, 
         done(expand(urls, exts));
         return;
     }
-    setBusyText(L("ファイルを取り込み中…"));
+    const std::shared_ptr<Import> job = beginImport();
     QPointer<QObject> ctx(context);
-    (void)QtConcurrent::run([this, urls, exts, ctx, done]() {
+    (void)QtConcurrent::run([this, urls, exts, ctx, done, job]() {
         const QStringList sources = expand(urls, exts);
         QStringList paths, failed;
         for (int i = 0; i < sources.size(); ++i) {
-            if (sources.size() > 1) setBusyText(L("ファイルを取り込み中… %@ / %@", i + 1, sources.size()));
+            if (job->cancelled) return;
+            const QString text = sources.size() > 1 ? L("ファイルを取り込み中… %@ / %@", i + 1, sources.size())
+                                                    : L("ファイルを取り込み中…");
+            const QString name = displayName(QUrl(sources[i]));
+            setBusy(job, text, name);
+            const CopyProgress follow([&](qint64 d, qint64 size) {
+                setBusy(job, text, name, d, size);
+                return !job->cancelled;
+            });
             QString error;
             const QString p = readable(sources[i], &error);
             if (p.isEmpty()) failed << error;
             else paths << QDir::toNativeSeparators(p);
         }
-        setBusyText(QString());
+        if (job->cancelled) return;
+        endImport(job);
         const bool none = sources.isEmpty();
         QMetaObject::invokeMethod(this, [this, ctx, done, paths, failed, none]() {
             if (none) emit message(L("対応している形式の画像ファイルがありません"));
@@ -320,13 +394,21 @@ void FileAccess::importFile(const QUrl& url, const QJSValue& done) {
     static QHash<int, QJSValue> waiting;
     const int id = ++next;
     waiting.insert(id, f);
-    setBusyText(L("ファイルを取り込み中…"));
-    (void)QtConcurrent::run([this, url, id]() {
+    const std::shared_ptr<Import> job = beginImport();
+    (void)QtConcurrent::run([this, url, id, job]() {
         QString error;
+        const QString name = displayName(url), text = L("ファイルを取り込み中…");
+        setBusy(job, text, name);
+        const CopyProgress follow([&](qint64 d, qint64 size) {
+            setBusy(job, text, name, d, size);
+            return !job->cancelled;
+        });
         const QString p = readable(url, &error);
-        setBusyText(QString());
-        QMetaObject::invokeMethod(this, [this, p, error, id]() {
+        const bool cancelled = job->cancelled;
+        endImport(job);
+        QMetaObject::invokeMethod(this, [this, p, error, id, cancelled]() {
             QJSValue cb = waiting.take(id);
+            if (cancelled) return;
             if (p.isEmpty()) {
                 emit message(error);
                 return;

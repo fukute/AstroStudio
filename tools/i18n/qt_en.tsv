@@ -186,7 +186,6 @@ CPU %@ スレッド  メモリ %@ GB	CPU %@ threads  memory %@ GB
 対応している形式の画像ファイルがありません	No image files of a supported format
 空き容量が足りません（%@ 必要です）	Not enough free space (%@ needed)
 ダブルタップで再調整、チェックで有効／無効（レイヤーは目のアイコン）、行の左端をドラッグして順番を変更（マスク・レイヤーの中へも移動できます）。	Double-tap to adjust again, the check box (a layer: the eye) turns on / off, drag the left end of a row to change the order (also into a mask or layer).
-工程	Steps
 Android では USB のカメラ（ZWO・Player One など）を直接は使えません。Raspberry Pi などの INDI サーバーに Wi-Fi でつなぐか、監視フォルダを使ってください	USB cameras (ZWO, Player One …) cannot be used directly on Android. Connect over Wi-Fi to an INDI server (a Raspberry Pi …), or watch a folder
 Dropbox・OneDrive などがフォルダの選択に出ないときは、「追加…」のファイルの選択を使ってください（複数まとめて選べます）	When Dropbox, OneDrive … are not listed for folders, choose the files with "Add…" (several at once)
 MP4・MOV は Windows・Linux・Android 版ではまだ開けません（SER か無圧縮の AVI を使ってください）	MP4 and MOV cannot be opened in the Windows, Linux and Android versions yet (use SER or uncompressed AVI)
@@ -204,3 +203,12 @@ Player One の SDK の lib\x64\PlayerOneCamera.dll を AstroStudio.exe の隣に
 画像を表示	Show the image
 空き容量が足りません：写真を取り込むのに %@ GB 必要です（空き %@ GB）	Not enough free storage: importing the photos needs %@ GB (%@ GB free)
 （アプリのフォルダ）	 (in the app's folder)
+なぞった跡	Strokes
+ファイルを待っています（クラウドのファイルは先にダウンロードされます）… %@ 秒	Waiting for the file (files in a cloud are downloaded first) … %@ s
+仕上がりを隠す	Hide the result
+塗らずに適用すると、マスクの部分を補修します	Applied without painting, the masked part is repaired
+直したい部分（人工衛星の軌跡・ゴミ・ホットピクセルなど）を画像の上で 1 本の指でなぞります。2 本の指で拡大・移動できます	Trace what to repair (satellite trails, dust, hot pixels …) on the image with one finger. Two fingers zoom and move
+直したい部分（人工衛星の軌跡・ゴミ・ホットピクセルなど）を画像の上でなぞります（Alt を押しながらで消す）。拡大すると細かく塗れます	Trace what to repair (satellite trails, dust, hot pixels …) on the image (with Alt: erase). Zoom in for fine work
+表示する色・対数・ピーク	Colours shown, log, peak
+表示の倍率	Zoom
+開いています: %@	Opening: %@

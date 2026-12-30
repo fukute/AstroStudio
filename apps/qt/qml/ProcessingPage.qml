@@ -9,7 +9,7 @@ import AstroCore
 Item {
     id: page
 
-    // phones: the three parts one at a time (工程 / 設定 / プレビュー)
+    // phones: the three parts one at a time (処理フロー / 設定 / プレビュー)
     readonly property bool compact: ApplicationWindow.window !== null && ApplicationWindow.window.compact === true
     property int section: 0
 
@@ -45,7 +45,7 @@ Item {
                 Layout.fillWidth: true
                 Layout.margins: 8
                 currentIndex: page.section
-                TabButton { text: I18n.t("工程"); implicitHeight: 40; onClicked: page.section = 0 }
+                TabButton { text: I18n.t("処理フロー"); implicitHeight: 40; onClicked: page.section = 0 }
                 TabButton { text: I18n.t("設定"); implicitHeight: 40; onClicked: page.section = 1 }
                 TabButton { text: I18n.t("プレビュー"); implicitHeight: 40; onClicked: page.section = 2 }
             }

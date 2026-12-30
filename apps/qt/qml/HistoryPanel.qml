@@ -9,6 +9,7 @@ import AstroCore
 ColumnLayout {
     id: root
     spacing: 6
+    property bool compact: false     // phones: the buttons beside the title, the list gets the height
     signal saveSetRequested()
     signal deleteAllRequested()
 
@@ -18,6 +19,21 @@ ColumnLayout {
         Icon { name: "clock"; color: Theme.text; implicitWidth: 16; implicitHeight: 16 }
         Label { text: I18n.t("履歴"); font.bold: true; font.pixelSize: 14 }
         Item { Layout.fillWidth: true }
+        IconButton {
+            visible: root.compact
+            iconName: "slider"
+            text: I18n.t("再調整")
+            tint: Theme.accent
+            enabled: Adjust.selection !== ""
+            onClicked: Adjust.edit(Adjust.selection)
+        }
+        IconButton {
+            visible: root.compact
+            iconName: "trash"
+            tint: Theme.failure
+            enabled: Adjust.selection !== ""
+            onClicked: Adjust.remove(Adjust.selection)
+        }
         IconButton {
             iconName: "ellipsis"
             tint: Theme.secondary
@@ -85,13 +101,26 @@ ColumnLayout {
             }
             footer: Item {
                 width: ListView.view.width
-                height: 30
+                height: 30 + (hint.visible ? hint.height + 6 : 0)
+                Label {
+                    id: hint
+                    visible: root.compact && Adjust.hasItems
+                    x: 8
+                    y: 30
+                    width: parent.width - 16
+                    text: hintBelow.text
+                    color: Theme.secondary
+                    font.pixelSize: 10
+                    wrapMode: Text.WordWrap
+                }
                 Rectangle {
-                    anchors.fill: parent
+                    width: parent.width
+                    height: 30
                     color: list.dropAt === Adjust.rows.length && list.dragFrom >= 0 ? Qt.rgba(Theme.accent.r, Theme.accent.g, Theme.accent.b, 0.25) : "transparent"
                 }
                 Label {
-                    anchors.centerIn: parent
+                    x: (parent.width - width) / 2
+                    y: 8
                     text: Adjust.hasItems ? "" : I18n.t("適用した処理がここに並びます")
                     color: Theme.secondary
                     font.pixelSize: 11
@@ -332,6 +361,7 @@ ColumnLayout {
     }
 
     RowLayout {
+        visible: !root.compact
         Layout.fillWidth: true
         spacing: 8
         IconButton {
@@ -352,6 +382,8 @@ ColumnLayout {
         Item { Layout.fillWidth: true }
     }
     Label {
+        id: hintBelow
+        visible: !root.compact
         text: Files.mobile ? I18n.t("ダブルタップで再調整、チェックで有効／無効（レイヤーは目のアイコン）、行の左端をドラッグして順番を変更（マスク・レイヤーの中へも移動できます）。")
                            : I18n.t("ダブルクリックで再調整、チェックで有効／無効（レイヤーは目のアイコン）、行の左端をドラッグして順番を変更（マスク・レイヤーの中へも移動できます）。")
         color: Theme.secondary

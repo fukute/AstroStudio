@@ -135,29 +135,52 @@ void PlanetaryModel::open(const QVariantList& urls) {
         paths << (v.toUrl().isLocalFile() ? v.toUrl().toLocalFile() : v.toString());
     const QString first = paths.front();
     const QString ext = QFileInfo(first).suffix().toLower();
-    char err[1024] = {0};
-    ASLucky* l = nullptr;
-    if (paths.size() == 1 && (ext == QLatin1String("ser") || ext == QLatin1String("avi"))) {
-        l = as_lucky_open_video(first.toUtf8().constData(), err, sizeof err);
-    } else if (paths.size() == 1 && (ext == QLatin1String("mp4") || ext == QLatin1String("mov") ||
-                                     ext == QLatin1String("m4v"))) {
-        status_ = L("MP4・MOV は Windows・Linux・Android 版ではまだ開けません（SER か無圧縮の AVI を使ってください）");
-        emit progressChanged();
-        return;
-    } else {
-        const QStringList files = expandImageFiles(urls);
-        std::vector<QByteArray> bytes;
-        std::vector<const char*> ptrs;
-        for (const QString& f : files) bytes.push_back(f.toUtf8());
-        for (const QByteArray& b : bytes) ptrs.push_back(b.constData());
-        if (ptrs.size() >= 2) l = as_lucky_open_images(ptrs.data(), int(ptrs.size()), err, sizeof err);
-        else qstrncpy(err, L("2 枚以上の画像を選んでください").toUtf8().constData(), sizeof err);
-    }
-    if (!l) {
-        status_ = L("開けません: %@", QString::fromUtf8(err));
-        emit progressChanged();
+    if (paths.size() == 1 && (ext == QLatin1String("mp4") || ext == QLatin1String("mov") || ext == QLatin1String("m4v"))) {
+        openFailed(L("MP4・MOV は Windows・Linux・Android 版ではまだ開けません（SER か無圧縮の AVI を使ってください）"));
         return;
     }
+    const bool video = paths.size() == 1 && (ext == QLatin1String("ser") || ext == QLatin1String("avi"));
+    const QStringList files = video ? paths : expandImageFiles(urls);
+    // (a long video takes a while to look through: not on the screen's thread)
+    opening_ = L("開いています: %@", QFileInfo(first).fileName());
+    status_ = opening_;
+    const int request = ++openRequest_;
+    emit progressChanged();
+    QPointer<PlanetaryModel> self(this);
+    (void)QtConcurrent::run([self, video, files, paths, request]() {
+        char err[1024] = {0};
+        ASLucky* l = nullptr;
+        if (video) {
+            l = as_lucky_open_video(files.front().toUtf8().constData(), err, sizeof err);
+        } else {
+            std::vector<QByteArray> bytes;
+            std::vector<const char*> ptrs;
+            for (const QString& f : files) bytes.push_back(f.toUtf8());
+            for (const QByteArray& b : bytes) ptrs.push_back(b.constData());
+            if (ptrs.size() >= 2) l = as_lucky_open_images(ptrs.data(), int(ptrs.size()), err, sizeof err);
+            else qstrncpy(err, L("2 枚以上の画像を選んでください").toUtf8().constData(), sizeof err);
+        }
+        const QString failure = QString::fromUtf8(err);
+        QMetaObject::invokeMethod(qApp, [self, l, failure, paths, request]() {
+            if (!self || request != self->openRequest_ || self->running_) {
+                if (l) as_lucky_free(l);
+                return;
+            }
+            self->opening_.clear();
+            if (l) self->opened(l, paths);
+            else self->openFailed(L("開けません: %@", QFileInfo(paths.front()).fileName() + QLatin1Char('\n') + failure));
+        }, Qt::QueuedConnection);
+    });
+}
+
+void PlanetaryModel::openFailed(const QString& why) {
+    status_ = QString(why).replace(QLatin1Char('\n'), QLatin1Char(' '));
+    emit progressChanged();
+    FileAccess::report(why);
+}
+
+void PlanetaryModel::opened(ASLucky* l, const QStringList& paths) {
+    const QString first = paths.front();
     close();
     lucky_ = l;
     sourceTitle_ = paths.size() == 1 ? QFileInfo(first).completeBaseName()

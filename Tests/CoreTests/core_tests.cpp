@@ -2931,7 +2931,7 @@ void testGroup4(const fs::path& base) {
 
 // ------------------------------------------------------------------ multi-file composites
 ASImage* composeRun(const std::vector<fs::path>& files, const char* id,
-                    std::initializer_list<std::pair<const char*, const char*>> kv, const fs::path& out) {
+                    std::initializer_list<std::pair<const char*, const char*>> kv, const fs::path& out, bool fit = false) {
     std::string list;
     for (const auto& f : files) list += f.string() + "\n";
     ASPipeline* p = as_pipeline_create(0);
@@ -2939,6 +2939,7 @@ ASImage* composeRun(const std::vector<fs::path>& files, const char* id,
     as_pipeline_set_output_dir(p, out.string().c_str());
     int s0 = as_pipeline_add_step(p, "input.files", -1);
     as_pipeline_set_param(p, s0, "lights", list.c_str());
+    if (fit) as_pipeline_set_param(p, s0, "fit", "true");
     int s1 = as_pipeline_add_step(p, id, -1);
     for (const auto& q : kv) as_pipeline_set_param(p, s1, q.first, q.second);
     LogCtx l;
@@ -2992,6 +2993,37 @@ void testCompose(const fs::path& base) {
     CHECK(mo && px(mo, 25, 55) > 0.7f && px(mo, 55, 55) > 0.7f && px(mo, 115, 55) > 0.7f && std::fabs(px(mo, 5, 5) - 0.1f) < 0.01f,
           "motion composite shows every position");
     for (ASImage* q : {li, da, ad, me, we, wm, rm, mo}) if (q) as_image_free(q);
+
+    // ---- photos of other sizes and kinds (upright, twice the size, grey, a RAW mosaic) with the first one
+    {
+        std::vector<fs::path> mixed;
+        auto add = [&](const char* name, int fw, int fh, int ch, CFAPattern cfa, float back) {
+            Image f(fw, fh, ch, cfa);
+            for (auto& v : f.data) v = back;
+            for (int c = 0; c < ch; ++c)  // a square of a tenth of the width in the middle
+                for (int y = fh / 2 - fw / 20; y < fh / 2 + fw / 20; ++y)
+                    for (int x = fw / 2 - fw / 20; x < fw / 2 + fw / 20; ++x) f.at(x, y, c) = 0.8f;
+            mixed.push_back(base / name);
+            writeFits(mixed.back().string(), f, -32, err);
+        };
+        add("mx0.fits", 160, 120, 3, CFAPattern::None, 0.1f);
+        add("mx1.fits", 320, 240, 3, CFAPattern::None, 0.2f);
+        add("mx2.fits", 120, 160, 3, CFAPattern::None, 0.3f);
+        add("mx3.fits", 200, 100, 1, CFAPattern::None, 0.4f);
+        add("mx4.fits", 160, 120, 1, CFAPattern::RGGB, 0.5f);
+        for (const char* id : {"compose.blend", "compose.remove_moving", "compose.motion", "compose.focus"}) {
+            const bool blend = std::string(id) == "compose.blend";
+            ASImage* m = blend ? composeRun(mixed, id, {{"mode", "mean"}}, out, true) : composeRun(mixed, id, {}, out, true);
+            ASImageInfo mi{};
+            if (m) as_image_get_info(m, &mi);
+            CHECK(m && mi.width == 160 && mi.height == 120 && mi.channels == 3, "%s: files of other sizes fitted to the first", id);
+            if (blend) CHECK(m && std::fabs(px(m, 10, 60) - 0.3f) < 0.01f && px(m, 80, 60) > 0.78f, "fitted mean (%.3f, %.3f)", px(m, 10, 60), px(m, 80, 60));
+            if (m) as_image_free(m);
+        }
+        ASImage* no = composeRun(mixed, "compose.blend", {}, out);
+        CHECK(!no, "without it other sizes are an error");
+        if (no) as_image_free(no);
+    }
 
     // ---- translation estimate + aligned mean
     Image scene(400, 300, 1);

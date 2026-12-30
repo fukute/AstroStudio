@@ -31,6 +31,7 @@ class PlanetaryModel : public QObject {
     Q_PROPERTY(bool running READ running NOTIFY runningChanged)
     Q_PROPERTY(double progress READ progress NOTIFY progressChanged)
     Q_PROPERTY(QString statusText READ statusText NOTIFY progressChanged)
+    Q_PROPERTY(QString opening READ opening NOTIFY progressChanged)  // "開いています: moon.ser" ("": not opening)
     Q_PROPERTY(bool analyzed READ analyzed NOTIFY analyzedChanged)
     Q_PROPERTY(QVariantList quality READ quality NOTIFY analyzedChanged)  // per frame, 0..1 of the best
     Q_PROPERTY(int damaged READ damaged NOTIFY analyzedChanged)
@@ -76,6 +77,7 @@ public:
     bool running() const { return running_; }
     double progress() const { return progress_; }
     QString statusText() const { return status_; }
+    QString opening() const { return opening_; }
     bool analyzed() const { return !quality_.isEmpty(); }
     QVariantList quality() const { return quality_; }
     int damaged() const { return damaged_; }
@@ -151,6 +153,10 @@ private:
     bool running_ = false;
     double progress_ = 0;
     QString status_;
+    QString opening_;
+    int openRequest_ = 0;
+    void opened(ASLucky* l, const QStringList& paths);
+    void openFailed(const QString& why);
     std::atomic<bool> cancel_{false};
     QVariantList quality_;
     std::vector<double> rawQuality_;

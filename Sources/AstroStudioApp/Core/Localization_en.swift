@@ -900,6 +900,7 @@ let kEnglishTexts: [String: String] = [
     "合成": "Combine",
     "合成するファイルを選んでください": "Choose the files to combine",
     "合成する範囲をマスクで指定する": "Give the area to combine with a mask",
+    "合成できませんでした": "The images could not be combined",
     "合成の種類": "Combination",
     "同じ名前のファイル:": "Files with the same name:",
     "同時に読むファイル": "Files read at a time",

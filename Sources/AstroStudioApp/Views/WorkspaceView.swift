@@ -733,6 +733,9 @@ struct CompositeSheet: View {
                         ForEach(files, id: \.self) { f in
                             Text((f as NSString).lastPathComponent).help(f)
                         }
+                        #if os(iOS)
+                        .onDelete { rows in files.remove(atOffsets: rows) }  // (a list selects only in edit mode)
+                        #endif
                     }
                     .frame(minHeight: 260)
                     .onDrop(of: [.fileURL], isTargeted: nil) { providers in
@@ -808,7 +811,7 @@ struct CompositeSheet: View {
                     dismiss()
                 }
                 .keyboardShortcut(.defaultAction)
-                .disabled(files.isEmpty)
+                .disabled(files.isEmpty || ws.busy)
             }
         }
         .padding(18)

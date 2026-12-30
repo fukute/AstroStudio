@@ -10,6 +10,9 @@ ColumnLayout {
     property var bins: []
     property string title: ""        // what it shows ("（カーブ の結果）")
     property bool header: true
+    property bool foldable: false    // phones: the title shows / hides it; the switches open with their button
+    property bool folded: false
+    property bool switches: false
     property bool options: true      // the channel / log / peak switches below
     property int plotHeight: 110
     property bool logScale: false
@@ -38,9 +41,28 @@ ColumnLayout {
             elide: Text.ElideRight
             Layout.fillWidth: true
         }
+        IconButton {
+            visible: root.foldable && root.options && !root.folded
+            iconName: "slider"
+            iconSize: 14
+            tint: root.switches ? Theme.accent : Theme.secondary
+            onClicked: root.switches = !root.switches
+            tip: I18n.t("表示する色・対数・ピーク")
+        }
+        IconButton {
+            visible: root.foldable
+            iconName: "chevronLeft"
+            rotation: root.folded ? -90 : 90
+            iconSize: 14
+            tint: Theme.secondary
+            onClicked: root.folded = !root.folded
+            tip: root.folded ? I18n.t("ヒストグラムを表示") : I18n.t("ヒストグラムを隠す")
+        }
+        TapHandler { enabled: root.foldable; onTapped: root.folded = !root.folded }
     }
 
     Rectangle {
+        visible: !root.folded
         Layout.fillWidth: true
         Layout.preferredHeight: root.plotHeight
         color: Theme.panel
@@ -95,7 +117,7 @@ ColumnLayout {
         }
     }
     Flow {
-        visible: root.options
+        visible: root.options && !root.folded && (!root.foldable || root.switches)
         Layout.fillWidth: true
         spacing: 0
         Repeater {

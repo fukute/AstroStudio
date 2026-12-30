@@ -3,6 +3,8 @@
 #include <cmath>
 #include <sstream>
 
+#include "algo/Demosaic.hpp"
+#include "algo/Resample.hpp"
 #include "core/FileUtil.hpp"
 #include "io/ImageIO.hpp"
 #include "pipeline/Component.hpp"
@@ -37,9 +39,50 @@ double meanTemperature(const std::vector<FrameRef>& l, int& count) {
 // ---------------------------------------------------------------------------
 // ファイル読み込み（ライト / ダーク / フラット / バイアス / ダークフラット）
 // ---------------------------------------------------------------------------
+// 複数ファイルの合成: photos of other sizes (upright and across, HEIC and RAW, another lens …) are brought to the
+// size of the first one when they are loaded: scaled to cover it, the rest cut off evenly
 class FileInput : public Component {
 public:
     using Component::Component;
+
+    // (called for every frame as it is loaded, on any thread)
+    void apply(Image& img, ProcessContext&) override {
+        if (img.width == W_ && img.height == H_ && img.channels == C_ && !img.isCFA()) return;
+        if (img.isCFA()) {
+            const ImageMeta meta = img.meta;
+            subtractBlackLevel(img);
+            Image rgb = demosaic(img, DemosaicMethod::Bilinear);
+            rgb.meta = img.meta;
+            img = std::move(rgb);
+        }
+        if (img.channels != C_) {
+            Image out(img.width, img.height, C_);
+            out.meta = img.meta;
+            for (int y = 0; y < img.height; ++y)
+                for (int x = 0; x < img.width; ++x) {
+                    float mean = 0;
+                    for (int c = 0; c < img.channels; ++c) mean += img.at(x, y, c) / float(img.channels);
+                    for (int c = 0; c < C_; ++c) out.at(x, y, c) = img.channels == 1 ? img.at(x, y, 0) : mean;
+                }
+            img = std::move(out);
+        }
+        if (img.width == W_ && img.height == H_) return;
+        // the part with the shape of the first file, from the middle
+        const double k = std::min(double(img.width) / W_, double(img.height) / H_);
+        const int cw = std::clamp(int(std::lround(W_ * k)), 1, img.width);
+        const int ch = std::clamp(int(std::lround(H_ * k)), 1, img.height);
+        const int x0 = (img.width - cw) / 2, y0 = (img.height - ch) / 2;
+        Image cut(cw, ch, C_);
+        for (int c = 0; c < C_; ++c)
+            for (int y = 0; y < ch; ++y) {
+                const float* s = img.plane(c) + size_t(y + y0) * img.width + x0;
+                std::copy(s, s + cw, cut.plane(c) + size_t(y) * cw);
+            }
+        Image out(W_, H_, C_);
+        out.meta = img.meta;
+        resamplePlanes(cut.plane(0), cw, ch, C_, out.plane(0), W_, H_);
+        img = std::move(out);
+    }
 
     void run(ProcessContext& ctx) override {
         const bool check = params.getBool("check");
@@ -76,6 +119,25 @@ public:
 
         auto& lights = ctx.list(FrameRole::Light);
         if (lights.empty()) ctx.warn(tr("ライトフレームが指定されていません"));
+        if (params.getBool("fit") && lights.size() > 1) {
+            const ImageHeader& a = lights.front().header;
+            int other = 0;
+            bool raw = false, developed = false;
+            for (const auto& f : lights) {
+                const ImageHeader& h = f.header;
+                (h.cfa != CFAPattern::None ? raw : developed) = true;
+                if (h.width != a.width || h.height != a.height || h.channels != a.channels || (h.cfa != a.cfa)) ++other;
+            }
+            if (other > 0) {
+                W_ = a.width;
+                H_ = a.height;
+                C_ = a.cfa != CFAPattern::None ? 3 : a.channels;
+                ctx.deferred.push_back(this);
+                ctx.warn(tr("大きさの違う画像を、最初の画像の大きさに合わせました（中央を残して拡大・縮小）: ") + std::to_string(other) + tr(" 枚"));
+                if (raw && developed) ctx.warn(tr("RAW と現像済みの画像（JPEG・HEIC など）が混ざっています。明るさがそろわないことがあります"));
+                return;
+            }
+        }
         if (!check) return;
 
         // Geometry must match inside each group and against the lights
@@ -121,6 +183,9 @@ public:
         compare(FrameRole::Dark, FrameRole::Light);
         compare(FrameRole::DarkFlat, FrameRole::Flat);
     }
+
+private:
+    int W_ = 0, H_ = 0, C_ = 0;  // "fit": the size of the first file
 };
 
 // ---------------------------------------------------------------------------
@@ -171,6 +236,8 @@ void registerInputComponents(Registry& r) {
             paramFileList("bias", tr("バイアス")),
             paramFileList("darkflats", tr("ダークフラット")),
             paramBool("check", tr("整合性チェック"), true, tr("サイズ・露出時間・温度・ISOの不一致を確認します")),
+            paramBool("fit", tr("大きさの違う画像を最初の画像に合わせる"), false,
+                      tr("写真の合成用。中央を残して拡大・縮小します。位置を合わせて重ねる天体写真ではオフのままにします")),
         };
         registerComponent<FileInput>(r, i);
     }

@@ -742,6 +742,7 @@ Rectangle {
                     Layout.fillWidth: true
                     sourceComponent: parent.cid === "mask.shape" ? maskShapeEditor
                                    : parent.cid === "geometry.crop" ? cropEditor
+                                   : parent.cid === "repair.heal" ? healEditor
                                    : genericEditor
                 }
                 Item { implicitHeight: 6 }
@@ -836,6 +837,71 @@ Rectangle {
                 visible: ge.specs.length === 0
                 text: I18n.t("設定項目はありません")
                 color: Theme.secondary
+            }
+        }
+    }
+
+    // スマート補修: the places to repair are painted on the image
+    Component {
+        id: healEditor
+        ColumnLayout {
+            id: he
+            spacing: 10
+            readonly property var comp: Catalog.component("repair.heal")
+            readonly property bool painted: { Adjust.revision; return Adjust.value(-1, "strokes") !== "" }
+            function spec(key) {
+                for (const s of comp.params) if (s.key === key) return s
+                return null
+            }
+            Segmented {
+                Layout.fillWidth: true
+                stretch: true
+                model: [{ value: "paint", text: I18n.t("塗る") }, { value: "erase", text: I18n.t("消す") }]
+                current: Adjust.maskTool === "erase" ? "erase" : "paint"
+                onActivated: function(v) { Adjust.maskTool = v }
+            }
+            RowLayout {
+                spacing: 6
+                Icon { name: "bandage"; color: Theme.secondary; implicitWidth: 14; implicitHeight: 14; Layout.alignment: Qt.AlignTop }
+                Label {
+                    Layout.fillWidth: true
+                    wrapMode: Text.WordWrap
+                    color: Theme.secondary
+                    font.pixelSize: 11
+                    text: Files.mobile
+                          ? I18n.t("直したい部分（人工衛星の軌跡・ゴミ・ホットピクセルなど）を画像の上で 1 本の指でなぞります。2 本の指で拡大・移動できます")
+                          : I18n.t("直したい部分（人工衛星の軌跡・ゴミ・ホットピクセルなど）を画像の上でなぞります（Alt を押しながらで消す）。拡大すると細かく塗れます")
+                }
+            }
+            CheckBox {
+                text: I18n.t("補修した場所（なぞった軌跡）を表示")
+                checked: Adjust.showRepairStrokes
+                onToggled: Adjust.showRepairStrokes = checked
+            }
+            Section {
+                title: I18n.t("ブラシ")
+                Layout.fillWidth: true
+                ParamEditor { spec: he.spec("brushSize"); target: Adjust; Layout.fillWidth: true }
+                ParamEditor { spec: he.spec("brushFeather"); target: Adjust; Layout.fillWidth: true }
+                Flow {
+                    Layout.fillWidth: true
+                    spacing: 8
+                    Button { text: I18n.t("最後の描画を取り消す"); enabled: he.painted; onClicked: Adjust.undoStroke() }
+                    Button { text: I18n.t("描画をすべて消す"); enabled: he.painted; onClicked: Adjust.setValue(-1, "strokes", "") }
+                }
+            }
+            Section {
+                title: I18n.t("仕上がり")
+                Layout.fillWidth: true
+                ParamEditor { spec: he.spec("noise"); target: Adjust; Layout.fillWidth: true }
+            }
+            Label {
+                visible: Adjust.activeInMask && !he.painted
+                text: I18n.t("塗らずに適用すると、マスクの部分を補修します")
+                color: Theme.secondary
+                font.pixelSize: 11
+                wrapMode: Text.WordWrap
+                Layout.fillWidth: true
             }
         }
     }

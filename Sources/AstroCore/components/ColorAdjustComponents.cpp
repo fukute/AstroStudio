@@ -380,7 +380,8 @@ void waveletDenoise(std::vector<float>& plane, int w, int h, int layers, double 
 // Where the brightness has real structure (stars, details of a nebula): the largest wavelet
 // coefficient of the first layers in units of the noise, as 0 (noise) .. 1 (clearly structure).
 // The colour there belongs to the object (a star's colour) and is kept by the colour noise reduction.
-std::vector<float> structureMap(const std::vector<float>& Y, int w, int h, int layers, double sigma0 = -1) {
+std::vector<float> structureMap(const std::vector<float>& Y, int w, int h, int layers, double sigma0 = -1,
+                                float from = 5.0f, float span = 4.0f, double reach = 1.5) {
     const size_t n = Y.size();
     std::vector<float> c(Y), next, S(n, 0.0f);
     double sigma = sigma0;
@@ -396,8 +397,8 @@ std::vector<float> structureMap(const std::vector<float>& Y, int w, int h, int l
         c.swap(next);
     }
     std::vector<float> m(n), out(n);
-    for (size_t i = 0; i < n; ++i) m[i] = std::min(1.0f, std::max(0.0f, (S[i] - 5.0f) / 4.0f));
-    gaussianBlurPlane(m.data(), out.data(), w, h, 1.5);  // a star's colour reaches into its rim
+    for (size_t i = 0; i < n; ++i) m[i] = std::min(1.0f, std::max(0.0f, (S[i] - from) / span));
+    gaussianBlurPlane(m.data(), out.data(), w, h, reach);  // a star's colour reaches into its rim
     for (size_t i = 0; i < n; ++i) out[i] = std::min(1.0f, std::max(m[i], 1.5f * out[i]));
     return out;
 }
@@ -479,7 +480,171 @@ public:
     }
 };
 
+// ---------------------------------------------------------------------------
+// ノイズ低減（基本補正）: the simple one for finished pictures. Noise is not the same everywhere there: stretching
+// makes the shadows noisier than the highlights. So it is measured for each brightness, and the wavelet layers
+// are held back by the noise of the place.
+// ---------------------------------------------------------------------------
+constexpr int kNoiseBins = 24;  // brightness (0…1 in square root steps)
+
+inline float noiseBin(float v) { return std::sqrt(std::min(1.0f, std::max(0.0f, v))) * (kNoiseBins - 1); }
+
+struct NoiseByBrightness {
+    std::array<std::array<float, kNoiseBins>, 3> s{};  // of the finest wavelet layer's plane: Y, Cb, Cr
+    float at(int plane, float bin) const {
+        const int i = std::min(kNoiseBins - 2, int(bin));
+        const float f = bin - i;
+        return s[plane][i] * (1 - f) + s[plane][i + 1] * f;
+    }
+};
+
+// bright: the smoothed brightness that says which bin a pixel belongs to
+void measureNoise(const std::vector<float>& plane, const std::vector<float>& bright, int w, int h,
+                  std::array<float, kNoiseBins>& out) {
+    std::vector<float> smooth;
+    starletSmooth(plane, smooth, w, h, 1);
+    std::array<std::vector<float>, kNoiseBins> d;
+    const size_t n = plane.size(), step = std::max<size_t>(1, n / 2000000) | 1;
+    for (size_t i = 0; i < n; i += step) {
+        const float v = plane[i] - smooth[i];
+        if (v == v && bright[i] < 0.995f) d[size_t(noiseBin(bright[i]) + 0.5f)].push_back(std::fabs(v));
+    }
+    std::array<size_t, kNoiseBins> count{};
+    for (int b = 0; b < kNoiseBins; ++b) {
+        count[b] = d[b].size();
+        out[b] = count[b] >= 200 ? float(1.4826 * medianInPlace(d[b]) / starletNoiseFactor(0)) : -1.0f;
+    }
+    // bins with few pixels: from their neighbours
+    int last = -1;
+    for (int b = 0; b < kNoiseBins; ++b) {
+        if (out[b] < 0) continue;
+        for (int k = last + 1; k < b; ++k)
+            out[k] = last < 0 ? out[b] : out[last] + (out[b] - out[last]) * float(k - last) / float(b - last);
+        last = b;
+    }
+    for (int k = last + 1; k < kNoiseBins; ++k) out[k] = last < 0 ? 0.0f : out[last];
+    // the texture of a bright object must not count as noise: no bin far above the typical one of its neighbours
+    const std::array<float, kNoiseBins> raw = out;
+    for (int b = 0; b < kNoiseBins; ++b) {
+        std::vector<float> near;
+        for (int k = std::max(0, b - 2); k <= std::min(kNoiseBins - 1, b + 2); ++k) near.push_back(raw[k]);
+        out[b] = std::min(raw[b], float(1.5 * medianInPlace(near)));
+    }
+}
+
+void denoiseByBrightness(std::vector<float>& plane, const std::vector<float>& bins, const NoiseByBrightness& noise, int which,
+                         int w, int h, int layers, float k, float amount, const std::vector<float>* keep) {
+    if (amount <= 0) return;
+    std::vector<float> c(plane), next, out(plane.size(), 0.0f);
+    for (int j = 0; j < layers; ++j) {
+        starletSmooth(c, next, w, h, 1 << j);
+        const float unit = k * float(starletNoiseFactor(j));
+        parallelFor(0, h, [&](int y) {
+            for (size_t i = size_t(y) * w, e = i + w; i < e; ++i) {
+                const float v = c[i] - next[i], av = std::fabs(v), t = unit * noise.at(which, bins[i]);
+                const float shrink = av <= t ? v : t * t / v;
+                out[i] += v - amount * (keep ? 1.0f - (*keep)[i] : 1.0f) * shrink;
+            }
+        }, 16);
+        c.swap(next);
+    }
+    for (size_t i = 0; i < plane.size(); ++i) plane[i] = out[i] + c[i];
+}
+
+class SimpleNoiseReduction : public Component {
+public:
+    using Component::Component;
+    int contextMargin() const override { return 4 * (1 << 6) + 8; }
+    void apply(Image& img, ProcessContext&) override {
+        if (img.isCFA()) throw ProcessError(tr("ノイズ低減は「カラー現像」の後に配置してください"));
+        const float luma = float(std::min(100.0, std::max(0.0, params.getFloat("luma"))) / 100);
+        const float chroma = float(std::min(100.0, std::max(0.0, params.getFloat("chroma"))) / 100);
+        const float detail = float(std::min(100.0, std::max(0.0, params.getFloat("detail"))) / 100);
+        if (luma <= 0 && (chroma <= 0 || img.channels < 3)) return;
+        const bool rgb = img.channels >= 3;
+        auto split = [rgb](const Image& F, std::vector<float>* p) {
+            const size_t n = F.planeSize();
+            if (!rgb) {
+                p[0].assign(F.plane(0), F.plane(0) + n);
+                return;
+            }
+            for (int c = 0; c < 3; ++c) p[c].resize(n);
+            const float *R = F.plane(0), *G = F.plane(1), *B = F.plane(2);
+            for (size_t i = 0; i < n; ++i) {
+                p[0][i] = luminance(R[i], G[i], B[i]);
+                p[1][i] = B[i] - p[0][i];
+                p[2][i] = R[i] - p[0][i];
+            }
+        };
+        const int planes = rgb ? 3 : 1;
+        auto measure = [&](const Image& F) {
+            NoiseByBrightness m;
+            std::vector<float> p[3], bright(F.planeSize());
+            split(F, p);
+            gaussianBlurPlane(p[0].data(), bright.data(), F.width, F.height, 2.0);
+            for (int c = 0; c < planes; ++c) measureNoise(p[c], bright, F.width, F.height, m.s[c]);
+            return m;
+        };
+        // a detail crop: the noise of the whole frame; a preview (less noise) and the full image: their own
+        NoiseByBrightness noise;
+        if (img.meta.fullWidth > 0 && img.meta.frame) noise = *frameMeasure<NoiseByBrightness>(img, "noise by brightness", measure);
+        else noise = measure(img);
+
+        std::vector<float> p[3], bins(img.planeSize());
+        split(img, p);
+        gaussianBlurPlane(p[0].data(), bins.data(), img.width, img.height, 2.0);
+        for (float& v : bins) v = noiseBin(v);
+        // stars, lines and edges (well above the noise) keep their brightness and their colour
+        std::vector<float> keep, keepLuma;
+        {
+            std::vector<float> scaled(p[0].size());
+            for (size_t i = 0; i < scaled.size(); ++i) scaled[i] = p[0][i] / std::max(1e-6f, noise.at(0, bins[i]));
+            if (rgb && chroma > 0) keep = structureMap(scaled, img.width, img.height, 3, 1.0);
+            if (luma > 0 && detail > 0) {
+                keepLuma = structureMap(scaled, img.width, img.height, 3, 1.0, 6.0f - 4.0f * detail, 1.5f, 0.7);
+                for (float& v : keepLuma) v *= std::min(1.0f, 1.8f * detail);
+            }
+        }
+        // strength: how far the noise goes, and how much counts as noise; details: less counts as noise
+        const float k = (1.5f + 3.0f * luma) * (1.5f - detail);
+        denoiseByBrightness(p[0], bins, noise, 0, img.width, img.height, 4, k, std::min(1.0f, 1.6f * luma),
+                            keepLuma.empty() ? nullptr : &keepLuma);
+        if (rgb)
+            for (int c = 1; c < 3; ++c)
+                denoiseByBrightness(p[c], bins, noise, c, img.width, img.height, 6, 2.0f + 4.0f * chroma,
+                                    std::min(1.0f, 1.6f * chroma), &keep);
+        const size_t n = img.planeSize();
+        if (!rgb) {
+            std::copy(p[0].begin(), p[0].end(), img.plane(0));
+        } else {
+            float *R = img.plane(0), *G = img.plane(1), *B = img.plane(2);
+            for (size_t i = 0; i < n; ++i) {
+                R[i] = p[0][i] + p[2][i];
+                B[i] = p[0][i] + p[1][i];
+                G[i] = (p[0][i] - 0.2126f * R[i] - 0.0722f * B[i]) / 0.7152f;
+            }
+        }
+        img.meta.history.push_back("noise reduction (by brightness)");
+    }
+};
+
 }  // namespace
+
+void registerNoiseAdjustment(Registry& r) {
+    ComponentInfo i;
+    i.id = "adjust.noise";
+    i.name = tr("ノイズ低減");
+    i.category = ASTRO_TR_KEY("基本補正");
+    i.description = tr("ざらつき（輝度ノイズ）と色むら（カラーノイズ）を抑えます。ノイズの量を明るさごとに測るので、"
+                    "引き伸ばして暗部が荒れた画像にも使えます。星や細部は残ります。");
+    i.kind = ComponentKind::Transform;
+    i.params = {
+        paramFloat("luma", tr("輝度ノイズ"), 40, 0, 100),
+        paramFloat("detail", tr("細部を残す"), 50, 0, 100, tr("大きいほど細かい模様や暗い星を残します（ノイズも残りやすくなります）")),
+        paramFloat("chroma", tr("カラーノイズ"), 50, 0, 100),
+    };
+    registerComponent<SimpleNoiseReduction>(r, i);
+}
 
 void registerColorAdjustComponents(Registry& r) {
     {

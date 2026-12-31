@@ -4,6 +4,8 @@
 #include <cmath>
 #include <sstream>
 
+#include "algo/ColorSpace.hpp"
+#include "algo/Filters.hpp"
 #include "core/FrameMeasures.hpp"
 #include "core/Parallel.hpp"
 #include "core/Stats.hpp"
@@ -337,6 +339,206 @@ public:
     }
 };
 
+// ---------------------------------------------------------------------------
+// セルフフラット: a flat made from the picture itself (no flat frame was taken). The picture is reduced to the medians
+// of small cells (no stars), objects are taken out, the rest is smoothed: the light falloff and large shadows
+// remain, and the picture is divided by them.
+// ---------------------------------------------------------------------------
+struct SelfFlat {
+    int gw = 0, gh = 0, groups = 0;
+    std::vector<float> v[3];  // the smooth picture at the cells
+    double level[3] = {1, 1, 1};
+    // at frame coordinates (-1 … 1), between the cells
+    float at(int g, double fu, double fv) const {
+        const double x = std::min(gw - 1.0, std::max(0.0, (fu + 1) / 2 * gw - 0.5));
+        const double y = std::min(gh - 1.0, std::max(0.0, (fv + 1) / 2 * gh - 0.5));
+        const int x0 = std::min(int(x), std::max(0, gw - 2)), y0 = std::min(int(y), std::max(0, gh - 2));
+        const int x1 = std::min(gw - 1, x0 + 1), y1 = std::min(gh - 1, y0 + 1);
+        const float a = float(x - x0), b = float(y - y0);
+        const std::vector<float>& m = v[g];
+        return (m[size_t(y0) * gw + x0] * (1 - a) + m[size_t(y0) * gw + x1] * a) * (1 - b) +
+               (m[size_t(y1) * gw + x0] * (1 - a) + m[size_t(y1) * gw + x1] * a) * b;
+    }
+};
+
+// smoothed with the cells of weight 0 left out (filled from their surroundings, near the edges too)
+std::vector<float> smoothCells(const std::vector<float>& v, const std::vector<float>& weight, int w, int h, double sigma) {
+    const size_t n = v.size();
+    std::vector<float> num(n), den(n), a(n), b(n), out(n, 0.0f), done(n, 0.0f);
+    for (size_t i = 0; i < n; ++i) num[i] = v[i] * weight[i];
+    // the blur mirrors or ends at the edge: dividing by the blurred weights makes both the same
+    for (int pass = 0; pass < 6; ++pass, sigma *= 2) {
+        gaussianBlurPlane(num.data(), a.data(), w, h, sigma);
+        gaussianBlurPlane(weight.data(), b.data(), w, h, sigma);
+        bool all = true;
+        for (size_t i = 0; i < n; ++i) {
+            if (done[i] >= 1) continue;
+            // (few cells near: partly from farther ones)
+            const float part = std::min(1.0f - done[i], pass == 5 ? 1.0f : std::max(0.0f, (b[i] - 0.05f) / 0.25f));
+            if (b[i] > 1e-4f && part > 0) {
+                out[i] += part * a[i] / b[i];
+                done[i] += part;
+            }
+            all = all && done[i] >= 0.999f;
+        }
+        if (all) break;
+    }
+    double mean = 0, m = 0;
+    for (size_t i = 0; i < n; ++i) { mean += num[i]; m += weight[i]; }
+    mean = m > 0 ? mean / m : 0;
+    for (size_t i = 0; i < n; ++i) out[i] = done[i] > 0.01f ? out[i] / done[i] : float(mean);
+    return out;
+}
+
+SelfFlat makeSelfFlat(const Image& ref, double sizePercent, bool protect, bool light) {
+    SelfFlat f;
+    f.groups = ref.isCFA() ? 3 : std::min(3, ref.channels);
+    const int longSide = std::max(ref.width, ref.height);
+    const int cells = std::max(8, std::min(160, longSide / 4));
+    f.gw = std::max(4, int(std::lround(cells * double(ref.width) / longSide)));
+    f.gh = std::max(4, int(std::lround(cells * double(ref.height) / longSide)));
+    const size_t n = size_t(f.gw) * f.gh;
+    const std::vector<float> ground = groundWeights(ref);
+    const double sigma = std::max(0.8, cells * sizePercent / 100.0 / 2.0);
+    std::vector<float> used(n, 1.0f);
+    for (int g = 0; g < f.groups; ++g) f.v[g].assign(n, 0.0f);
+    parallelFor(0, f.gh, [&](int cy) {
+        std::vector<float> px[3];
+        const int y0 = int(int64_t(cy) * ref.height / f.gh), y1 = std::max(y0 + 1, int(int64_t(cy + 1) * ref.height / f.gh));
+        for (int cx = 0; cx < f.gw; ++cx) {
+            const int x0 = int(int64_t(cx) * ref.width / f.gw), x1 = std::max(x0 + 1, int(int64_t(cx + 1) * ref.width / f.gw));
+            const int step = ref.isCFA() ? 1 : std::max(1, int(std::sqrt(double(x1 - x0) * (y1 - y0) / 900.0)));
+            for (auto& p : px) p.clear();
+            const size_t cell = size_t(cy) * f.gw + cx;
+            for (int y = y0; y < y1; y += step)
+                for (int x = x0; x < x1; x += step) {
+                    if (!ground.empty() && ground[size_t(y) * ref.width + x] > 0.02f) used[cell] = 0.0f;
+                    if (ref.isCFA()) {
+                        px[cfaColorAt(ref.cfa, x, y)].push_back(ref.at(x, y, 0));
+                    } else {
+                        for (int g = 0; g < f.groups; ++g) px[g].push_back(ref.at(x, y, g));
+                    }
+                }
+            for (int g = 0; g < f.groups; ++g) {
+                px[g].erase(std::remove_if(px[g].begin(), px[g].end(), [](float v) { return !(v == v); }), px[g].end());
+                if (px[g].empty()) {
+                    used[cell] = 0.0f;
+                    continue;
+                }
+                const float m = float(medianInPlace(px[g]));
+                f.v[g][cell] = light ? srgbToLinear(m) : m;
+            }
+        }
+    }, 4);
+    // nebulae, galaxies, the Moon: cells well above their surroundings are not the flat
+    std::vector<float> bright(n, 0.0f);
+    for (int g = 0; g < f.groups; ++g)
+        for (size_t i = 0; i < n; ++i) bright[i] += f.v[g][i] / f.groups;
+    std::vector<float> weight = used;
+    if (protect)
+        for (int round = 0; round < 6; ++round) {
+            // (first against the wide surroundings, so that a large object does not become its own surroundings)
+            const std::vector<float> s = smoothCells(bright, weight, f.gw, f.gh, std::max(sigma, cells * (round < 3 ? 0.12 : 0.06)));
+            std::vector<float> r;
+            for (size_t i = 0; i < n; ++i)
+                if (weight[i] > 0) r.push_back(std::fabs(bright[i] - s[i]));
+            if (r.size() < n / 5) break;
+            const double noise = std::max(1e-7, 1.4826 * medianInPlace(r));
+            std::vector<float> next = used;
+            size_t left = 0;
+            for (size_t i = 0; i < n; ++i) {
+                if (bright[i] - s[i] > 3.0 * noise) next[i] = 0.0f;
+                left += next[i] > 0;
+            }
+            if (left < n / 5) break;  // (nothing would be left to measure)
+            const bool same = next == weight;
+            weight = next;
+            if (same) break;
+        }
+    double any = 0;
+    for (float w : weight) any += w;
+    if (any < 8) throw ProcessError(tr("セルフフラット: フラットを作れる背景がありません"));
+    for (int g = 0; g < f.groups; ++g) {
+        // smoothing alone flattens the falloff in the corners (they only have brighter neighbours): what it left out
+        // is smoothed again and added
+        const std::vector<float> cellsV = f.v[g];
+        f.v[g] = smoothCells(cellsV, weight, f.gw, f.gh, sigma);
+        for (int pass = 0; pass < 3; ++pass) {
+            std::vector<float> rest(n);
+            for (size_t i = 0; i < n; ++i) rest[i] = cellsV[i] - f.v[g][i];
+            rest = smoothCells(rest, weight, f.gw, f.gh, sigma);
+            for (size_t i = 0; i < n; ++i) f.v[g][i] += rest[i];
+        }
+        std::vector<float> m;
+        for (size_t i = 0; i < n; ++i)
+            if (used[i] > 0) m.push_back(f.v[g][i]);
+        // the brightest part of the flat is the middle of the picture as a rule: it keeps its brightness
+        const size_t k = m.size() * 95 / 100;
+        std::nth_element(m.begin(), m.begin() + long(k), m.end());
+        f.level[g] = std::max(1e-9, double(m[k]));
+    }
+    return f;
+}
+
+class SelfFlatField : public Component {
+public:
+    using Component::Component;
+    int contextMargin() const override { return 0; }  // the flat comes from the whole image
+
+    void apply(Image& img, ProcessContext& ctx) override {
+        const double size = std::min(50.0, std::max(1.0, params.getFloat("size")));
+        const float strength = float(std::min(150.0, std::max(0.0, params.getFloat("strength"))) / 100);
+        const bool protect = params.getBool("protect"), perColour = params.get("colour") == "each";
+        const bool showFlat = params.get("output") == "flat";
+        const bool light = img.meta.displayReferred;  // (the falloff is a factor of the light)
+        std::ostringstream key;
+        key << "selfflat " << size << (protect ? " p" : "") << (light ? " d" : " l");
+        const auto flat = frameMeasure<SelfFlat>(img, key.str(), [&](const Image& ref) {
+            if (img.isCFA() != ref.isCFA() || (!img.isCFA() && img.channels != ref.channels))
+                throw ProcessError(tr("セルフフラット: 画像の形式が統計用の画像と違います"));
+            return makeSelfFlat(ref, size, protect, light);
+        });
+        const std::vector<float> groundW = groundWeights(img);
+        const int groups = flat->groups;
+        parallelFor(0, img.height, [&](int y) {
+            double u0, v0, u1, v1;
+            frameCoord(img, 0, y, u0, v0);
+            frameCoord(img, 1, y, u1, v1);
+            for (int x = 0; x < img.width; ++x) {
+                const double u = u0 + (u1 - u0) * x;
+                float f[3] = {1, 1, 1}, mean = 0;
+                for (int g = 0; g < groups; ++g) {
+                    f[g] = float(flat->at(g, u, v0) / flat->level[g]);
+                    mean += f[g] / groups;
+                }
+                const float gw = groundW.empty() ? 0.0f : groundW[size_t(y) * img.width + x];
+                for (int c = 0; c < img.channels; ++c) {
+                    const int g = std::min(groups - 1, img.isCFA() ? cfaColorAt(img.cfa, x, y) : c);
+                    const float fall = perColour ? f[g] : mean;
+                    float& p = img.at(x, y, c);
+                    if (showFlat) {
+                        p = std::min(1.0f, 0.8f * fall);
+                        continue;
+                    }
+                    // never more than 8 times brighter (black corners stay dark)
+                    const float k = 1.0f / std::max(0.125f, 1.0f + strength * (fall - 1.0f));
+                    const float q = light ? linearToSrgb(std::max(0.0f, srgbToLinear(p) * k)) : p * k;
+                    p = gw > 0 ? q * (1 - gw) + p * gw : q;
+                }
+            }
+        }, 8);
+        if (img.meta.previewScale >= 1.0 && img.meta.fullWidth == 0) {
+            float lo = 1e9f;
+            for (float v : flat->v[groups > 1 ? 1 : 0]) lo = std::min(lo, v);
+            std::ostringstream os;
+            os.precision(3);
+            os << tr("セルフフラット: 最も暗い所の明るさ ") << 100.0 * lo / flat->level[groups > 1 ? 1 : 0] << " %";
+            ctx.info(os.str());
+        }
+        img.meta.history.push_back("self flat");
+    }
+};
+
 }  // namespace
 
 void registerBackgroundComponents(Registry& r) {
@@ -358,6 +560,25 @@ void registerBackgroundComponents(Registry& r) {
         paramEnum("output", tr("出力"), {{"corrected", tr("補正した画像")}, {"model", tr("背景モデル（確認用）")}}, "corrected"),
     };
     registerComponent<GradientRemoval>(r, i);
+
+    i = ComponentInfo();
+    i.id = "background.selfflat";
+    i.name = tr("セルフフラット");
+    i.category = ASTRO_TR_KEY("背景");
+    i.description = tr("フラット画像がないときに、画像自身から周辺減光や大きな影のムラ（フラット）を作り、それで割って明るさをそろえます。"
+                    "光害の傾きには「カブリ補正」を使います。リニア画像（ストレッチ前）で最も正確です。"
+                    "「作ったフラット」で、補正する量を確認できます。");
+    i.kind = ComponentKind::Transform;
+    i.bayer = true;
+    i.params = {
+        paramFloat("strength", tr("補正の強さ (%)"), 100, 0, 150),
+        paramFloat("size", tr("なめらかさ（画面の長辺の %）"), 15, 2, 50,
+                   tr("大きい: 周辺減光だけ、小さい: ゴミの影などの細かいムラも補正（淡い星雲も薄くなりやすくなります）")),
+        paramBool("protect", tr("星雲・月など明るい天体を除いて作る"), true),
+        paramEnum("colour", tr("補正する色"), {{"mean", tr("明るさだけ（色は変えない）")}, {"each", tr("色ごと（色ムラも補正）")}}, "mean"),
+        paramEnum("output", tr("出力"), {{"corrected", tr("補正した画像")}, {"flat", tr("作ったフラット（確認用）")}}, "corrected"),
+    };
+    registerComponent<SelfFlatField>(r, i);
 }
 
 }  // namespace astro

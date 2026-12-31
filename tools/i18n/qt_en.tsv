@@ -212,3 +212,9 @@ Player One の SDK の lib\x64\PlayerOneCamera.dll を AstroStudio.exe の隣に
 表示する色・対数・ピーク	Colours shown, log, peak
 表示の倍率	Zoom
 開いています: %@	Opening: %@
+ほか %@ 件	and %@ more
+仕上がりを表示	Show result
+合成するファイルのフォルダを選んでください	Choose the folder with the files to combine
+表示：そのまま	Display: as is
+表示：引き伸ばす	Display: stretched
+表示：自動	Display: automatic

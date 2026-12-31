@@ -3,7 +3,7 @@ import SwiftUI
 struct PreviewPane: View {
     @EnvironmentObject var model: StudioModel
     @EnvironmentObject var workspace: WorkspaceModel
-    @Environment(\.openWindow) private var openWindow
+    @Environment(\.astroOpenWindow) private var openWindow
     @State private var lightIndex = 0
     @State private var viewer = ViewerController()  // not observed here: zoom changes redraw only the zoom bar
 

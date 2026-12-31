@@ -46,7 +46,7 @@ rebuild the tables with `python3 tools/i18n_core.py table`, `python3 tools/i18n_
 
 ## Requirements
 
-* macOS 13 or later on Apple silicon or Intel Macs (Xcode 15 or later to build)
+* macOS 12 or later on Apple silicon or Intel Macs (Xcode 15 or later to build)
 * Windows 10 / 11, 64-bit (Visual Studio 2022 or 2026, Qt 6.8 or later and vcpkg to build)
 * Linux (Qt 6.4 or later; tested on Ubuntu 24.04)
 * iPhone and iPad (iOS / iPadOS 16 or later; Xcode 15 or later to build)

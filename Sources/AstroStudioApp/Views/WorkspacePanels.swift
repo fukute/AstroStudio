@@ -981,7 +981,7 @@ struct HistoryPanel: View {
                         .fill(endHover ? Color.accentColor.opacity(0.25) : Color.clear)
                         .frame(height: 26)
                         .overlay(Text(ws.items.isEmpty ? L("適用した処理がここに並びます") : "").font(.caption).foregroundStyle(.secondary))
-                        .dropDestination(for: String.self) { list, _ in
+                        .textDropDestination { list, _ in
                             guard let s = list.first, let id = UUID(uuidString: s) else { return false }
                             ws.move(id, before: nil)
                             return true
@@ -1132,8 +1132,8 @@ private struct HistoryRow: View {
         .contentShape(Rectangle())
         .onTapGesture(count: 2) { ws.edit(item.id) }
         .onTapGesture { select(item.id) }
-        .draggable(item.id.uuidString)
-        .dropDestination(for: String.self) { list, _ in
+        .textDraggable(item.id.uuidString)
+        .textDropDestination { list, _ in
             guard let s = list.first, let id = UUID(uuidString: s) else { return false }
             ws.move(id, before: item.id)
             return true
@@ -1313,7 +1313,7 @@ private struct MaskDropZone: View {
         .padding(.vertical, 2)
         .background(RoundedRectangle(cornerRadius: 4)
             .fill(hover ? stepColor(mask.isLayer ? HistoryItem.layerID : "mask.shape").opacity(0.2) : Color.clear))
-        .dropDestination(for: String.self) { list, _ in
+        .textDropDestination { list, _ in
             guard let s = list.first, let id = UUID(uuidString: s) else { return false }
             ws.move(id, before: nil, into: mask.id)
             return true
@@ -1377,7 +1377,7 @@ struct ExportSheet: View {
                     LabeledContent(L("元の大きさ"), value: "\(Int(z.width)) × \(Int(z.height)) px")
                 }
             }
-            .formStyle(.grouped)
+            .groupedFormStyle()
             HStack {
                 Text(L("調整をあとで再調整したいときは「保存（AstroStudio 形式）」を使ってください"))
                     .font(.caption).foregroundStyle(.secondary)
@@ -1422,7 +1422,7 @@ struct SaveSetSheet: View {
                 .radioGroupPickerStyle()
                 .disabled(ws.selection.isEmpty)
             }
-            .formStyle(.grouped)
+            .groupedFormStyle()
             Text(L("マスク・レイヤーも中の処理ごと保存されます（ファイルのレイヤーはファイルの場所を保存）。同じ名前のセットは置き換えます。"))
                 .font(.caption).foregroundStyle(.secondary)
             HStack {

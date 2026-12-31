@@ -51,7 +51,7 @@ struct ParamEditor: View {
                 if let stepID {
                     FileListEditor(title: spec.label, stepID: stepID, key: spec.key)
                 } else {
-                    TextField(spec.label, text: $value, axis: .vertical)
+                    GrowingTextField(title: spec.label, text: $value)
                 }
             case .curve:
                 if let stepID {
@@ -67,7 +67,7 @@ struct ParamEditor: View {
 
 /// Curves are edited in the step's editor window; the list only shows a small thumbnail.
 private struct CurveParamRow: View {
-    @Environment(\.openWindow) private var openWindow
+    @Environment(\.astroOpenWindow) private var openWindow
     let label: String
     let value: String
     let stepID: StepItem.ID

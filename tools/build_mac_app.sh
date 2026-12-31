@@ -1,6 +1,6 @@
 #!/bin/bash
 # Builds AstroStudio.app for distribution: Release, for Apple silicon and Intel (universal), with LibRaw
-# linked statically (tools/build_libraw.sh), so it runs on any Mac with macOS 13 or later, without Homebrew.
+# linked statically (tools/build_libraw.sh), so it runs on any Mac with macOS 12 or later, without Homebrew.
 #
 #   tools/build_mac_app.sh                 # -> build/AstroStudio.app, build/AstroStudio-<version>-macOS.zip
 #   ARCHS=x86_64 tools/build_mac_app.sh    # one architecture only

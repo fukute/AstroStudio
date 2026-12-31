@@ -218,6 +218,7 @@ removed.
 | Selection mask | A star mask (detected stars as circles sized by FWHM and brightness) or a brightness range. Invert, blur, strength. **The following processes apply only to the masked part**, until "Remove mask" or the next mask. The adjustment window shows the selection in red |
 | Remove mask | The following processes apply to the whole image again |
 | Luminance and color noise reduction | Splits luminance and chroma and damps each wavelet (à trous) layer according to its noise. Luminance: the smaller the value (the closer to noise), the stronger (star cores are kept); color: removes background blotches strongly. "Keep the color of stars and details" (on by default) keeps the color of stars and fine structures |
+| Noise reduction | A quick noise reduction, for ordinary photos too: one control for the grain in brightness, one for blotches of color, and "detail", which keeps more fine lines and stars the higher it is |
 | Background neutralization | Takes the dark pixels (40% by default) as background and makes the R, G and B background equally bright |
 | Color calibration (stars) | Measures many stars (up to 3000, saturated ones excluded) and sets the R and B factors so that the average star is white (also neutralizes the background). Works on stretched images too by converting back to light (most accurate at the linear stage). When too few usable stars are found, the reason is shown |
 | SCNR (green removal) | Lowers green to the average (or maximum) of R and B. Optionally keeps the brightness |
@@ -233,6 +234,7 @@ Remove mask → Lab color adjustment
 | Process | Details |
 |---|---|
 | Gradient removal (automatic) | Divides the image into a grid, fits a surface of degree 1–4 to the background without stars and nebulae, and subtracts it (light pollution, gradients) or divides by it (vignetting). The "Background model" output shows what is removed. In photos with ground (landscapes) the ground (very dark cells), bright trees and cells across the ridge are no samples, and on the ground, where there are none, the surface stays within its range over the sky. For linear images |
+| Self flat | Without flat frames: corrects vignetting and slow unevenness by dividing the image by a flat made from the image itself. The size is what counts as unevenness: too small, and the faint extent of nebulae and galaxies is flattened too. Bright objects can be kept out of the flat, and the output can show the flat. Small marks such as the shadows of dust need real flat frames |
 | Arcsinh stretch | y = asinh(β·x)/asinh(β). Applied to luminance, keeping the color ratios, so stars keep their color even with a strong stretch |
 | Masked stretch | Stretches in small repeated steps with the image itself as the mask, until the background reaches the target brightness. Bright stars are hardly stretched and do not bloat |
 | Local histogram equalization (LHE) | Redistributes brightness with the histogram of each tile to bring out faint structures (with a contrast limit; four tiles are interpolated for smoothness) |

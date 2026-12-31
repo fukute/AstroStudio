@@ -254,6 +254,7 @@ const QHash<QString, QString>& table() {
         h["target"] = "s:" + circle(12, 12, 9) + "|s:" + circle(12, 12, 5) + "|f:" + circle(12, 12, 1.5);
         h["star"] = QStringLiteral("f:M12 2.5l2.8 6.2 6.7.7-5 4.5 1.4 6.6L12 17.2l-5.9 3.3 1.4-6.6-5-4.5 6.7-.7z");
         h["camera"] = QStringLiteral("s:M3 7.5h4l1.6-2.5h6.8L17 7.5h4V19H3z|s:") + circle(12, 13, 3.6);
+        h["rotate"] = QStringLiteral("s:M19 12a7 7 0 1 1-2.3-5.2|s:M19.5 3v4.5H15");
         h["histogram"] = QStringLiteral("s:M3 20.5h18|f:M4 20V15h2.5v5zM7.5 20V9h2.5v11zM11 20V5h2.5v15zM14.5 20v-8H17v8zM18 20v-4h2.5v4z");
         h["arrowUp"] = QStringLiteral("s:M12 20V5M6 11l6-6 6 6");
         h["arrowDown"] = QStringLiteral("s:M12 4v15M6 13l6 6 6-6");
@@ -353,6 +354,7 @@ QString Icon::componentIcon(const QString& id) {
         {"tone.arcsinh", "function"},        {"tone.masked_stretch", "masks"},
         {"tone.lhe", "grid"},                {"tone.hdr", "sun"},
         {"background.gradient", "background"}, {"filter.noise", "noise"},
+        {"background.selfflat", "aperture"}, {"adjust.noise", "noise"},
         {"filter.sharpen", "triangle"},      {"filter.wavelet_sharpen", "waveform"},
         {"filter.star_sharpen", "sparkle"},  {"filter.star_enhance", "sparkles"},
         {"filter.deconvolution", "scope"},   {"mask.create", "masks"},

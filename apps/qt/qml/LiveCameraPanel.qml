@@ -3,7 +3,6 @@
 import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
-import QtQuick.Dialogs
 import AstroCore
 
 ColumnLayout {
@@ -374,12 +373,11 @@ ColumnLayout {
         Note { text: sdk.help; font.pixelSize: 10 }
     }
 
-    FileDialog {
+    OpenDialog {
         id: libraryDialog
         property string key
         property string library
         title: library
-        fileMode: FileDialog.OpenFile
         nameFilters: Qt.platform.os === "windows" ? [library + " (*.dll)"] : [library + " (*.so* *.dylib)"]
         onAccepted: {
             const u = selectedFile.toString()

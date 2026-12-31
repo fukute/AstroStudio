@@ -229,7 +229,7 @@ struct MaskDrawPanel: View {
                     }
                     editor("invert")
                 }
-                .formStyle(.grouped)
+                .groupedFormStyle()
                 Button(L("初期値（空 = 上、地上 = 下）に戻す")) { model.reset() }
                     .controlSize(.small)
             }

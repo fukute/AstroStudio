@@ -15,6 +15,8 @@ class ImageView : public QQuickPaintedItem {
     Q_OBJECT
     Q_PROPERTY(ImageHandle* image READ image WRITE setImage NOTIFY imageChanged)
     Q_PROPERTY(double zoom READ zoom NOTIFY viewChanged)          // screen pixels per image pixel
+    // room left around the whole picture (the handles of the crop frame at its edges stay in reach)
+    Q_PROPERTY(double fitMargin READ fitMargin WRITE setFitMargin NOTIFY fitMarginChanged)
     Q_PROPERTY(double minZoom READ minZoom NOTIFY viewChanged)    // the range of the zoom
     Q_PROPERTY(double maxZoom READ maxZoom CONSTANT)
     Q_PROPERTY(bool fitting READ fitting NOTIFY viewChanged)      // the whole image is shown
@@ -42,6 +44,8 @@ public:
     double maxZoom() const { return 32; }
     double zoom() const { return scale_ / std::max(1.0, dpr()); }
     bool fitting() const { return fitting_; }
+    double fitMargin() const { return fitMargin_; }
+    void setFitMargin(double m);
     bool detailShown() const { return !detail_.isNull(); }
     ImageHandle* overlay() const { return overlay_; }
     void setOverlay(ImageHandle* mask);
@@ -62,6 +66,7 @@ public:
     void paint(QPainter* painter) override;
 
 signals:
+    void fitMarginChanged();
     void imageChanged();
     void viewChanged();
     void compareChanged();
@@ -112,6 +117,7 @@ private:
     double scale_ = 1;      // device pixels per image pixel
     QPointF origin_;        // image point at the top left of the item
     bool fitting_ = true;
+    double fitMargin_ = 0;
     bool dragging_ = false;
     QPointF dragStart_, originStart_;
     bool pinching_ = false;   // two fingers (until all are lifted)

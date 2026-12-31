@@ -54,116 +54,174 @@ struct RunMenuItems: View {
     }
 }
 
+/// What each window shows, its title and its size. (macOS 12 opens the windows itself: MacOS12.swift)
+enum AppPages {
+    struct Page {
+        let title: String
+        let size: CGSize
+        let view: AnyView
+    }
+
+    static func workspace() -> some View {
+        WorkspaceView()
+            .environmentObject(AppModels.shared.model)
+            .environmentObject(AppModels.shared.workspace)
+            .frame(minWidth: 1000, minHeight: 640)
+    }
+    static func timelapse() -> some View {
+        TimelapseView()
+            .environmentObject(AppModels.shared.timelapse)
+            .frame(minWidth: 1200, minHeight: 680)
+    }
+    static func planetary() -> some View {
+        PlanetaryView()
+            .environmentObject(AppModels.shared.planetary)
+            .environmentObject(AppModels.shared.workspace)
+            .frame(minWidth: 1100, minHeight: 680)
+    }
+    static func polar() -> some View {
+        PolarAlignView()
+            .environmentObject(AppModels.shared.polar)
+            .frame(minWidth: 1180, minHeight: 680)
+    }
+    static func liveStack() -> some View {
+        LiveStackView()
+            .environmentObject(AppModels.shared.liveStack)
+            .environmentObject(AppModels.shared.workspace)
+            .frame(minWidth: 1180, minHeight: 680)
+    }
+    static func stepEditor(_ id: UUID) -> some View {
+        StepEditorView(stepID: id)
+            .environmentObject(AppModels.shared.model)
+            .environmentObject(AppModels.shared.workspace)
+            .frame(minWidth: 860, minHeight: 500)
+    }
+
+    static let workspaceSize = CGSize(width: 1440, height: 880)
+    static let timelapseSize = CGSize(width: 1560, height: 920)
+    static let planetarySize = CGSize(width: 1440, height: 900)
+    static let polarSize = CGSize(width: 1460, height: 900)
+    static let liveStackSize = CGSize(width: 1500, height: 900)
+    static let stepEditorSize = CGSize(width: 1180, height: 740)
+
+    static func page(_ id: String, _ value: UUID?) -> Page? {
+        switch id {
+        case "workspace": return Page(title: L("画像の調整"), size: workspaceSize, view: AnyView(workspace()))
+        case "timelapse": return Page(title: L("タイムラプス"), size: timelapseSize, view: AnyView(timelapse()))
+        case "planetary": return Page(title: L("月・惑星"), size: planetarySize, view: AnyView(planetary()))
+        case "polar": return Page(title: L("極軸合わせ"), size: polarSize, view: AnyView(polar()))
+        case "livestack": return Page(title: L("ライブスタック"), size: liveStackSize, view: AnyView(liveStack()))
+        case "step-editor":
+            guard let value else { return nil }
+            return Page(title: L("処理の調整"), size: stepEditorSize, view: AnyView(stepEditor(value)))
+        default: return nil
+        }
+    }
+}
+
 @main
+enum AppStart {
+    @MainActor static func main() {
+        AppLanguage.start()  // the core's language, before the core is used
+        if #available(macOS 13, *) { AstroStudioApp.main() } else { AstroStudioOldMacApp.main() }
+    }
+}
+
+@available(macOS 13, *)
 struct AstroStudioApp: App {
     @NSApplicationDelegateAdaptor(AppDelegate.self) private var appDelegate
-    // (made when the scenes are first worked out, after the language below)
-    private var model: StudioModel { AppModels.shared.model }
-    private var workspace: WorkspaceModel { AppModels.shared.workspace }
-    private var timelapse: TimelapseModel { AppModels.shared.timelapse }
-    private var planetary: PlanetaryModel { AppModels.shared.planetary }
-    private var liveStack: LiveStackModel { AppModels.shared.liveStack }
-    private var polar: PolarAlignModel { AppModels.shared.polar }
-
-    init() {
-        AppLanguage.start()  // the core's language, before the core is used
-    }
 
     var body: some Scene {
         WindowGroup("AstroStudio") {
             ContentView()
-                .environmentObject(model)
-                .environmentObject(workspace)
+                .environmentObject(AppModels.shared.model)
+                .environmentObject(AppModels.shared.workspace)
                 .frame(minWidth: 1180, minHeight: 720)
         }
         // image workspace: adjust one image with any process (single window)
-        Window(L("画像の調整"), id: "workspace") {
-            WorkspaceView()
-                .environmentObject(model)
-                .environmentObject(workspace)
-                .frame(minWidth: 1000, minHeight: 640)
-        }
-        .defaultSize(width: 1440, height: 880)
+        Window(L("画像の調整"), id: "workspace") { AppPages.workspace() }
+            .defaultSize(AppPages.workspaceSize)
         // time-lapse: a folder of photos -> video (deflicker, keyframes, light trails)
-        Window(L("タイムラプス"), id: "timelapse") {
-            TimelapseView()
-                .environmentObject(timelapse)
-                .frame(minWidth: 1200, minHeight: 680)
-        }
-        .defaultSize(width: 1560, height: 920)
+        Window(L("タイムラプス"), id: "timelapse") { AppPages.timelapse() }
+            .defaultSize(AppPages.timelapseSize)
         // 月・惑星: lucky imaging of a video or a burst (grading, stacking, wavelets)
-        Window(L("月・惑星"), id: "planetary") {
-            PlanetaryView()
-                .environmentObject(planetary)
-                .environmentObject(workspace)
-                .frame(minWidth: 1100, minHeight: 680)
-        }
-        .defaultSize(width: 1440, height: 900)
+        Window(L("月・惑星"), id: "planetary") { AppPages.planetary() }
+            .defaultSize(AppPages.planetarySize)
         // 極軸合わせ: a polar camera's frames plate solved near the pole; the reticle; the drift method
-        Window(L("極軸合わせ"), id: "polar") {
-            PolarAlignView()
-                .environmentObject(polar)
-                .frame(minWidth: 1180, minHeight: 680)
-        }
-        .defaultSize(width: 1460, height: 900)
+        Window(L("極軸合わせ"), id: "polar") { AppPages.polar() }
+            .defaultSize(AppPages.polarSize)
         // ライブスタック: frames from a camera or saved into a folder, stacked as they arrive
-        Window(L("ライブスタック"), id: "livestack") {
-            LiveStackView()
-                .environmentObject(liveStack)
-                .environmentObject(workspace)
-                .frame(minWidth: 1180, minHeight: 680)
-        }
-        .defaultSize(width: 1500, height: 900)
+        Window(L("ライブスタック"), id: "livestack") { AppPages.liveStack() }
+            .defaultSize(AppPages.liveStackSize)
         // one adjustment window per step (several can be open at the same time)
         WindowGroup(L("処理の調整"), id: "step-editor", for: UUID.self) { $stepID in
-            if let id = stepID {
-                StepEditorView(stepID: id)
-                    .environmentObject(model)
-                    .environmentObject(workspace)
-                    .frame(minWidth: 860, minHeight: 500)
+            if let id = stepID { AppPages.stepEditor(id) }
+        }
+        .defaultSize(AppPages.stepEditorSize)
+        .commands { AstroCommands() }
+    }
+}
+
+/// macOS 12: the main window here, the others by OldMacWindows
+struct AstroStudioOldMacApp: App {
+    @NSApplicationDelegateAdaptor(AppDelegate.self) private var appDelegate
+
+    var body: some Scene {
+        WindowGroup("AstroStudio") {
+            ContentView()
+                .environmentObject(AppModels.shared.model)
+                .environmentObject(AppModels.shared.workspace)
+                .frame(minWidth: 1180, minHeight: 720)
+        }
+        .commands { AstroCommands() }
+    }
+}
+
+struct AstroCommands: Commands {
+    private var model: StudioModel { AppModels.shared.model }
+    private var workspace: WorkspaceModel { AppModels.shared.workspace }
+    private var timelapse: TimelapseModel { AppModels.shared.timelapse }
+    private var planetary: PlanetaryModel { AppModels.shared.planetary }
+
+    var body: some Commands {
+        CommandGroup(replacing: .newItem) {
+            Button(L("処理フローを開く…")) { model.openPipeline() }
+                .keyboardShortcut("o")
+            Button(L("処理フローを保存…")) { model.savePipeline() }
+                .keyboardShortcut("s")
+            Divider()
+            Menu(L("プリセットに置き換える")) {
+                ForEach(StudioModel.presets) { p in
+                    Button(p.title) { model.loadPreset(p.id) }
+                }
             }
         }
-        .defaultSize(width: 1180, height: 740)
-        .commands {
-            CommandGroup(replacing: .newItem) {
-                Button(L("処理フローを開く…")) { model.openPipeline() }
-                    .keyboardShortcut("o")
-                Button(L("処理フローを保存…")) { model.savePipeline() }
-                    .keyboardShortcut("s")
-                Divider()
-                Menu(L("プリセットに置き換える")) {
-                    ForEach(StudioModel.presets) { p in
-                        Button(p.title) { model.loadPreset(p.id) }
-                    }
+        CommandMenu(L("画像処理")) {
+            ProcessMenuItems(workspace: workspace, model: model)
+        }
+        CommandMenu(L("タイムラプス")) {
+            TimelapseMenuItems(timelapse: timelapse)
+        }
+        CommandMenu(L("月・惑星")) {
+            PlanetaryMenuItems(planetary: planetary)
+        }
+        CommandMenu(L("撮影")) {
+            CaptureMenuItems()
+        }
+        CommandGroup(after: .appSettings) {
+            Menu("Language / 言語") { // i18n: key
+                ForEach(AppLanguage.allCases) { l in
+                    Button((AppLanguage.choice == l ? "✓ " : "") + l.menuTitle) { AppLanguage.choose(l) }
                 }
             }
-            CommandMenu(L("画像処理")) {
-                ProcessMenuItems(workspace: workspace, model: model)
-            }
-            CommandMenu(L("タイムラプス")) {
-                TimelapseMenuItems(timelapse: timelapse)
-            }
-            CommandMenu(L("月・惑星")) {
-                PlanetaryMenuItems(planetary: planetary)
-            }
-            CommandMenu(L("撮影")) {
-                CaptureMenuItems()
-            }
-            CommandGroup(after: .appSettings) {
-                Menu("Language / 言語") { // i18n: key
-                    ForEach(AppLanguage.allCases) { l in
-                        Button((AppLanguage.choice == l ? "✓ " : "") + l.menuTitle) { AppLanguage.choose(l) }
-                    }
-                }
-            }
-            CommandGroup(after: .help) {
-                Divider()
-                Button(L("操作ログを表示")) { OpLog.reveal() }
-                Button(L("操作ログを開く")) { OpLog.open() }
-            }
-            CommandMenu(L("処理")) {
-                RunMenuItems(model: model)
-            }
+        }
+        CommandGroup(after: .help) {
+            Divider()
+            Button(L("操作ログを表示")) { OpLog.reveal() }
+            Button(L("操作ログを開く")) { OpLog.open() }
+        }
+        CommandMenu(L("処理")) {
+            RunMenuItems(model: model)
         }
     }
 }

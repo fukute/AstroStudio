@@ -19,6 +19,8 @@ ColumnLayout {
     property var pts: parse(text)
     property int dragIndex: -1
     property bool removed: false
+    // room around the plot, so that the points at its edges are taken hold of from all sides
+    readonly property int pad: Files.mobile ? 20 : 10
 
     onTextChanged: { if (dragIndex < 0) pts = parse(text); canvas.requestPaint() }
     onHistogramChanged: canvas.requestPaint()
@@ -85,7 +87,7 @@ ColumnLayout {
     Rectangle {
         id: frame
         Layout.fillWidth: true
-        Layout.preferredHeight: width
+        Layout.preferredHeight: Files.mobile ? Math.round(width * 0.8) : width
         color: Theme.panel
         border.color: Qt.rgba(0.5, 0.5, 0.5, 0.4)
         radius: 4
@@ -96,8 +98,13 @@ ColumnLayout {
             onPaint: {
                 const ctx = getContext("2d")
                 ctx.reset()
-                CurveDraw.grid(ctx, width, height, Theme)
-                CurveDraw.histogram(ctx, width, height, root.histogram, root.channel)
+                const w = width - 2 * root.pad, h = height - 2 * root.pad
+                ctx.translate(root.pad, root.pad)
+                ctx.strokeStyle = "rgba(128,128,128,0.35)"
+                ctx.lineWidth = 1
+                ctx.strokeRect(0.5, 0.5, w - 1, h - 1)
+                CurveDraw.grid(ctx, w, h, Theme)
+                CurveDraw.histogram(ctx, w, h, root.histogram, root.channel)
                 const colors = [Theme.text, "#ff3b30", "#34c759", "#0a84ff"]
                 ctx.strokeStyle = colors[root.channel]
                 ctx.lineWidth = 2
@@ -105,36 +112,43 @@ ColumnLayout {
                 for (let k = 0; k <= 200; ++k) {
                     const x = k / 200
                     const y = root.evaluate(root.pts, x)
-                    if (k === 0) ctx.moveTo(x * width, (1 - y) * height)
-                    else ctx.lineTo(x * width, (1 - y) * height)
+                    if (k === 0) ctx.moveTo(x * w, (1 - y) * h)
+                    else ctx.lineTo(x * w, (1 - y) * h)
                 }
                 ctx.stroke()
                 ctx.fillStyle = Theme.accent
                 for (let i = 0; i < root.pts.length; ++i) {
-                    const r = i === root.dragIndex ? 6 : 4.5
+                    const r = (i === root.dragIndex ? 6 : 4.5) * (Files.mobile ? 1.35 : 1)
                     ctx.beginPath()
-                    ctx.arc(root.pts[i].x * width, (1 - root.pts[i].y) * height, r, 0, 2 * Math.PI)
+                    ctx.arc(root.pts[i].x * w, (1 - root.pts[i].y) * h, r, 0, 2 * Math.PI)
                     ctx.fill()
                 }
             }
         }
         MouseArea {
+            id: area
+            // (a little beyond the frame; positions below are those of the plot)
             anchors.fill: parent
+            anchors.margins: Files.mobile ? -8 : 0
+            readonly property real inset: root.pad - anchors.margins + 1
+            readonly property real w: width - 2 * inset
+            readonly property real h: height - 2 * inset
             // (a finger: scrolling the panel over the curve changes nothing; a tap adds a point, a point is dragged)
             preventStealing: !Files.mobile || root.dragIndex >= 0
             function toCurve(mx, my) {
-                return { x: Math.min(1, Math.max(0, mx / width)), y: Math.min(1, Math.max(0, 1 - my / height)) }
+                return { x: Math.min(1, Math.max(0, mx / w)), y: Math.min(1, Math.max(0, 1 - my / h)) }
             }
-            onPressed: function(mouse) {
+            onPressed: function(event) {
+                const mouse = { x: event.x - inset, y: event.y - inset }
                 root.removed = false
-                let best = -1, bestD = Files.mobile ? 24 : 12
+                let best = -1, bestD = Files.mobile ? 30 : 12
                 for (let i = 0; i < root.pts.length; ++i) {
-                    const d = Math.hypot(root.pts[i].x * width - mouse.x, (1 - root.pts[i].y) * height - mouse.y)
+                    const d = Math.hypot(root.pts[i].x * w - mouse.x, (1 - root.pts[i].y) * h - mouse.y)
                     if (d < bestD) { bestD = d; best = i }
                 }
                 hadPoint = best >= 0
                 press = Qt.point(mouse.x, mouse.y)
-                offset = Files.mobile && best >= 0 ? Qt.point(root.pts[best].x * width - mouse.x, (1 - root.pts[best].y) * height - mouse.y)
+                offset = Files.mobile && best >= 0 ? Qt.point(root.pts[best].x * w - mouse.x, (1 - root.pts[best].y) * h - mouse.y)
                                                    : Qt.point(0, 0)
                 if (best >= 0) root.dragIndex = best
                 else if (!Files.mobile) add(mouse)
@@ -143,7 +157,8 @@ ColumnLayout {
             property bool hadPoint: false
             property point press
             property point offset
-            onClicked: function(mouse) {
+            onClicked: function(event) {
+                const mouse = { x: event.x - inset, y: event.y - inset }
                 if (!Files.mobile || hadPoint || Math.hypot(mouse.x - press.x, mouse.y - press.y) > 12) return
                 add(mouse)
                 root.dragIndex = -1
@@ -162,11 +177,13 @@ ColumnLayout {
                 canvas.requestPaint()
             }
             onCanceled: { root.dragIndex = -1; root.removed = false; canvas.requestPaint() }
-            onPositionChanged: function(mouse) {
+            onPositionChanged: function(event) {
+                const mouse = { x: event.x - inset, y: event.y - inset }
                 const i = root.dragIndex
                 if (i < 0 || root.removed) return
                 let list = root.pts.slice()
-                const outside = mouse.x < -24 || mouse.y < -24 || mouse.x > width + 24 || mouse.y > height + 24
+                const px = mouse.x + offset.x, py = mouse.y + offset.y, far = Files.mobile ? 44 : 24
+                const outside = px < -far || py < -far || px > w + far || py > h + far
                 if (outside && i !== 0 && i !== list.length - 1 && list.length > 2) {
                     list.splice(i, 1)
                     root.removed = true

@@ -3,7 +3,6 @@
 import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
-import QtQuick.Dialogs
 import AstroCore
 
 Dialog {
@@ -85,8 +84,11 @@ Dialog {
                         onDropped: function(d) { if (d.hasUrls) root.add(d.urls); d.acceptProposedAction() }
                     }
                 }
-                RowLayout {
+                Flow {
+                    Layout.fillWidth: true
+                    spacing: 6
                     Button { text: I18n.t("追加…"); onClicked: fileDialog.open() }
+                    Button { visible: Files.folders; text: I18n.t("フォルダを追加…"); onClicked: folderDialog.open() }
                     Button {
                         text: I18n.t("削除")
                         enabled: root.current >= 0
@@ -187,10 +189,10 @@ Dialog {
         }
     }
 
-    FileDialog {
+    OpenDialog {
         id: fileDialog
         title: I18n.t("合成するファイルを選んでください")
-        fileMode: FileDialog.OpenFiles
+        multiple: true
         nameFilters: {
             if (!Files.nameFilters) return []  // (phones: the pickers know few of the formats)
             const exts = Catalog.extensions
@@ -198,5 +200,11 @@ Dialog {
                     I18n.t("すべてのファイル") + " (*)"]
         }
         onAccepted: root.add(selectedFiles)
+    }
+    OpenDialog {
+        id: folderDialog
+        folder: true
+        title: I18n.t("合成するファイルのフォルダを選んでください")
+        onAccepted: root.add([selectedFolder])
     }
 }

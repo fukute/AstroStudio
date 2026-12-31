@@ -37,6 +37,29 @@ struct ContentView: View {
     }
 
     private var columns: some View {
+        splitView
+        .navigationTitle("AstroStudio")
+        .navigationSubtitleOnMac(model.statusText)
+    }
+
+    @ViewBuilder private var splitView: some View {
+        #if os(macOS)
+        if #available(macOS 13, *) {
+            newSplitView
+        } else {
+            NavigationView {
+                PipelineSidebar().frame(minWidth: 220, idealWidth: 250)
+                StepInspectorView().frame(minWidth: 380, idealWidth: 460)
+                PreviewPane()
+            }
+        }
+        #else
+        newSplitView
+        #endif
+    }
+
+    @available(macOS 13, *)
+    private var newSplitView: some View {
         NavigationSplitView {
             // processing sequence (boxes) + run panel
             PipelineSidebar()
@@ -47,7 +70,5 @@ struct ContentView: View {
         } detail: {
             PreviewPane()
         }
-        .navigationTitle("AstroStudio")
-        .navigationSubtitleOnMac(model.statusText)
     }
 }

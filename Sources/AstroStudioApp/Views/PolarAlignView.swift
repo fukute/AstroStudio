@@ -358,7 +358,7 @@ struct AnnotatedImageView: View {
                 overlay(&ctx, m)
             }
             .contentShape(Rectangle())
-            .gesture(SpatialTapGesture().onEnded { v in onTap?(m.image(v.location)) })
+            .onTap { onTap?(m.image($0)) }
         }
     }
 
@@ -955,7 +955,7 @@ private struct PolarStatusBar: View {
 
 /// the menu of the capture windows
 struct CaptureMenuItems: View {
-    @Environment(\.openWindow) private var openWindow
+    @Environment(\.astroOpenWindow) private var openWindow
 
     var body: some View {
         Button(L("ライブスタックを開く")) { showWindow("livestack", openWindow) }

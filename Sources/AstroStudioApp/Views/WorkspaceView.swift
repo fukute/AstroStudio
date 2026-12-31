@@ -741,13 +741,14 @@ struct CompositeSheet: View {
                     .onDrop(of: [.fileURL], isTargeted: nil) { providers in
                         for p in providers {
                             _ = p.loadObject(ofClass: URL.self) { url, _ in
-                                if let url { DispatchQueue.main.async { add([url.path]) } }
+                                if let url { DispatchQueue.main.async { add(StudioModel.expand([url])) } }
                             }
                         }
                         return true
                     }
                     HStack {
                         Button(L("追加…")) { choose() }
+                        Button(L("フォルダを追加…")) { chooseFolder() }
                         Button(L("削除")) { files.removeAll { selection.contains($0) }; selection.removeAll() }
                             .disabled(selection.isEmpty)
                         Spacer()
@@ -783,7 +784,7 @@ struct CompositeSheet: View {
                                 }
                             }
                         }
-                        .formStyle(.grouped)
+                        .groupedFormStyle()
                     }
                 }
                 .frame(macMinWidth: 340, maxWidth: showArea ? 360 : .infinity)
@@ -827,6 +828,11 @@ struct CompositeSheet: View {
 
     private func choose() {
         FilePanel.open(message: L("合成するファイルを選んでください"), multiple: true, photos: true) { urls in add(urls.map(\.path)) }
+    }
+
+    private func chooseFolder() {
+        FilePanel.open(message: L("合成するファイルのフォルダを選んでください"), files: false,
+                       directories: true) { urls in add(StudioModel.expand(urls)) }
     }
 }
 
@@ -879,7 +885,7 @@ struct ChannelSheet: View {
                         ParamEditor(spec: spec, value: binding(spec.key), componentId: d.id)
                     }
                 }
-                .formStyle(.grouped)
+                .groupedFormStyle()
             } else {
                 Text(L("チャンネル合成の処理が見つかりません")).foregroundStyle(.orange)
             }
@@ -912,7 +918,7 @@ struct ChannelSheet: View {
 struct ProcessMenuItems: View {
     @ObservedObject var workspace: WorkspaceModel
     let model: StudioModel
-    @Environment(\.openWindow) private var openWindow
+    @Environment(\.astroOpenWindow) private var openWindow
 
     var body: some View {
         Button(L("画像の調整画面を開く")) { showWindow("workspace", openWindow) }

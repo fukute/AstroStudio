@@ -149,7 +149,7 @@ common = {
     "HEADER_SEARCH_PATHS": header_paths,
     "LIBRARY_SEARCH_PATHS": ["$(inherited)", "$(ASTRO_LIBRAW_LIBRARY_PATHS)"],
     "OTHER_LDFLAGS": ["$(inherited)", "$(ASTRO_LIBRAW_LDFLAGS)", "$(ASTRO_ZLIB_LDFLAGS)", "$(ASTRO_METAL_LDFLAGS)"],
-    "MACOSX_DEPLOYMENT_TARGET": "13.0",
+    "MACOSX_DEPLOYMENT_TARGET": "12.0",
     # ASTRO_ARCHS (Config/AstroStudio.xcconfig): this Mac's architecture by default, Release too, because
     # Homebrew's LibRaw is arm64 only on Apple silicon (x86_64 only on an Intel Mac); "arm64 x86_64" for
     # Apple silicon + Intel with the universal LibRaw of tools/build_libraw.sh
@@ -205,7 +205,7 @@ app_settings = {
     "SUPPORTED_PLATFORMS": "macosx",
     "SUPPORTS_MACCATALYST": "NO",
     "PRODUCT_BUNDLE_IDENTIFIER": "com.example.AstroStudio",
-    "MARKETING_VERSION": "0.5.1",
+    "MARKETING_VERSION": "0.5.2",
     "CURRENT_PROJECT_VERSION": "1",
     "GENERATE_INFOPLIST_FILE": "YES",
     "INFOPLIST_KEY_CFBundleDisplayName": "AstroStudio",
@@ -223,8 +223,8 @@ app_settings = {
 ios_common = {
     "PRODUCT_NAME": "AstroStudio",
     "PRODUCT_BUNDLE_IDENTIFIER": "$(ASTRO_IOS_BUNDLE_ID)",
-    "MARKETING_VERSION": "0.5.1",
-    "CURRENT_PROJECT_VERSION": "6",
+    "MARKETING_VERSION": "0.5.2",
+    "CURRENT_PROJECT_VERSION": "7",
     "SDKROOT": "iphoneos",
     "SUPPORTED_PLATFORMS": "iphoneos iphonesimulator",
     "SUPPORTS_MACCATALYST": "NO",

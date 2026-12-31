@@ -24,7 +24,7 @@ Item {
     readonly property bool compact: ApplicationWindow.window !== null && ApplicationWindow.window.compact === true
     readonly property bool upright: compact && height > width
     property int section: 0           // phones: 0 the left part, 1 the right part
-    property real share: 0.46         // phones upright: the picture's part of the height
+    property real share: 0.52         // phones upright: the picture's part of the height
     property bool folded: false
 
     function place(item, slot) {

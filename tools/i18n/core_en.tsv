@@ -1132,3 +1132,23 @@ Player One のカメラが見つかりません	No Player One camera found
 RAW と現像済みの画像（JPEG・HEIC など）が混ざっています。明るさがそろわないことがあります	RAW and developed images (JPEG, HEIC …) are mixed: their brightness may not match
 大きさの違う画像を最初の画像に合わせる	Fit images of another size to the first one
 写真の合成用。中央を残して拡大・縮小します。位置を合わせて重ねる天体写真ではオフのままにします	For composites of photos: scaled, the middle kept. Leave it off for astrophotos that are aligned and stacked
+セルフフラット: フラットを作れる背景がありません	Self flat: there is no background to make a flat from
+セルフフラット: 画像の形式が統計用の画像と違います	Self flat: the image format differs from the image used for the statistics
+セルフフラット: 最も暗い所の明るさ 	Self flat: brightness of the darkest part 
+セルフフラット	Self Flat
+フラット画像がないときに、画像自身から周辺減光や大きな影のムラ（フラット）を作り、それで割って明るさをそろえます。光害の傾きには「カブリ補正」を使います。リニア画像（ストレッチ前）で最も正確です。「作ったフラット」で、補正する量を確認できます。	Without flat frames: makes a flat (light falloff, large shadows) from the picture itself and divides by it to even out the brightness. For the slope of light pollution use the gradient removal. Most exact on linear images (before stretching). “The flat made” shows how much is corrected.
+補正の強さ (%)	Strength (%)
+なめらかさ（画面の長辺の %）	Smoothness (% of the long side)
+大きい: 周辺減光だけ、小さい: ゴミの影などの細かいムラも補正（淡い星雲も薄くなりやすくなります）	Large: only the light falloff; small: also smaller shadows such as dust (faint nebulae get weaker, too)
+星雲・月など明るい天体を除いて作る	Leave out bright objects (nebulae, the Moon)
+補正する色	Colours to correct
+明るさだけ（色は変えない）	Brightness only (colours unchanged)
+色ごと（色ムラも補正）	Each colour (colour casts, too)
+作ったフラット（確認用）	The flat made (to check)
+ノイズ低減は「カラー現像」の後に配置してください	Put the noise reduction after the colour development
+ノイズ低減	Noise Reduction
+ざらつき（輝度ノイズ）と色むら（カラーノイズ）を抑えます。ノイズの量を明るさごとに測るので、引き伸ばして暗部が荒れた画像にも使えます。星や細部は残ります。	Reduces grain (luminance noise) and colour blotches (colour noise). The noise is measured for each brightness, so it also suits stretched pictures with rough shadows. Stars and details stay.
+輝度ノイズ	Luminance noise
+細部を残す	Keep details
+大きいほど細かい模様や暗い星を残します（ノイズも残りやすくなります）	Higher keeps more fine structure and faint stars (and more of the noise)
+カラーノイズ	Colour noise

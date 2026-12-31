@@ -577,7 +577,7 @@ struct StepEditorView: View {
                     ParamEditor(spec: spec, value: model.binding(stepID, spec.key), stepID: stepID, componentId: desc.id)
                 }
             }
-            .formStyle(.grouped)
+            .groupedFormStyle()
         case "tone.levels":
             LevelsEditorView(params: model.access(stepID), histogram: preview.histogram, curves: preview.curves,
                              input: preview.input)
@@ -607,7 +607,7 @@ struct StepEditorView: View {
                         ParamEditor(spec: spec, value: model.binding(stepID, spec.key), stepID: stepID, componentId: desc.id)
                     }
                 }
-                .formStyle(.grouped)
+                .groupedFormStyle()
             }
         }
     }

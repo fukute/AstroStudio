@@ -11,10 +11,9 @@ Item {
         else Studio.saveFlow(Files.newOutput(I18n.t("処理フロー") + ".json"))
     }
 
-    FileDialog {
+    OpenDialog {
         id: openDialog
         title: I18n.t("処理フローを開く…")
-        fileMode: FileDialog.OpenFile
         nameFilters: Files.nameFilters ? [I18n.t("処理フロー") + " (*.json)", I18n.t("すべてのファイル") + " (*)"] : []
         onAccepted: Studio.openFlow(selectedFile)
     }

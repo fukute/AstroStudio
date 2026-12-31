@@ -281,15 +281,15 @@ Item {
     TLCopyDialog { id: copyDialog; anchors.centerIn: parent }
     TLMaskDialog { id: maskDialog; anchors.centerIn: parent }
 
-    FolderDialog {
+    OpenDialog {
+        folder: true
         id: folderDialog
         title: I18n.t("写真のフォルダを開く")
         onAccepted: Timelapse.openFolder(selectedFolder)
     }
-    FileDialog {
+    OpenDialog {
         id: openProjectDialog
         title: I18n.t("プロジェクトを開く")
-        fileMode: FileDialog.OpenFile
         nameFilters: !Files.nameFilters ? [] : [I18n.t("タイムラプスのプロジェクト") + " (*.astrotl)", I18n.t("すべてのファイル") + " (*)"]
         onAccepted: Timelapse.openProject(selectedFile)
     }

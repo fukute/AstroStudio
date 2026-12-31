@@ -4,6 +4,7 @@
 import QtQuick
 import QtQuick.Controls
 import AstroCore
+import "CropMath.js" as CropMath
 
 Item {
     id: root
@@ -23,6 +24,13 @@ Item {
     property bool repairStrokes: Adjust.showRepairStrokes    // (they are drawn over the image)
     readonly property bool brushing: repair || maskShape && (shape === "brush" || maskTool !== "shape")
 
+    // where the crop frame is taken hold of (corners, the circle that turns it)
+    readonly property var cropHandles: {
+        if (!cropTool.visible) return []
+        const t = cropTool.angle * Math.PI / 180, d = cropKnob.reach
+        return shade.corners.concat([Qt.point(cropTool.c.x + d * Math.sin(t), cropTool.c.y - d * Math.cos(t))])
+    }
+
     function num(key, d) { rev; const v = parseFloat(root.target.value(-1, key)); return isNaN(v) ? d : v }
     function fmt(d) { const t = Number(d).toFixed(5).replace(/0+$/, "").replace(/\.$/, ""); return t === "-0" ? "0" : t }
     // image pixels <-> overlay coordinates
@@ -32,6 +40,56 @@ Item {
     function addStroke(t) {
         const old = root.target.value(-1, "strokes")
         root.target.setValue(-1, "strokes", old ? old + "|" + t : t)
+    }
+
+    // the circle that turns a frame (its parent, drawn turned by `angle` around `center`): above the frame, or
+    // inside it when there is no room above (the frame reaches the edge of the view)
+    component RotationHandle: Rectangle {
+        id: knob
+        property real size: 16
+        property point center
+        property real angle: 0
+        property real step: 5       // with Shift
+        signal turned(real a)
+        readonly property real stem: size + 6
+        readonly property real reach: parent.height / 2 - y - size / 2  // from the middle of the frame
+        readonly property bool above: {
+            const t = angle * Math.PI / 180, d = parent.height / 2 + stem + size / 2
+            const x = center.x + d * Math.sin(t), y = center.y - d * Math.cos(t)
+            return x > size / 2 && y > size / 2 && x < root.width - size / 2 && y < root.height - size / 2
+        }
+        width: size
+        height: size
+        radius: size / 2
+        color: Qt.rgba(0, 0, 0, 0.35)
+        border.color: "white"
+        border.width: 2
+        x: parent.width / 2 - width / 2
+        y: above ? -stem - size / 2 : Math.min(stem, parent.height / 2) - size / 2
+        Rectangle {  // the stem to the edge of the frame
+            x: knob.width / 2 - 1
+            y: knob.above ? knob.height : -height
+            width: 2
+            height: Math.max(0, knob.above ? -knob.y - knob.height : knob.y)
+            color: "white"
+            opacity: 0.7
+        }
+        Icon { anchors.centerIn: parent; visible: knob.size > 20; name: "rotate"; color: "white"; implicitWidth: knob.size - 10; implicitHeight: knob.size - 10 }
+        MouseArea {
+            anchors.fill: parent
+            anchors.margins: Files.mobile ? -14 : -6
+            preventStealing: true
+            cursorShape: Qt.CrossCursor
+            onPositionChanged: function(m) {
+                const p = mapToItem(root, m.x, m.y)
+                let a = Math.atan2(p.y - knob.center.y, p.x - knob.center.x) * 180 / Math.PI + 90
+                if (m.modifiers & Qt.ShiftModifier) a = Math.round(a / knob.step) * knob.step
+                else if (Math.abs(a - 90 * Math.round(a / 90)) < 1) a = 90 * Math.round(a / 90)  // (straight is easy to find)
+                while (a > 180) a -= 360
+                while (a < -180) a += 360
+                knob.turned(a)
+            }
+        }
     }
 
     // ================================================================ crop frame
@@ -45,6 +103,12 @@ Item {
         readonly property real fh: root.num("h", 1) * root.imgH
         readonly property real angle: root.num("angle", 0)
         readonly property point c: { root.vrev; return root.toItem(cx, cy) }
+        // the smallest frame that can still be taken hold of (image pixels)
+        readonly property real least: Math.min(root.imgW, root.imgH, Math.max(4, (Files.mobile ? 72 : 32) / root.scale))
+        // the whole picture and the handles at its edges in sight when the tool opens
+        onVisibleChanged: if (visible && root.viewer) root.viewer.fit()
+        readonly property bool inside: CropMath.isInside(root.target.value(-1, "inside"))
+        function rect() { return CropMath.read(k => root.target.value(-1, k), root.imgW, root.imgH) }
 
         // the outside of the frame darkened
         Canvas {
@@ -113,26 +177,35 @@ Item {
                 onPressed: function(m) { start = mapToItem(root, m.x, m.y); cx0 = cropTool.cx; cy0 = cropTool.cy }
                 onPositionChanged: function(m) {
                     const p = mapToItem(root, m.x, m.y)
-                    root.set({ cx: (cx0 + (p.x - start.x) / root.scale) / root.imgW, cy: (cy0 + (p.y - start.y) / root.scale) / root.imgH })
+                    let r = cropTool.rect()
+                    r.x = Math.max(0, Math.min(root.imgW, cx0 + (p.x - start.x) / root.scale))
+                    r.y = Math.max(0, Math.min(root.imgH, cy0 + (p.y - start.y) / root.scale))
+                    const v = CropMath.values(r, root.imgW, root.imgH, cropTool.inside)
+                    root.set({ cx: v.cx, cy: v.cy })
                 }
             }
             Repeater {
                 model: [[-1, -1], [1, -1], [1, 1], [-1, 1]]
                 delegate: Rectangle {
-                    width: 14
-                    height: 14
-                    radius: 2
+                    width: Files.mobile ? 20 : 14
+                    height: width
+                    radius: Files.mobile ? 5 : 2
                     color: "white"
                     border.color: "#555"
                     x: (modelData[0] < 0 ? 0 : frame.width) - width / 2
                     y: (modelData[1] < 0 ? 0 : frame.height) - height / 2
                     MouseArea {
                         anchors.fill: parent
-                        anchors.margins: -6
+                        anchors.margins: Files.mobile ? -14 : -6
                         cursorShape: Qt.SizeFDiagCursor
+                        property point off  // from the finger to the corner
+                        onPressed: function(m) {
+                            const q = mapToItem(root, m.x, m.y), k = frame.mapToItem(root, parent.x + parent.width / 2, parent.y + parent.height / 2)
+                            off = Qt.point(k.x - q.x, k.y - q.y)
+                        }
                         onPositionChanged: function(m) {
                             const pi = mapToItem(root, m.x, m.y)
-                            const P = root.toImage(pi.x, pi.y)
+                            const P = root.toImage(pi.x + off.x, pi.y + off.y)
                             const t = cropTool.angle * Math.PI / 180
                             const u = { x: Math.cos(t), y: Math.sin(t) }, v = { x: -Math.sin(t), y: Math.cos(t) }
                             const su = modelData[0], sv = modelData[1]
@@ -140,49 +213,29 @@ Item {
                             const ox = cropTool.cx - su * cropTool.fw / 2 * u.x - sv * cropTool.fh / 2 * v.x
                             const oy = cropTool.cy - su * cropTool.fw / 2 * u.y - sv * cropTool.fh / 2 * v.y
                             const dx = P.x - ox, dy = P.y - oy
-                            let w = Math.max(4, su * (dx * u.x + dy * u.y))
-                            let h = Math.max(4, sv * (dx * v.x + dy * v.y))
+                            let w = Math.max(cropTool.least, su * (dx * u.x + dy * u.y))
+                            let h = Math.max(cropTool.least, sv * (dx * v.x + dy * v.y))
                             const r = cropTool.ratio()
-                            if (r > 0) h = w / r
-                            const ncx = ox + su * w / 2 * u.x + sv * h / 2 * v.x
-                            const ncy = oy + su * w / 2 * u.y + sv * h / 2 * v.y
-                            root.set({ w: w / root.imgW, h: h / root.imgH, cx: ncx / root.imgW, cy: ncy / root.imgH })
+                            if (r > 0) { w = Math.max(w, cropTool.least * r); h = w / r }
+                            const now = cropTool.rect()
+                            const f = cropTool.inside ? CropMath.dragged(now, w, h, su, sv, r > 0, root.imgW, root.imgH)
+                                                      : CropMath.resized(now, w, h, su, sv)
+                            root.set(CropMath.values(f, root.imgW, root.imgH, false))
                         }
                     }
                 }
             }
-            Rectangle {  // rotation
-                width: 16
-                height: 16
-                radius: 8
-                color: "transparent"
-                border.color: "white"
-                border.width: 2
-                x: frame.width / 2 - width / 2
-                y: -34
-                Rectangle { x: 7; y: 16; width: 2; height: 18; color: "white"; opacity: 0.7 }
-                MouseArea {
-                    anchors.fill: parent
-                    anchors.margins: -6
-                    cursorShape: Qt.CrossCursor
-                    onPositionChanged: function(m) {
-                        const p = mapToItem(root, m.x, m.y)
-                        let a = Math.atan2(p.y - cropTool.c.y, p.x - cropTool.c.x) * 180 / Math.PI + 90
-                        if (m.modifiers & Qt.ShiftModifier) a = Math.round(a / 5) * 5
-                        while (a > 180) a -= 360
-                        while (a < -180) a += 360
-                        root.set({ angle: a })
-                    }
-                }
+            RotationHandle {
+                id: cropKnob
+                size: Files.mobile ? 26 : 16
+                center: cropTool.c
+                angle: cropTool.angle
+                step: 5
+                onTurned: function(a) { root.set(CropMath.turned(cropTool.rect(), a, root.imgW, root.imgH, cropTool.inside)) }
             }
         }
         // the ratio of the frame in pixels (0: free)
-        function ratio() {
-            const a = root.target.value(-1, "aspect")
-            if (a === "original") return root.imgW / root.imgH
-            const m = /^([\d.]+):([\d.]+)$/.exec(a)
-            return m ? parseFloat(m[1]) / parseFloat(m[2]) : 0
-        }
+        function ratio() { return CropMath.ratio(root.target.value(-1, "aspect"), root.imgW, root.imgH) }
     }
 
     // ================================================================ mask: ellipse / rectangle
@@ -257,7 +310,7 @@ Item {
                     y: shapeFrame.height * (modelData[1] + 1) / 2 - height / 2
                     MouseArea {
                         anchors.fill: parent
-                        anchors.margins: -6
+                        anchors.margins: Files.mobile ? -14 : -6
                         cursorShape: modelData[0] !== 0 ? Qt.SizeHorCursor : Qt.SizeVerCursor
                         onPositionChanged: function(m) {
                             const pi = mapToItem(root, m.x, m.y)
@@ -277,28 +330,12 @@ Item {
                     }
                 }
             }
-            Rectangle {  // rotation
-                width: 14
-                height: 14
-                radius: 7
-                color: "transparent"
-                border.color: "white"
-                border.width: 2
-                x: shapeFrame.width / 2 - width / 2
-                y: -30
-                MouseArea {
-                    anchors.fill: parent
-                    anchors.margins: -6
-                    cursorShape: Qt.CrossCursor
-                    onPositionChanged: function(m) {
-                        const p = mapToItem(root, m.x, m.y)
-                        let a = Math.atan2(p.y - shapeTool.c.y, p.x - shapeTool.c.x) * 180 / Math.PI + 90
-                        if (m.modifiers & Qt.ShiftModifier) a = Math.round(a / 15) * 15
-                        while (a > 180) a -= 360
-                        while (a < -180) a += 360
-                        root.set({ angle: a })
-                    }
-                }
+            RotationHandle {
+                size: Files.mobile ? 26 : 14
+                center: shapeTool.c
+                angle: shapeTool.angle
+                step: 15
+                onTurned: function(a) { root.set({ angle: a }) }
             }
         }
     }

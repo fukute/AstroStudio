@@ -434,21 +434,29 @@ void AdjustModel::openFile(const QUrl& url) {
     const QString suffix = QFileInfo(name).suffix().toLower();
     const bool document = suffix == QLatin1String("astrostudio");
     const bool foreign = FileAccess::isForeign(url);
-    if (!document && !Catalog::instance().supportedExtensions().contains(suffix)) {  // (phones: any file can be chosen)
+    const QStringList exts = Catalog::instance().supportedExtensions();
+    // (phones: any file can be chosen; a cloud may give a name without the extension)
+    if (!document && !exts.contains(suffix) && !(foreign && !FileAccess::knownExtension(suffix))) {
         setMessage(L("対応していない形式です: %@", name));
+        if (foreign) FileAccess::report(L("対応していない形式です: %@", name));
         return;
     }
     setStatus(foreign ? L("ファイルを取り込み中…") : L("読み込み中…"));
     setBusy(true);
     QPointer<AdjustModel> self(this);
-    (void)QtConcurrent::run([self, url, name, document, foreign]() {
+    (void)QtConcurrent::run([self, url, name, document, foreign, exts]() {
         QString error, json;
         CoreImage img;
         QHash<QString, CoreImage> layers;
         // (phones: a document of another app is copied into the app's storage first)
-        const QString path = FileAccess::readable(url, &error);
+        QString path = FileAccess::readable(url, &error);
+        if (!path.isEmpty() && !document && !exts.contains(QFileInfo(path).suffix().toLower())) {
+            error = L("対応していない形式です: %@", name);
+            path.clear();
+        }
         const bool unreadable = path.isEmpty();
         if (unreadable) {
+            if (foreign) FileAccess::report(error);
         } else if (document) {
             char* text = nullptr;
             char err[1024] = {0};

@@ -394,7 +394,7 @@ final class AppScreens: ObservableObject {
 #endif
 
 /// opens the Mac's window `id` (iPhone / iPad: shows that screen)
-func showWindow(_ id: String, value: UUID? = nil, _ openWindow: OpenWindowAction) {
+func showWindow(_ id: String, value: UUID? = nil, _ openWindow: WindowAction) {
     #if os(macOS)
     if let value { openWindow(id: id, value: value) } else { openWindow(id: id) }
     #else
@@ -1169,7 +1169,7 @@ struct SettingsForm<Content: View>: View {
 
     var body: some View {
         #if os(macOS)
-        Form { content }.formStyle(.grouped)
+        Form { content }.groupedFormStyle()
         #else
         VStack(alignment: .leading, spacing: 14) { content }
             .padding(12)

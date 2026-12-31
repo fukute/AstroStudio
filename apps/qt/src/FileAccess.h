@@ -28,6 +28,8 @@ class FileAccess : public QObject {
     // the file dialogs can filter by extension (the pickers of phones know few of the formats: everything is shown,
     // the app checks the files)
     Q_PROPERTY(bool nameFilters READ nameFilters CONSTANT)
+    // Android: OpenDialog.qml asks the system's picker with pick() (Qt's dialog drops the documents of clouds)
+    Q_PROPERTY(bool ownPicker READ ownPicker CONSTANT)
     // folders can be chosen as sources (iPhone / iPad: files only)
     Q_PROPERTY(bool folders READ folders CONSTANT)
     // phones: where the results are (the folder of documentsFolder() in words)
@@ -45,12 +47,15 @@ public:
     bool mobile() const;
     bool saveDialogs() const;
     bool nameFilters() const { return !mobile(); }
+    bool ownPicker() const;
     bool folders() const;
     QString appFolderTitle() const;
     QString busyText() const;
     QString busyFile() const;
     QString busyAmount() const;
     double busyFraction() const;
+    // chosen([urls]) with the documents or the folder chosen in the system's picker (nothing: cancelled)
+    Q_INVOKABLE void pick(bool folder, bool multiple, const QJSValue& chosen);
     // stops the copying (what is already here is not used)
     Q_INVOKABLE void cancelImport();
     // the value of a slider moved by a finger (style Slider.qml): the bindings of the page stay
@@ -63,6 +68,8 @@ public:
     static bool isForeign(const QString& pathOrUrl);
     // the name of the file (documents of other apps: the name the app shows)
     static QString displayName(const QUrl& url);
+    // an extension of the files the app reads (others: a document's content tells, once it is copied)
+    static bool knownExtension(const QString& lowerCase);
     // the name for QFile (local path or the document's URL)
     static QString fileNameOf(const QUrl& url);
     // a path the core can read; documents of other apps are copied first (any thread, blocks while copying)

@@ -116,6 +116,7 @@ void registerStackingComponents(Registry& r);
 void registerToneComponents(Registry& r);
 void registerMaskComponents(Registry& r);
 void registerColorAdjustComponents(Registry& r);
+void registerNoiseAdjustment(Registry& r);
 void registerBackgroundComponents(Registry& r);
 void registerStretchComponents(Registry& r);
 void registerSharpenComponents(Registry& r);

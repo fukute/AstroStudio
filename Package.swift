@@ -49,7 +49,7 @@ let package = Package(
     name: "AstroStudio",
     // iOS only so that an iOS build of the package compiles the core and reaches the message above (the default,
     // iOS 12, has no std::filesystem); the iPhone / iPad app itself is the "AstroStudio iOS" target of the project
-    platforms: [.macOS(.v13), .iOS(.v16)],
+    platforms: [.macOS(.v12), .iOS(.v16)],
     products: [
         .executable(name: "AstroStudio", targets: ["AstroStudioApp"]),
     ],

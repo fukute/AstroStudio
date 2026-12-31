@@ -4,7 +4,7 @@ import SwiftUI
 /// parameter specs, so new components need no UI code.
 struct StepInspectorView: View {
     @EnvironmentObject var model: StudioModel
-    @Environment(\.openWindow) private var openWindow
+    @Environment(\.astroOpenWindow) private var openWindow
 
     var body: some View {
         VStack(spacing: 0) {
@@ -49,7 +49,7 @@ struct StepInspectorView: View {
                                 ParamEditor(spec: spec, value: model.binding(step.id, spec.key), stepID: step.id, componentId: desc.id)
                             }
                         }
-                        .formStyle(.grouped)
+                        .groupedFormStyle()
                     }
 
                     if desc.id == "input.files" || desc.id.hasPrefix("output.") {

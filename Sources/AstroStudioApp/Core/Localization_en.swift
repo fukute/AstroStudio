@@ -898,6 +898,7 @@ let kEnglishTexts: [String: String] = [
     "合わせる点の大きさ": "Alignment point size",
     "合わせ方": "Method",
     "合成": "Combine",
+    "合成するファイルのフォルダを選んでください": "Choose the folder with the files to combine",
     "合成するファイルを選んでください": "Choose the files to combine",
     "合成する範囲をマスクで指定する": "Give the area to combine with a mask",
     "合成できませんでした": "The images could not be combined",

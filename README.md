@@ -46,7 +46,7 @@ Windows・Linux・Android の画面は Qt 6（`apps/qt`）です（[移植の計
 
 ## 動作環境
 
-* macOS 13 以降、Apple silicon と Intel の Mac（ビルドに Xcode 15 以降）
+* macOS 12 以降、Apple silicon と Intel の Mac（ビルドに Xcode 15 以降）
 * Windows 10・11（64 ビット）（ビルドに Visual Studio 2022 または 2026、Qt 6.8 以降、vcpkg）
 * Linux（Qt 6.4 以降。Ubuntu 24.04 で確認）
 * iPhone・iPad（iOS・iPadOS 16 以降。ビルドに Xcode 15 以降）

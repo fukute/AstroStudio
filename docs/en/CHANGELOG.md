@@ -2,6 +2,19 @@
 
 **English** | [日本語](../CHANGELOG.md)
 
+## 2026-12-31 (0.5.2)
+
+* New on every platform, in Image Adjustment and the sequence: **noise reduction** (luminance, detail, color) and **self flat** (corrects
+  vignetting and unevenness with a flat made from the image itself)
+* Runs on **macOS 12** (building it needs Xcode 15 or later)
+* Multi-file composites: "Add folder…" adds all images of a folder
+* Android, from reports of its use:
+  * Files of Google Drive and other clouds can be opened and added to composites. When one cannot be opened, the reason is shown
+  * Crop: the frame no longer leaves the picture, the rotation handle is always in sight, and there is a slider for the angle
+  * The preview is larger, and the line between it and the controls can be dragged
+  * The small window of the result comes back with a button after it was closed
+  * Points of curves and levels at the edge are easier to hold
+
 ## 2026-12-31 (0.5.1)
 
 * Android, from reports of its use with fingers:

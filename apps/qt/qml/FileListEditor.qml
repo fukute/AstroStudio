@@ -2,7 +2,6 @@
 import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
-import QtQuick.Dialogs
 import AstroCore
 
 ColumnLayout {
@@ -177,14 +176,15 @@ ColumnLayout {
         Layout.fillWidth: true
     }
 
-    FileDialog {
+    OpenDialog {
         id: fileDialog
         title: I18n.t("%@ファイル（またはフォルダ）を選択", [root.title])
-        fileMode: FileDialog.OpenFiles
+        multiple: true
         nameFilters: root.imageFilters()
         onAccepted: root.target.addFiles(root.step, root.key, selectedFiles)
     }
-    FolderDialog {
+    OpenDialog {
+        folder: true
         id: folderDialog
         title: I18n.t("%@ファイル（またはフォルダ）を選択", [root.title])
         onAccepted: root.target.addFiles(root.step, root.key, [selectedFolder])

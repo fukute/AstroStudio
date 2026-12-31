@@ -2,7 +2,7 @@
 # Builds LibRaw (camera RAW / DNG) from its source as a static library in ThirdParty/LibRaw,
 # so that AstroStudio does not need Homebrew's LibRaw.
 #
-#   macOS: universal (arm64 + x86_64) for macOS 13 or later -> the app can be built for Intel Macs
+#   macOS: universal (arm64 + x86_64) for macOS 12 or later -> the app can be built for Intel Macs
 #          and Apple silicon, and runs on Macs without Homebrew
 #   Linux: this machine's architecture (used by CMakeLists.txt)
 #   --ios: iPhone / iPad (iOS 16 or later) in ThirdParty/LibRaw-iOS: the devices (arm64) and the simulator
@@ -51,7 +51,7 @@ if [ "$IOS" = 1 ]; then
 elif [ "$(uname)" = "Darwin" ]; then
     ARCHS="${LIBRAW_ARCHS:-arm64 x86_64}"
     JOBS="$(sysctl -n hw.ncpu)"
-    MIN_MACOS="${MACOSX_DEPLOYMENT_TARGET:-13.0}"
+    MIN_MACOS="${MACOSX_DEPLOYMENT_TARGET:-12.0}"
 else
     ARCHS="native"
     JOBS="$(nproc 2>/dev/null || echo 4)"

@@ -23,6 +23,8 @@ ColumnLayout {
     readonly property real m: { rev; channel; return v("mid") }
     readonly property real w: { rev; channel; return v("white") }
     property int dragging: -1  // 0 black, 1 mid, 2 white
+    // room beside the plot, so that the marks at its ends are taken hold of from both sides
+    readonly property int pad: Files.mobile ? 20 : 10
 
     function num(d) { return Number(d).toFixed(4).replace(/0+$/, "").replace(/\.$/, "") }
     function set(name, value) { root.target.setValue(root.step, name + root.suffix, num(value)) }
@@ -62,18 +64,19 @@ ColumnLayout {
             onPaint: {
                 const ctx = getContext("2d")
                 ctx.reset()
-                const hh = height - 22
+                const hh = height - 22, ww = width - 2 * root.pad
+                ctx.translate(root.pad, 0)
                 ctx.save()
-                CurveDraw.grid(ctx, width, hh, Theme)
-                CurveDraw.histogram(ctx, width, hh, root.histogram, root.channel)
+                CurveDraw.grid(ctx, ww, hh, Theme)
+                CurveDraw.histogram(ctx, ww, hh, root.histogram, root.channel)
                 const colors = [Theme.text, "#ff3b30", "#34c759", "#0a84ff"]
-                CurveDraw.samples(ctx, width, hh, Catalog.transferCurve("tone.levels", root.params(), root.channel, 256),
+                CurveDraw.samples(ctx, ww, hh, Catalog.transferCurve("tone.levels", root.params(), root.channel, 256),
                                   colors[root.channel], 1.5)
                 ctx.restore()
                 const xs = [root.b, root.b + root.m * (root.w - root.b), root.w]
                 const fills = ["black", "gray", "white"]
                 for (let k = 0; k < 3; ++k) {
-                    const px = Math.min(1, Math.max(0, xs[k])) * width
+                    const px = Math.min(1, Math.max(0, xs[k])) * ww
                     ctx.beginPath()
                     ctx.moveTo(px, hh + 2)
                     ctx.lineTo(px - 7, height - 2)
@@ -89,6 +92,11 @@ ColumnLayout {
         }
         MouseArea {
             anchors.fill: parent
+            anchors.leftMargin: Files.mobile ? -8 : 0
+            anchors.rightMargin: anchors.leftMargin
+            readonly property real inset: root.pad - anchors.leftMargin + 1
+            readonly property real w: Math.max(1, width - 2 * inset)
+            property var close: []      // marks (nearly) on top of each other: the direction tells which one
             // (a finger: a mark follows after a sideways move, so that scrolling the panel over it changes nothing)
             property bool following: false
             property real startX
@@ -97,14 +105,15 @@ ColumnLayout {
             preventStealing: !Files.mobile || following
             onPressed: function(mouse) {
                 const xs = [root.b, root.b + root.m * (root.w - root.b), root.w].map(x => Math.min(1, Math.max(0, x)))
-                const start = mouse.x / Math.max(1, width)
+                const start = (mouse.x - inset) / w
                 let best = 0
                 for (let k = 1; k < 3; ++k) if (Math.abs(xs[k] - start) < Math.abs(xs[best] - start)) best = k
-                root.dragging = Math.abs(xs[best] - start) * width < (Files.mobile ? 26 : 16) ? best : -1
+                root.dragging = Math.abs(xs[best] - start) * w < (Files.mobile ? 30 : 16) ? best : -1
+                close = root.dragging < 0 ? [] : [0, 1, 2].filter(k => Math.abs(xs[k] - xs[best]) * w < 6)
                 following = !Files.mobile
                 startX = mouse.x
                 startY = mouse.y
-                offset = Files.mobile ? xs[best] * width - mouse.x : 0
+                offset = Files.mobile ? xs[best] * w - (mouse.x - inset) : 0
             }
             onPositionChanged: function(mouse) {
                 if (root.dragging < 0) return
@@ -114,7 +123,9 @@ ColumnLayout {
                     following = true
                     offset += startX - mouse.x
                 }
-                const x = Math.min(1, Math.max(0, (mouse.x + offset) / Math.max(1, width)))
+                if (close.length > 1 && mouse.x !== startX) root.dragging = mouse.x > startX ? close[close.length - 1] : close[0]
+                close = []
+                const x = Math.min(1, Math.max(0, (mouse.x - inset + offset) / w))
                 if (root.dragging === 0) root.set("black", Math.min(x, root.w - 0.002))
                 else if (root.dragging === 2) root.set("white", Math.max(x, root.b + 0.002))
                 else if (root.dragging === 1)

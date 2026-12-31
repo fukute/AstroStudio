@@ -8,7 +8,7 @@ import AstroCore  // Swift Package build (Xcode: the bridging header)
 struct LiveStackView: View {
     @EnvironmentObject var lm: LiveStackModel
     @EnvironmentObject var ws: WorkspaceModel
-    @Environment(\.openWindow) private var openWindow
+    @Environment(\.astroOpenWindow) private var openWindow
     @StateObject private var viewer = ViewerController()
     /// iPhone (and iPad upright): the column shown
     @AppStorage("AstroStudio.live.part") private var part = 0

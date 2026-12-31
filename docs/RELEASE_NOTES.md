@@ -3,7 +3,7 @@
 | ファイル | 対象 | 使い方 |
 |---|---|---|
 | `…-windows-x64.zip` | Windows 10・11（64 ビット） | 展開して `AstroStudio.exe` を実行。署名がないため警告が出たら「詳細情報」→「実行」 |
-| `…-macos-universal.zip` | macOS 13 以降（Apple シリコン・Intel） | 展開して「アプリケーション」へ。公証していないため、一度開こうとしたあと システム設定 → プライバシーとセキュリティ →「このまま開く」 |
+| `…-macos-universal.zip` | macOS 12 以降（Apple シリコン・Intel） | 展開して「アプリケーション」へ。公証していないため、一度開こうとしたあと システム設定 → プライバシーとセキュリティ →「このまま開く」 |
 | `…-linux-x86_64.AppImage` | Linux（x86_64、Ubuntu 22.04 以降の世代） | `chmod +x` して実行（FUSE がないときは `--appimage-extract-and-run`） |
 | `…-android-arm64.apk` | Android 9 以降（64 ビット ARM） | 「提供元不明のアプリ」を許可してインストール。すべての画面が使えます。署名の鍵が前の版と違って入らないときは、古い版を削除してから |
 | `…-ios-unsigned.ipa` | iPhone・iPad（iOS 16 以降） | **署名なし。そのままでは入りません**。自分の Apple ID で署名して入れるツールを使うか、ソースから Xcode でビルドします |

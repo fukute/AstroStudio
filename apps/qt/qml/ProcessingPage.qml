@@ -3,7 +3,6 @@
 import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
-import QtQuick.Dialogs
 import AstroCore
 
 Item {
@@ -67,7 +66,8 @@ Item {
     }
 
     // no output folder yet: choose one, then run
-    FolderDialog {
+    OpenDialog {
+        folder: true
         id: outputFolderDialog
         title: I18n.t("処理結果を保存するフォルダを選択してください")
         property bool runAfter: false

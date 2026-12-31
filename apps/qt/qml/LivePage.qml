@@ -231,12 +231,14 @@ Item {
         function onCaptureFolderNeeded(then) { page.afterFolder = then; captureFolderDialog.open() }
     }
 
-    FolderDialog {
+    OpenDialog {
+        folder: true
         id: folderDialog
         title: I18n.t("撮影したフレームが保存されるフォルダ")
         onAccepted: Live.setFolder(selectedFolder)
     }
-    FolderDialog {
+    OpenDialog {
+        folder: true
         id: captureFolderDialog
         title: I18n.t("撮影したフレームを保存するフォルダ")
         onAccepted: {
@@ -247,11 +249,10 @@ Item {
             else if (then.indexOf("master:") === 0) Live.captureMaster(then.substring(7))
         }
     }
-    FileDialog {
+    OpenDialog {
         id: masterDialog
         property string kind: "dark"
         title: ({ dark: I18n.t("ダーク"), flat: I18n.t("フラット"), bias: I18n.t("バイアス") })[kind] + I18n.t("（マスター）")
-        fileMode: FileDialog.OpenFile
         nameFilters: !Files.nameFilters ? [] : [I18n.t("画像") + " (" + Catalog.extensions.map(e => "*." + e).join(" ") + ")", I18n.t("すべてのファイル") + " (*)"]
         onAccepted: Live.setMaster(kind, selectedFile)
     }

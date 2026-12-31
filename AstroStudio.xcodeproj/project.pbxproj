@@ -891,6 +891,10 @@
 			isa = PBXBuildFile;
 			fileRef = F5F096A27CC15C202237A2D0 /* Localization_en.swift */;
 		};
+		8D786B5FFAAFCB69DCA8C745 /* MacOS12.swift in Sources */ = {
+			isa = PBXBuildFile;
+			fileRef = 5CF06340322CC80C0082FE1D /* MacOS12.swift */;
+		};
 		8E4996DE5C924F7DD7D6F2FD /* StudioModel.swift in Sources */ = {
 			isa = PBXBuildFile;
 			fileRef = 2A400743BE416B4E4F5C1A08 /* StudioModel.swift */;
@@ -1294,6 +1298,10 @@
 		D732A63E8FA775C4E9A37865 /* CApi.cpp in Sources */ = {
 			isa = PBXBuildFile;
 			fileRef = 7D2012DF8760934ABB235D7C /* CApi.cpp */;
+		};
+		D7A400F0B47F33231672322D /* MacOS12.swift in Sources */ = {
+			isa = PBXBuildFile;
+			fileRef = 5CF06340322CC80C0082FE1D /* MacOS12.swift */;
 		};
 		D91DAF26E69B303DDDFAE1B3 /* Resample.cpp in Sources */ = {
 			isa = PBXBuildFile;
@@ -2078,6 +2086,13 @@
 			lastKnownFileType = sourcecode.cpp.cpp;
 			name = Stats.cpp;
 			path = Sources/AstroCore/core/Stats.cpp;
+			sourceTree = SOURCE_ROOT;
+		};
+		5CF06340322CC80C0082FE1D /* MacOS12.swift */ = {
+			isa = PBXFileReference;
+			lastKnownFileType = sourcecode.swift;
+			name = MacOS12.swift;
+			path = Sources/AstroStudioApp/Core/MacOS12.swift;
 			sourceTree = SOURCE_ROOT;
 		};
 		5EA89CC096FB40EBACCE15D5 /* Package.hpp */ = {
@@ -3307,6 +3322,7 @@
 				CC976E1DEFA1B89B264DFDA6 /* AstroCoreBridge.swift */,
 				C7FC786AB644944E212DA5EA /* Localization.swift */,
 				F5F096A27CC15C202237A2D0 /* Localization_en.swift */,
+				5CF06340322CC80C0082FE1D /* MacOS12.swift */,
 				027AB9A094DC783F423EBA5A /* OpLog.swift */,
 				956612A6EA5D25F1C2C89210 /* Platform.swift */,
 			);
@@ -3546,6 +3562,7 @@
 				F603B0680DE83CE62DA9B6C2 /* AstroCoreBridge.swift in Sources */,
 				98BC02FCBB72285615EC408D /* Localization.swift in Sources */,
 				8D48925147DB80588657C79C /* Localization_en.swift in Sources */,
+				8D786B5FFAAFCB69DCA8C745 /* MacOS12.swift in Sources */,
 				2A678C6567E931F7A6C17AFD /* OpLog.swift in Sources */,
 				21D8AC8533A5B0A9E802BD64 /* Platform.swift in Sources */,
 				F84A3C64286E60B4B576C23C /* LiveStackModel.swift in Sources */,
@@ -3672,6 +3689,7 @@
 				FB7E8BC68709D7D44D71AC7B /* AstroCoreBridge.swift in Sources */,
 				3264BA11985CAF42A3DD6D17 /* Localization.swift in Sources */,
 				151E1995521C69EC825FB6B9 /* Localization_en.swift in Sources */,
+				D7A400F0B47F33231672322D /* MacOS12.swift in Sources */,
 				EF9FFCB73DCC18509F0CEEC7 /* OpLog.swift in Sources */,
 				1125D3A27CBB76B2BFCD4CCF /* Platform.swift in Sources */,
 				DD12FBB747AE03F4DEDED530 /* LiveStackModel.swift in Sources */,
@@ -3998,7 +4016,7 @@
 					/opt/homebrew/lib,
 					/usr/local/lib,
 				);
-				MARKETING_VERSION = 0.5.1;
+				MARKETING_VERSION = 0.5.2;
 				PRODUCT_BUNDLE_IDENTIFIER = com.example.AstroStudio;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SDKROOT = macosx;
@@ -4016,7 +4034,7 @@
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				CODE_SIGN_IDENTITY = "Apple Development";
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 6;
+				CURRENT_PROJECT_VERSION = 7;
 				DEVELOPMENT_TEAM = "$(ASTRO_IOS_TEAM)";
 				ENABLE_HARDENED_RUNTIME = NO;
 				ENABLE_USER_SCRIPT_SANDBOXING = NO;
@@ -4052,7 +4070,7 @@
 				LIBRARY_SEARCH_PATHS = (
 					"$(SRCROOT)/ThirdParty/LibRaw-iOS/$(PLATFORM_NAME)/lib",
 				);
-				MARKETING_VERSION = 0.5.1;
+				MARKETING_VERSION = 0.5.2;
 				ONLY_ACTIVE_ARCH = NO;
 				OTHER_LDFLAGS = (
 					"$(ASTRO_IOS_LIBRAW_LDFLAGS)",
@@ -4104,7 +4122,7 @@
 					"$(inherited)",
 					"$(ASTRO_LIBRAW_LIBRARY_PATHS)",
 				);
-				MACOSX_DEPLOYMENT_TARGET = 13.0;
+				MACOSX_DEPLOYMENT_TARGET = 12.0;
 				ONLY_ACTIVE_ARCH = NO;
 				OTHER_LDFLAGS = (
 					"$(inherited)",
@@ -4164,7 +4182,7 @@
 					/opt/homebrew/lib,
 					/usr/local/lib,
 				);
-				MARKETING_VERSION = 0.5.1;
+				MARKETING_VERSION = 0.5.2;
 				PRODUCT_BUNDLE_IDENTIFIER = com.example.AstroStudio;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SDKROOT = macosx;
@@ -4210,7 +4228,7 @@
 					"$(inherited)",
 					"$(ASTRO_LIBRAW_LIBRARY_PATHS)",
 				);
-				MACOSX_DEPLOYMENT_TARGET = 13.0;
+				MACOSX_DEPLOYMENT_TARGET = 12.0;
 				ONLY_ACTIVE_ARCH = YES;
 				OTHER_LDFLAGS = (
 					"$(inherited)",
@@ -4232,7 +4250,7 @@
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				CODE_SIGN_IDENTITY = "Apple Development";
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 6;
+				CURRENT_PROJECT_VERSION = 7;
 				DEVELOPMENT_TEAM = "$(ASTRO_IOS_TEAM)";
 				ENABLE_HARDENED_RUNTIME = NO;
 				ENABLE_USER_SCRIPT_SANDBOXING = NO;
@@ -4268,7 +4286,7 @@
 				LIBRARY_SEARCH_PATHS = (
 					"$(SRCROOT)/ThirdParty/LibRaw-iOS/$(PLATFORM_NAME)/lib",
 				);
-				MARKETING_VERSION = 0.5.1;
+				MARKETING_VERSION = 0.5.2;
 				ONLY_ACTIVE_ARCH = YES;
 				OTHER_LDFLAGS = (
 					"$(ASTRO_IOS_LIBRAW_LDFLAGS)",

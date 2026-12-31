@@ -1358,7 +1358,7 @@ private struct TLRecipePanel: View {
                     .font(.caption).foregroundStyle(.secondary)
             }
         }
-        .formStyle(.grouped)
+        .groupedFormStyle()
         .scrollBarsAlwaysShown()
         .keepsScroll("timelapse.adjust")
     }
@@ -1607,7 +1607,7 @@ private struct TLDeflickerPanel: View {
                 HStack { swatch(TLColors.result); Text(L("結果：すべての補正の後の明るさ")).font(.caption) }
             } header: { Text(L("一覧とグラフの色")) }
         }
-        .formStyle(.grouped)
+        .groupedFormStyle()
         .scrollBarsAlwaysShown()
         .keepsScroll("timelapse.brightness")
     }
@@ -1730,7 +1730,7 @@ private struct TLTrailsPanel: View {
                 }
             }
         }
-        .formStyle(.grouped)
+        .groupedFormStyle()
         .scrollBarsAlwaysShown()
         .keepsScroll("timelapse.trails")
         .sheet(isPresented: $drawing) {
@@ -1895,7 +1895,7 @@ private struct TLOutputPanel: View {
                 }
             }
         }
-        .formStyle(.grouped)
+        .groupedFormStyle()
         .scrollBarsAlwaysShown()
         .keepsScroll("timelapse.output")
     }
@@ -2173,7 +2173,7 @@ private struct TLCopyKeyframesSheet: View {
 
 struct TimelapseMenuItems: View {
     @ObservedObject var timelapse: TimelapseModel
-    @Environment(\.openWindow) private var openWindow
+    @Environment(\.astroOpenWindow) private var openWindow
 
     var body: some View {
         Button(L("タイムラプス画面を開く")) { showWindow("timelapse", openWindow) }
@@ -2209,9 +2209,9 @@ extension View {
     /// the panels on the right are longer than the window)
     @ViewBuilder func scrollBarsAlwaysShown() -> some View {
         #if os(macOS)
-        scrollIndicators(.visible).background(AlwaysShownScrollBars())
+        visibleScrollIndicators().background(AlwaysShownScrollBars())
         #else
-        scrollIndicators(.visible)
+        visibleScrollIndicators()
         #endif
     }
 }

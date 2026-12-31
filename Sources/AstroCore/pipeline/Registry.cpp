@@ -23,6 +23,7 @@ Registry& Registry::instance() {
         registerComposeComponents(reg);
         registerMaskComponents(reg);
         registerDevelopComponents(reg);
+        registerNoiseAdjustment(reg);
         registerGeometryComponents(reg);
         registerBlendComponents(reg);
         registerRepairComponents(reg);

@@ -543,10 +543,10 @@ Item {
         }
     }
 
-    FileDialog {
+    OpenDialog {
         id: openDialog
         title: I18n.t("開く…")
-        fileMode: FileDialog.OpenFiles
+        multiple: true
         nameFilters: {
             if (!Files.nameFilters) return []  // (phones: the pickers know few of the formats)
             const exts = ["ser", "avi"].concat(Catalog.extensions)

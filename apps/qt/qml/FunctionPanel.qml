@@ -6,6 +6,7 @@ import QtQuick.Controls
 import QtQuick.Layouts
 import QtQuick.Dialogs
 import AstroCore
+import "CropMath.js" as CropMath
 
 Rectangle {
     id: root
@@ -998,9 +999,11 @@ Rectangle {
     // crop and rotation: the frame is dragged on the image
     Component {
         id: cropEditor
-        ColumnLayout {
+        GridLayout {
             id: ce
-            spacing: 10
+            columns: 1
+            rowSpacing: 10
+            readonly property bool phone: ApplicationWindow.window !== null && ApplicationWindow.window.compact === true
             readonly property var comp: Catalog.component("geometry.crop")
             function spec(key) {
                 for (const s of comp.params) if (s.key === key) return s
@@ -1008,19 +1011,22 @@ Rectangle {
             }
             function num(key) { Adjust.revision; const v = parseFloat(Adjust.value(-1, key)); return isNaN(v) ? 0 : v }
             function fmt(d) { return Number(d).toFixed(4).replace(/0+$/, "").replace(/\.$/, "") }
+            readonly property bool inside: { Adjust.revision; return CropMath.isInside(Adjust.value(-1, "inside")) }
+            function rect() { return CropMath.read(k => Adjust.value(-1, k), imageW, imageH) }
+            function store(v) { for (const k in v) Adjust.setValue(-1, k, Number(v[k]).toFixed(k === "angle" ? 2 : 6)) }
             function setAspect(v) {
                 Adjust.setValue(-1, "aspect", v)
-                const m = /^(\d+):(\d+)$/.exec(v)
-                const r = v === "original" ? imageW / imageH : (m ? parseFloat(m[1]) / parseFloat(m[2]) : 0)
-                if (r <= 0) return
-                let wpx = num("w") * imageW, hpx = wpx / r
-                if (hpx > imageH) { hpx = imageH; wpx = hpx * r }
-                Adjust.setValue(-1, "w", fmt(wpx / imageW))
-                Adjust.setValue(-1, "h", fmt(hpx / imageH))
+                const r = CropMath.ratio(v, imageW, imageH)
+                if (r > 0) store(CropMath.withRatio(rect(), r, imageW, imageH, inside))
             }
+            // the angle within 45° of the nearest quarter turn
+            readonly property real quarter: Math.round(num("angle") / 90) * 90
+            readonly property real fine: num("angle") - quarter
+            function turn(deg) { store(CropMath.turned(rect(), deg, imageW, imageH, inside)) }
             readonly property real imageW: Adjust.beforeImage ? Adjust.beforeImage.width : 1
             readonly property real imageH: Adjust.beforeImage ? Adjust.beforeImage.height : 1
             RowLayout {
+                Layout.row: 0
                 spacing: 6
                 Icon { name: "crop"; color: Theme.secondary; implicitWidth: 14; implicitHeight: 14; Layout.alignment: Qt.AlignTop }
                 Label {
@@ -1032,6 +1038,7 @@ Rectangle {
                 }
             }
             Section {
+                Layout.row: ce.phone ? 2 : 1
                 title: I18n.t("範囲")
                 Layout.fillWidth: true
                 RowLayout {  // 縦横比: the frame takes the ratio at once
@@ -1051,7 +1058,14 @@ Rectangle {
                         onActivated: ce.setAspect(currentValue)
                     }
                 }
-                ParamEditor { spec: ce.spec("inside"); target: Adjust; Layout.fillWidth: true }
+                CheckBox {
+                    text: ce.spec("inside").label
+                    checked: ce.inside
+                    onToggled: {
+                        Adjust.setValue(-1, "inside", checked ? "1" : "0")
+                        if (checked) ce.store(CropMath.values(ce.rect(), ce.imageW, ce.imageH, true))
+                    }
+                }
                 RowLayout {
                     Label { text: I18n.t("切り抜き後の大きさ"); Layout.fillWidth: true }
                     Label {
@@ -1062,27 +1076,33 @@ Rectangle {
                 }
             }
             Section {
+                Layout.row: ce.phone ? 1 : 2
                 title: I18n.t("回転")
                 Layout.fillWidth: true
-                ParamEditor { spec: ce.spec("angle"); target: Adjust; Layout.fillWidth: true }
                 RowLayout {
-                                        function turn(deg) {
-                        let a = ce.num("angle") + deg
-                        while (a > 180) a -= 360
-                        while (a < -180) a += 360
-                        // the frame turns with the picture: its size in pixels is swapped
-                        const w = ce.num("h") * ce.imageH / ce.imageW, h = ce.num("w") * ce.imageW / ce.imageH
-                        Adjust.setValue(-1, "w", ce.fmt(Math.min(1, w)))
-                        Adjust.setValue(-1, "h", ce.fmt(Math.min(1, h)))
-                        Adjust.setValue(-1, "angle", ce.fmt(a))
-                    }
-                    Button { text: I18n.t("左に 90°"); onClicked: parent.turn(-90) }
-                    Button { text: I18n.t("右に 90°"); onClicked: parent.turn(90) }
+                    Label { text: I18n.t("傾きの補正"); Layout.fillWidth: true }
+                    Label { text: ce.fine.toFixed(2) + "°"; color: Theme.secondary }
+                }
+                Slider {
+                    id: fineSlider
+                    Layout.fillWidth: true
+                    from: -45
+                    to: 45
+                    Binding on value { value: ce.fine; when: !fineSlider.pressed; restoreMode: Binding.RestoreNone }
+                    property real around: 0
+                    onPressedChanged: if (pressed) around = ce.quarter
+                    onMoved: ce.turn((Files.mobile ? ce.quarter : around) + (Math.abs(value) < 0.3 ? 0 : Math.min(44.99, Math.max(-44.99, value))))
+                    onDoubleTapped: ce.turn(ce.quarter)
+                }
+                RowLayout {
+                    Button { text: I18n.t("左に 90°"); onClicked: ce.store(CropMath.quarter(ce.rect(), false, ce.imageW, ce.imageH, ce.inside)) }
+                    Button { text: I18n.t("右に 90°"); onClicked: ce.store(CropMath.quarter(ce.rect(), true, ce.imageW, ce.imageH, ce.inside)) }
                 }
                 ParamEditor { spec: ce.spec("flipH"); target: Adjust; Layout.fillWidth: true }
                 ParamEditor { spec: ce.spec("flipV"); target: Adjust; Layout.fillWidth: true }
             }
             Label {
+                Layout.row: 3
                 text: I18n.t("回転・反転の結果は「切り抜く」で画像に反映され、あとから履歴で再調整できます。")
                 color: Theme.secondary
                 font.pixelSize: 11
@@ -1092,10 +1112,9 @@ Rectangle {
         }
     }
 
-    FileDialog {
+    OpenDialog {
         id: layerFileDialog
         title: I18n.t("レイヤーとして重ねる画像（FITS・TIFF・カメラRAW・DNG・JPEG・PNG）を選んでください")
-        fileMode: FileDialog.OpenFile
         nameFilters: Files.nameFilters
                      ? [I18n.t("画像") + " (" + Catalog.extensions.map(e => "*." + e).concat(Catalog.extensions.map(e => "*." + e.toUpperCase())).join(" ") + ")",
                         I18n.t("すべてのファイル") + " (*)"]
@@ -1103,10 +1122,9 @@ Rectangle {
         // (phones: a document of another app is copied into the app's storage first)
         onAccepted: Files.importFile(selectedFile, function(path) { Adjust.newLayer(Files.toUrl(path)) })
     }
-    FileDialog {
+    OpenDialog {
         id: importDialog
         title: I18n.t("読み込み…")
-        fileMode: FileDialog.OpenFile
         nameFilters: Files.nameFilters ? [I18n.t("処理セット") + " (*.json *.astroset)", I18n.t("すべてのファイル") + " (*)"] : []
         onAccepted: Adjust.importLibrary(selectedFile)
     }

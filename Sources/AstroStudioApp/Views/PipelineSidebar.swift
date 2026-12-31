@@ -90,7 +90,7 @@ struct PipelineSidebar: View {
 
 private struct StepBox: View {
     @EnvironmentObject var model: StudioModel
-    @Environment(\.openWindow) private var openWindow
+    @Environment(\.astroOpenWindow) private var openWindow
     let index: Int
     let step: StepItem
     let perFrameGroup: Bool
@@ -165,8 +165,8 @@ private struct StepBox: View {
             showWindow("step-editor", value: step.id, openWindow)
         }
         .onTapGesture { model.selection = step.id }
-        .draggable(step.id.uuidString)
-        .dropDestination(for: String.self) { items, _ in
+        .textDraggable(step.id.uuidString)
+        .textDropDestination { items, _ in
             guard !model.isRunning, let s = items.first, let id = UUID(uuidString: s) else { return false }
             model.moveStep(id, before: step.id)
             return true
@@ -266,7 +266,7 @@ private struct Connector: View {
         .frame(height: 16)
         .contentShape(Rectangle())
         .onHover { hover = $0 }
-        .dropDestination(for: String.self) { items, _ in
+        .textDropDestination { items, _ in
             guard !model.isRunning, let s = items.first, let id = UUID(uuidString: s) else { return false }
             model.moveStep(id, before: dropTarget)
             return true

@@ -16,7 +16,7 @@ qt_add_executable(AstroStudio WIN32 MACOSX_BUNDLE
     src/VideoWriter.h src/VideoWriter.cpp
     src/Sites.h src/Sites.cpp src/MapService.h src/MapService.cpp src/Camera.h src/Camera.cpp src/LiveStackModel.h src/LiveStackModel.cpp
     src/PolarAlignModel.h src/PolarAlignModel.cpp
-    src/FileAccess.h src/FileAccess.cpp
+    src/FileAccess.h src/FileAccess.cpp src/AndroidDocuments.h src/AndroidDocuments.cpp
 )
 
 qt_add_qml_module(AstroStudio
@@ -24,10 +24,10 @@ qt_add_qml_module(AstroStudio
     VERSION 1.0
     RESOURCE_PREFIX /qt/qml
     NO_RESOURCE_TARGET_PATH
-    QML_FILES qml/Main.qml qml/AdaptivePanes.qml qml/ScrollRow.qml qml/ZoomBar.qml qml/ProcessingPage.qml qml/StepList.qml qml/ComponentPicker.qml qml/Inspector.qml
+    QML_FILES qml/Main.qml qml/AdaptivePanes.qml qml/ScrollRow.qml qml/ZoomBar.qml qml/OpenDialog.qml qml/ProcessingPage.qml qml/StepList.qml qml/ComponentPicker.qml qml/Inspector.qml
               qml/ParamEditor.qml qml/FileListEditor.qml qml/CurvesEditor.qml qml/PreviewPane.qml qml/FlowDialogs.qml
               qml/ComingSoon.qml qml/Section.qml qml/AdjustPage.qml qml/Histogram.qml qml/PlanetaryPage.qml qml/QualityGraph.qml
-              qml/Segmented.qml qml/IconButton.qml qml/CurveDraw.js qml/LevelsEditor.qml qml/TransferCurve.qml
+              qml/Segmented.qml qml/IconButton.qml qml/CurveDraw.js qml/CropMath.js qml/LevelsEditor.qml qml/TransferCurve.qml
               qml/HistoryPanel.qml qml/FunctionPanel.qml qml/ToolRail.qml qml/ImageOverlays.qml qml/LayerMaskMenu.qml qml/SiteMap.qml
               qml/CompositeDialog.qml qml/ChannelDialog.qml
               qml/TimelapsePage.qml qml/TLFrameTable.qml qml/TLGraph.qml qml/TLPreview.qml
@@ -113,12 +113,17 @@ if(ANDROID)
         QT_ANDROID_PACKAGE_NAME "io.github.fukute.astrostudio"
         QT_ANDROID_APP_NAME "AstroStudio"
         QT_ANDROID_TARGET_SDK_VERSION 35
-        QT_ANDROID_VERSION_NAME "0.5.1"
-        QT_ANDROID_VERSION_CODE 7
+        QT_ANDROID_VERSION_NAME "0.5.2"
+        QT_ANDROID_VERSION_CODE 8
         # the launcher icon: android/res (an adaptive icon and the older one; Qt 6.9 and later put it in the manifest)
         QT_ANDROID_PACKAGE_SOURCE_DIR "${CMAKE_CURRENT_SOURCE_DIR}/android"
         QT_ANDROID_APP_ICON "@mipmap/ic_launcher")
     target_link_libraries(AstroStudio PRIVATE mediandk)  # the video of the time-lapse (VideoWriter.cpp)
+    # the result of the system's file picker (AndroidDocuments.cpp: qandroidextras_p.h)
+    if(NOT TARGET Qt6::CorePrivate)
+        find_package(Qt6 QUIET COMPONENTS CorePrivate)  # (Qt 6.10 and later: a package of its own)
+    endif()
+    target_link_libraries(AstroStudio PRIVATE Qt6::CorePrivate)
 endif()
 
 if(NOT ANDROID)

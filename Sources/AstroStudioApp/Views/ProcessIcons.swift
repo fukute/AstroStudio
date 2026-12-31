@@ -1,7 +1,19 @@
 import SwiftUI
 
 /// Icon of each process (sequence boxes, workspace toolbar and menus)
-func componentIcon(_ id: String) -> String {
+func componentIcon(_ id: String) -> String { knownSymbol(componentSymbol(id)) }
+
+/// a symbol this system does not have yet (macOS 12): a plain one
+private func knownSymbol(_ name: String) -> String {
+    #if os(macOS)
+    if #available(macOS 13, *) { return name }
+    return NSImage(systemSymbolName: name, accessibilityDescription: nil) == nil ? "slider.horizontal.3" : name
+    #else
+    return name
+    #endif
+}
+
+private func componentSymbol(_ id: String) -> String {
     switch id {
     case "input.files": return "folder"
     case "input.image": return "photo"
@@ -27,7 +39,8 @@ func componentIcon(_ id: String) -> String {
     case "tone.lhe": return "square.grid.2x2"
     case "tone.hdr": return "sun.max"
     case "background.gradient": return "square.3.layers.3d.down.left"
-    case "filter.noise": return "aqi.low"
+    case "background.selfflat": return "camera.metering.center.weighted"
+    case "filter.noise", "adjust.noise": return "aqi.low"
     case "filter.sharpen": return "triangle"
     case "filter.wavelet_sharpen": return "waveform.path"
     case "filter.star_sharpen": return "sparkle"
@@ -67,7 +80,9 @@ func componentIcon(_ id: String) -> String {
     }
 }
 
-func categoryIcon(_ category: String) -> String {
+func categoryIcon(_ category: String) -> String { knownSymbol(categorySymbol(category)) }
+
+private func categorySymbol(_ category: String) -> String {
     switch category {
     case "階調": return "chart.xyaxis.line"
     case "カラー": return "paintpalette"

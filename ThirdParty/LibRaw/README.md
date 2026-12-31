@@ -5,7 +5,7 @@
 `tools/build_libraw.sh` を実行すると、ここに LibRaw の静的ライブラリとヘッダーができます
 （`lib/libraw_r.a`、`include/libraw/`、ライセンスファイル）。これらは git には入れません。
 
-* macOS：Apple silicon と Intel の両対応（arm64＋x86_64）、macOS 13 以降用
+* macOS：Apple silicon と Intel の両対応（arm64＋x86_64）、macOS 12 以降用
 * Linux：その環境の CPU 用（CMakeLists.txt が使います）
 
 ここにライブラリがあると、Xcode（`Config/AstroStudio.xcconfig`）・`Package.swift`・`CMakeLists.txt` は
@@ -21,7 +21,7 @@ LibRaw は LGPL 2.1 と CDDL 1.0 のデュアルライセンスです。AstroStu
 Running `tools/build_libraw.sh` puts a static LibRaw library and its headers here (`lib/libraw_r.a`,
 `include/libraw/`, the license files). They are not committed to git.
 
-* macOS: for Apple silicon and Intel (arm64 + x86_64), macOS 13 or later
+* macOS: for Apple silicon and Intel (arm64 + x86_64), macOS 12 or later
 * Linux: for the CPU of that machine (used by CMakeLists.txt)
 
 When the library is here, Xcode (`Config/AstroStudio.xcconfig`), `Package.swift` and `CMakeLists.txt` use it before

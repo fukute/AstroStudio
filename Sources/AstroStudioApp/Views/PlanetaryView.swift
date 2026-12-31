@@ -5,7 +5,7 @@ import UniformTypeIdentifiers
 struct PlanetaryView: View {
     @EnvironmentObject var pm: PlanetaryModel
     @EnvironmentObject var ws: WorkspaceModel
-    @Environment(\.openWindow) private var openWindow
+    @Environment(\.astroOpenWindow) private var openWindow
     @StateObject private var viewer = ViewerController()
     /// iPhone: the column shown
     @AppStorage("AstroStudio.planetary.part") private var part = 0
@@ -450,7 +450,7 @@ private struct PlanetaryQualityGraph: View {
 
 struct PlanetaryMenuItems: View {
     @ObservedObject var planetary: PlanetaryModel
-    @Environment(\.openWindow) private var openWindow
+    @Environment(\.astroOpenWindow) private var openWindow
 
     var body: some View {
         Button(L("月・惑星の画面を開く")) { showWindow("planetary", openWindow) }

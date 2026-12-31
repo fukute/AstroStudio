@@ -119,10 +119,21 @@ double PlanetaryModel::threshold() const {
 
 // ---------------------------------------------------------------- open
 
+static bool isMovie(const QString& name) {
+    return QStringList{"mp4", "mov", "m4v"}.contains(QFileInfo(name).suffix().toLower());
+}
+static QString kNoMovies() {
+    return L("MP4・MOV は Windows・Linux・Android 版ではまだ開けません（SER か無圧縮の AVI を使ってください）");
+}
+
 void PlanetaryModel::open(const QVariantList& urls) {
     if (running_ || urls.isEmpty()) return;
     if (FileAccess::anyForeign(urls)) {  // Android: documents of other apps are copied first
         const QStringList exts = Catalog::instance().supportedExtensions() + QStringList{"ser", "avi", "mp4", "mov", "m4v"};
+        if (urls.size() == 1 && isMovie(FileAccess::displayName(urls.front().toUrl()))) {  // (not worth copying)
+            openFailed(kNoMovies());
+            return;
+        }
         FileAccess::instance().importFiles(urls, exts, this, [this](const QStringList& files) {
             QVariantList local;
             for (const QString& f : files) local << QUrl::fromLocalFile(f);
@@ -135,8 +146,8 @@ void PlanetaryModel::open(const QVariantList& urls) {
         paths << (v.toUrl().isLocalFile() ? v.toUrl().toLocalFile() : v.toString());
     const QString first = paths.front();
     const QString ext = QFileInfo(first).suffix().toLower();
-    if (paths.size() == 1 && (ext == QLatin1String("mp4") || ext == QLatin1String("mov") || ext == QLatin1String("m4v"))) {
-        openFailed(L("MP4・MOV は Windows・Linux・Android 版ではまだ開けません（SER か無圧縮の AVI を使ってください）"));
+    if (paths.size() == 1 && isMovie(first)) {
+        openFailed(kNoMovies());
         return;
     }
     const bool video = paths.size() == 1 && (ext == QLatin1String("ser") || ext == QLatin1String("avi"));

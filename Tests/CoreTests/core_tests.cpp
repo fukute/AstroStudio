@@ -2148,6 +2148,83 @@ void testGroup3(const fs::path& base) {
         CHECK(std::fabs(boxAvg(fixed, 60, 340, 6, 1) - 0.05) < 0.03, "background level kept");
         as_image_free(fixed);
     }
+    // ---- self flat: light falloff (to 45 %) and a dust shadow, a nebula and stars; linear and mosaic
+    {
+        Image vig(w, h, 3), truth(w, h, 3);
+        for (int y = 0; y < h; ++y)
+            for (int x = 0; x < w; ++x) {
+                const double u = 2.0 * (x + 0.5) / w - 1, v = (2.0 * (y + 0.5) / h - 1) * h / w;
+                const double fall = 1.0 / std::pow(1.0 + 0.35 * (u * u + v * v), 2);
+                const double neb = 0.03 * std::exp(-((x - nx) * (x - nx) + (y - ny) * (y - ny)) / (2 * 25.0 * 25.0));
+                for (int c = 0; c < 3; ++c) {
+                    truth.at(x, y, c) = float(0.1 * (c == 0 ? 1.2 : 1.0) + neb);
+                    vig.at(x, y, c) = float(truth.at(x, y, c) * fall);
+                }
+            }
+        synth::addStars(vig, sky, Transform2D(), 1.6);
+        synth::addNoise(vig, 0.0008, 6);
+        const std::string vp = (base / "selfflat_in.fits").string();
+        writeFits(vp, vig, -32, err);
+        ASImage* a = as_image_load(vp.c_str(), e, sizeof(e));
+        ASImage* b = a ? applyOne("background.selfflat", "{}", a) : nullptr;
+        ASImage* z = a ? applyOne("background.selfflat", paramsJson({{"strength", "0"}}), a) : nullptr;
+        CHECK(b != nullptr && z != nullptr, "self flat apply");
+        if (b && z) {
+            const double mid = boxAvg(b, 300, 330, 5, 1), corner = boxAvg(b, 20, 20, 5, 1);
+            const double before = boxAvg(a, 20, 20, 5, 1) / boxAvg(a, 300, 330, 5, 1);
+            const double neb = boxAvg(b, int(nx), int(ny), 3, 1) - boxAvg(b, int(nx), 340, 3, 1);
+            const double hue = boxAvg(b, 20, 20, 5, 0) / corner;
+            std::printf("    self flat: corner / middle %.3f -> %.3f, nebula %.4f (0.03), R/G %.3f (1.2)\n", before, corner / mid, neb, hue);
+            CHECK(std::fabs(corner / mid - 1) < 0.06, "self flat corner %.3f", corner / mid);
+            CHECK(neb > 0.022 && neb < 0.036, "self flat keeps the nebula %.4f", neb);
+            CHECK(std::fabs(hue - 1.2) < 0.02, "self flat keeps the colour %.3f", hue);
+            CHECK(std::fabs(as_image_pixel(z, 20, 20, 1) - as_image_pixel(a, 20, 20, 1)) < 1e-6, "strength 0 changes nothing");
+        }
+        for (ASImage* x : {a, b, z}) if (x) as_image_free(x);
+    }
+    // ---- noise reduction by brightness: a dark noisy half and a bright quiet one, a fine line
+    {
+        Image ns2(256, 256, 3);
+        unsigned seed = 12345;
+        auto rnd = [&seed]() {  // about normal
+            double t = 0;
+            for (int k = 0; k < 12; ++k) { seed = seed * 1664525u + 1013904223u; t += double(seed >> 8) / (1 << 24); }
+            return t - 6;
+        };
+        for (int y = 0; y < 256; ++y)
+            for (int x = 0; x < 256; ++x)
+                for (int c = 0; c < 3; ++c)
+                    ns2.at(x, y, c) = float((x < 128 ? 0.15 : 0.6) + (x < 128 ? 0.03 : 0.008) * rnd() + (y == 200 ? 0.25 : 0));
+        const std::string np = (base / "noise_in.fits").string();
+        writeFits(np, ns2, -32, err);
+        ASImage* a = as_image_load(np.c_str(), e, sizeof(e));
+        ASImage* b = a ? applyOne("adjust.noise", "{}", a) : nullptr;
+        CHECK(b != nullptr, "adjust.noise apply");
+        if (b) {
+            auto sd = [&](const ASImage* i, int x0, bool colour) {
+                double s = 0, s2 = 0;
+                int n = 0;
+                for (int y = 20; y < 180; ++y)
+                    for (int x = x0; x < x0 + 90; ++x, ++n) {
+                        const double v = as_image_pixel(i, x, y, 1) - (colour ? as_image_pixel(i, x, y, 0) : 0);
+                        s += v;
+                        s2 += v * v;
+                    }
+                return std::sqrt(std::max(0.0, s2 / n - s / n * s / n));
+            };
+            const double d0 = sd(a, 15, false), d1 = sd(b, 15, false), q0 = sd(a, 150, false), q1 = sd(b, 150, false);
+            const double c0 = sd(a, 15, true), c1 = sd(b, 15, true);
+            double line = -0.15;
+            for (int x = 15; x < 105; ++x) line += as_image_pixel(b, x, 200, 1) / 90.0;
+            const double edge = boxAvg(b, 131, 100, 1, 1) - boxAvg(b, 124, 100, 1, 1);
+            std::printf("    adjust.noise: dark %.4f -> %.4f, bright %.4f -> %.4f, colour %.4f -> %.4f, line %.3f, edge %.3f\n", d0, d1, q0, q1, c0, c1, line, edge);
+            CHECK(d1 < 0.6 * d0 && q1 < 0.6 * q0, "noise in the dark and in the bright");
+            CHECK(c1 < 0.5 * c0, "colour noise");
+            CHECK(line > 0.17 && edge > 0.4, "details kept");
+            CHECK(std::fabs(boxAvg(b, 60, 100, 30, 1) - boxAvg(a, 60, 100, 30, 1)) < 0.003, "level kept");
+        }
+        for (ASImage* x : {a, b}) if (x) as_image_free(x);
+    }
     ASImage* model = applyOne("background.gradient", paramsJson({{"output", "model"}}), in);
     if (model) {
         const double d = (as_image_pixel(model, w - 5, h / 2, 1) - as_image_pixel(model, 5, h / 2, 1));
@@ -5157,6 +5234,8 @@ void testReviewFixes(const fs::path& base) {
         {"filter.star_enhance", "{}"},
         {"filter.star_sharpen", "{}"},
         {"color.blue_halo", "{\"minBrightness\":\"0\"}"},
+        {"background.selfflat", "{}"},
+        {"adjust.noise", "{}"},
         {"background.gradient", "{}"},
         {"tone.arcsinh", "{}"},
         {"color.star_calibration", "{}"},

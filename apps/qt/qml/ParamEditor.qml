@@ -2,7 +2,6 @@
 import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
-import QtQuick.Dialogs
 import AstroCore
 
 Item {
@@ -195,10 +194,9 @@ Item {
                 implicitWidth: 30
                 onClicked: root.set("")
             }
-            FileDialog {
+            OpenDialog {
                 id: fileDialog
                 title: root.spec.label
-                fileMode: FileDialog.OpenFile
                 onAccepted: {
                     // (phones: a document of another app is copied into the app's storage first)
                     Files.importFile(selectedFile, function(path) {
@@ -207,7 +205,8 @@ Item {
                     })
                 }
             }
-            FolderDialog {
+            OpenDialog {
+                folder: true
                 id: folderDialog
                 title: root.spec.label
                 onAccepted: root.set(Studio.urlToPath(selectedFolder))

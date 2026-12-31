@@ -118,12 +118,7 @@ struct HistogramView: View {
                     .onAppear { panelWidthEstimate = g.size.width }
                     .onChange(of: g.size.width) { panelWidthEstimate = $0 }
             })
-            .onContinuousHover { phase in
-                switch phase {
-                case .active(let p): hoverX = p.x
-                case .ended: hoverX = nil
-                }
-            }
+            .onPointer { hoverX = $0?.x }
     }
 
     private func channelToggle(_ title: String, _ on: Binding<Bool>, _ c: Int) -> some View {

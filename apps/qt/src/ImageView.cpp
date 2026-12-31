@@ -98,7 +98,15 @@ void ImageView::setSplit(double s) {
 double ImageView::fitScale() const {
     if (!image_ || image_->width() <= 0 || width() <= 0) return 1;
     const double d = dpr();
-    return std::min(width() * d / image_->width(), height() * d / image_->height());
+    const double w = std::max(40.0, width() - 2 * fitMargin_), h = std::max(40.0, height() - 2 * fitMargin_);
+    return std::min(w * d / image_->width(), h * d / image_->height());
+}
+
+void ImageView::setFitMargin(double m) {
+    if (m == fitMargin_) return;
+    fitMargin_ = m;
+    emit fitMarginChanged();
+    if (fitting_) fit();
 }
 
 void ImageView::fit() {

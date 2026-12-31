@@ -13,6 +13,7 @@
 #include <QStorageInfo>
 #include <QtConcurrent/QtConcurrent>
 
+#include "AndroidDocuments.h"
 #include "CoreBridge.h"
 #include "I18n.h"
 
@@ -106,6 +107,38 @@ bool FileAccess::mobile() const { return isAndroid() || isIos(); }
 
 bool FileAccess::saveDialogs() const { return !isIos(); }
 
+bool FileAccess::ownPicker() const {
+#ifdef Q_OS_ANDROID
+    return true;
+#else
+    return testMode() == Test::Android && qEnvironmentVariableIsSet("ASTRO_FILES_PICK");
+#endif
+}
+
+void FileAccess::pick(bool folder, bool multiple, const QJSValue& chosen) {
+    static QJSValue waiting;  // (a QJSValue stays on the QML thread; one picker at a time)
+    waiting = chosen;
+    auto done = [this](const QList<QUrl>& urls) {
+        const QJSValue f = waiting;
+        waiting = QJSValue();
+        QJSEngine* engine = qjsEngine(this);
+        if (!f.isCallable() || !engine) return;
+        QJSValue list = engine->newArray(uint(urls.size()));
+        for (int i = 0; i < urls.size(); ++i) list.setProperty(quint32(i), urls[i].toString(QUrl::FullyEncoded));
+        f.call({list});
+    };
+#ifdef Q_OS_ANDROID
+    AndroidDocuments::pick(folder, multiple, done);
+#else
+    // (tests: the documents or the folder of ASTRO_FILES_PICK, separated by spaces)
+    Q_UNUSED(folder)
+    QList<QUrl> urls;
+    for (const QString& u : qEnvironmentVariable("ASTRO_FILES_PICK").split(QLatin1Char(' '), Qt::SkipEmptyParts))
+        if (multiple || urls.isEmpty()) urls << QUrl(u);
+    done(urls);
+#endif
+}
+
 bool FileAccess::folders() const { return !isIos(); }
 
 QString FileAccess::busyText() const {
@@ -194,6 +227,10 @@ QString FileAccess::fileNameOf(const QUrl& url) {
 
 QString FileAccess::displayName(const QUrl& url) {
     if (!isForeign(url)) return QFileInfo(fileNameOf(url)).fileName();
+#ifdef Q_OS_ANDROID
+    const QString given = AndroidDocuments::info(url).name;
+    if (!given.isEmpty()) return given;
+#endif
     QString name = QFileInfo(fileNameOf(url)).fileName();  // Android: the name the document's app gives
     if (name.isEmpty() || name.startsWith(QLatin1String("content:"))) {
         name = url.fileName();
@@ -243,7 +280,12 @@ qint64 FileAccess::freeSpace() {
     return QStorageInfo(cacheFolder()).bytesAvailable();
 }
 
-bool FileAccess::isFolder(const QString& s) { return QFileInfo(isForeign(s) ? fileNameOf(QUrl(s)) : s).isDir(); }
+bool FileAccess::isFolder(const QString& s) {
+#ifdef Q_OS_ANDROID
+    if (isForeign(s) && !s.contains(QLatin1String("/tree/"))) return false;  // (a document chosen itself)
+#endif
+    return QFileInfo(isForeign(s) ? fileNameOf(QUrl(s)) : s).isDir();
+}
 
 QVector<FileAccess::Listed> FileAccess::listFolder(const QString& folder) {
     QVector<Listed> out;
@@ -261,24 +303,72 @@ QVector<FileAccess::Listed> FileAccess::listFolder(const QString& folder) {
     return out;
 }
 
+// what a file is by its first bytes, for documents whose name says nothing ("": unknown)
+static QString contentExtension(const QString& path) {
+    QFile f(path);
+    if (!f.open(QIODevice::ReadOnly)) return QString();
+    const QByteArray h = f.read(32);
+    auto at = [&h](int i, const char* s) { return h.mid(i, int(qstrlen(s))) == s; };
+    if (at(0, "LUCAM-RECORDER")) return QStringLiteral("ser");
+    if (at(0, "RIFF") && at(8, "AVI ")) return QStringLiteral("avi");
+    if (at(0, "SIMPLE  =")) return QStringLiteral("fits");
+    if (at(0, "\xff\xd8\xff")) return QStringLiteral("jpg");
+    if (at(0, "\x89PNG")) return QStringLiteral("png");
+    if (at(0, "FUJIFILMCCD-RAW")) return QStringLiteral("raf");
+    if (at(4, "ftypcrx")) return QStringLiteral("cr3");
+    if (at(4, "ftyphei") || at(4, "ftypmif1")) return QStringLiteral("heic");
+    if (at(4, "ftypqt")) return QStringLiteral("mov");
+    if (at(4, "ftyp")) return QStringLiteral("mp4");
+    if (h.startsWith("II") && at(8, "CR")) return QStringLiteral("cr2");
+    if (h.startsWith(QByteArray("II*\0", 4)) || h.startsWith(QByteArray("MM\0*", 4))) {
+        // TIFF, or the RAW of a camera (NEF, ARW, DNG …): the maker's name stands near the start
+        f.seek(0);
+        const QByteArray start = f.read(1 << 16);
+        if (start.contains("NIKON")) return QStringLiteral("nef");
+        if (start.contains("SONY")) return QStringLiteral("arw");
+        return QStringLiteral("tif");
+    }
+    if (at(0, "BM")) return QStringLiteral("bmp");
+    return QString();
+}
+
+// the extensions of all files the app reads
+bool FileAccess::knownExtension(const QString& e) {
+    static const QStringList own = {"ser", "avi", "mp4", "mov", "m4v", "json", "astroset", "astrostudio", "astrotl"};
+    return own.contains(e) || Catalog::instance().supportedExtensions().contains(e);
+}
+
 QString FileAccess::readable(const QUrl& url, QString* error, const QString& area) {
     if (!isForeign(url)) return url.isLocalFile() ? url.toLocalFile() : url.toString();
+    // what the app of the document says (size -1: not known before it is read)
+    QString name;
+    qint64 size = -1, modified = 0;
+#ifdef Q_OS_ANDROID
+    const AndroidDocuments::Info doc = AndroidDocuments::info(url);
+    name = doc.name.isEmpty() ? displayName(url) : doc.name;
+    size = doc.size;
+    modified = doc.modified;
+#else
     QFile in(fileNameOf(url));
-    const QString name = displayName(url);
+    name = displayName(url);
     if (!in.open(QIODevice::ReadOnly)) {
-        if (error) *error = L("読み込めません: %@", name);
+        if (error) *error = L("読み込めません: %@", name) + QLatin1Char('\n') + in.errorString();
         return QString();
     }
-    const QFileInfo info(in.fileName());
-    const qint64 size = in.size();
+    size = in.size() > 0 ? in.size() : -1;
+    modified = QFileInfo(in.fileName()).lastModified().toMSecsSinceEpoch();
+#endif
     // the same document again (same URL, size and time): the copy of before
     QCryptographicHash hash(QCryptographicHash::Sha1);
     hash.addData(url.toString(QUrl::FullyEncoded).toUtf8());
     hash.addData(QByteArray::number(size));
-    hash.addData(QByteArray::number(info.lastModified().toMSecsSinceEpoch()));
+    hash.addData(QByteArray::number(modified));
     const QString dir = (area.isEmpty() ? importFolder() : cacheFolder() + QLatin1Char('/') + area) + QLatin1Char('/') + QString::fromLatin1(hash.result().toHex().left(16));
-    const QString dest = dir + QLatin1Char('/') + safeName(name, QStringLiteral("image"));
-    if (size > 0 && QFileInfo(dest).size() == size) return dest;
+    QString dest = dir + QLatin1Char('/') + safeName(name, QStringLiteral("image"));
+    if (size > 0)
+        for (const QFileInfo& f : QDir(dir).entryInfoList(QDir::Files))  // (its name may have got an extension)
+            if (f.size() == size && f.suffix() != QLatin1String("part") && f.fileName().startsWith(QFileInfo(dest).fileName()))
+                return f.absoluteFilePath();
     if (!QDir().mkpath(dir)) {
         if (error) *error = L("アプリのフォルダに書き込めません");
         return QString();
@@ -295,12 +385,26 @@ QString FileAccess::readable(const QUrl& url, QString* error, const QString& are
         return QString();
     }
     QString e;
-    const bool ok = copyData(in, out, &e);
+#ifdef Q_OS_ANDROID
+    bool ok = AndroidDocuments::copy(url, out, size, copyProgress, &e);
+#else
+    bool ok = copyData(in, out, &e);
+#endif
+    if (ok && !out.flush()) {
+        ok = false;
+        e = out.errorString();
+    }
+    const qint64 got = out.size();
     out.close();
-    if (!ok || (size > 0 && QFileInfo(part).size() != size)) {
+    // (the size a cloud gives may differ from what it sends: the data counts, as its end was reached)
+    if (!ok || got <= 0) {
         QFile::remove(part);
-        if (error) *error = e.isEmpty() ? L("読み込めません: %@", name) : e;
+        if (error) *error = L("読み込めません: %@", name) + (e.isEmpty() ? QString() : QLatin1Char('\n') + e);
         return QString();
+    }
+    if (!knownExtension(QFileInfo(dest).suffix().toLower())) {
+        const QString ext = contentExtension(part);
+        if (!ext.isEmpty()) dest += QLatin1Char('.') + ext;
     }
     QFile::remove(dest);
     if (!QFile::rename(part, dest)) {
@@ -311,15 +415,22 @@ QString FileAccess::readable(const QUrl& url, QString* error, const QString& are
     return dest;
 }
 
+// many files, one reason each: the first ones
+static QString shortList(const QStringList& lines) {
+    constexpr int kMost = 6;
+    if (lines.size() <= kMost) return lines.join(QLatin1Char('\n'));
+    return lines.mid(0, kMost).join(QLatin1Char('\n')) + QLatin1Char('\n') + L("ほか %@ 件", int(lines.size()) - kMost);
+}
+
 QStringList FileAccess::expand(const QVariantList& urls, const QStringList& exts) {
     QStringList out;
     for (const QVariant& v : urls) {
         const QUrl url = v.canConvert<QUrl>() ? v.toUrl() : QUrl(v.toString());
         if (isForeign(url)) {
-            if (QFileInfo(fileNameOf(url)).isDir()) {  // Android: a folder chosen in the picker (its files, by name)
+            if (isFolder(url.toString(QUrl::FullyEncoded))) {  // Android: a folder chosen in the picker (its files, by name)
                 for (const Listed& f : listFolder(url.toString(QUrl::FullyEncoded)))
                     if (exts.contains(QFileInfo(f.name).suffix().toLower())) out << f.path;
-            } else if (exts.contains(QFileInfo(displayName(url)).suffix().toLower())) {
+            } else {  // (chosen itself: importFiles() says what is wrong with it)
                 out << url.toString(QUrl::FullyEncoded);
             }
             continue;
@@ -367,9 +478,16 @@ void FileAccess::importFiles(const QVariantList& urls, const QStringList& exts, 
                 setBusy(job, text, name, d, size);
                 return !job->cancelled;
             });
+            const auto wrong = [&exts](const QString& file) { return !exts.contains(QFileInfo(file).suffix().toLower()); };
+            const QString ext = QFileInfo(name).suffix().toLower();
+            if (knownExtension(ext) && !exts.contains(ext)) {  // (not worth copying)
+                failed << L("対応していない形式です: %@", name);
+                continue;
+            }
             QString error;
             const QString p = readable(sources[i], &error);
             if (p.isEmpty()) failed << error;
+            else if (wrong(p)) failed << L("対応していない形式です: %@", name);
             else paths << QDir::toNativeSeparators(p);
         }
         if (job->cancelled) return;
@@ -377,7 +495,7 @@ void FileAccess::importFiles(const QVariantList& urls, const QStringList& exts, 
         const bool none = sources.isEmpty();
         QMetaObject::invokeMethod(this, [this, ctx, done, paths, failed, none]() {
             if (none) emit message(L("対応している形式の画像ファイルがありません"));
-            else if (!failed.isEmpty()) emit message(failed.join(QLatin1Char('\n')));
+            else if (!failed.isEmpty()) emit message(shortList(failed));
             if (ctx && !paths.isEmpty()) done(paths);
         }, Qt::QueuedConnection);
     });

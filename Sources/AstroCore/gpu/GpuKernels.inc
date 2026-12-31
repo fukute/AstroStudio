@@ -668,6 +668,21 @@ inline void kr_dehaze_add(KARGS) {
     b0[j] += p.a * (A - b0[j]);
 }
 
+/* the colour noise of a development (tl::detail::calmColour): b0 the frame, b1 the same blurred; a = the least level */
+inline void kr_calm(KARGS) {
+    int i = gx, n = p.n;
+    if (i >= n) return;
+    float gw = b1[n + i], d = b0[n + i] - gw;
+    float t = min(1.0f, max(0.0f, d / (0.3f * max(0.0f, gw) + 0.015f) - 1.0f));
+    float keep = t * t * (3.0f - 2.0f * t);
+    for (int c = 0; c < 3; c += 2) {
+        float w = b1[c * n + i];
+        float k = min(3.0f, max(0.0f, (w + p.a) / max(1e-6f, gw + p.a)));
+        float v = w + k * d;
+        b0[c * n + i] = v + keep * (b0[c * n + i] - v);
+    }
+}
+
 /* the colours as they look (SeenColour): k0 black a b c and gains d e f, k1 matrix m0..m8 */
 inline void kr_seen_to(KARGS) {
     int i = gx, n = p.n;

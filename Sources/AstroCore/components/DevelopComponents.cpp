@@ -201,16 +201,20 @@ public:
             std::vector<float> S(n), dark(n), dmin, t(n);
             for (int c = 0; c < 3; ++c) {
                 gaussianBlurPlane(P[c], S.data(), w, h, sigma);
-                for (size_t i = 0; i < n; ++i) dark[i] = c == 0 ? S[i] / Af[0] : std::min(dark[i], S[i] / Af[c]);
+                parallelFor(0, h, [&](int y) {
+                    for (size_t i = size_t(y) * w, e = i + w; i < e; ++i) dark[i] = c == 0 ? S[i] / Af[0] : std::min(dark[i], S[i] / Af[c]);
+                }, 64);
             }
             minFilter(dark, dmin, w, h, r);
             gaussianBlurPlane(dmin.data(), t.data(), w, h, 2.0 * r);
             const float omega = static_cast<float>(0.95 * amount);
-            for (int c = 0; c < 3; ++c)
-                for (size_t i = 0; i < n; ++i) {
+            parallelFor(0, 3 * h, [&](int row) {
+                const int c = row / h;
+                for (size_t i = size_t(row % h) * w, e = i + w; i < e; ++i) {
                     const float tr = std::max(0.15f, 1.0f - omega * t[i]);
                     P[c][i] = std::max(0.0f, (P[c][i] - Af[c]) / tr + Af[c]);
                 }
+            }, 32);
         }
         seenColours(P, n, sc, false);
         img.meta.history.push_back("dehaze " + params.get("amount"));

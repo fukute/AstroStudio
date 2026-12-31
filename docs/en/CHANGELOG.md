@@ -2,6 +2,17 @@
 
 **English** | [日本語](../CHANGELOG.md)
 
+## 2027-01-01 (0.5.7)
+
+* **Lattice in time-lapses** (all versions): when the video is only a little smaller than the photo (or the photo with 2x2 pixels in one), the noise of a
+  dark sky showed a lattice every 9 to 13 pixels. The downscale kept more of the noise at some places of the pixels than at others; now it is even (test
+  picture: unevenness of the noise 44% → 6%)
+* **Colour noise** (RAW in the time-lapse, all versions): the development averages the colour with the pixels around it and keeps the detail of the
+  brightness (test picture: less than half). Bright stars and lights keep their own colour
+* **Speed of the export**: star enhance takes about 40% less time (with many stars, looking for stars found twice took long). The wide blurs of dehaze, tone
+  and clarity are made on a smaller picture. The memory estimated for a photo is closer to what it takes, so that computers with little memory wait less.
+  The log on Windows and Linux also has the memory of the app at the start of an export
+
 ## 2026-12-31 (0.5.6)
 
 * **Crop / rotate** in the Image Adjustment on Android, Windows and Linux works as on iPhone and Mac: corners and sides resize, the curved arrows at

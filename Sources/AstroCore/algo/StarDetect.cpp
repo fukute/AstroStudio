@@ -227,8 +227,11 @@ StarField detectStars(const Image& img, const StarDetectParams& p) {
 
     // measure: centroid, moments, flux
     const int rad = 5;
-    std::vector<Star> stars;
-    for (const auto& c : cand) {
+    // (each candidate by itself, side by side; then in the order of their brightness)
+    std::vector<Star> measured(cand.size());
+    std::vector<char> good(cand.size(), 0);
+    parallelFor(0, int(cand.size()), [&](int ci) {
+        const auto& c = cand[size_t(ci)];
         const int cx = c.second % W, cy = c.second / W;
         double sx = cx, sy = cy;
         double sw = 0, mxx = 0, myy = 0, mxy = 0, flux = 0, peak = 0;
@@ -252,12 +255,12 @@ StarField detectStars(const Image& img, const StarDetectParams& p) {
             sx = ax / sw;
             sy = ay / sw;
         }
-        if (!(sw > 0) || !std::isfinite(sx) || !std::isfinite(sy)) continue;
+        if (!(sw > 0) || !std::isfinite(sx) || !std::isfinite(sy)) return;
         {
             // the refined centre can move next to the border: measure only fully inside the image
-            if (sx < rad || sy < rad || sx > W - 1 - rad || sy > H - 1 - rad) continue;
+            if (sx < rad || sy < rad || sx > W - 1 - rad || sy > H - 1 - rad) return;
             const int ix = static_cast<int>(std::lround(sx)), iy = static_cast<int>(std::lround(sy));
-            if (ix < rad || iy < rad || ix >= W - rad || iy >= H - rad) continue;
+            if (ix < rad || iy < rad || ix >= W - rad || iy >= H - rad) return;
             double w2 = 0;
             for (int dy = -rad; dy <= rad; ++dy)
                 for (int dx = -rad; dx <= rad; ++dx) {
@@ -270,7 +273,7 @@ StarField detectStars(const Image& img, const StarDetectParams& p) {
                     mxy += v * ddx * ddy;
                     w2 += v;
                 }
-            if (w2 <= 0) continue;
+            if (w2 <= 0) return;
             mxx /= w2; myy /= w2; mxy /= w2;
         }
         const double tr = mxx + myy, det = mxx * myy - mxy * mxy;
@@ -280,21 +283,39 @@ StarField detectStars(const Image& img, const StarDetectParams& p) {
         const double sigma2 = std::max(0.0, tr / 2 - 1.0 / 12.0);
         const double fwhm = 2.3548 * std::sqrt(sigma2);
         const double round = l1 > 0 ? std::sqrt(l2 / l1) : 1.0;
-        if (fwhm < p.minFwhm || fwhm > p.maxFwhm || round < p.minRoundness) continue;
+        if (fwhm < p.minFwhm || fwhm > p.maxFwhm || round < p.minRoundness) return;
 
-        // reject duplicates close to an already accepted (brighter) star
-        bool dup = false;
-        const double fx = scale * sx + (scale - 1) * 0.5, fy = scale * sy + (scale - 1) * 0.5;
-        for (const Star& s : stars)
-            if ((s.x - fx) * (s.x - fx) + (s.y - fy) * (s.y - fy) < 4.0 * scale * scale) { dup = true; break; }
-        if (dup) continue;
-        Star s;
-        s.x = fx;
-        s.y = fy;
+        Star& s = measured[size_t(ci)];
+        s.x = scale * sx + (scale - 1) * 0.5;
+        s.y = scale * sy + (scale - 1) * 0.5;
         s.flux = flux;
         s.peak = peak;
         s.fwhm = fwhm * scale;
         s.roundness = round;
+        good[size_t(ci)] = 1;
+    }, 64);
+
+    // reject duplicates close to an already accepted (brighter) star: looked for in the cells around it (each star
+    // against all the others took most of the time in a rich field)
+    std::vector<Star> stars;
+    const double reach = 2.0 * scale;
+    const int cw = int(img.width / reach) + 3, ch = int(img.height / reach) + 3;
+    std::vector<int> cellFirst(size_t(cw) * ch, -1), cellNext;
+    for (size_t k = 0; k < measured.size(); ++k) {
+        if (!good[k]) continue;
+        const Star& s = measured[k];
+        const int gx = std::min(cw - 2, std::max(1, int(s.x / reach) + 1)), gy = std::min(ch - 2, std::max(1, int(s.y / reach) + 1));
+        bool dup = false;
+        for (int y = gy - 1; y <= gy + 1 && !dup; ++y)
+            for (int x = gx - 1; x <= gx + 1 && !dup; ++x)
+                for (int j = cellFirst[size_t(y) * cw + x]; j >= 0 && !dup; j = cellNext[size_t(j)]) {
+                    const Star& o = stars[size_t(j)];
+                    dup = (o.x - s.x) * (o.x - s.x) + (o.y - s.y) * (o.y - s.y) < 4.0 * scale * scale;
+                }
+        if (dup) continue;
+        int& cell = cellFirst[size_t(gy) * cw + gx];
+        cellNext.push_back(cell);
+        cell = int(stars.size());
         stars.push_back(s);
         if (static_cast<int>(stars.size()) >= p.maxStars * 2) break;
     }

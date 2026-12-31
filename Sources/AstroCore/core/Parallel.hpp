@@ -4,11 +4,23 @@
 #include <algorithm>
 #include <atomic>
 #include <exception>
+#include <memory>
 #include <mutex>
 #include <thread>
 #include <vector>
 
 namespace astro {
+
+// Room for n values that are written before they are read. (std::vector sets them to 0 first, on one core: for the
+// planes of a 4K frame longer than the work on them.)
+class Scratch {
+public:
+    explicit Scratch(size_t n) : p_(new float[n]) {}
+    float* data() { return p_.get(); }
+
+private:
+    std::unique_ptr<float[]> p_;
+};
 
 inline unsigned workerCount() {
     unsigned n = std::thread::hardware_concurrency();

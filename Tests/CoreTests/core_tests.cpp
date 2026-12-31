@@ -4664,7 +4664,8 @@ void testTimelapse(const fs::path& base) {
             int ow = o.width, oh = o.height;
             const ImagePtr r = tl::renderOnCPU(raw, {}, o);
             if (ow == 0) { ow = r->width; oh = r->height; }
-            const Image ref = tl::resize(*whole, ow, oh);
+            Image ref = tl::resize(*whole, ow, oh);
+            if (ref.width < w) tl::detail::calmColour(ref, tl::detail::calmSigma(w, ref.width));  // (after the downscale)
             size_t diff = r->data.size() == ref.data.size() ? 0 : 1;
             for (size_t i = 0; diff == 0 && i < ref.data.size(); ++i) diff += r->data[i] != ref.data[i];
             std::printf("    in bands (%s): %dx%d -> %dx%d %s\n", what, w, h, r->width, r->height, diff ? "DIFFERENT" : "the same");
@@ -4672,6 +4673,61 @@ void testTimelapse(const fs::path& base) {
             CHECK(r->meta.history == ref.meta.history && std::fabs(r->meta.previewScale - ref.meta.previewScale) < 1e-12,
                   "development in bands: the description too (%s)", what);
         }
+    }
+    // --- a photo a little larger than the video: the noise of the sky is even (no lattice where the pixels of the two
+    // fall together), the colour noise lower, the mean and the stars as they were
+    {
+        const int w = 2072, h = 600, ow = 960;  // (super pixels: 1036 -> 960, as 8288 -> 3840)
+        Image raw(w, h, 1, CFAPattern::RGGB);
+        raw.meta.whiteLevel = 1.0f;
+        std::mt19937 rng(5);
+        std::normal_distribution<float> nd(0.0f, 0.01f);
+        for (float& v : raw.data) v = 0.08f + nd(rng);
+        const int sx = 1000, sy = 300;  // a red star
+        for (int y = -8; y <= 8; ++y)
+            for (int x = -8; x <= 8; ++x)
+                raw.at(sx + x, sy + y) += (cfaColorAt(raw.cfa, sx + x, sy + y) == 0 ? 0.6f : 0.3f) * std::exp(-(x * x + y * y) / 12.0f);
+        tl::RenderOptions o;
+        o.keepLinear = true;
+        o.cameraMatrix = false;
+        o.width = ow;
+        o.height = 278;
+        const ImagePtr r = tl::renderOnCPU(raw, {}, o);
+        // the noise of each column, by its place in the lattice (it comes again every 1036 / 76 = 12.6 columns)
+        double c1 = 0, s1 = 0, all = 0, colour = 0, mean = 0;
+        size_t n = 0;
+        for (int y = 2; y < r->height - 2; ++y)
+            for (int x = 2; x < 440; ++x) {
+                const double d = r->at(x, y, 1) - 0.5 * (r->at(x - 1, y, 1) + r->at(x + 1, y, 1));
+                const double a = 2 * 3.14159265358979 * x * 76.0 / 960.0, rg = r->at(x, y, 0) - r->at(x, y, 1);
+                c1 += d * d * std::cos(a);
+                s1 += d * d * std::sin(a);
+                all += d * d;
+                colour += rg * rg;
+                mean += r->at(x, y, 0);
+                ++n;
+            }
+        const double lattice = 2 * std::hypot(c1, s1) / all;
+        colour = std::sqrt(colour / double(n));
+        mean /= double(n);
+        const int px = int(std::lround((sx + 0.5) * ow / w - 0.5)), py = int(std::lround((sy + 0.5) * 278 / h - 0.5));
+        const double red = (r->at(px, py, 0) - 0.08) / (r->at(px, py, 1) - 0.08);
+        std::printf("    a photo a little larger than the video: lattice of the noise %.3f, colour noise %.4f, mean %.4f, red star R/G %.2f\n",
+                    lattice, colour, mean, red);
+        CHECK(lattice < 0.12, "no lattice in the noise (%.3f; it was 0.4)", lattice);
+        CHECK(colour < 0.0055 && std::fabs(mean - 0.08) < 0.0005, "less colour noise, the same sky (%.4f, %.4f)", colour, mean);
+        CHECK(red > 1.6 && red < 2.3, "a red star stays red (%.2f)", red);
+        // a wide blur on a smaller picture = the blur
+        const int bw = 500, bh = 300;
+        std::vector<float> a(size_t(bw) * bh), b(a.size());
+        for (int y = 0; y < bh; ++y)
+            for (int x = 0; x < bw; ++x) a[size_t(y) * bw + x] = x < 250 ? 0.2f : 0.8f;
+        gaussianBlurPlane(a.data(), b.data(), bw, bh, 12.0);
+        double worst = 0;
+        for (int x = 0; x < bw; ++x)
+            worst = std::max(worst, std::fabs(b[size_t(150) * bw + x] - (0.5 + 0.3 * std::erf((x - 249.5) / (12.0 * std::sqrt(2.0))))));
+        std::printf("    wide blur of an edge: at most %.4f from the Gaussian\n", worst);
+        CHECK(bool(wideBlur(bw, bh, 12.0)) && worst < 0.004, "wide blur on a smaller picture (%.4f)", worst);
     }
     // --- deflicker by areas: brightness of each area, exposure map
     {

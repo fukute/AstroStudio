@@ -545,7 +545,8 @@ struct Times {
     static QString partName(const QString& id) {
         static const QHash<QString, const char*> names = {
             {"develop.levels", "黒・白レベルとWB"}, {"develop.demosaic", "色の補間"},    {"develop.copy", "画像の準備"},
-            {"develop.resize", "縮小"},            {"develop.matrix", "カラーマトリクス"}, {"develop.exposure", "露出補正"},
+            {"develop.resize", "縮小"},            {"develop.calm", "カラーノイズの低減"},
+                       {"develop.matrix", "カラーマトリクス"}, {"develop.exposure", "露出補正"},
             {"develop.crop", "切り抜き"},          {"finish.resize", "動画の大きさへ"},   {"finish.display", "表示用の階調"},
             {"gpu.download", "GPU から受け取り"},  {"gpu.upload", "GPU へ送り直し"},  {"gpu.wait", "GPU の順番待ち"},     {"load.read", "ファイルの読み込み"},
             {"load.file", "ファイルの読み込み"},   {"load.wait", "ディスクの順番待ち"},  {"load.streams", "同時に読むファイル"},
@@ -756,7 +757,8 @@ double frameMB(const TimelapseModel::Plan& plan, int previewSide) {
     // room for a photo that falls back to the CPU. (With 56, a 1 GB GPU and 8 GB of memory: two photos at a
     // time, the GPU and the CPU both half idle; 1121 MB estimated for about 600 MB used.)
     const double perPixel = as_gpu_enabled() == 1 ? (quickDevelopment(plan) ? 18.0 : 24.0) : 12.0;
-    return photo * perPixel / 1048576 + double(plan.videoSize.width()) * plan.videoSize.height() * 60 / 1048576;
+    // then the video frame through the recipe, next to the photo as it was read (not both at their most at once)
+    return std::max(photo * perPixel, photo * 4 + double(plan.videoSize.width()) * plan.videoSize.height() * 60) / 1048576;
 }
 
 ASTrails* makeTrails(const TLTrails& t) {
@@ -2630,6 +2632,11 @@ void TimelapseModel::exportTo(const QUrl& url) {
         int memoryFailures0 = 0, memoryRetried0 = 0;  // (frames out of memory during this export: the report)
         as_tl_memory_state(&memoryFailures0, &memoryRetried0, nullptr);
         as_tl_memory_watch(1, nullptr, nullptr, nullptr);  // the memory during this export (the report)
+        double appFirst = 0;
+        {
+            double a = 0, b = 0;
+            as_tl_memory_watch(0, &a, &b, &appFirst);
+        }
         const qint64 started = QDateTime::currentMSecsSinceEpoch();
         struct Rendered {
             CoreImage image;
@@ -2708,9 +2715,9 @@ void TimelapseModel::exportTo(const QUrl& url) {
             double freeFirst = 0, freeLowest = 0, appMost = 0;
             as_tl_memory_watch(0, &freeFirst, &freeLowest, &appMost);
             if (freeFirst > 0 || appMost > 0)
-                report += L("\nメモリ：空き %@ GB（始め）・%@ GB（いちばん少ない時）、このアプリ %@ GB（いちばん多い時）",
+                report += L("\nメモリ：空き %@ GB（始め）・%@ GB（いちばん少ない時）、このアプリ %@ GB（始め）・%@ GB（いちばん多い時）",
                             QString::number(freeFirst / 1024, 'f', 1), QString::number(freeLowest / 1024, 'f', 1),
-                            QString::number(appMost / 1024, 'f', 1));
+                            QString::number(appFirst / 1024, 'f', 1), QString::number(appMost / 1024, 'f', 1));
             if (failures > memoryFailures0)
                 report += L("\nメモリが足りなくなった写真：%@ 枚（ほかの写真が終わるのを待って 1 枚ずつやり直しました。これからは同時に %@ 枚まで。アプリを起動し直すと元に戻ります）",
                             failures - memoryFailures0, atATime);

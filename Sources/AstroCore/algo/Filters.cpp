@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <cmath>
 
+#include "algo/Resample.hpp"
 #include "algo/ToneCurve.hpp"
 #include "core/Parallel.hpp"
 #include "gpu/Gpu.hpp"
@@ -87,7 +88,7 @@ void boxGaussian(const float* src, float* dst, int w, int h, double sigma) {
     const double alpha = (2 * r + 1) * (s2 - r * (r + 1) / 3.0) / (2.0 * ((r + 1.0) * (r + 1.0) - s2));
     const size_t total = static_cast<size_t>(w) * h;
     // the first pass reads src, the last writes dst (no copies; src is read only by the first pass, so it may be dst)
-    std::vector<float> a(total), b(total);
+    Scratch a(total), b(total);
     for (int i = 0; i < n; ++i) {
         boxPass(i == 0 ? src : a.data(), b.data(), w, h, r, alpha, true);
         boxPass(b.data(), i == n - 1 ? dst : a.data(), w, h, r, alpha, false);
@@ -96,11 +97,31 @@ void boxGaussian(const float* src, float* dst, int w, int h, double sigma) {
 
 }  // namespace
 
+WideBlur wideBlur(int w, int h, double sigma) {
+    WideBlur b;
+    const int k = std::min(16, int(sigma / 3.0));
+    if (k < 2 || w < 16 * k || h < 16 * k) return b;
+    b.w = (w + k - 1) / k;
+    b.h = (h + k - 1) / k;
+    // the averages of k x k pixels are a blur themselves: (k^2 - 1) / 12
+    b.sigma = std::sqrt(sigma * sigma - (double(k) * k - 1) / 12.0) / k;
+    return b;
+}
+
 void gaussianBlurPlane(const float* src, float* dst, int w, int h, double sigma) {
     const size_t n = static_cast<size_t>(w) * h;
     if (sigma < 0.05) { std::copy(src, src + n, dst); return; }
     // GPU (Metal) for large planes when it is on (the same filters)
     if (n >= (size_t(1) << 18) && gpu::enabled() && gpu::gaussianBlurPlane(src, dst, w, h, sigma)) return;
+    // wide: on a smaller picture (the result has no detail finer than its pixels), then back to the size
+    if (const WideBlur b = wideBlur(w, h, sigma)) {
+        Scratch small(size_t(b.w) * b.h), blurred(size_t(b.w) * b.h);
+        gpu::CPUOnly here;  // (the device had its chance)
+        resamplePlanes(src, w, h, 1, small.data(), b.w, b.h);
+        gaussianBlurPlane(small.data(), blurred.data(), b.w, b.h, b.sigma);
+        resamplePlanes(blurred.data(), b.w, b.h, 1, dst, w, h);
+        return;
+    }
     // large radii: repeated box filters (much faster than the direct convolution)
     if (sigma >= 6.0 && w > 8 && h > 8) { boxGaussian(src, dst, w, h, sigma); return; }
     const int r = std::max(1, static_cast<int>(std::ceil(3.0 * sigma)));
@@ -108,7 +129,7 @@ void gaussianBlurPlane(const float* src, float* dst, int w, int h, double sigma)
     double sum = 0;
     for (int i = -r; i <= r; ++i) sum += k[i + r] = static_cast<float>(std::exp(-0.5 * i * i / (sigma * sigma)));
     for (auto& v : k) v = static_cast<float>(v / sum);
-    std::vector<float> tmp(n);
+    Scratch tmp(n);
     parallelFor(0, h, [&](int y) {
         const float* s = src + static_cast<size_t>(y) * w;
         float* d = tmp.data() + static_cast<size_t>(y) * w;
@@ -196,7 +217,7 @@ static void runningPick(const float* in, float* out, int n, int r, size_t stride
 
 template <class Pick>
 static void squareFilter(const std::vector<float>& in, std::vector<float>& out, int w, int h, int r, Pick pick) {
-    std::vector<float> tmp(in.size());
+    Scratch tmp(in.size());
     out.resize(in.size());
     parallelFor(0, h, [&](int y) {
         std::vector<float> g, hh;
@@ -242,6 +263,17 @@ void minFilterPlane(const std::vector<float>& in, std::vector<float>& out, int w
 
 void maxFilterPlane(const std::vector<float>& in, std::vector<float>& out, int w, int h, int r) {
     squareFilter(in, out, w, h, r, [](float a, float b) { return std::max(a, b); });
+}
+
+void smoothOpeningPlane(const float* in, std::vector<float>& out, int w, int h, int r) {
+    const int hw = (w + 1) / 2, hh = (h + 1) / 2;
+    std::vector<float> small(size_t(hw) * hh), a(small.size());
+    gpu::CPUOnly here;
+    resamplePlanes(in, w, h, 1, small.data(), hw, hh);
+    gaussianBlurPlane(small.data(), a.data(), hw, hh, kHalfSigma);
+    openingPlane(a, small, hw, hh, std::max(1, (r + 1) / 2));
+    out.resize(size_t(w) * h);
+    resamplePlanes(small.data(), hw, hh, 1, out.data(), w, h);
 }
 
 void openingPlane(const std::vector<float>& in, std::vector<float>& out, int w, int h, int r) {

@@ -444,7 +444,7 @@ void smoothAndOpening(const Image& img, int radius, std::vector<float>& smoothL,
         for (size_t i = size_t(y) * W, e = i + W; i < e; ++i) lum[i] = (R[i] + G[i] + B[i]) / 3.0f;
     }, 64);
     gaussianBlurPlane(lum.data(), smoothL.data(), W, H, 1.0);
-    openingPlane(smoothL, openL, W, H, radius);
+    smoothOpeningPlane(lum.data(), openL, W, H, radius);
 }
 
 }  // namespace
@@ -554,8 +554,7 @@ public:
                 for (size_t i = size_t(y) * W, e = i + W; i < e; ++i) a[i] = std::min(p[i], a[i]);
             }, 64);
             gaussianBlurPlane(a.data(), bg.data(), W, H, shape.bgRadius);
-            gaussianBlurPlane(p, a.data(), W, H, 1.0);
-            openingPlane(a, open, W, H, shape.openR);
+            smoothOpeningPlane(p, open, W, H, shape.openR);
             parallelFor(0, H, [&](int y) {
                 for (size_t i = size_t(y) * W, e = i + W; i < e; ++i)
                     if (gain[i] > 0) p[i] += gain[i] * std::max(0.0f, p[i] - std::max(bg[i], open[i]));

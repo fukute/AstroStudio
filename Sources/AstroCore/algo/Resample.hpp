@@ -1,5 +1,5 @@
-// Separable resampling with precomputed taps: area average when shrinking, Catmull-Rom when
-// enlarging. NaN samples are left out (the weights of the others are renormalized).
+// Separable resampling with precomputed taps: area average when shrinking (evened out, so that
+// the noise is the same everywhere), Catmull-Rom when enlarging. NaN samples are left out (the weights of the others are renormalized).
 // Used by the time-lapse resize (CPU) and by the GPU kernels (the same taps).
 #pragma once
 

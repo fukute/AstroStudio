@@ -10,6 +10,7 @@
 #include <cmath>
 #include <cstring>
 
+#include "algo/Filters.hpp"
 #include "algo/Resample.hpp"
 #include "algo/SeenColour.hpp"
 #include "algo/ToneCurve.hpp"
@@ -140,6 +141,13 @@ void blurPlane(Device& d, int src, int dst, int w, int h, double sigma, int tmpI
         tmpId = own.id();
     }
 
+    if (const WideBlur b = wideBlur(w, h, sigma)) {  // on a smaller picture (the CPU gaussianBlurPlane)
+        Buffer small(d, size_t(b.w) * b.h), blurred(d, size_t(b.w) * b.h);
+        resample(d, src, w, h, 1, small.id(), b.w, b.h, resampleTaps(w, b.w), resampleTaps(h, b.h));
+        blurPlane(d, small.id(), blurred.id(), b.w, b.h, b.sigma);
+        resample(d, blurred.id(), b.w, b.h, 1, dst, w, h, resampleTaps(b.w, w), resampleTaps(b.h, h));
+        return;
+    }
     if (sigma >= 6.0 && w > 8 && h > 8) {
         // three extended box passes (the CPU boxGaussian)
         const double s2 = sigma * sigma / 3;
@@ -351,14 +359,30 @@ struct Run {
         return img;
     }
 
+    // the CPU smoothOpeningPlane (half the size): src -> dst
+    void smoothOpening(int src, int dst, int r) {
+        const int hw = (f.w + 1) / 2, hh = (f.h + 1) / 2;
+        const size_t N = size_t(hw) * hh;
+        Buffer a(d, N), b(d, N), t(d, N);
+        resample(d, src, f.w, f.h, 1, a.id(), hw, hh, resampleTaps(f.w, hw), resampleTaps(f.h, hh));
+        blurPlane(d, a.id(), b.id(), hw, hh, kHalfSigma, t.id());
+        KP q = kp(hw, hh);
+        q.r = std::max(1, (r + 1) / 2);
+        d.run(K::min_h, {b.id(), t.id()}, q, hw, hh);
+        d.run(K::min_v, {t.id(), a.id()}, q, hw, hh);
+        d.run(K::max_h, {a.id(), t.id()}, q, hw, hh);
+        d.run(K::max_v, {t.id(), b.id()}, q, hw, hh);
+        resample(d, b.id(), hw, hh, 1, dst, f.w, f.h, resampleTaps(hw, f.w), resampleTaps(hh, f.h));
+    }
+
     // filter.star_enhance (the CPU StarEnhance): the stars are found and their gains painted on the CPU
-    // (from the mean of the colours, one plane), the backgrounds and the lifting are done here. Five planes
+    // (from the mean of the colours, one plane), the backgrounds and the lifting are done here. Four planes
     // of work, used again for each colour (planes let go of while their kernels are still queued are not
     // freed at once: the GPU's memory ran out on a 1 GB GPU)
     void starEnhance(const ParamSet& P) {
         const int n = f.plane();
         const size_t N = static_cast<size_t>(n);
-        Buffer X(d, N), A(d, N), B(d, N), T(d, N), U(d, N);
+        Buffer X(d, N), A(d, N), B(d, N), T(d, N);
         KP p = kp();
         p.n = n;
         d.run(K::mean3, {f.buf.id(), X.id()}, p, n);
@@ -376,8 +400,7 @@ struct Run {
         d.finish();
         std::vector<float> openL(N), smoothL(N);
         std::memcpy(smoothL.data(), A.data(), N * sizeof(float));
-        minMax(false, A.id(), U.id(), T.id(), shape.openR);
-        minMax(true, U.id(), A.id(), T.id(), shape.openR);
+        smoothOpening(X.id(), A.id(), shape.openR);
         d.finish();
         std::memcpy(openL.data(), A.data(), N * sizeof(float));
         int skipped = 0;
@@ -394,9 +417,7 @@ struct Run {
             d.run(K::min2, {X.id(), A.id()}, cp, n);
             blurPlane(d, A.id(), B.id(), f.w, f.h, shape.bgRadius, T.id());
             // not below the opening (A) of the lightly smoothed plane
-            blurPlane(d, X.id(), A.id(), f.w, f.h, 1.0, T.id());
-            minMax(false, A.id(), U.id(), T.id(), shape.openR);
-            minMax(true, U.id(), A.id(), T.id(), shape.openR);
+            smoothOpening(X.id(), A.id(), shape.openR);
             d.run(K::star_add, {f.buf.id(), B.id(), A.id(), G.id()}, cp, n);
         }
     }
@@ -778,6 +799,25 @@ bool renderTimelapse(Device& d, const Image& source, const std::vector<tl::Step>
     if (tl::detail::preResize(r.f.w, r.f.h, o, w, h)) {
         r.resizeTo(w, h);
         r.mark("develop.resize", &tl::Timings::develop);
+    }
+    const double calm = raw && r.f.w < W ? tl::detail::calmSigma(W, r.f.w) : 0.0;
+    if (calm > 0) {  // the colour noise (tl::detail::calmColour)
+        const size_t N = size_t(r.f.plane());
+        Buffer X(d, N), Y(d, N), T(d, N), B(d, 3 * N);
+        KP p = kp();
+        p.n = int(N);
+        for (int c = 0; c < 3; ++c) {
+            p.k0 = c;
+            p.k1 = 0;
+            d.run(K::copy_plane, {r.f.buf.id(), X.id()}, p, p.n);
+            blurPlane(d, X.id(), Y.id(), r.f.w, r.f.h, calm, T.id());
+            p.k0 = 0;
+            p.k1 = c;
+            d.run(K::copy_plane, {Y.id(), B.id()}, p, p.n);
+        }
+        p.a = tl::detail::kCalmLevel;
+        d.run(K::calm, {r.f.buf.id(), B.id()}, p, p.n);
+        r.mark("develop.calm", &tl::Timings::develop);
     }
     if (matrixPending && r.meta.hasColorMatrix && !r.meta.displayReferred) {
         KP p = kp();

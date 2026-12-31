@@ -210,7 +210,8 @@ struct TLRenderPlan {
         // (super pixels: a quarter of the pixels; full colour development: several full planes; on the CPU in
         // bands of rows: hardly more than the RAW itself), then the video frame through the recipe
         let perPixel = ComponentCatalog.gpuPreference ? (quickDevelopment ? 18.0 : 56.0) : 12.0
-        return photo * perPixel / 1_048_576 + Double(videoSize.width * videoSize.height) * 60 / 1_048_576
+        // (next to the photo as it was read; the two are not at their most at the same time)
+        return max(photo * perPixel, photo * 4 + Double(videoSize.width * videoSize.height) * 60) / 1_048_576
     }
 
     /// the frame of the video (full quality) and the seconds spent (TLTimes)
@@ -652,6 +653,7 @@ struct TLTimes {
         case "develop.demosaic": return L("色の補間")
         case "develop.copy": return L("画像の準備")
         case "develop.resize": return L("縮小")
+        case "develop.calm": return L("カラーノイズの低減")
         case "develop.matrix": return L("カラーマトリクス")
         case "develop.exposure": return L("露出補正")
         case "develop.crop": return L("切り抜き")

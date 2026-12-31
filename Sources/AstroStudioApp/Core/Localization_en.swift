@@ -363,6 +363,7 @@ let kEnglishTexts: [String: String] = [
     "カメラを開けません": "Cannot open the camera",
     "カラー": "Color",
     "カラーカメラで「モノクロ（RAW）」として撮った動画は、ここでモザイクを指定するとカラーになります": "A video taken as \"monochrome (RAW)\" with a color camera becomes color when its mosaic is given here",
+    "カラーノイズの低減": "Colour noise reduction",
     "カラーマトリクス": "Color matrix",
     "カラー現像": "Debayer",
     "カラー表示": "Color display",

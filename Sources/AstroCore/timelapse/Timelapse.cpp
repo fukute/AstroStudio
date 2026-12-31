@@ -13,6 +13,7 @@
 
 #include "algo/ColorSpace.hpp"
 #include "algo/Demosaic.hpp"
+#include "algo/Filters.hpp"
 #include "algo/Resample.hpp"
 #include "core/FrameMeasures.hpp"
 #include "core/Parallel.hpp"
@@ -144,6 +145,36 @@ bool preResize(int w, int h, const RenderOptions& o, int& outW, int& outH) {
         return true;
     }
     return false;
+}
+
+double calmSigma(int photoWidth, int width) {
+    const double sigma = 1.7 * width / std::max(1, photoWidth);
+    return sigma < 0.35 ? 0.0 : sigma;  // (a small picture: many pixels of the photo in each of its own)
+}
+
+void calmColour(Image& img, double sigma) {
+    if (sigma <= 0 || img.channels != 3) return;
+    const int W = img.width, H = img.height;
+    const size_t n = img.planeSize();
+    std::vector<float> r(n), g(n), b(n);
+    gaussianBlurPlane(img.plane(0), r.data(), W, H, sigma);
+    gaussianBlurPlane(img.plane(1), g.data(), W, H, sigma);
+    gaussianBlurPlane(img.plane(2), b.data(), W, H, sigma);
+    const float* G = img.plane(1);
+    parallelFor(0, H, [&](int y) {
+        for (size_t i = size_t(y) * W, e = i + W; i < e; ++i) {
+            const float gw = g[i], d = G[i] - gw;
+            const float t = std::min(1.0f, std::max(0.0f, d / (0.3f * std::max(0.0f, gw) + 0.015f) - 1.0f));
+            const float keep = t * t * (3.0f - 2.0f * t);
+            for (int c = 0; c < 3; c += 2) {
+                float& p = img.plane(c)[i];
+                const float w = c == 0 ? r[i] : b[i];
+                const float k = std::min(3.0f, std::max(0.0f, (w + kCalmLevel) / std::max(1e-6f, gw + kCalmLevel)));
+                const float v = w + k * d;
+                p = v + keep * (p - v);
+            }
+        }
+    }, 32);
 }
 
 void resizeMeta(ImageMeta& meta, int inW, int inH, int outW, int outH) {
@@ -542,6 +573,12 @@ ImagePtr renderCPU(const Image& source, const std::vector<Step>& steps, const Re
         if (detail::preResize(img->width, img->height, o, w, h)) {
             *img = resize(*img, w, h);
             ck.mark("develop.resize", &Timings::develop);
+        }
+    }
+    if (source.isCFA() && img->width < source.width) {
+        if (const double sigma = detail::calmSigma(source.width, img->width)) {
+            detail::calmColour(*img, sigma);
+            ck.mark("develop.calm", &Timings::develop);
         }
     }
     if (owner) owner->reset();

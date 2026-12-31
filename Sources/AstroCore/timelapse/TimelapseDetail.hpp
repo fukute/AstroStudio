@@ -74,6 +74,13 @@ struct StepClock {
 
 // what tl::resize does to the description of the image
 void resizeMeta(ImageMeta& meta, int inW, int inH, int outW, int outH);
+// The colour noise of a RAW: red and blue come from a quarter of the pixels each, so single pixels of a dark sky are
+// red, green and blue. The colour is averaged over the pixels around (sigma: as wide as the colours are apart on the
+// sensor), the brightness keeps all its detail, and what stands far above its surroundings (stars, lights) its own
+// colour. calmSigma: for a development of `width` pixels of a photo of photoWidth (0: small enough already).
+double calmSigma(int photoWidth, int width);
+void calmColour(Image& img, double sigma);
+constexpr float kCalmLevel = 0.002f;
 // the developed photo (w x h, all of it): where its pixels are on the photo, and the ground of the options
 void startPhotoMap(ImageMeta& meta, int w, int h, const RenderOptions& o);
 

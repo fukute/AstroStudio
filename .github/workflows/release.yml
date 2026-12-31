@@ -87,7 +87,6 @@ jobs:
           cache: true
       - name: Build and test
         run: |
-          export CXXFLAGS="-include cstddef"   # v0.5.7: a header without it (g++ 11)
           cmake -S . -B build/rel -G Ninja -DCMAKE_BUILD_TYPE=Release -DASTRO_LIBRAW_FROM_SOURCE=ON \
             -DCMAKE_PREFIX_PATH="$QT_ROOT_DIR"
           cmake --build build/rel --parallel

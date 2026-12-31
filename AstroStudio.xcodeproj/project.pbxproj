@@ -11,6 +11,14 @@
 			isa = PBXBuildFile;
 			fileRef = 35573421B2C590776FB5F52B /* GeometryComponents.cpp */;
 		};
+		0093704E4D80BCB78D362DFD /* Svbony.cpp in Sources */ = {
+			isa = PBXBuildFile;
+			fileRef = DE512F714262DBFDA129521D /* Svbony.cpp */;
+		};
+		012AAED9F00572AAC7FF19CC /* ThreadedCamera.cpp in Sources */ = {
+			isa = PBXBuildFile;
+			fileRef = 822567535577DE442E5061DB /* ThreadedCamera.cpp */;
+		};
 		024C7D631FB8932FFB9A6F44 /* Image.cpp in Sources */ = {
 			isa = PBXBuildFile;
 			fileRef = 77E0134BF57672E99B9F6DFA /* Image.cpp */;
@@ -50,6 +58,10 @@
 		077BE3375EE752E1ED509A8F /* PixelMath.cpp in Sources */ = {
 			isa = PBXBuildFile;
 			fileRef = 0FF68F2EDD33DE8E4D8D8C10 /* PixelMath.cpp */;
+		};
+		0787BD9F4B07B8DA942CE989 /* AscomDevice.cpp in Sources */ = {
+			isa = PBXBuildFile;
+			fileRef = 13D177835EF48E8F1A70FD5B /* AscomDevice.cpp */;
 		};
 		08F59A5C4FDCBEFC32BCA0A9 /* MemoryGuard.cpp in Sources */ = {
 			isa = PBXBuildFile;
@@ -146,6 +158,10 @@
 		18ECD5B894B5DB81862C7DD6 /* Align.cpp in Sources */ = {
 			isa = PBXBuildFile;
 			fileRef = DB61B8284CB8F989BD3D1029 /* Align.cpp */;
+		};
+		19795A7B880FC8F80AC9C7A2 /* Alpaca.cpp in Sources */ = {
+			isa = PBXBuildFile;
+			fileRef = 941996ECF0946AD24F74E62C /* Alpaca.cpp */;
 		};
 		1B313250E64EAD820E884C41 /* BackgroundComponents.cpp in Sources */ = {
 			isa = PBXBuildFile;
@@ -271,6 +287,10 @@
 			isa = PBXBuildFile;
 			fileRef = AB6D38BDABE36AEA2797F672 /* Preview.cpp */;
 		};
+		2D60ED553CAD4F256394DE9A /* AscomCom.cpp in Sources */ = {
+			isa = PBXBuildFile;
+			fileRef = 741624CC07D11E1DCD6EFC81 /* AscomCom.cpp */;
+		};
 		2D8AEEBDFD5B589F0B935F11 /* Warp.cpp in Sources */ = {
 			isa = PBXBuildFile;
 			fileRef = C98ECFCD6E8E7E3A4D52A511 /* Warp.cpp */;
@@ -278,6 +298,10 @@
 		2E4D22E0D7E0654083C50FA3 /* ToneComponents.cpp in Sources */ = {
 			isa = PBXBuildFile;
 			fileRef = E209FEE3CA7E15B596EE6587 /* ToneComponents.cpp */;
+		};
+		2ED3FB8061CEFBD6296C417D /* ThreadedCamera.cpp in Sources */ = {
+			isa = PBXBuildFile;
+			fileRef = 822567535577DE442E5061DB /* ThreadedCamera.cpp */;
 		};
 		2FD70391E31D8BFC1CA7666D /* StepInspectorView.swift in Sources */ = {
 			isa = PBXBuildFile;
@@ -314,6 +338,10 @@
 		33FEAD9FFCE646B54BA613C8 /* PolarAlignModel.swift in Sources */ = {
 			isa = PBXBuildFile;
 			fileRef = 533BD666E5AF309DE5D3D9BC /* PolarAlignModel.swift */;
+		};
+		34CF46B056E8893B6F1614C7 /* Touptek.cpp in Sources */ = {
+			isa = PBXBuildFile;
+			fileRef = 104F2F9BF49CC0BB9AB12CD1 /* Touptek.cpp */;
 		};
 		34D63AF66035185E1BA6AA46 /* SharpenComponents.cpp in Sources */ = {
 			isa = PBXBuildFile;
@@ -371,6 +399,10 @@
 			isa = PBXBuildFile;
 			fileRef = 3A6C99AE2C0419511FFDEEAC /* ImageIO.cpp */;
 		};
+		3F4341337E98A8CE206B74E3 /* AscomCom.cpp in Sources */ = {
+			isa = PBXBuildFile;
+			fileRef = 741624CC07D11E1DCD6EFC81 /* AscomCom.cpp */;
+		};
 		3FBA4BD34DC4D55EF8B75E4D /* ObservingSitesView.swift in Sources */ = {
 			isa = PBXBuildFile;
 			fileRef = B754FD1CFDEF07224172A1BF /* ObservingSitesView.swift */;
@@ -394,6 +426,10 @@
 		41F7EEA7E7B6D10889C15F32 /* Context.cpp in Sources */ = {
 			isa = PBXBuildFile;
 			fileRef = CFD091E193BFA7B8A714DB03 /* Context.cpp */;
+		};
+		42464D16C43E925ACCF1ADC7 /* Svbony.cpp in Sources */ = {
+			isa = PBXBuildFile;
+			fileRef = DE512F714262DBFDA129521D /* Svbony.cpp */;
 		};
 		447C1F635E6DE0ADD0F07372 /* OutputComponents.cpp in Sources */ = {
 			isa = PBXBuildFile;
@@ -426,6 +462,10 @@
 		49FB7019AAB17C3D66631E32 /* stack_stress.cpp in Sources */ = {
 			isa = PBXBuildFile;
 			fileRef = 88EEA32454C92AC669F4A7F9 /* stack_stress.cpp */;
+		};
+		4B25CEDD4116434319E7EDA5 /* Qhy.cpp in Sources */ = {
+			isa = PBXBuildFile;
+			fileRef = A9470228C9D7C505F2855CE2 /* Qhy.cpp */;
 		};
 		4B4C795C440CEA1D3FB7837B /* GeometryComponents.cpp in Sources */ = {
 			isa = PBXBuildFile;
@@ -502,6 +542,10 @@
 		557D6ADBF4BA3CFE51AC81F4 /* Package.cpp in Sources */ = {
 			isa = PBXBuildFile;
 			fileRef = 579DBBD8FA375EBE1AC6313C /* Package.cpp */;
+		};
+		55D40280E3B2E6E29DF3F8BC /* ThreadedCamera.cpp in Sources */ = {
+			isa = PBXBuildFile;
+			fileRef = 822567535577DE442E5061DB /* ThreadedCamera.cpp */;
 		};
 		56075753BCE25F861A2036FD /* VideoSource.cpp in Sources */ = {
 			isa = PBXBuildFile;
@@ -707,6 +751,10 @@
 			isa = PBXBuildFile;
 			fileRef = BC0A66DF9A2072865BEECF82 /* TiffIO.cpp */;
 		};
+		740FEFD31B7F04B3A4F66700 /* Svbony.cpp in Sources */ = {
+			isa = PBXBuildFile;
+			fileRef = DE512F714262DBFDA129521D /* Svbony.cpp */;
+		};
 		742FCA5569B759B1BCB5FC04 /* Wavelet.cpp in Sources */ = {
 			isa = PBXBuildFile;
 			fileRef = A6526CF26CF7B89EBC577284 /* Wavelet.cpp */;
@@ -735,6 +783,10 @@
 			isa = PBXBuildFile;
 			fileRef = 63D30BFFEA9FE145466CF39D /* PolarAlign.cpp */;
 		};
+		781A5B89BAA6CBB3C4AE1FC5 /* AscomDevice.cpp in Sources */ = {
+			isa = PBXBuildFile;
+			fileRef = 13D177835EF48E8F1A70FD5B /* AscomDevice.cpp */;
+		};
 		784467E27F7A56CCE198C303 /* BlendComponents.cpp in Sources */ = {
 			isa = PBXBuildFile;
 			fileRef = FDE0C3F1CD9AF50B96BAF147 /* BlendComponents.cpp */;
@@ -750,6 +802,10 @@
 		7987B9B4227B1FBEBA789F84 /* Registration.cpp in Sources */ = {
 			isa = PBXBuildFile;
 			fileRef = 38F582BDE4EE61708BE63343 /* Registration.cpp */;
+		};
+		7ABBFB4B1F28AABEF34F75B5 /* AscomCom.cpp in Sources */ = {
+			isa = PBXBuildFile;
+			fileRef = 741624CC07D11E1DCD6EFC81 /* AscomCom.cpp */;
 		};
 		7ACEC30C215FE4C8ADB33C81 /* PixelMath.cpp in Sources */ = {
 			isa = PBXBuildFile;
@@ -767,6 +823,10 @@
 			isa = PBXBuildFile;
 			fileRef = 22B6CF44A5F427B7A7D512E0 /* MaskComponents.cpp */;
 		};
+		7EA40265378C48A6EDDEC29D /* AscomCom.cpp in Sources */ = {
+			isa = PBXBuildFile;
+			fileRef = 741624CC07D11E1DCD6EFC81 /* AscomCom.cpp */;
+		};
 		7F779BB53A6187FD1EB4DA2F /* MasterComponents.cpp in Sources */ = {
 			isa = PBXBuildFile;
 			fileRef = 925777E57A998CF785181217 /* MasterComponents.cpp */;
@@ -779,6 +839,10 @@
 			isa = PBXBuildFile;
 			fileRef = C401AD07DA3527FF45BBB115 /* GpuMetal.mm */;
 		};
+		81801D5A70CBBA7A745CC711 /* Qhy.cpp in Sources */ = {
+			isa = PBXBuildFile;
+			fileRef = A9470228C9D7C505F2855CE2 /* Qhy.cpp */;
+		};
 		81E1501A973D4456C7D45587 /* Camera.cpp in Sources */ = {
 			isa = PBXBuildFile;
 			fileRef = F95EAC0D71B76FAF6E9F401B /* Camera.cpp */;
@@ -790,6 +854,10 @@
 		823210E07540DB920D0FBF62 /* DevelopComponents.cpp in Sources */ = {
 			isa = PBXBuildFile;
 			fileRef = F820D258B9CCCFE334A3A7FF /* DevelopComponents.cpp */;
+		};
+		829C95DEEA2A19CA846B3338 /* Alpaca.cpp in Sources */ = {
+			isa = PBXBuildFile;
+			fileRef = 941996ECF0946AD24F74E62C /* Alpaca.cpp */;
 		};
 		836FB2FED16E1AA9115D5793 /* SystemInfo.cpp in Sources */ = {
 			isa = PBXBuildFile;
@@ -838,6 +906,10 @@
 		86A9C4BF662C6A1809116837 /* TouchControls.swift in Sources */ = {
 			isa = PBXBuildFile;
 			fileRef = B4203F1E8D6C74347E8E4D9F /* TouchControls.swift */;
+		};
+		870A5ED42062D9343B4B6306 /* Qhy.cpp in Sources */ = {
+			isa = PBXBuildFile;
+			fileRef = A9470228C9D7C505F2855CE2 /* Qhy.cpp */;
 		};
 		8920DB3E0DFF1BA6C7650EAF /* Pipeline.cpp in Sources */ = {
 			isa = PBXBuildFile;
@@ -999,6 +1071,10 @@
 			isa = PBXBuildFile;
 			fileRef = 6B5D655416C4579E416552E3 /* ComposeComponents.cpp */;
 		};
+		9B365E05B8408EB45F0CC357 /* AscomDevice.cpp in Sources */ = {
+			isa = PBXBuildFile;
+			fileRef = 13D177835EF48E8F1A70FD5B /* AscomDevice.cpp */;
+		};
 		9B3E46EB11E75AAE7EF0BC65 /* GpuOpenCL.cpp in Sources */ = {
 			isa = PBXBuildFile;
 			fileRef = DDFAE982D885365087B51387 /* GpuOpenCL.cpp */;
@@ -1075,6 +1151,10 @@
 			isa = PBXBuildFile;
 			fileRef = 016504A5EBC867371020F4E0 /* TimelapseRender.swift */;
 		};
+		AD9E67C6825C7DF5B42E9E58 /* Qhy.cpp in Sources */ = {
+			isa = PBXBuildFile;
+			fileRef = A9470228C9D7C505F2855CE2 /* Qhy.cpp */;
+		};
 		AFA316541225B3A213257328 /* AstroStudio.xcassets in Resources */ = {
 			isa = PBXBuildFile;
 			fileRef = 33D6B4B05B2E7B29577155BF /* AstroStudio.xcassets */;
@@ -1107,6 +1187,10 @@
 			isa = PBXBuildFile;
 			fileRef = 065C255E4046802CBE1727C5 /* TimelapseView.swift */;
 		};
+		B6ED48B3D0C66A4554A24294 /* Svbony.cpp in Sources */ = {
+			isa = PBXBuildFile;
+			fileRef = DE512F714262DBFDA129521D /* Svbony.cpp */;
+		};
 		B77352626C58648C3544E52E /* ObservingSites.swift in Sources */ = {
 			isa = PBXBuildFile;
 			fileRef = 0C2052DEDF92B115BFF29E02 /* ObservingSites.swift */;
@@ -1138,6 +1222,10 @@
 		BC04E871EFA217D669351260 /* JpegIO.cpp in Sources */ = {
 			isa = PBXBuildFile;
 			fileRef = 78C3CD2170280C7EA61B8ED3 /* JpegIO.cpp */;
+		};
+		BDAD2217C29A3E57CE99A6FC /* Touptek.cpp in Sources */ = {
+			isa = PBXBuildFile;
+			fileRef = 104F2F9BF49CC0BB9AB12CD1 /* Touptek.cpp */;
 		};
 		BE7D9A635176C94A889A43AB /* FrameStack.cpp in Sources */ = {
 			isa = PBXBuildFile;
@@ -1178,6 +1266,10 @@
 		C42DE2473ECAF9C23191557C /* StarDetect.cpp in Sources */ = {
 			isa = PBXBuildFile;
 			fileRef = B4D9EDC4BF81D6B8659AF984 /* StarDetect.cpp */;
+		};
+		C43DA09961485D4053A5B749 /* Alpaca.cpp in Sources */ = {
+			isa = PBXBuildFile;
+			fileRef = 941996ECF0946AD24F74E62C /* Alpaca.cpp */;
 		};
 		C53477532A30015AD0E36496 /* WorkspaceIO.swift in Sources */ = {
 			isa = PBXBuildFile;
@@ -1259,6 +1351,10 @@
 			isa = PBXBuildFile;
 			fileRef = 992DC8407B88B80C38EB54DC /* ColorAdjustComponents.cpp */;
 		};
+		D22C3E90DBCE18D3A15CF132 /* Touptek.cpp in Sources */ = {
+			isa = PBXBuildFile;
+			fileRef = 104F2F9BF49CC0BB9AB12CD1 /* Touptek.cpp */;
+		};
 		D32FDB0E9E2575EE5029B506 /* ContentView.swift in Sources */ = {
 			isa = PBXBuildFile;
 			fileRef = A33E2548FC708BA4EFA00036 /* ContentView.swift */;
@@ -1303,6 +1399,10 @@
 			isa = PBXBuildFile;
 			fileRef = 5CF06340322CC80C0082FE1D /* MacOS12.swift */;
 		};
+		D8085CA6024597AB3D547B4E /* Alpaca.cpp in Sources */ = {
+			isa = PBXBuildFile;
+			fileRef = 941996ECF0946AD24F74E62C /* Alpaca.cpp */;
+		};
 		D91DAF26E69B303DDDFAE1B3 /* Resample.cpp in Sources */ = {
 			isa = PBXBuildFile;
 			fileRef = E44C2C7EE1074D2828FA4E61 /* Resample.cpp */;
@@ -1334,6 +1434,10 @@
 		DF6780092281FFC7C7FE35CA /* PlanetaryView.swift in Sources */ = {
 			isa = PBXBuildFile;
 			fileRef = A179213464B93DA864C217A5 /* PlanetaryView.swift */;
+		};
+		E001AF83D0CA0E04DABB9169 /* Touptek.cpp in Sources */ = {
+			isa = PBXBuildFile;
+			fileRef = 104F2F9BF49CC0BB9AB12CD1 /* Touptek.cpp */;
 		};
 		E044DB1711196EFDBECEE63C /* PlanetaryModel.swift in Sources */ = {
 			isa = PBXBuildFile;
@@ -1375,6 +1479,10 @@
 			isa = PBXBuildFile;
 			fileRef = AB6D38BDABE36AEA2797F672 /* Preview.cpp */;
 		};
+		E5CD996E5C42861E1A2D0E37 /* ThreadedCamera.cpp in Sources */ = {
+			isa = PBXBuildFile;
+			fileRef = 822567535577DE442E5061DB /* ThreadedCamera.cpp */;
+		};
 		E64225083211E905D3F96CEF /* GpuCommon.cpp in Sources */ = {
 			isa = PBXBuildFile;
 			fileRef = 8FF0EB90B32579F0FE7DB3B1 /* GpuCommon.cpp */;
@@ -1406,6 +1514,10 @@
 		EA453A82C2AAFC46F45BF8E6 /* CApi.cpp in Sources */ = {
 			isa = PBXBuildFile;
 			fileRef = 7D2012DF8760934ABB235D7C /* CApi.cpp */;
+		};
+		EA5B5E2CEBD8F81147E2FA80 /* AscomDevice.cpp in Sources */ = {
+			isa = PBXBuildFile;
+			fileRef = 13D177835EF48E8F1A70FD5B /* AscomDevice.cpp */;
 		};
 		EAC9D21AC35F02CDEB4A1C32 /* Filters.cpp in Sources */ = {
 			isa = PBXBuildFile;
@@ -1689,11 +1801,32 @@
 			path = Sources/AstroCore/algo/PixelMath.cpp;
 			sourceTree = SOURCE_ROOT;
 		};
+		104F2F9BF49CC0BB9AB12CD1 /* Touptek.cpp */ = {
+			isa = PBXFileReference;
+			lastKnownFileType = sourcecode.cpp.cpp;
+			name = Touptek.cpp;
+			path = Sources/AstroCore/camera/Touptek.cpp;
+			sourceTree = SOURCE_ROOT;
+		};
+		13D177835EF48E8F1A70FD5B /* AscomDevice.cpp */ = {
+			isa = PBXFileReference;
+			lastKnownFileType = sourcecode.cpp.cpp;
+			name = AscomDevice.cpp;
+			path = Sources/AstroCore/camera/AscomDevice.cpp;
+			sourceTree = SOURCE_ROOT;
+		};
 		1427EC2DBD3F3D180EEC015F /* ToneCurveImpl.hpp */ = {
 			isa = PBXFileReference;
 			lastKnownFileType = sourcecode.cpp.h;
 			name = ToneCurveImpl.hpp;
 			path = Sources/AstroCore/algo/ToneCurveImpl.hpp;
+			sourceTree = SOURCE_ROOT;
+		};
+		14DCABE5E5E6498B7EEF49BC /* ThreadedCamera.hpp */ = {
+			isa = PBXFileReference;
+			lastKnownFileType = sourcecode.cpp.h;
+			name = ThreadedCamera.hpp;
+			path = Sources/AstroCore/camera/ThreadedCamera.hpp;
 			sourceTree = SOURCE_ROOT;
 		};
 		15B8395A3238264E99DF19C8 /* core_tests.cpp */ = {
@@ -2221,6 +2354,13 @@
 			path = Sources/AstroCore/timelapse/VideoPixels.hpp;
 			sourceTree = SOURCE_ROOT;
 		};
+		741624CC07D11E1DCD6EFC81 /* AscomCom.cpp */ = {
+			isa = PBXFileReference;
+			lastKnownFileType = sourcecode.cpp.cpp;
+			name = AscomCom.cpp;
+			path = Sources/AstroCore/camera/AscomCom.cpp;
+			sourceTree = SOURCE_ROOT;
+		};
 		763BF6955BE6AB5D14919804 /* Json.cpp */ = {
 			isa = PBXFileReference;
 			lastKnownFileType = sourcecode.cpp.cpp;
@@ -2298,6 +2438,13 @@
 			path = Sources/AstroCore/i18n/I18nTable_en.inc;
 			sourceTree = SOURCE_ROOT;
 		};
+		822567535577DE442E5061DB /* ThreadedCamera.cpp */ = {
+			isa = PBXFileReference;
+			lastKnownFileType = sourcecode.cpp.cpp;
+			name = ThreadedCamera.cpp;
+			path = Sources/AstroCore/camera/ThreadedCamera.cpp;
+			sourceTree = SOURCE_ROOT;
+		};
 		8669A14891D75A8D279A5C09 /* TimelapseAdaptive.swift */ = {
 			isa = PBXFileReference;
 			lastKnownFileType = sourcecode.swift;
@@ -2366,6 +2513,13 @@
 			lastKnownFileType = sourcecode.cpp.h;
 			name = Align.hpp;
 			path = Sources/AstroCore/algo/Align.hpp;
+			sourceTree = SOURCE_ROOT;
+		};
+		941996ECF0946AD24F74E62C /* Alpaca.cpp */ = {
+			isa = PBXFileReference;
+			lastKnownFileType = sourcecode.cpp.cpp;
+			name = Alpaca.cpp;
+			path = Sources/AstroCore/camera/Alpaca.cpp;
 			sourceTree = SOURCE_ROOT;
 		};
 		956612A6EA5D25F1C2C89210 /* Platform.swift */ = {
@@ -2464,6 +2618,13 @@
 			lastKnownFileType = sourcecode.swift;
 			name = AstroStudioApp.swift;
 			path = Sources/AstroStudioApp/AstroStudioApp.swift;
+			sourceTree = SOURCE_ROOT;
+		};
+		A9470228C9D7C505F2855CE2 /* Qhy.cpp */ = {
+			isa = PBXFileReference;
+			lastKnownFileType = sourcecode.cpp.cpp;
+			name = Qhy.cpp;
+			path = Sources/AstroCore/camera/Qhy.cpp;
 			sourceTree = SOURCE_ROOT;
 		};
 		AB6D38BDABE36AEA2797F672 /* Preview.cpp */ = {
@@ -2760,6 +2921,13 @@
 			path = Sources/AstroCore/gpu/GpuOpenCL.cpp;
 			sourceTree = SOURCE_ROOT;
 		};
+		DE512F714262DBFDA129521D /* Svbony.cpp */ = {
+			isa = PBXFileReference;
+			lastKnownFileType = sourcecode.cpp.cpp;
+			name = Svbony.cpp;
+			path = Sources/AstroCore/camera/Svbony.cpp;
+			sourceTree = SOURCE_ROOT;
+		};
 		DE644E211CE8014445F38960 /* PolarAlign.hpp */ = {
 			isa = PBXFileReference;
 			lastKnownFileType = sourcecode.cpp.h;
@@ -2898,6 +3066,13 @@
 			lastKnownFileType = sourcecode.swift;
 			name = HistogramPanel.swift;
 			path = Sources/AstroStudioApp/Views/HistogramPanel.swift;
+			sourceTree = SOURCE_ROOT;
+		};
+		F7F3B628E422E105ADEAB4F2 /* Ascom.hpp */ = {
+			isa = PBXFileReference;
+			lastKnownFileType = sourcecode.cpp.h;
+			name = Ascom.hpp;
+			path = Sources/AstroCore/camera/Ascom.hpp;
 			sourceTree = SOURCE_ROOT;
 		};
 		F820D258B9CCCFE334A3A7FF /* DevelopComponents.cpp */ = {
@@ -3352,13 +3527,22 @@
 		E4BCF759AF313CE4960E55BE /* camera */ = {
 			isa = PBXGroup;
 			children = (
+				941996ECF0946AD24F74E62C /* Alpaca.cpp */,
+				F7F3B628E422E105ADEAB4F2 /* Ascom.hpp */,
+				741624CC07D11E1DCD6EFC81 /* AscomCom.cpp */,
+				13D177835EF48E8F1A70FD5B /* AscomDevice.cpp */,
 				F95EAC0D71B76FAF6E9F401B /* Camera.cpp */,
 				CF07F1468DE2F4C27AD360B1 /* Camera.hpp */,
 				DC30885C99F2175AE628A651 /* Indi.cpp */,
 				58EAAA3698CA3F7E270C54CB /* PlayerOne.cpp */,
+				A9470228C9D7C505F2855CE2 /* Qhy.cpp */,
 				20DB0F66BB2B10070A8A4A71 /* SdkLibrary.hpp */,
 				E360268DA833618C0D1B03BB /* Simulator.cpp */,
 				B7B78DB6B149BC7F653717A2 /* Simulator.hpp */,
+				DE512F714262DBFDA129521D /* Svbony.cpp */,
+				822567535577DE442E5061DB /* ThreadedCamera.cpp */,
+				14DCABE5E5E6498B7EEF49BC /* ThreadedCamera.hpp */,
+				104F2F9BF49CC0BB9AB12CD1 /* Touptek.cpp */,
 				66D3E4EA1CE0D84B86D4761F /* Zwo.cpp */,
 			);
 			name = camera;
@@ -3620,10 +3804,17 @@
 				2858DFA247654467C8EBF29D /* ToneCurve.cpp in Sources */,
 				711DAD79B549718F2AD78AD5 /* Warp.cpp in Sources */,
 				742FCA5569B759B1BCB5FC04 /* Wavelet.cpp in Sources */,
+				C43DA09961485D4053A5B749 /* Alpaca.cpp in Sources */,
+				7ABBFB4B1F28AABEF34F75B5 /* AscomCom.cpp in Sources */,
+				9B365E05B8408EB45F0CC357 /* AscomDevice.cpp in Sources */,
 				81E1501A973D4456C7D45587 /* Camera.cpp in Sources */,
 				F018ABA86FD2D535E486734F /* Indi.cpp in Sources */,
 				7852558F2BBF14A1782E18FD /* PlayerOne.cpp in Sources */,
+				81801D5A70CBBA7A745CC711 /* Qhy.cpp in Sources */,
 				EB32579F1332DCCE612452D5 /* Simulator.cpp in Sources */,
+				42464D16C43E925ACCF1ADC7 /* Svbony.cpp in Sources */,
+				55D40280E3B2E6E29DF3F8BC /* ThreadedCamera.cpp in Sources */,
+				E001AF83D0CA0E04DABB9169 /* Touptek.cpp in Sources */,
 				A3FAD1FB15D7CE54F5ED1799 /* Zwo.cpp in Sources */,
 				D0CFDEFCCEFDCF59639BFF2A /* CApi.cpp in Sources */,
 				3A61FE057ECEB5A546F68997 /* BackgroundComponents.cpp in Sources */,
@@ -3747,10 +3938,17 @@
 				92667067B3DB7B79850DA48F /* ToneCurve.cpp in Sources */,
 				2D8AEEBDFD5B589F0B935F11 /* Warp.cpp in Sources */,
 				1678BDDC344B68BA8254DD4A /* Wavelet.cpp in Sources */,
+				829C95DEEA2A19CA846B3338 /* Alpaca.cpp in Sources */,
+				7EA40265378C48A6EDDEC29D /* AscomCom.cpp in Sources */,
+				0787BD9F4B07B8DA942CE989 /* AscomDevice.cpp in Sources */,
 				5483AC4D387F309A238BBC9C /* Camera.cpp in Sources */,
 				7AF019AF6B3F64582BA798A3 /* Indi.cpp in Sources */,
 				A0854C49ABED0B0AD35A6B04 /* PlayerOne.cpp in Sources */,
+				AD9E67C6825C7DF5B42E9E58 /* Qhy.cpp in Sources */,
 				BA97D755E7A46AA38D3B971C /* Simulator.cpp in Sources */,
+				740FEFD31B7F04B3A4F66700 /* Svbony.cpp in Sources */,
+				012AAED9F00572AAC7FF19CC /* ThreadedCamera.cpp in Sources */,
+				34CF46B056E8893B6F1614C7 /* Touptek.cpp in Sources */,
 				C7110E355B40A6DAE424E8E6 /* Zwo.cpp in Sources */,
 				D732A63E8FA775C4E9A37865 /* CApi.cpp in Sources */,
 				D53F81D4FB938A10D844F6A0 /* BackgroundComponents.cpp in Sources */,
@@ -3827,10 +4025,17 @@
 				FCA7338A1C9C0E230DF69902 /* ToneCurve.cpp in Sources */,
 				A05658F5130F106846724C5F /* Warp.cpp in Sources */,
 				3A2C9AEF10C0B4CB90A46B12 /* Wavelet.cpp in Sources */,
+				19795A7B880FC8F80AC9C7A2 /* Alpaca.cpp in Sources */,
+				3F4341337E98A8CE206B74E3 /* AscomCom.cpp in Sources */,
+				781A5B89BAA6CBB3C4AE1FC5 /* AscomDevice.cpp in Sources */,
 				6671F32D053293B2F740CF87 /* Camera.cpp in Sources */,
 				63D9ABBE0276B9E4D0244DCE /* Indi.cpp in Sources */,
 				CDDA13ECF249E95193360929 /* PlayerOne.cpp in Sources */,
+				870A5ED42062D9343B4B6306 /* Qhy.cpp in Sources */,
 				24ECD501F507A925FDE37160 /* Simulator.cpp in Sources */,
+				B6ED48B3D0C66A4554A24294 /* Svbony.cpp in Sources */,
+				E5CD996E5C42861E1A2D0E37 /* ThreadedCamera.cpp in Sources */,
+				BDAD2217C29A3E57CE99A6FC /* Touptek.cpp in Sources */,
 				40ACE7AF93DD0872893F3E0D /* Zwo.cpp in Sources */,
 				EA453A82C2AAFC46F45BF8E6 /* CApi.cpp in Sources */,
 				1B313250E64EAD820E884C41 /* BackgroundComponents.cpp in Sources */,
@@ -3907,10 +4112,17 @@
 				418BBC2898E8D1FA908EE64D /* ToneCurve.cpp in Sources */,
 				C1BD631C1F183B25B4427C66 /* Warp.cpp in Sources */,
 				5F2D755D5412AE55EC81635B /* Wavelet.cpp in Sources */,
+				D8085CA6024597AB3D547B4E /* Alpaca.cpp in Sources */,
+				2D60ED553CAD4F256394DE9A /* AscomCom.cpp in Sources */,
+				EA5B5E2CEBD8F81147E2FA80 /* AscomDevice.cpp in Sources */,
 				449C87B7B87196F2847BBFFC /* Camera.cpp in Sources */,
 				83DA85D3B555C6057A8B778D /* Indi.cpp in Sources */,
 				1E0D196243D9C381197E68FD /* PlayerOne.cpp in Sources */,
+				4B25CEDD4116434319E7EDA5 /* Qhy.cpp in Sources */,
 				931BA4169E3917A7838EBCF5 /* Simulator.cpp in Sources */,
+				0093704E4D80BCB78D362DFD /* Svbony.cpp in Sources */,
+				2ED3FB8061CEFBD6296C417D /* ThreadedCamera.cpp in Sources */,
+				D22C3E90DBCE18D3A15CF132 /* Touptek.cpp in Sources */,
 				90AC00A7E06EE90ECDBD2701 /* Zwo.cpp in Sources */,
 				70E09256772C072FFAF95512 /* CApi.cpp in Sources */,
 				D6F796D0E4EA3206C7AA1319 /* BackgroundComponents.cpp in Sources */,
@@ -4016,7 +4228,7 @@
 					/opt/homebrew/lib,
 					/usr/local/lib,
 				);
-				MARKETING_VERSION = 0.5.3;
+				MARKETING_VERSION = 0.5.4;
 				PRODUCT_BUNDLE_IDENTIFIER = com.example.AstroStudio;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SDKROOT = macosx;
@@ -4034,7 +4246,7 @@
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				CODE_SIGN_IDENTITY = "Apple Development";
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 8;
+				CURRENT_PROJECT_VERSION = 9;
 				DEVELOPMENT_TEAM = "$(ASTRO_IOS_TEAM)";
 				ENABLE_HARDENED_RUNTIME = NO;
 				ENABLE_USER_SCRIPT_SANDBOXING = NO;
@@ -4053,7 +4265,7 @@
 				INFOPLIST_KEY_CFBundleDisplayName = AstroStudio;
 				INFOPLIST_KEY_LSSupportsOpeningDocumentsInPlace = YES;
 				INFOPLIST_KEY_NSHumanReadableCopyright = "Copyright © 2026 Junkski. MIT License.";
-				INFOPLIST_KEY_NSLocalNetworkUsageDescription = "ライブスタック・極軸合わせで、INDI サーバー（Raspberry Pi などにつないだカメラ）に Wi-Fi でつなぎます。";
+				INFOPLIST_KEY_NSLocalNetworkUsageDescription = "ライブスタック・極軸合わせで、INDI・ASCOM Alpaca のサーバー（Raspberry Pi や PC につないだカメラ）に Wi-Fi でつなぎます。";
 				INFOPLIST_KEY_NSPhotoLibraryAddUsageDescription = "書き出したタイムラプスの動画や、重ねた画像を「写真」に保存します。";
 				INFOPLIST_KEY_NSPhotoLibraryUsageDescription = "iCloud 写真にある RAW の元のファイルを読み込みます (reads the original RAW files kept in iCloud Photos)";
 				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
@@ -4070,7 +4282,7 @@
 				LIBRARY_SEARCH_PATHS = (
 					"$(SRCROOT)/ThirdParty/LibRaw-iOS/$(PLATFORM_NAME)/lib",
 				);
-				MARKETING_VERSION = 0.5.3;
+				MARKETING_VERSION = 0.5.4;
 				ONLY_ACTIVE_ARCH = NO;
 				OTHER_LDFLAGS = (
 					"$(ASTRO_IOS_LIBRAW_LDFLAGS)",
@@ -4182,7 +4394,7 @@
 					/opt/homebrew/lib,
 					/usr/local/lib,
 				);
-				MARKETING_VERSION = 0.5.3;
+				MARKETING_VERSION = 0.5.4;
 				PRODUCT_BUNDLE_IDENTIFIER = com.example.AstroStudio;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SDKROOT = macosx;
@@ -4250,7 +4462,7 @@
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				CODE_SIGN_IDENTITY = "Apple Development";
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 8;
+				CURRENT_PROJECT_VERSION = 9;
 				DEVELOPMENT_TEAM = "$(ASTRO_IOS_TEAM)";
 				ENABLE_HARDENED_RUNTIME = NO;
 				ENABLE_USER_SCRIPT_SANDBOXING = NO;
@@ -4269,7 +4481,7 @@
 				INFOPLIST_KEY_CFBundleDisplayName = AstroStudio;
 				INFOPLIST_KEY_LSSupportsOpeningDocumentsInPlace = YES;
 				INFOPLIST_KEY_NSHumanReadableCopyright = "Copyright © 2026 Junkski. MIT License.";
-				INFOPLIST_KEY_NSLocalNetworkUsageDescription = "ライブスタック・極軸合わせで、INDI サーバー（Raspberry Pi などにつないだカメラ）に Wi-Fi でつなぎます。";
+				INFOPLIST_KEY_NSLocalNetworkUsageDescription = "ライブスタック・極軸合わせで、INDI・ASCOM Alpaca のサーバー（Raspberry Pi や PC につないだカメラ）に Wi-Fi でつなぎます。";
 				INFOPLIST_KEY_NSPhotoLibraryAddUsageDescription = "書き出したタイムラプスの動画や、重ねた画像を「写真」に保存します。";
 				INFOPLIST_KEY_NSPhotoLibraryUsageDescription = "iCloud 写真にある RAW の元のファイルを読み込みます (reads the original RAW files kept in iCloud Photos)";
 				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
@@ -4286,7 +4498,7 @@
 				LIBRARY_SEARCH_PATHS = (
 					"$(SRCROOT)/ThirdParty/LibRaw-iOS/$(PLATFORM_NAME)/lib",
 				);
-				MARKETING_VERSION = 0.5.3;
+				MARKETING_VERSION = 0.5.4;
 				ONLY_ACTIVE_ARCH = YES;
 				OTHER_LDFLAGS = (
 					"$(ASTRO_IOS_LIBRAW_LDFLAGS)",

@@ -74,7 +74,7 @@ Item {
                                     tint: Theme.text
                                     enabled: !Polar.listing && !Polar.connected
                                     onClicked: Polar.refreshCameras()
-                                    tip: I18n.t("つながっているカメラを探し直す（INDI・ZWO の設定はライブスタックの画面で）")
+                                    tip: I18n.t("つながっているカメラを探し直す（INDI・Alpaca・SDK の設定はライブスタックの画面で）")
                                 }
                             }
                             ComboBox {

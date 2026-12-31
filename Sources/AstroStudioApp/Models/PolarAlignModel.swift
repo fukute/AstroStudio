@@ -44,18 +44,6 @@ final class CameraLink: ObservableObject, @unchecked Sendable {
         flags.setExposure(exposure)
     }
 
-    /// the drivers' settings (those of the live stack window: INDI, the ZWO SDK) and the site
-    static func configureDrivers() {
-        let d = UserDefaults.standard
-        let site = ObservingSites.shared.current
-        var libs: [String] = []
-        if let z = d.string(forKey: "AstroStudio.zwo.library"), !z.isEmpty { libs.append(z) }
-        if let fw = Bundle.main.privateFrameworksPath { libs.append(fw + "/libASICamera2.dylib") }
-        CameraDevice.configure(indi: d.bool(forKey: "AstroStudio.indi.enabled"), host: d.string(forKey: "AstroStudio.indi.host") ?? "localhost",
-                               port: d.object(forKey: "AstroStudio.indi.port") as? Int ?? 7624, zwoLibraries: libs,
-                               latitude: site.latitude, longitude: site.longitude)
-    }
-
     var selected: CameraListing.Item? { list.cameras.first { $0.id == cameraID } }
     var isSimulator: Bool { camera?.item.driver == "simulator" }
     func control(_ id: String) -> CameraControl? { controls.first { $0.id == id } }
@@ -65,7 +53,7 @@ final class CameraLink: ObservableObject, @unchecked Sendable {
     func refresh() {
         guard !listing else { return }
         listing = true
-        Self.configureDrivers()
+        CameraDevice.configure()
         DispatchQueue.global(qos: .userInitiated).async {
             let l = CameraDevice.list()
             DispatchQueue.main.async {
@@ -84,7 +72,7 @@ final class CameraLink: ObservableObject, @unchecked Sendable {
         disconnect()
         connecting = true
         status = L("%@ につないでいます…", item.name)
-        Self.configureDrivers()
+        CameraDevice.configure()
         queue.async {
             do {
                 let d = try CameraDevice.open(item)

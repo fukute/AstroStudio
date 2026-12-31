@@ -195,7 +195,7 @@ int runPipeline(ASPipeline* p, int stopBefore, ASProgressCallback progress, ASLo
 
 extern "C" {
 
-const char* as_version(void) { return "AstroStudio core 0.5.3 (processing: tone)"; }
+const char* as_version(void) { return "AstroStudio core 0.5.4 (processing: tone)"; }
 
 // ---------------------------------------------------------------- language
 int as_set_language(const char* code) { return code && i18n::setLanguage(std::string(code)) ? 1 : 0; }
@@ -2230,6 +2230,13 @@ void as_camera_configure(const char* json) {
             s.zwoLibraries.clear();
             for (const auto& it : libs->items()) s.zwoLibraries.push_back(it.toText());
         }
+        s.alpacaEnabled = jsonNumber(&o, "alpaca", s.alpacaEnabled ? 1 : 0) != 0;
+        s.alpacaHost = jsonText(&o, "alpacaHost", s.alpacaHost);
+        s.alpacaPort = int(jsonNumber(&o, "alpacaPort", s.alpacaPort));
+        if (const Json* folders = o.get("sdkFolders")) {
+            s.sdkFolders.clear();
+            for (const auto& it : folders->items()) s.sdkFolders.push_back(it.toText());
+        }
         if (const Json* libs = o.get("playerOneLibraries")) {
             s.playerOneLibraries.clear();
             for (const auto& it : libs->items()) s.playerOneLibraries.push_back(it.toText());
@@ -2272,6 +2279,18 @@ ASCamera* as_camera_open(const char* id, char* err, int errLen) {
         setErr(err, errLen, x.what());
         return nullptr;
     }
+}
+
+int as_camera_setup(const char* id, char* err, int errLen) {
+    if (!id) return 0;
+    std::string e;
+    try {
+        if (cam::setup(id, e)) return 1;
+        setErr(err, errLen, e);
+    } catch (const std::exception& x) {
+        setErr(err, errLen, x.what());
+    }
+    return 0;
 }
 
 void as_camera_close(ASCamera* c) { delete c; }

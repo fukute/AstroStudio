@@ -241,7 +241,6 @@ private:
     }
     static bool isSolved(const QJsonObject& s) { return s.value("ok").toDouble() != 0 && s.value("wcs").isObject(); }
     void setStatus(const QString& s);
-    void configureDrivers();
     void refreshControls();
     double controlValue(const QString& id, double fallback) const;
     void tick();

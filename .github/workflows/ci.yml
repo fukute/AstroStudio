@@ -94,6 +94,14 @@ jobs:
         run: cmake --build --preset windows --parallel
       - name: Test
         run: ctest --preset windows
+      - name: An ASCOM driver (COM, a .NET one as most are)
+        shell: pwsh
+        run: |
+          Tests\FakeSdk\install_fake_ascom.ps1
+          $env:ASTRO_TEST_ASCOM = "1"
+          $env:ASTRO_TEST_ONLY = "cameras"
+          build\windows\core_tests.exe
+          if ($LASTEXITCODE -ne 0) { throw "ASCOM test" }
       - name: Visual Studio solution (configure only)
         shell: pwsh
         run: |
@@ -248,6 +256,11 @@ jobs:
           "$TOOLS/apksigner" sign --ks test.keystore --ks-pass pass:android --key-pass pass:android \
             --out dist/AstroStudio-android-arm64.apk aligned.apk
           "$TOOLS/apksigner" verify dist/AstroStudio-android-arm64.apk
+          # the app's own name, package and icon (not Qt's defaults)
+          "$TOOLS/aapt2" dump badging dist/AstroStudio-android-arm64.apk | grep -E "^package|^application" | tee badging.txt
+          grep -q "name='io.github.fukute.astrostudio'" badging.txt
+          grep -q "application-label:'AstroStudio'" badging.txt
+          grep -q "icon='res/mipmap" badging.txt || grep -q "application-icon-640:'res/" badging.txt
           ls -l dist
       - uses: actions/upload-artifact@v4
         with:

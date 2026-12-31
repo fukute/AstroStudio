@@ -1000,9 +1000,7 @@ INDI サーバー経由	via the INDI server
 シミュレーター（カラー・主鏡筒）	Simulator (color, main telescope)
 星野・雲・ホットピクセル・周辺減光（ライブスタック・ダーク・フラット・ドリフト法を試せます）	Star field, clouds, hot pixels, vignetting (try the live stack, darks, flats and the drift method)
 シミュレーターにこのカメラはありません	The simulator has no such camera
-ZWO の SDK（libASICamera2）が見つかりません。tools/install_zwo_sdk.sh で入れるか、設定でライブラリの場所を指定してください	ZWO's SDK (libASICamera2) was not found. Install it with tools/install_zwo_sdk.sh or give the library's location in the settings
 ZWO の SDK（	ZWO's SDK (
-）は、この Mac の CPU 用ではありません（Intel 用のライブラリを Apple silicon で使うなど）。tools/install_zwo_sdk.sh で両対応のものを入れてください	) is not for this Mac's CPU (an Intel library on Apple silicon, for example). Install one for both with tools/install_zwo_sdk.sh
 ZWO の SDK に必要な libusb が見つかりません。ターミナルで brew install libusb を実行してください	libusb, needed by ZWO's SDK, was not found. Run brew install libusb in Terminal
 ）を読み込めません: 	) cannot be loaded: 
 ZWO の SDK が古いか壊れています（	ZWO's SDK is old or broken (
@@ -1152,3 +1150,28 @@ RAW と現像済みの画像（JPEG・HEIC など）が混ざっています。�
 細部を残す	Keep details
 大きいほど細かい模様や暗い星を残します（ノイズも残りやすくなります）	Higher keeps more fine structure and faint stars (and more of the noise)
 カラーノイズ	Colour noise
+Alpaca のサーバーにつながりません: 	Cannot connect to the Alpaca server: 
+Alpaca のサーバーが応答しません: 	The Alpaca server does not answer: 
+ネットワークに Alpaca のサーバーが見つかりません（見つからないときは設定にホストとポートを入れます）	No Alpaca server found on the network (if one is there, enter its host and port in the settings)
+この ASCOM ドライバーは 32 bit 専用か、正しく入っていません。64 bit 対応の版を入れるか、ASCOM Remote（Alpaca）を通して使ってください: 	This ASCOM driver is 32-bit only or not installed properly. Install a 64-bit version, or use it through ASCOM Remote (Alpaca): 
+ASCOM ドライバーを起動できません: 	Cannot start the ASCOM driver: 
+カメラの画像の形式がわかりません	The format of the camera's image is not known
+カメラの大きさを読めません: 	Cannot read the size of the camera: 
+読み出しモード	Readout mode
+カメラのドライバーが失敗を知らせました	The camera's driver reported a failure
+QHY の SDK が古いか壊れています（	QHY's SDK is too old or damaged (
+カメラを初期化できません: 	Cannot initialize the camera: 
+USB の待ち時間	USB traffic
+画像が途切れるときは上げます	Raise it when images arrive incomplete
+電子極軸望遠鏡（極軸合わせで使います）	Electronic polar scope (for Polar Alignment)
+ は 32 bit 用です。64 bit（x64）のものを使ってください	 is for 32 bit. Use the 64-bit (x64) one
+ を読み込めません: 	 cannot be loaded: 
+SVBONY の SDK が古いか壊れています（	SVBONY's SDK is too old or damaged (
+カメラから画像が来ません（USB の接続を確かめてください）	No image comes from the camera (check the USB connection)
+前の露出が終わっていません	The last exposure has not finished
+露出に失敗しました	The exposure failed
+ が古いか壊れています	 is too old or damaged
+カメラが外れました	The camera was disconnected
+このカメラは 1 枚ずつの露出に対応していない場合があります	This camera may not support single exposures
+ZWO の SDK（libASICamera2）が見つかりません。tools/install_camera_sdks.sh で入れるか、設定でライブラリの場所を指定してください	ZWO's SDK (libASICamera2) was not found. Install it with tools/install_camera_sdks.sh, or give the library's location in the settings
+）は、この Mac の CPU 用ではありません（Intel 用のライブラリを Apple silicon で使うなど）。tools/install_camera_sdks.sh で両対応のものを入れてください	) is not for this Mac's CPU (an Intel library on Apple silicon, for example). Install one for both with tools/install_camera_sdks.sh

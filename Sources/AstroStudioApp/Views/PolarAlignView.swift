@@ -85,7 +85,7 @@ private struct PolarSidebar: View {
                 Button { link.refresh() } label: { Image(systemName: "arrow.clockwise") }
                     .buttonStyle(.borderless)
                     .disabled(link.listing || link.camera != nil)
-                    .help(L("つながっているカメラを探し直す（INDI・ZWO の設定はライブスタックの画面で）"))
+                    .help(L("つながっているカメラを探し直す（INDI・Alpaca・SDK の設定はライブスタックの画面で）"))
             }
             Picker("", selection: $link.cameraID) {
                 if link.list.cameras.isEmpty { Text(link.listing ? L("探しています…") : L("見つかりません")).tag("") }

@@ -1,5 +1,6 @@
-// Cameras: astronomy cameras (ZWO ASI and Player One through their SDKs), any camera an INDI server drives (ZWO, QHY, Player One,
-// ToupTek, DSLR / mirrorless through gPhoto …), and a simulator (a star field, or the sky around the pole
+// Cameras: astronomy cameras through their makers' SDKs (ZWO ASI, Player One, QHY with the PoleMaster, SVBONY, ToupTek and its
+// brands), ASCOM drivers (Windows) and ASCOM Alpaca devices (the network), any camera an INDI server drives (ZWO, QHY,
+// Player One, ToupTek, DSLR / mirrorless through gPhoto …), and a simulator (a star field, or the sky around the pole
 // with an adjustable polar misalignment: polar alignment can be tried without a camera).
 // A camera gives raw frames (mosaic for colour sensors) as Image, normalized to 0..1.
 #pragma once
@@ -18,8 +19,8 @@ namespace cam {
 struct CameraInfo {
     std::string id;        // "<driver>:<camera>" (unique while the program runs)
     std::string name;      // shown
-    std::string driver;    // "シミュレーター", "ZWO ASI", "Player One", "INDI"
-    int width = 0, height = 0;
+    std::string driver;    // "シミュレーター", "ZWO ASI", "Player One", "QHY", "ASCOM", "INDI" …
+    int width = 0, height = 0;  // 0: known once the camera is open (ASCOM, QHY …)
     bool color = false;
     CFAPattern bayer = CFAPattern::None;
     double pixelSize = 0;  // micrometres
@@ -63,6 +64,12 @@ public:
     virtual bool available(std::string& note) = 0;  // the SDK / server can be reached
     virtual std::vector<CameraInfo> list(std::string& error) = 0;
     virtual std::unique_ptr<Camera> open(const std::string& id, std::string& error) = 0;
+    // the driver's own window of settings (ASCOM: which camera, its options); waits until it is closed
+    virtual bool setup(const std::string& id, std::string& error) {
+        (void)id;
+        (void)error;
+        return false;
+    }
 };
 
 // settings shared by the drivers (the app sets them)
@@ -70,6 +77,10 @@ struct Settings {
     std::string indiHost = "localhost";
     int indiPort = 7624;
     bool indiEnabled = false;
+    bool alpacaEnabled = false;  // ASCOM Alpaca: the devices of the network
+    std::string alpacaHost;      // "": found by themselves (a broadcast)
+    int alpacaPort = 11111;
+    std::vector<std::string> sdkFolders;  // folders with SDK libraries (any maker's)
     std::vector<std::string> playerOneLibraries;  // the same for Player One's
     std::vector<std::string> zwoLibraries;  // where the ZWO SDK library may be (besides the usual places)
     double latitude = 35.0, longitude = 139.0;  // the simulator's site
@@ -81,6 +92,7 @@ std::mutex& settingsLock();
 std::vector<Driver*> drivers();
 std::vector<CameraInfo> listAll(std::vector<std::string>& notes);
 std::unique_ptr<Camera> open(const std::string& id, std::string& error);
+bool setup(const std::string& id, std::string& error);
 
 // one exposure, waiting for it (cancel: stops early); false: error / cancelled
 bool capture(Camera& camera, double seconds, bool dark, Image& out, std::string& error, const std::atomic<bool>* cancel = nullptr);
@@ -97,6 +109,11 @@ namespace detail {
 Driver* simulatorDriver();
 Driver* zwoDriver();
 Driver* playerOneDriver();
+Driver* qhyDriver();
+Driver* svbonyDriver();
+Driver* touptekDriver();
+Driver* ascomDriver();   // (nothing but on Windows)
+Driver* alpacaDriver();
 Driver* indiDriver();
 }  // namespace detail
 

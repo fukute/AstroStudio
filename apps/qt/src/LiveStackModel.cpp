@@ -91,7 +91,9 @@ const char* kOutputFolder = "LiveStack";
 const std::pair<const char*, const char*> kStored[] = {
     {"exposureSeconds", "live/exposure"}, {"objectName", "live/object"},   {"captureFolder", "live/captureFolder"},
     {"indiEnabled", "indi/enabled"},      {"indiHost", "indi/host"},       {"indiPort", "indi/port"},
-    {"zwoLibrary", "zwo/library"}, {"playerOneLibrary", "playerone/library"},        {"source", "live/source"},       {"cameraId", "live/camera"}};
+    {"zwoLibrary", "zwo/library"},        {"playerOneLibrary", "playerone/library"}, {"sdkFolder", "sdk/folder"},
+    {"alpacaEnabled", "alpaca/enabled"},  {"alpacaHost", "alpaca/host"},   {"alpacaPort", "alpaca/port"},
+    {"source", "live/source"},       {"cameraId", "live/camera"}};
 
 QVariantList histogramOf(const CoreImage& img) {
     QVariantList out;
@@ -154,7 +156,9 @@ LiveStackModel::LiveStackModel(QObject* parent) : QObject(parent) {
     QSettings st;
     settings_ = {{"exposureSeconds", 5.0},  {"frameLimit", 0},         {"saveFrames", true},      {"objectName", QString()},
                  {"captureFolder", QString()}, {"indiEnabled", false}, {"indiHost", QStringLiteral("localhost")},
-                 {"indiPort", 7624},         {"zwoLibrary", QString()}, {"playerOneLibrary", QString()}, {"masterCount", 20},      {"flatExposure", 0.1},
+                 {"indiPort", 7624},         {"zwoLibrary", QString()}, {"playerOneLibrary", QString()}, {"sdkFolder", QString()},
+                 {"alpacaEnabled", false},   {"alpacaHost", QString()}, {"alpacaPort", 11111},
+                 {"masterCount", 20},        {"flatExposure", 0.1},
                  {"flatAuto", true},         {"folder", QString()},     {"includeExisting", false},
                  {"includeSubfolders", false}, {"autoSave", true}};
     for (const auto& k : kStored) {
@@ -957,21 +961,26 @@ QString LiveStackModel::adjustTitle() const { return L("ライブスタック（
 
 // ---------------------------------------------------------------- the camera
 
-void LiveStackModel::configureCameras() {
-    const ObservingSite site = Sites::instance().current();
-    QStringList libs;
-    const QString lib = settings_.value("zwoLibrary").toString();
-    if (!lib.isEmpty()) libs << lib;
-    const QString po = settings_.value("playerOneLibrary").toString();
-    CameraDevice::configure(settings_.value("indiEnabled").toBool(), settings_.value("indiHost").toString(),
-                            settings_.value("indiPort").toInt(), libs, po.isEmpty() ? QStringList() : QStringList{po}, site.latitude, site.longitude);
+void LiveStackModel::setupCamera() {
+    if (listing_ || connecting_ || camera_ || cameraId_.isEmpty()) return;
+    listing_ = true;
+    emit camerasChanged();
+    (void)QtConcurrent::run([this, id = cameraId_] {
+        QString error;
+        const bool ok = CameraDevice::setup(id, &error);
+        onMain([this, ok, error] {
+            listing_ = false;
+            if (!ok) setStatus(error);
+            emit camerasChanged();
+        });
+    });
 }
 
 void LiveStackModel::refreshCameras() {
     if (listing_) return;
     listing_ = true;
     emit camerasChanged();
-    configureCameras();
+    CameraDevice::configure();
     (void)QtConcurrent::run([this] {
         const CameraListing l = CameraDevice::list();
         onMain([this, l] {
@@ -1000,7 +1009,7 @@ void LiveStackModel::connectCamera() {
     connecting_ = true;
     setStatus(L("%@ につないでいます…", item.name));
     emit stateChanged();
-    configureCameras();
+    CameraDevice::configure();
     cameraPool_.start([this, item] {
         QString error;
         auto d = CameraDevice::open(item, &error);

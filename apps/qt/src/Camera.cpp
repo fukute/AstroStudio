@@ -3,9 +3,11 @@
 #include <QElapsedTimer>
 #include <QJsonArray>
 #include <QJsonDocument>
+#include <QSettings>
 #include <QThread>
 
 #include "I18n.h"
+#include "Sites.h"
 
 namespace {
 QString takeString(char* p) {
@@ -40,6 +42,7 @@ QString CameraItem::driverLabel() const {
 }
 
 QString CameraItem::description() const {
+    if (width <= 0 || height <= 0) return (L("大きさなどは接続するとわかります") + QLatin1Char('\n') + note).trimmed();
     QString t = QStringLiteral("%1×%2  ").arg(width).arg(height) +
                 (color ? L("カラー") + (bayer.isEmpty() ? QString() : L("（%@）", bayer)) : L("モノクロ"));
     if (pixelSize > 0) t += QStringLiteral("  %1 µm").arg(pixelSize, 0, 'f', 2);
@@ -66,17 +69,32 @@ CameraDevice::~CameraDevice() {
     if (handle_) as_camera_close(handle_);
 }
 
-void CameraDevice::configure(bool indi, const QString& host, int port, const QStringList& zwoLibraries,
-                             const QStringList& playerOneLibraries,
-                             double latitude, double longitude) {
-    const QJsonObject o{{"indi", indi ? 1 : 0},
-                        {"indiHost", host},
-                        {"indiPort", port},
-                        {"zwoLibraries", QJsonArray::fromStringList(zwoLibraries)},
-                        {"playerOneLibraries", QJsonArray::fromStringList(playerOneLibraries)},
-                        {"latitude", latitude},
-                        {"longitude", longitude}};
+void CameraDevice::configure() {
+    const QSettings st;
+    const auto files = [&st](const char* key) {
+        const QString f = st.value(QLatin1String(key)).toString();
+        return f.isEmpty() ? QJsonArray() : QJsonArray{f};
+    };
+    const ObservingSite site = Sites::instance().current();
+    const QJsonObject o{{"indi", st.value(QStringLiteral("indi/enabled"), false).toBool() ? 1 : 0},
+                        {"indiHost", st.value(QStringLiteral("indi/host"), QStringLiteral("localhost")).toString()},
+                        {"indiPort", st.value(QStringLiteral("indi/port"), 7624).toInt()},
+                        {"alpaca", st.value(QStringLiteral("alpaca/enabled"), false).toBool() ? 1 : 0},
+                        {"alpacaHost", st.value(QStringLiteral("alpaca/host")).toString().trimmed()},
+                        {"alpacaPort", st.value(QStringLiteral("alpaca/port"), 11111).toInt()},
+                        {"zwoLibraries", files("zwo/library")},
+                        {"playerOneLibraries", files("playerone/library")},
+                        {"sdkFolders", files("sdk/folder")},
+                        {"latitude", site.latitude},
+                        {"longitude", site.longitude}};
     as_camera_configure(QJsonDocument(o).toJson(QJsonDocument::Compact).constData());
+}
+
+bool CameraDevice::setup(const QString& id, QString* error) {
+    char err[512] = {0};
+    if (as_camera_setup(id.toUtf8().constData(), err, sizeof err) == 1) return true;
+    if (error) *error = QString::fromUtf8(err);
+    return false;
 }
 
 CameraListing CameraDevice::list() {

@@ -2,6 +2,18 @@
 
 [English](en/CHANGELOG.md) | **日本語**
 
+## 2026-12-31（0.5.4）
+
+* ライブスタック・極軸合わせで使えるカメラを増やしました：**QHY（極軸望遠鏡の PoleMaster も）**・**SVBONY**・**ToupTek とその系列**（Altair・
+  OGMA・RisingCam・Omegon など）。どれもメーカーの SDK のライブラリがあれば使います
+* **ASCOM** に対応しました（Windows）。入っている ASCOM のカメラドライバーが一覧に出て、ドライバーの設定の窓も開けます。ドライバーは 64 bit 対応の
+  ものが要ります
+* **ASCOM Alpaca**（ネットワーク）に対応しました（すべての版）。Windows の PC で ASCOM Remote を動かすと、その PC のカメラを Mac・iPhone・Android
+  などから使えます
+* Mac：`tools/install_camera_sdks.sh` で ZWO・Player One・QHY・SVBONY の SDK がまとめて入ります。Player One のカメラが Mac でも使えます
+* Android：アプリのアイコンが Qt の標準のままだったのを直しました。アプリの識別名も正しくなったので、前の版は消してから入れてください
+* 新しいカメラは模擬の SDK・サーバー・ドライバーで試したもので、実際のカメラではまだ確かめていません
+
 ## 2026-12-31（0.5.3）
 
 * タイムラプス：光跡を付けると、**地上マスク**を描いた地上にも前のフレームの明かりとノイズが重なり、2 枚目からマスクが効いていないように見えて

@@ -634,7 +634,7 @@ private struct LiveCameraPanel: View {
             ForEach(lm.cameraList.notes, id: \.self) { n in
                 Text(n).font(.caption2).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
             }
-            DisclosureGroup(L("接続の設定（INDI・ZWO）"), isExpanded: $showConnection) {
+            DisclosureGroup(L("接続の設定（INDI・Alpaca・SDK）"), isExpanded: $showConnection) {
                 VStack(alignment: .leading, spacing: 6) {
                     Toggle(L("INDI サーバーのカメラも探す"), isOn: $lm.indiEnabled)
                         .help(L("INDI（indiserver・KStars/Ekos・StellarMate・Astroberry）につながっているカメラ。キヤノン・ニコン・ソニーのデジカメも INDI の gPhoto ドライバーで使えます"))
@@ -644,16 +644,32 @@ private struct LiveCameraPanel: View {
                             .textFieldStyle(.roundedBorder).frame(width: 64)
                     }
                     .disabled(!lm.indiEnabled)
+                    Toggle(L("ASCOM Alpaca のカメラも探す"), isOn: $lm.alpacaEnabled)
+                        .help(L("ネットワークの ASCOM Alpaca のカメラ。Windows の PC で ASCOM Remote を動かすと、その PC の ASCOM ドライバーのカメラをほかの PC・Mac・スマホから使えます"))
+                    HStack {
+                        TextField(alpacaHostHint, text: $lm.alpacaHost).textFieldStyle(.roundedBorder)
+                        TextField(L("ポート"), value: $lm.alpacaPort, format: .number.grouping(.never))
+                            .textFieldStyle(.roundedBorder).frame(width: 64)
+                    }
+                    .disabled(!lm.alpacaEnabled)
                     #if os(macOS)
                     Text(L("ZWO ASI SDK（libASICamera2.dylib）")).font(.caption)
                     HStack {
                         TextField(L("自動（Application Support・/usr/local/lib など）"), text: $lm.zwoLibrary).textFieldStyle(.roundedBorder)
                         Button(L("選ぶ…")) { chooseLibrary() }
                     }
-                    Text(L("ターミナルで tools/install_zwo_sdk.sh を実行すると入ります（Apple silicon・Intel の両対応、libusb も）。設定を変えたら ↻ で探し直します"))
+                    Text(L("ほかのカメラの SDK のフォルダ（Player One・QHY・PoleMaster・SVBONY・ToupTek 系）")).font(.caption)
+                        .fixedSize(horizontal: false, vertical: true)
+                    HStack {
+                        TextField(L("自動（Application Support・/usr/local/lib など）"), text: $lm.sdkFolder).textFieldStyle(.roundedBorder)
+                        Button(L("選ぶ…")) {
+                            FilePanel.open(message: "", files: false, directories: true) { urls in if let u = urls.first { lm.sdkFolder = u.path } }
+                        }
+                    }
+                    Text(L("ターミナルで tools/install_camera_sdks.sh を実行すると、ZWO・Player One・QHY（PoleMaster）・SVBONY の SDK がまとめて入ります（Apple silicon・Intel の両対応、libusb も）。設定を変えたら ↻ で探し直します"))
                         .font(.caption2).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
                     #else
-                    Text(L("iPhone・iPad では USB のカメラ（ZWO など）を直接は使えません。Raspberry Pi などの INDI サーバー（StellarMate・Astroberry など）に Wi-Fi でつなぐか、シミュレーターで試せます。設定を変えたら ↻ で探し直します"))
+                    Text(L("iPhone・iPad では USB のカメラ（ZWO など）を直接は使えません。Raspberry Pi などの INDI サーバー（StellarMate・Astroberry など）か、Windows の ASCOM Remote（Alpaca）に Wi-Fi でつなぐか、シミュレーターで試せます。設定を変えたら ↻ で探し直します"))
                         .font(.caption2).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
                     #endif
                 }
@@ -747,6 +763,15 @@ private struct LiveCameraPanel: View {
         }
     }
 
+    // (iPhone / iPad: an app may not search the network by broadcast, the address is typed)
+    private var alpacaHostHint: String {
+        #if os(macOS)
+        return L("ホスト（空：自動で探す）")
+        #else
+        return L("ホスト（PC の IP アドレス）")
+        #endif
+    }
+
     private func chooseLibrary() {
         FilePanel.open(message: "libASICamera2.dylib") { urls in if let u = urls.first { lm.zwoLibrary = u.path } }  // i18n: key
     }
@@ -768,6 +793,9 @@ enum CameraText {
     }
 
     static func describe(_ c: CameraListing.Item) -> String {
+        if c.width <= 0 || c.height <= 0 {
+            return L("大きさなどは接続するとわかります") + (c.note.isEmpty ? "" : "\n" + c.note)
+        }
         var t = "\(c.width)×\(c.height)  " + (c.color ? L("カラー") + (c.bayer.isEmpty ? "" : L("（%@）", c.bayer)) : L("モノクロ"))
         if c.pixelSize > 0 { t += String(format: "  %.2f µm", c.pixelSize) }
         if c.bits > 0 { t += "  \(c.bits) bit" }

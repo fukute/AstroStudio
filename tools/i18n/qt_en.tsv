@@ -219,3 +219,17 @@ Player One の SDK の lib\x64\PlayerOneCamera.dll を AstroStudio.exe の隣に
 表示：引き伸ばす	Display: stretched
 表示：自動	Display: automatic
 フォルダを読んでいます…	Reading the folder…
+ASCOM Alpaca のカメラも探す	Look for ASCOM Alpaca cameras too
+ASCOM のドライバー（ASCOM Platform とカメラの ASCOM ドライバー）は、入れるだけで一覧に出ます	ASCOM drivers (the ASCOM Platform and the camera's ASCOM driver) appear in the list once installed
+ASCOM ドライバーの設定の窓を開きます（カメラの選択など、ドライバーによります）	Opens the ASCOM driver's own settings window (choice of the camera etc., depending on the driver)
+Android では USB のカメラ（ZWO・Player One など）を直接は使えません。Raspberry Pi などの INDI サーバーか、Windows の ASCOM Remote（Alpaca）に Wi-Fi でつなぐか、監視フォルダを使ってください	On Android, USB cameras (ZWO, Player One …) cannot be used directly. Connect over Wi-Fi to an INDI server (Raspberry Pi …) or to ASCOM Remote (Alpaca) on Windows, or use a watched folder
+libqhyccd（QHY・PoleMaster）、libSVBCameraSDK（SVBONY）、libtoupcam・libaltaircam・libogmacam など（toupcam の系列）のあるフォルダ。/usr/local/lib に入れると自動で使います	The folder with libqhyccd (QHY, PoleMaster), libSVBCameraSDK (SVBONY), libtoupcam, libaltaircam, libogmacam … (the toupcam family). In /usr/local/lib they are used by themselves
+qhyccd.dll（QHY・PoleMaster）、SVBCameraSDK.dll（SVBONY）、toupcam.dll・altaircam.dll・ogmacam.dll など（64 bit 用）のあるフォルダ。AstroStudio.exe の隣に置いても使えます。カメラのドライバーも必要です	The folder with qhyccd.dll (QHY, PoleMaster), SVBCameraSDK.dll (SVBONY), toupcam.dll, altaircam.dll, ogmacam.dll … (64-bit). Next to AstroStudio.exe they work too. The camera's driver is also needed
+つながっているカメラを探し直す（INDI・Alpaca・SDK の設定はライブスタックの画面で）	Search for connected cameras again (the INDI, Alpaca and SDK settings are in Live Stack)
+ほかのカメラの SDK のフォルダ（QHY・PoleMaster・SVBONY・ToupTek 系）	Folder of the other camera SDKs (QHY, PoleMaster, SVBONY, ToupTek family)
+カメラ（ZWO・Player One・QHY・ASCOM・INDI など）や監視フォルダの画像を、撮りながら位置合わせしてスタックします。	Aligns and stacks the images of a camera (ZWO, Player One, QHY, ASCOM, INDI …) or a watched folder while you shoot.
+ドライバーの設定…	Driver settings…
+ネットワークの ASCOM Alpaca のカメラ。Windows の PC で ASCOM Remote を動かすと、その PC の ASCOM ドライバーのカメラをほかの PC・Mac・スマホから使えます	ASCOM Alpaca cameras on the network. With ASCOM Remote running on a Windows PC, the cameras of its ASCOM drivers can be used from other PCs, Macs and phones
+ホスト（空：自動で探す）	Host (empty: found automatically)
+大きさなどは接続するとわかります	Size etc. are shown once connected
+接続の設定（INDI・Alpaca・SDK）	Connection settings (INDI, Alpaca, SDKs)

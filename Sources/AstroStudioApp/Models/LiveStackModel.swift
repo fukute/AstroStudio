@@ -121,6 +121,18 @@ final class LiveStackModel: ObservableObject, @unchecked Sendable {
     @Published var zwoLibrary = UserDefaults.standard.string(forKey: "AstroStudio.zwo.library") ?? "" {
         didSet { UserDefaults.standard.set(zwoLibrary, forKey: "AstroStudio.zwo.library") }
     }
+    @Published var sdkFolder = UserDefaults.standard.string(forKey: "AstroStudio.sdk.folder") ?? "" {
+        didSet { UserDefaults.standard.set(sdkFolder, forKey: "AstroStudio.sdk.folder") }
+    }
+    @Published var alpacaEnabled = UserDefaults.standard.bool(forKey: "AstroStudio.alpaca.enabled") {
+        didSet { UserDefaults.standard.set(alpacaEnabled, forKey: "AstroStudio.alpaca.enabled") }
+    }
+    @Published var alpacaHost = UserDefaults.standard.string(forKey: "AstroStudio.alpaca.host") ?? "" {
+        didSet { UserDefaults.standard.set(alpacaHost, forKey: "AstroStudio.alpaca.host") }
+    }
+    @Published var alpacaPort = UserDefaults.standard.object(forKey: "AstroStudio.alpaca.port") as? Int ?? 11111 {
+        didSet { UserDefaults.standard.set(alpacaPort, forKey: "AstroStudio.alpaca.port") }
+    }
     // masters taken with the camera
     @Published var masterCount = 20
     @Published var flatExposure = 0.1      // seconds (自動: found by test frames)
@@ -675,20 +687,10 @@ final class LiveStackModel: ObservableObject, @unchecked Sendable {
 
     // MARK: - the camera
 
-    /// the drivers' settings: the INDI server, the ZWO SDK, the site (the simulator, FITS headers)
-    func configureCameras() {
-        let site = ObservingSites.shared.current
-        var libs: [String] = []
-        if !zwoLibrary.isEmpty { libs.append(zwoLibrary) }
-        if let fw = Bundle.main.privateFrameworksPath { libs.append(fw + "/libASICamera2.dylib") }
-        CameraDevice.configure(indi: indiEnabled, host: indiHost, port: indiPort, zwoLibraries: libs,
-                               latitude: site.latitude, longitude: site.longitude)
-    }
-
     func refreshCameras() {
         guard !listing else { return }
         listing = true
-        configureCameras()
+        CameraDevice.configure()
         OpLog.write(L("ライブスタック"), L("カメラを探す"))
         DispatchQueue.global(qos: .userInitiated).async {
             let l = CameraDevice.list()
@@ -710,7 +712,7 @@ final class LiveStackModel: ObservableObject, @unchecked Sendable {
         disconnect()
         connecting = true
         status = L("%@ につないでいます…", item.name)
-        configureCameras()
+        CameraDevice.configure()
         cameraQueue.async {
             do {
                 let d = try CameraDevice.open(item)

@@ -142,6 +142,7 @@ public:
 
     // the camera
     Q_INVOKABLE void refreshCameras();
+    Q_INVOKABLE void setupCamera();  // the window of the ASCOM driver
     Q_INVOKABLE void connectCamera();
     Q_INVOKABLE void disconnectCamera();
     Q_INVOKABLE void setControl(const QString& id, double value);
@@ -226,7 +227,6 @@ private:
     void autoSaveStack();
     bool write(const CoreImage& img, const QString& path, QString* error);
     QString baseName() const;
-    void configureCameras();
     void refreshControls();
     void stackCameraFrame(CoreImage img, const QString& name, const QString& path);
     void saveDisplay() const;

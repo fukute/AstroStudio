@@ -605,11 +605,11 @@ ASIAIR saves).
 
 | Part | Details |
 |---|---|
-| Camera | **ZWO ASI** (put `libASICamera2.dylib` of ZWO's ASI Camera SDK in `/usr/local/lib` or similar, or give its location; on Apple silicon `tools/install_zwo_sdk.sh` installs it; on Windows put the SDK's `lib\x64\ASICamera2.dll` next to `AstroStudio.exe` (unzip the SDK into [`ThirdParty/ZWO`](../../ThirdParty/ZWO/README.md) and each build copies it) and install ZWO's ASI camera driver), **Player One** (Windows and Linux: put the SDK's `lib\x64\PlayerOneCamera.dll` next to `AstroStudio.exe` (unzip the SDK into [`ThirdParty/PlayerOne`](../../ThirdParty/PlayerOne/README.md) and each build copies it) and install Player One's camera driver; on Linux put `libPlayerOneCamera.so` in `/usr/local/lib`), **INDI** (CCDs of indiserver, KStars/Ekos, StellarMate, Astroberry; Canon, Nikon and Sony cameras through INDI's gPhoto driver), **simulator** (a polar camera and a color deep-sky camera, for practice and tests). ↻ searches again; "Connect" |
+| Camera | **ZWO ASI** (put `libASICamera2.dylib` of ZWO's ASI Camera SDK in `/usr/local/lib` or similar, or give its location; on Apple silicon `tools/install_zwo_sdk.sh` installs it; on Windows put the SDK's `lib\x64\ASICamera2.dll` next to `AstroStudio.exe` (unzip the SDK into [`ThirdParty/ZWO`](../../ThirdParty/ZWO/README.md) and each build copies it) and install ZWO's ASI camera driver), **Player One** (Mac: `tools/install_camera_sdks.sh`; Windows: put the SDK's `lib\x64\PlayerOneCamera.dll` next to `AstroStudio.exe` (unzip the SDK into [`ThirdParty/PlayerOne`](../../ThirdParty/PlayerOne/README.md) and each build copies it) and install Player One's camera driver; on Linux put `libPlayerOneCamera.so` in `/usr/local/lib`), **QHY and PoleMaster** (`qhyccd.dll` / `libqhyccd`), **SVBONY** (`SVBCameraSDK.dll` / `libSVBCameraSDK`), **ToupTek and its brands** (`toupcam`, `altaircam`, `ogmacam`, `nncam` …): put the 64-bit library of the maker's SDK next to `AstroStudio.exe`, or choose its folder in "Connection settings" (on a Mac `tools/install_camera_sdks.sh` installs those of ZWO, Player One, QHY and SVBONY; the camera's USB driver is needed too), **ASCOM** (Windows: with the ASCOM Platform and the camera's ASCOM driver installed it is in the list; "Driver settings…" opens the driver's window. The driver must be able to run in 64 bit; use a 32-bit one through ASCOM Remote with Alpaca), **ASCOM Alpaca** (network: switched on in "Connection settings"; if nothing is found, enter the host and port 11111), **INDI** (CCDs of indiserver, KStars/Ekos, StellarMate, Astroberry; Canon, Nikon and Sony cameras through INDI's gPhoto driver), **simulator** (a polar camera and a color deep-sky camera, for practice and tests). ↻ searches again; "Connect" |
 | Settings | Exposure time (seconds, with a menu of common values) and what the camera has: gain, offset (black level), ISO, binning, cooling (target temperature, cooler power; the sensor temperature updates every 5 seconds), USB bandwidth, heater. Gain, offset and cooling can be changed while capturing (from the next frame) |
 | Capture | "Start capture" takes one frame at a time, **saves it as FITS (16-bit)** (destination / target_date-time / Light_0001.fits …, with OBJECT, exposure, gain, OFFSET, ISO, pixel size, site SITELAT / SITELONG and date in the FITS header) and then stacks it. The next exposure runs while stacking (up to 2 frames wait if it falls behind). Stop after a number of frames, pause, reset. Stacking without saving is possible too |
 | Masters | Captures **darks** (at the current exposure), **flats** (exposure found automatically for about 45% brightness) and **bias** (the shortest exposure) with the camera, makes masters by averaging without outliers, saves them to the "Masters" folder and uses them right away. The bias is subtracted from the flats |
-| Connection settings | INDI host and port (7624), location of the ZWO and Player One SDKs |
+| Connection settings | INDI host and port (7624), ASCOM Alpaca host (empty: found automatically; on iPhone and iPad enter the PC's IP address) and port (11111), location of the ZWO, Player One and other SDKs |
 
 Connecting a digital camera directly over USB (ImageCaptureCore) is not implemented yet. Use INDI (gPhoto), or
 watch the folder of the maker's tethering software (Nikon NX Tether, Sony Imaging Edge, EOS Utility) with "Watch a
@@ -635,7 +635,7 @@ saving are unchanged; PNG and JPEG are saved as shown).
 
 ### Polar alignment (its own screen)
 
-Menu "Capture" → "Open Polar Alignment" (⌥⌘A). Left: observing site and camera (ZWO, INDI and the simulator as in
+Menu "Capture" → "Open Polar Alignment" (⌥⌘A). Left: observing site and camera (the same as in
 live stacking); middle: the camera image (with the solved stars, the celestial pole, the RA axis and the target
 drawn over it, ×2 to ×8 zoom); right: the method.
 
@@ -801,7 +801,7 @@ free memory during the export (at the start and at its lowest) and the most memo
 
 * Fujifilm X-Trans, Foveon and four-color CFAs are not supported
 * Automatic optimization of the dark scale and bad column correction are not implemented
-* iPhone, iPad and Android cannot use USB cameras (INDI, the simulator)
+* iPhone, iPad and Android cannot use USB cameras (INDI, ASCOM Alpaca, the simulator)
 * On Windows and Linux the search of observing sites finds places in Japan only (worldwide on the Mac). Time-lapse
   video: on Windows MP4
   (H.264, HEVC) is made with Windows itself; MOV and ProRes need ffmpeg (`ffmpeg.exe` on the PATH or next to

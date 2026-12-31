@@ -53,7 +53,7 @@ ApplicationWindow {
         { title: I18n.t("タイムラプス"), short: I18n.t("タイムラプス"), icon: "film",
           summary: I18n.t("連続写真に処理を揃えてかけ、明るさのちらつきを抑えた動画にします。") },
         { title: I18n.t("ライブスタック"), short: I18n.t("ライブ"), icon: "sparkles",
-          summary: I18n.t("カメラ（ZWO ASI・INDI）や監視フォルダの画像を、撮りながら位置合わせしてスタックします。") },
+          summary: I18n.t("カメラ（ZWO・Player One・QHY・ASCOM・INDI など）や監視フォルダの画像を、撮りながら位置合わせしてスタックします。") },
         { title: I18n.t("極軸合わせ"), short: I18n.t("極軸"), icon: "scope",
           summary: I18n.t("カメラの画像から星の位置を解析し、極軸のずれを表示します。") }
     ]

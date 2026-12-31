@@ -179,7 +179,8 @@ vignetting, dust shadows and cosmic rays as 16-bit FITS, runs the standard flow 
   frames supplied by the app (C API callback), wavelets (identity at gain 1, sharper), RGB shift correction
 * Live stacking: the synthetic sequence above (darks, flats, rotation, satellites, clouds, wind, sky brightness),
   Bayer, the C API and files, reset while processing
-* Cameras: the simulator (capture, darks, tracking, master dark), a fake INDI server (listing, settings, capture,
+* Cameras: the simulator (capture, darks, tracking, master dark), fake SDKs (`Tests/FakeSdk`: Player One, QHY, SVBONY, ToupTek), a fake Alpaca server, a fake ASCOM driver (Windows CI:
+  `install_fake_ascom.ps1`; `ASTRO_TEST_ONLY=cameras` runs only the cameras), a fake INDI server (listing, settings, capture,
   receiving FITS)
 * Polar alignment: solving near the pole (unknown field of view, mirrored, narrow fields, pole outside the image,
   southern hemisphere, no false solutions), the RA axis, altitude and azimuth error (with and without refraction),

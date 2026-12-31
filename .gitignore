@@ -25,3 +25,6 @@ ThirdParty/ZWO/*
 # Player One's Camera SDK for Windows, the same
 ThirdParty/PlayerOne/*
 !ThirdParty/PlayerOne/README.md
+# The SDKs of the other camera makers, the same
+ThirdParty/CameraSDKs/*
+!ThirdParty/CameraSDKs/README.md

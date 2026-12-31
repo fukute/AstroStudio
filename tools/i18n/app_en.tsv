@@ -618,7 +618,6 @@ INDI（indiserver・KStars/Ekos・StellarMate・Astroberry）につながって�
 ポート	Port
 ZWO ASI SDK（libASICamera2.dylib）	ZWO ASI SDK (libASICamera2.dylib)
 自動（Application Support・/usr/local/lib など）	Automatic (Application Support, /usr/local/lib …)
-ターミナルで tools/install_zwo_sdk.sh を実行すると入ります（Apple silicon・Intel の両対応、libusb も）。設定を変えたら ↻ で探し直します	Run tools/install_zwo_sdk.sh in Terminal to install it (Apple silicon and Intel, libusb too). After changing the settings, press ↻ to look again
 露出時間	Exposure
 秒	s
  秒	 s
@@ -1613,3 +1612,13 @@ iOS の現像で開いています…	Opening it with the development of iOS…
 合成できませんでした	The images could not be combined
 合成するファイルのフォルダを選んでください	Choose the folder with the files to combine
 動画・画像を開くと、ここに表示します	Shown here once a video or pictures are opened
+接続の設定（INDI・Alpaca・SDK）	Connection settings (INDI, Alpaca, SDKs)
+ASCOM Alpaca のカメラも探す	Look for ASCOM Alpaca cameras too
+ネットワークの ASCOM Alpaca のカメラ。Windows の PC で ASCOM Remote を動かすと、その PC の ASCOM ドライバーのカメラをほかの PC・Mac・スマホから使えます	ASCOM Alpaca cameras on the network. With ASCOM Remote running on a Windows PC, the cameras of its ASCOM drivers can be used from other PCs, Macs and phones
+ほかのカメラの SDK のフォルダ（Player One・QHY・PoleMaster・SVBONY・ToupTek 系）	Folder of the other camera SDKs (Player One, QHY, PoleMaster, SVBONY, ToupTek family)
+ターミナルで tools/install_camera_sdks.sh を実行すると、ZWO・Player One・QHY（PoleMaster）・SVBONY の SDK がまとめて入ります（Apple silicon・Intel の両対応、libusb も）。設定を変えたら ↻ で探し直します	Run tools/install_camera_sdks.sh in Terminal to install the SDKs of ZWO, Player One, QHY (PoleMaster) and SVBONY (Apple silicon and Intel, with libusb). After changing a setting, search again with ↻
+iPhone・iPad では USB のカメラ（ZWO など）を直接は使えません。Raspberry Pi などの INDI サーバー（StellarMate・Astroberry など）か、Windows の ASCOM Remote（Alpaca）に Wi-Fi でつなぐか、シミュレーターで試せます。設定を変えたら ↻ で探し直します	An iPhone or iPad cannot use USB cameras (ZWO …) directly. Connect over Wi-Fi to an INDI server (Raspberry Pi with StellarMate, Astroberry …) or to ASCOM Remote (Alpaca) on Windows, or try the simulator. After changing a setting, search again with ↻
+ホスト（空：自動で探す）	Host (empty: found automatically)
+ホスト（PC の IP アドレス）	Host (IP address of the PC)
+大きさなどは接続するとわかります	Size etc. are shown once connected
+つながっているカメラを探し直す（INDI・Alpaca・SDK の設定はライブスタックの画面で）	Search for connected cameras again (the INDI, Alpaca and SDK settings are in Live Stack)

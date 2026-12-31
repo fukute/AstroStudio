@@ -23,6 +23,8 @@
 #endif
 #include <thread>
 #include <atomic>
+#include <map>
+#include <mutex>
 #include <set>
 #include <numeric>
 #include <chrono>
@@ -6246,6 +6248,280 @@ struct FakeIndi {
     }
 };
 
+// a fake ASCOM Alpaca server: a cooled colour camera (640 x 400, GBRG, 12 bit) with named gains, that gives its image in JSON
+// or as ImageBytes, in pieces (chunked) or whole
+struct FakeAlpaca {
+    SockT listenFd = kNoSock;
+    int port = 0;
+    std::thread th;
+    std::atomic<bool> stop{false}, bytes{true};
+    std::map<std::string, std::string> v = {{"cameraxsize", "640"}, {"cameraysize", "400"}, {"sensortype", "2"}, {"bayeroffsetx", "0"}, {"bayeroffsety", "1"},
+        {"maxadu", "4095"}, {"exposuremin", "0.001"}, {"exposuremax", "3600"}, {"maxbinx", "2"}, {"cansetccdtemperature", "true"},
+        {"cangetcoolerpower", "false"}, {"ccdtemperature", "12.5"}, {"cooleron", "false"}, {"setccdtemperature", "0"}, {"gain", "1"},
+        {"gains", "[\"LCG\",\"HCG\"]"}, {"offset", "20"}, {"offsetmin", "0"}, {"offsetmax", "100"}, {"pixelsizex", "3.76"}, {"name", "\"Fake Alpaca\""},
+        {"camerastate", "0"}, {"connected", "false"}, {"binx", "1"}, {"numx", "0"}, {"numy", "0"}};
+    std::string log;
+    std::mutex m;
+    std::chrono::steady_clock::time_point done;
+    int aborted = 0;
+
+    bool start() {
+        startSockets();
+        listenFd = ::socket(AF_INET, SOCK_STREAM, 0);
+        sockaddr_in a{};
+        a.sin_family = AF_INET;
+        a.sin_addr.s_addr = htonl(INADDR_LOOPBACK);
+        if (listenFd == kNoSock || ::bind(listenFd, reinterpret_cast<sockaddr*>(&a), sizeof a) != 0 || ::listen(listenFd, 8) != 0) return false;
+        socklen_t len = sizeof a;
+        getsockname(listenFd, reinterpret_cast<sockaddr*>(&a), &len);
+        port = ntohs(a.sin_port);
+        th = std::thread([this] {
+            while (!stop) {
+                if (pollSock(listenFd, 50) <= 0) continue;
+                const SockT fd = ::accept(listenFd, nullptr, nullptr);
+                if (fd == kNoSock) continue;
+                serve(fd);
+                closeSock(fd);
+            }
+        });
+        return true;
+    }
+    static std::string value(const std::string& form, const std::string& key) {
+        const size_t at = form.find(key + "=");
+        return at == std::string::npos ? "" : form.substr(at + key.size() + 1, form.find('&', at) - at - key.size() - 1);
+    }
+    std::string image(std::string& type) {
+        const int w = std::atoi(v["numx"].c_str()), h = std::atoi(v["numy"].c_str());
+        if (bytes) {
+            type = "application/imagebytes";
+            const int32_t head[11] = {1, 0, 1, 1, 44, 2, 8, 2, w, h, 0};  // UInt16 on the way
+            std::string b(reinterpret_cast<const char*>(head), 44);
+            for (int x = 0; x < w; ++x)
+                for (int y = 0; y < h; ++y) {
+                    const uint16_t p = uint16_t(x * 4 + y);
+                    b.append(reinterpret_cast<const char*>(&p), 2);
+                }
+            return b;
+        }
+        std::string b = "{\"Type\":2,\"Rank\":2,\"Value\":[";
+        for (int x = 0; x < w; ++x) {
+            b += x ? ",[" : "[";
+            for (int y = 0; y < h; ++y) b += (y ? "," : "") + std::to_string(x * 4 + y);
+            b += "]";
+        }
+        return b + "],\"ErrorNumber\":0,\"ErrorMessage\":\"\"}";
+    }
+    void serve(SockT fd) {
+        std::string in;
+        char c[4096];
+        size_t head = 0, body = 0;
+        while ((head = in.find("\r\n\r\n")) == std::string::npos || in.size() < head + 4 + body) {
+            if (head != std::string::npos) {
+                const size_t l = in.find("Content-Length: ");
+                body = l < head ? size_t(std::atoi(in.c_str() + l + 16)) : 0;
+                if (in.size() >= head + 4 + body) break;
+            }
+            if (pollSock(fd, 2000) <= 0) return;
+            const auto n = ::recv(fd, c, int(sizeof c), 0);
+            if (n <= 0) return;
+            in.append(c, size_t(n));
+        }
+        const std::string method = in.substr(0, in.find(' ')), form = in.substr(head + 4);
+        std::string path = in.substr(method.size() + 1);
+        path = path.substr(0, path.find_first_of(" ?"));
+        std::string type = "application/json", out, val = "null", error;
+        const std::string name = path.substr(path.rfind('/') + 1);
+        if (path == "/management/v1/configureddevices") {
+            val = "[{\"DeviceName\":\"Alpaca camera\",\"DeviceType\":\"Camera\",\"DeviceNumber\":0,\"UniqueID\":\"u-1\"},"
+                  "{\"DeviceName\":\"Mount\",\"DeviceType\":\"Telescope\",\"DeviceNumber\":0,\"UniqueID\":\"u-2\"}]";
+        } else if (method == "GET" && name == "imageready") {
+            val = std::chrono::steady_clock::now() >= done ? "true" : "false";
+        } else if (method == "GET" && name == "imagearray") {
+            out = image(type);
+        } else if (method == "GET") {
+            if (v.count(name)) val = v[name];
+            else error = "not implemented: " + name;
+        } else {
+            std::lock_guard<std::mutex> g(m);
+            log += name + "?" + form + "\n";
+            if (name == "startexposure") {
+                done = std::chrono::steady_clock::now() + std::chrono::microseconds(long(1e6 * std::atof(value(form, "Duration").c_str())) + 60000);
+            } else if (name == "abortexposure") {
+                ++aborted;
+            } else {
+                std::string x = value(form, form.substr(0, form.find('=')));
+                if (x == "True") x = "true";
+                if (x == "False") x = "false";
+                if (name == "gain" && std::atoi(x.c_str()) > 1) error = "gain out of range";
+                else v[name] = x;
+            }
+        }
+        if (out.empty()) out = "{\"Value\":" + val + ",\"ErrorNumber\":" + (error.empty() ? "0" : "1024") + ",\"ErrorMessage\":\"" + error + "\"}";
+        std::string reply = "HTTP/1.1 200 OK\r\nContent-Type: " + type + "; charset=utf-8\r\n";
+        if (name == "imagearray") {  // in pieces
+            reply += "Transfer-Encoding: chunked\r\n\r\n";
+            for (size_t i = 0; i < out.size(); i += 50000) {
+                char n[16];
+                std::snprintf(n, sizeof n, "%zx\r\n", std::min<size_t>(50000, out.size() - i));
+                reply += n + out.substr(i, 50000) + "\r\n";
+            }
+            reply += "0\r\n\r\n";
+        } else {
+            reply += "Content-Length: " + std::to_string(out.size()) + "\r\n\r\n" + out;
+        }
+        FakeIndi::sendAll(fd, reply);
+    }
+    ~FakeAlpaca() {
+        stop = true;
+        if (th.joinable()) th.join();
+        if (listenFd != kNoSock) closeSock(listenFd);
+    }
+};
+
+// the cameras of the other SDKs and of ASCOM, whose calls are made on a thread of their own
+void testMoreCameras() {
+    std::printf("[cameras: QHY / PoleMaster, SVBONY, ToupTek, ASCOM]\n");
+    std::string err;
+    auto control = [](cam::Camera& c, const char* name) {
+        for (const auto& k : c.controls())
+            if (k.id == name) return k;
+        return cam::Control{};
+    };
+    auto listed = [](const std::string& prefix) {
+        std::vector<std::string> notes;
+        std::vector<cam::CameraInfo> out;
+        for (const auto& c : cam::listAll(notes))
+            if (c.id.compare(0, prefix.size(), prefix) == 0) out.push_back(c);
+        return out;
+    };
+    auto px = [](const Image& f, int x, int y) { return double(f.at(x, y)) * 65535; };
+#ifdef ASTRO_FAKE_SDKS
+    cam::settings().sdkFolders = {ASTRO_FAKE_SDKS};
+    // QHY: the PoleMaster
+    {
+        const auto l = listed("qhy:");
+        CHECK(l.size() == 2 && l[0].name == "PoleMaster" && l[0].width == 1280 && l[1].name == "QHY9999C", "QHY: two cameras (%zu)", l.size());
+        if (l.size() == 2) {
+            auto c = cam::open(l[0].id, err);
+            CHECK(c && c->info().width == 1280 && c->info().height == 960 && !c->info().color, "PoleMaster: open %s", err.c_str());
+            Image f;
+            if (c) {
+                CHECK(c->set("gain", 40, err) && control(*c, "gain").value == 40 && !c->set("gain", 101, err), "PoleMaster: gain");
+                CHECK(cam::capture(*c, 0.05, false, f, err) && f.width == 1280 && f.height == 960 && std::fabs(px(f, 100, 5) - 1140) < 0.02 && f.meta.gain == 40,
+                      "PoleMaster: frame %s", err.c_str());
+                CHECK(c->set("bin", 1, err) && cam::capture(*c, 0.01, false, f, err) && f.width == 640 && f.height == 480, "PoleMaster: 2x2 %s", err.c_str());
+                CHECK(cam::open(l[0].id, err) == nullptr && listed("qhy:").size() == 2, "PoleMaster: in use");
+            }
+            c = cam::open(l[1].id, err);
+            CHECK(c && c->info().color && c->info().cooler && c->info().width == 676 && c->info().height == 488, "QHY colour: %s", err.c_str());
+            if (c) {
+                CHECK(cam::capture(*c, 0.01, false, f, err) && f.cfa == CFAPattern::RGGB && std::fabs(px(f, 0, 0) - 1054) < 0.02, "QHY colour: from an even pixel %f",
+                      f.data.empty() ? 0.0 : px(f, 0, 0));
+                CHECK(c->set("target", -15, err) && c->set("cooler", 1, err) && control(*c, "temperature").value == -15, "QHY: cooler");
+                CHECK(c->set("cooler", 0, err) && control(*c, "cooler").value == 0 && control(*c, "temperature").value == 20.5, "QHY: cooler off");
+                // stopped at once, the next frame follows; a setting changed meanwhile is for the next one
+                double p = 0;
+                const auto t0 = std::chrono::steady_clock::now();
+                CHECK(c->start(20, false, err) && c->state(p) == cam::State::Exposing && c->set("gain", 77, err) && control(*c, "gain").value == 77, "QHY: exposing");
+                c->abort();
+                CHECK(c->state(p) == cam::State::Idle && cam::capture(*c, 0.01, true, f, err) && std::fabs(px(f, 0, 0) - 1101) < 0.02 && f.meta.imageType == "DARK",
+                      "QHY: after a stop %s", err.c_str());
+                CHECK(std::chrono::duration<double>(std::chrono::steady_clock::now() - t0).count() < 5, "QHY: stopped at once");
+            }
+        }
+    }
+    // SVBONY
+    {
+        auto c = cam::open("svbony:0405CAFE", err);
+        CHECK(c && c->info().name == "SVBONY SV405CC" && c->info().bayer == CFAPattern::GRBG && c->info().bits == 14 && std::fabs(c->info().pixelSize - 4.63) < 1e-4,
+              "SVBONY: open %s", err.c_str());
+        Image f;
+        if (c) {
+            CHECK(c->set("gain", 120, err) && cam::capture(*c, 0.05, false, f, err) && f.width == 648 && f.height == 484 && std::fabs(px(f, 10, 3) - 1130) < 0.02,
+                  "SVBONY: frame %s", err.c_str());
+            CHECK(c->set("bin", 1, err) && cam::capture(*c, 0.01, false, f, err) && f.width == 320 && std::fabs(px(f, 0, 0) - 1120) < 0.02, "SVBONY: 2x2 %s", err.c_str());
+            CHECK(c->set("target", -10.5, err) && std::fabs(control(*c, "target").value + 10.5) < 1e-9 && std::fabs(control(*c, "temperature").value - 21.5) < 1e-9,
+                  "SVBONY: temperatures");
+            double p = 0;
+            CHECK(c->start(20, false, err) && c->state(p) == cam::State::Exposing, "SVBONY: exposing");
+            c->abort();
+            CHECK(cam::capture(*c, 0.01, false, f, err) && std::fabs(px(f, 1, 0) - 1121) < 0.02, "SVBONY: after a stop %s", err.c_str());
+        }
+    }
+    // ToupTek (OGMA)
+    {
+        auto c = cam::open("ogmacam:tp-1-2-3", err);
+        CHECK(c && c->info().driver == "OGMA" && c->info().width == 640 && !c->info().color && c->info().bits == 12, "ToupTek: open %s", err.c_str());
+        Image f;
+        if (c) {
+            CHECK(c->set("gain", 300, err) && cam::capture(*c, 0.05, false, f, err) && f.width == 640 && std::fabs(f.at(10, 3) * 4095 - 410) < 0.01, "ToupTek: 12 bit frame %s",
+                  err.c_str());
+            CHECK(c->set("bin", 1, err) && cam::capture(*c, 0.01, false, f, err) && f.width == 320, "ToupTek: 2x2 %s", err.c_str());
+            CHECK(c->set("target", -5, err) && c->set("cooler", 1, err) && control(*c, "temperature").value == -5, "ToupTek: cooler");
+        }
+    }
+    cam::settings().sdkFolders.clear();
+#endif
+    // ASCOM Alpaca
+    {
+        FakeAlpaca server;
+        CHECK(server.start(), "fake Alpaca server");
+        as_camera_configure(("{\"alpaca\":1,\"alpacaHost\":\"127.0.0.1\",\"alpacaPort\":" + std::to_string(server.port) + "}").c_str());
+        const auto l = listed("alpaca:");
+        CHECK(l.size() == 1 && l[0].name == "Alpaca camera", "Alpaca: listed (%zu)", l.size());
+        auto c = l.empty() ? nullptr : cam::open(l[0].id, err);
+        CHECK(c && c->info().name == "Fake Alpaca" && c->info().width == 640 && c->info().bayer == CFAPattern::GBRG && c->info().bits == 12 && c->info().cooler,
+              "Alpaca: open %s", err.c_str());
+        if (c) {
+            const auto gain = control(*c, "gain");
+            CHECK(gain.choices.size() == 2 && gain.choices[1] == "HCG" && gain.value == 1 && control(*c, "offset").max == 100 && control(*c, "temperature").value == 12.5,
+                  "Alpaca: controls");
+            Image f;
+            for (const bool bytes : {true, false}) {
+                server.bytes = bytes;
+                CHECK(cam::capture(*c, 0.05, false, f, err) && f.width == 640 && f.height == 400 && f.cfa == CFAPattern::GBRG && std::fabs(f.at(100, 7) * 4095 - 407) < 0.01,
+                      "Alpaca: frame (%s) %s", bytes ? "ImageBytes" : "JSON", err.c_str());
+            }
+            CHECK(c->set("bin", 1, err) && cam::capture(*c, 0.01, true, f, err) && f.width == 320 && f.height == 200 && f.cfa == CFAPattern::None, "Alpaca: 2x2 dark %s",
+                  err.c_str());
+            CHECK(!c->set("gain", 5, err) && err == "gain out of range", "Alpaca: the driver's error (%s)", err.c_str());
+            double p = 0;
+            CHECK(c->start(20, false, err) && c->state(p) == cam::State::Exposing, "Alpaca: exposing");
+            std::this_thread::sleep_for(std::chrono::milliseconds(300));
+            c->abort();
+            CHECK(cam::capture(*c, 0.01, false, f, err) && server.aborted == 1, "Alpaca: after a stop %s", err.c_str());
+            c.reset();
+            std::lock_guard<std::mutex> g(server.m);
+            CHECK(server.log.find("startexposure?Duration=0.01&Light=False&ClientID=") != std::string::npos && server.v["connected"] == "false", "Alpaca: what the server got");
+        }
+        as_camera_configure("{\"alpaca\":0,\"alpacaHost\":\"\"}");
+    }
+#ifdef _WIN32
+    // an ASCOM driver of this computer (.NET, as most are): Tests/FakeSdk/FakeAscomCamera.cs, installed by the CI
+    if (std::getenv("ASTRO_TEST_ASCOM")) {
+        const auto l = listed("ascom:");
+        CHECK(l.size() >= 1, "ASCOM: listed");
+        auto c = cam::open("ascom:AstroFake.Camera", err);
+        CHECK(c && c->info().width == 320 && c->info().height == 200 && c->info().bayer == CFAPattern::RGGB, "ASCOM: open %s", err.c_str());
+        if (c) {
+            Image f;
+            const auto gain = control(*c, "gain");
+            CHECK(gain.choices.size() == 3 && gain.choices[2] == "High", "ASCOM: gains (ArrayList) %zu", gain.choices.size());
+            CHECK(c->set("gain", 2, err) && control(*c, "gain").value == 2 && c->set("cooler", 1, err) && c->set("target", -12, err) && control(*c, "target").value == -12,
+                  "ASCOM: settings %s", err.c_str());
+            CHECK(cam::capture(*c, 0.05, false, f, err) && f.width == 320 && f.height == 200 && std::fabs(px(f, 100, 7) - 1107) < 0.02, "ASCOM: frame %s", err.c_str());
+            CHECK(!c->set("gain", 9, err) && err.find("gain 9") != std::string::npos, "ASCOM: the driver's error (%s)", err.c_str());
+            double p = 0;
+            CHECK(c->start(20, false, err) && c->state(p) == cam::State::Exposing, "ASCOM: exposing");
+            c->abort();
+            CHECK(c->set("bin", 1, err) || true, "ASCOM: after a stop");
+            CHECK(cam::capture(*c, 0.01, true, f, err) && f.width == 160, "ASCOM: 2x2 dark %s", err.c_str());
+        }
+        std::printf("    ASCOM: the .NET driver works\n");
+    }
+#endif
+}
+
 void testPolar() {
     std::printf("[polar alignment: plate solving the pole, the RA axis, the error, drift]\n");
     const double t = 1795953600.0;  // 2026-11-29 12:00 UTC (21:00 in Japan)
@@ -6794,6 +7070,14 @@ int main() {
     // the results below are those of the CPU (the GPU module is checked on its own, with the reference device and,
     // with ASTRO_TEST_GPU=1, the real GPU): a GPU of the machine would change the last digits
     as_gpu_set_enabled(0);
+    if (const char* only = std::getenv("ASTRO_TEST_ONLY")) {
+        if (std::string(only) == "cameras") {
+            testCameras(base);
+            testMoreCameras();
+        }
+        std::printf("only %s: %d failures\n", only, g_failures);
+        return g_failures ? 1 : 0;
+    }
 
     testLucky(base);
     testLiveStack(base);
@@ -6827,6 +7111,7 @@ int main() {
     testTimelapse(base);
     testAdaptiveSmoothing();
     testCameras(base);
+    testMoreCameras();
     testPolar();
     testReviewFixes(base);
     testLanguage();

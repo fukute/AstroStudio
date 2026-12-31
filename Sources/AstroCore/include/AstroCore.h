@@ -287,10 +287,13 @@ AS_API void as_lucky_stack_roi(const ASLucky* l, int* x, int* y, int* w, int* h,
 AS_API int as_lucky_points(const ASLucky* l, double* xysf, int maxPoints);
 
 /* ---- カメラ -----------------------------------------------------------------------------------------
-   ZWO ASI and Player One (their SDK libraries, loaded when present), any camera of an INDI server, and a simulator.
+   ZWO ASI, Player One, QHY (PoleMaster), SVBONY, ToupTek and its brands (their SDK libraries, loaded when present), ASCOM
+   drivers (Windows), ASCOM Alpaca devices, any camera of an INDI server, and a simulator.
    configure: {"indi": 1, "indiHost": "localhost", "indiPort": 7624, "zwoLibraries": ["/path/libASICamera2.dylib"],
                "playerOneLibraries": ["/path/libPlayerOneCamera.dylib"],
-               "latitude": 35.6, "longitude": 139.7}
+               "sdkFolders": ["/folder/with/SDK libraries"], "alpaca": 1, "alpacaHost": "" (found by itself),
+               "alpacaPort": 11111, "latitude": 35.6, "longitude": 139.7}
+   setup: the driver's own window of settings (id "ascom:…"); returns when it is closed (not on the main thread)
    list: JSON {"cameras": [{"id","name","driver","width","height","color","bayer","pixelSize","bits","cooler","note"}],
                 "notes": ["…"]} (may take a moment: the INDI server, USB)
    controls: [{"id","name","min","max","step","value","writable","choices":[…],"unit","help"}]
@@ -299,6 +302,7 @@ typedef struct ASCamera ASCamera;
 AS_API void as_camera_configure(const char* json);
 AS_API char* as_camera_list(void);
 AS_API ASCamera* as_camera_open(const char* id, char* err, int errLen);
+AS_API int as_camera_setup(const char* id, char* err, int errLen);
 AS_API void as_camera_close(ASCamera* c);
 AS_API char* as_camera_info(ASCamera* c);
 AS_API char* as_camera_controls(ASCamera* c);

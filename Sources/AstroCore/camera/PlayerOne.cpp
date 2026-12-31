@@ -117,6 +117,7 @@ Sdk& sdk() {
         std::lock_guard<std::mutex> g(settingsLock());
         paths = settings().playerOneLibraries;
     }
+    for (std::string& p : librarySearch("PlayerOneCamera")) paths.push_back(std::move(p));  // (the folders of the settings)
 #ifdef _WIN32
     if (const std::string own = besideProgram(L"PlayerOneCamera.dll"); !own.empty()) paths.push_back(own);
     paths.push_back("PlayerOneCamera.dll");

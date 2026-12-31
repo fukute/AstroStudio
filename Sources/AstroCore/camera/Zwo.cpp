@@ -101,12 +101,13 @@ Sdk& sdk() {
         std::lock_guard<std::mutex> g(settingsLock());
         paths = settings().zwoLibraries;
     }
+    for (std::string& p : librarySearch("ASICamera2")) paths.push_back(std::move(p));  // (the folders of the settings)
 #ifdef _WIN32
     // next to AstroStudio.exe (the build copies it from ThirdParty/ZWO), then the folders of the PATH
     if (const std::string own = besideProgram(L"ASICamera2.dll"); !own.empty()) paths.push_back(own);
     paths.push_back("ASICamera2.dll");
 #elif defined(__APPLE__)
-    // tools/install_zwo_sdk.sh puts it in Application Support
+    // tools/install_camera_sdks.sh puts it in Application Support
     if (const char* home = std::getenv("HOME"))
         paths.push_back(std::string(home) + "/Library/Application Support/AstroStudio/lib/libASICamera2.dylib");
     for (const char* p : {"libASICamera2.dylib", "/usr/local/lib/libASICamera2.dylib", "/opt/homebrew/lib/libASICamera2.dylib",
@@ -133,7 +134,7 @@ Sdk& sdk() {
 #ifdef _WIN32
             s.error = tr("ZWO の SDK（ASICamera2.dll）が見つかりません。SDK の lib\\x64\\ASICamera2.dll を AstroStudio.exe と同じフォルダに置くか、設定でライブラリの場所を指定してください");
 #elif defined(__APPLE__)
-            s.error = tr("ZWO の SDK（libASICamera2）が見つかりません。tools/install_zwo_sdk.sh で入れるか、設定でライブラリの場所を指定してください");
+            s.error = tr("ZWO の SDK（libASICamera2）が見つかりません。tools/install_camera_sdks.sh で入れるか、設定でライブラリの場所を指定してください");
 #else
             s.error = tr("ZWO の SDK（libASICamera2.so）が見つかりません。SDK の lib/x64（Raspberry Pi などは armv8）の libASICamera2.so を /usr/local/lib に入れるか、設定でライブラリの場所を指定してください");
 #endif
@@ -141,7 +142,7 @@ Sdk& sdk() {
             s.error = tr("ZWO の SDK（") + failedPath + tr("）は 32 bit 用です。SDK の lib\\x64 の ASICamera2.dll を使ってください");
         } else if (why.find("incompatible architecture") != std::string::npos || why.find("wrong architecture") != std::string::npos) {
             s.error = tr("ZWO の SDK（") + failedPath + tr("）は、この Mac の CPU 用ではありません（Intel 用のライブラリを Apple silicon で使うなど）。"
-                      "tools/install_zwo_sdk.sh で両対応のものを入れてください");
+                      "tools/install_camera_sdks.sh で両対応のものを入れてください");
         } else if (why.find("libusb") != std::string::npos) {
             s.error = tr("ZWO の SDK に必要な libusb が見つかりません。ターミナルで brew install libusb を実行してください");
         } else {

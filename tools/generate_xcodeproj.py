@@ -205,7 +205,7 @@ app_settings = {
     "SUPPORTED_PLATFORMS": "macosx",
     "SUPPORTS_MACCATALYST": "NO",
     "PRODUCT_BUNDLE_IDENTIFIER": "com.example.AstroStudio",
-    "MARKETING_VERSION": "0.5.3",
+    "MARKETING_VERSION": "0.5.4",
     "CURRENT_PROJECT_VERSION": "1",
     "GENERATE_INFOPLIST_FILE": "YES",
     "INFOPLIST_KEY_CFBundleDisplayName": "AstroStudio",
@@ -223,8 +223,8 @@ app_settings = {
 ios_common = {
     "PRODUCT_NAME": "AstroStudio",
     "PRODUCT_BUNDLE_IDENTIFIER": "$(ASTRO_IOS_BUNDLE_ID)",
-    "MARKETING_VERSION": "0.5.3",
-    "CURRENT_PROJECT_VERSION": "8",
+    "MARKETING_VERSION": "0.5.4",
+    "CURRENT_PROJECT_VERSION": "9",
     "SDKROOT": "iphoneos",
     "SUPPORTED_PLATFORMS": "iphoneos iphonesimulator",
     "SUPPORTS_MACCATALYST": "NO",
@@ -244,7 +244,7 @@ ios_common = {
     "INFOPLIST_KEY_UILaunchScreen_Generation": "YES",
     # INDI servers (a Raspberry Pi with the cameras) on the local network; videos of a time-lapse into Photos
     "INFOPLIST_KEY_NSLocalNetworkUsageDescription":
-        "ライブスタック・極軸合わせで、INDI サーバー（Raspberry Pi などにつないだカメラ）に Wi-Fi でつなぎます。",
+        "ライブスタック・極軸合わせで、INDI・ASCOM Alpaca のサーバー（Raspberry Pi や PC につないだカメラ）に Wi-Fi でつなぎます。",
     "INFOPLIST_KEY_NSPhotoLibraryUsageDescription":
         "iCloud 写真にある RAW の元のファイルを読み込みます (reads the original RAW files kept in iCloud Photos)",
     "INFOPLIST_KEY_NSPhotoLibraryAddUsageDescription":

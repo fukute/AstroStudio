@@ -24,7 +24,7 @@ Windows, Linux and Android interface is Qt 6 (`apps/qt`) ([porting plan](docs/en
 | Compositing | Lighten, darken, average, moving-object removal, super-resolution; channel combination (LRGB, SHO, HOO) |
 | Time-lapse | RAW development, keyframed adjustments, star trails, H.264 / HEVC / ProRes export |
 | Moon and planets | SER, AVI (including OpenDML over 4 GB), MP4, MOV; selection of the best frames; alignment at many points; rejection of damaged frames |
-| Live stacking | Stacks while you shoot (watched folder, ZWO and INDI cameras, a simulator) |
+| Live stacking | Stacks while you shoot (watched folder, ZWO, Player One, QHY, SVBONY, ToupTek, ASCOM and INDI cameras, a simulator) |
 | Polar alignment | Plate solving of images near the celestial pole; rotation, reticle and drift methods; refraction correction |
 
 See [Features and usage](docs/en/MANUAL.md) for details.

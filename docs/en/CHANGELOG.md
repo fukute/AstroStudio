@@ -2,6 +2,17 @@
 
 **English** | [日本語](../CHANGELOG.md)
 
+## 2026-12-31 (0.5.4)
+
+* More cameras for Live Stack and Polar Alignment: **QHY (the PoleMaster polar scope too)**, **SVBONY**, **ToupTek and its brands** (Altair, OGMA,
+  RisingCam, Omegon …), each through its maker's SDK library when that is there
+* **ASCOM** (Windows): the installed ASCOM camera drivers appear in the list, and the driver's settings window can be opened. The driver must
+  work in 64-bit programs
+* **ASCOM Alpaca** (network) on every platform: with ASCOM Remote running on a Windows PC, its cameras can be used from a Mac, iPhone, Android …
+* Mac: `tools/install_camera_sdks.sh` installs the SDKs of ZWO, Player One, QHY and SVBONY together. Player One cameras work on the Mac too
+* Android: the app had Qt's standard icon instead of its own. The app's id is right now too, so remove the earlier version before installing
+* The new cameras were tested with stand-in SDKs, servers and drivers, not yet with real cameras
+
 ## 2026-12-31 (0.5.3)
 
 * Time-lapse: with light trails, the lights and the noise of the frames before piled up on the ground as well, so the **ground mask** seemed to

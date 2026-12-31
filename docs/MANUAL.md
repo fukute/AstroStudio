@@ -476,11 +476,11 @@ RCD は星のような細かい点像で、バイリニアより誤差がおよ�
 
 | 部分 | 内容 |
 |---|---|
-| カメラ | **ZWO ASI**（ZWO の ASI Camera SDK の `libASICamera2.dylib` を `/usr/local/lib` などに入れる、または場所を指定。Apple silicon では `tools/install_zwo_sdk.sh` で入ります。Windows は SDK の `lib\x64\ASICamera2.dll` を `AstroStudio.exe` の隣に置く（SDK を [`ThirdParty/ZWO`](../ThirdParty/ZWO/README.md) に展開するとビルドのたびにコピー）と、ZWO の ASI カメラドライバー）、**Player One**（Windows・Linux 版。SDK の `lib\x64\PlayerOneCamera.dll` を `AstroStudio.exe` の隣に置く（[`ThirdParty/PlayerOne`](../ThirdParty/PlayerOne/README.md) に展開するとビルドのたびにコピー）と、Player One のカメラドライバー。Linux は `libPlayerOneCamera.so` を `/usr/local/lib` に）、**INDI**（indiserver・KStars/Ekos・StellarMate・Astroberry の CCD。キヤノン・ニコン・ソニーのデジカメも INDI の gPhoto ドライバーで）、**シミュレーター**（極軸カメラ・カラーの星野カメラ：練習・試験用）。↻ で探し直し、「接続」 |
+| カメラ | **ZWO ASI**（ZWO の ASI Camera SDK の `libASICamera2.dylib` を `/usr/local/lib` などに入れる、または場所を指定。Apple silicon では `tools/install_zwo_sdk.sh` で入ります。Windows は SDK の `lib\x64\ASICamera2.dll` を `AstroStudio.exe` の隣に置く（SDK を [`ThirdParty/ZWO`](../ThirdParty/ZWO/README.md) に展開するとビルドのたびにコピー）と、ZWO の ASI カメラドライバー）、**Player One**（Mac は `tools/install_camera_sdks.sh`。Windows は SDK の `lib\x64\PlayerOneCamera.dll` を `AstroStudio.exe` の隣に置く（[`ThirdParty/PlayerOne`](../ThirdParty/PlayerOne/README.md) に展開するとビルドのたびにコピー）と、Player One のカメラドライバー。Linux は `libPlayerOneCamera.so` を `/usr/local/lib` に）、**QHY・PoleMaster**（`qhyccd.dll`／`libqhyccd`）、**SVBONY**（`SVBCameraSDK.dll`／`libSVBCameraSDK`）、**ToupTek とその系列**（`toupcam`・`altaircam`・`ogmacam`・`nncam` など）：メーカーの SDK のライブラリ（64 bit 用）を `AstroStudio.exe` の隣に置くか、「接続の設定」でフォルダを選びます（Mac の ZWO・Player One・QHY・SVBONY は `tools/install_camera_sdks.sh` でまとめて入ります。カメラの USB ドライバーも必要です）、**ASCOM**（Windows。ASCOM Platform とカメラの ASCOM ドライバーを入れると一覧に出ます。「ドライバーの設定…」でドライバーの窓。64 bit 対応のドライバーが必要で、32 bit 専用のものは ASCOM Remote を通して Alpaca で使います）、**ASCOM Alpaca**（ネットワーク。「接続の設定」で入れると探します。見つからないときはホストとポート 11111 を）、**INDI**（indiserver・KStars/Ekos・StellarMate・Astroberry の CCD。キヤノン・ニコン・ソニーのデジカメも INDI の gPhoto ドライバーで）、**シミュレーター**（極軸カメラ・カラーの星野カメラ：練習・試験用）。↻ で探し直し、「接続」 |
 | 設定 | 露出時間（秒・よく使う値のメニュー）と、カメラが持つもの：ゲイン・オフセット（ブラックレベル）・ISO・ビニング・冷却（目標温度・冷却の強さ・センサー温度は 5 秒ごとに更新）・USB の帯域・ヒーター。ゲイン・オフセット・冷却は撮影中も変えられます（次のフレームから） |
 | 撮影 | 「撮影開始」で 1 枚ずつ撮り、**FITS（16 bit）で保存**（保存先 / 対象名_日時 / Light_0001.fits …、FITS に OBJECT・露出・ゲイン・OFFSET・ISO・画素の大きさ・撮影場所 SITELAT / SITELONG・日時）してから重ねます。重ねている間に次を露出します（遅れたら 2 枚まで待たせる）。枚数を決めて止める・一時停止・リセット。保存しないで重ねるだけにもできます |
 | マスター | カメラで**ダーク**（今の露出時間）・**フラット**（露出を自動で探して明るさ約 45%）・**バイアス**（最短の露出）を枚数分撮り、飛び出した値を除いた平均で作って「Masters」フォルダに保存し、そのまま使います。バイアスはフラットから引きます |
-| 接続の設定 | INDI のホスト・ポート（7624）、ZWO・Player One の SDK の場所 |
+| 接続の設定 | INDI のホスト・ポート（7624）、ASCOM Alpaca のホスト（空なら自動で探す。iPhone・iPad では PC の IP アドレスを入れる）・ポート（11111）、ZWO・Player One・そのほかの SDK の場所 |
 
 デジカメを USB でつなぐ方法（ImageCaptureCore）はまだ入れていません。INDI（gPhoto）を使うか、メーカーのテザー撮影ソフト（Nikon NX Tether・Sony Imaging Edge・EOS Utility）の保存先を「フォルダを見る」で見てください。
 ZWO と Player One はカメラがない環境で作ったので、ASICamera2.h・PlayerOneCamera.h のとおりの呼び出しですが、実機では未確認です。
@@ -500,7 +500,7 @@ ZWO と Player One はカメラがない環境で作ったので、ASICamera2.h�
 
 ### 極軸合わせ（別画面）
 
-メニュー「撮影」→「極軸合わせを開く」（⌥⌘A）。左：撮影場所・カメラ（ライブスタックと同じ ZWO・INDI・シミュレーター）、中：カメラの像（解析した星・天の極・赤経軸・目標を重ねて表示、×2〜×8 の拡大）、右：方法。
+メニュー「撮影」→「極軸合わせを開く」（⌥⌘A）。左：撮影場所・カメラ（ライブスタックと同じ。PoleMaster は QHY の SDK で）、中：カメラの像（解析した星・天の極・赤経軸・目標を重ねて表示、×2〜×8 の拡大）、右：方法。
 
 | 方法 | 内容 |
 |---|---|
@@ -548,7 +548,7 @@ Mac と同じ SwiftUI のアプリ（同じソース）で、画面と操作は 
   1 枚を 2 行で表します（番号・ファイル・時刻と、露出・測定・結果）
   * **カメラ**：iPhone・iPad では USB のカメラ（ZWO など）は直接使えません。Raspberry Pi などの INDI サーバー（StellarMate・
     Astroberry など）に Wi-Fi でつなぐか（ライブスタックの「接続の設定」で INDI のホストとポート。初めてのときローカル
-    ネットワークの使用を許可します）、シミュレーターで練習できます。撮影ソフトが保存するフォルダの監視は、「ファイル」App で
+    ネットワークの使用を許可します）、Windows の ASCOM Remote（Alpaca。PC の IP アドレスとポート 11111）につなぐか、シミュレーターで練習できます。撮影ソフトが保存するフォルダの監視は、「ファイル」App で
     見えるフォルダ（iCloud Drive・外部ストレージ・ファイルサーバー（SMB）など）を選びます
   * **保存先**：撮ったフレームとマスターは、保存先を選ばなければアプリのフォルダーの Captures、タイムラプスの書き出しは
     Timelapse（連番画像はその中のフォルダ）です。動画を書き出すと共有の画面が出るので、「ビデオを保存」で「写真」へ、
@@ -609,8 +609,8 @@ Windows・Linux と同じ Qt の画面です。
 * **タイムラプス**：フォルダの写真をすべてアプリの中へコピーしてから始めます（写真の合計の大きさ＋512 MB の空きが必要です。
   別のフォルダを開くと前のコピーは消えます）。書き出しは MP4（H.264・HEVC。端末の動画の機能で作ります）と連番画像です。
   動画は保存先を選び、連番画像はアプリのフォルダーの新しいフォルダに入ります。書き出しの間は画面が消えません
-* **ライブスタック・極軸合わせのカメラ**：USB のカメラ（ZWO・Player One など）は直接使えません。INDI サーバーに Wi-Fi で
-  つなぐか、監視フォルダ、シミュレーターを使ってください。撮ったフレームとマスターはアプリのフォルダーに保存します
+* **ライブスタック・極軸合わせのカメラ**：USB のカメラ（ZWO・Player One など）は直接使えません。INDI サーバーか
+  Windows の ASCOM Remote（Alpaca）に Wi-Fi でつなぐか、監視フォルダ、シミュレーターを使ってください。撮ったフレームとマスターはアプリのフォルダーに保存します
 * メモリ：大きな画像を多く重ねるとメモリが足りなくなることがあります（そのときは「メモリが足りません」と出ます）。
   ライトの枚数を減らすか、画像処理の「メモリ上限」を小さくしてください
 
@@ -636,6 +636,6 @@ Linux：`~/.local/share/AstroStudio/AstroStudio/logs`。約 1 MB で `timelapse.
 
 * 富士フイルム X-Trans、Foveon、4色CFA は未対応
 * ダーク係数の自動最適化、バッドカラム補正は未実装
-* iPhone・iPad・Android では USB のカメラは使えません（INDI・シミュレーター）
+* iPhone・iPad・Android では USB のカメラは使えません（INDI・ASCOM Alpaca・シミュレーター）
 * Windows・Linux 版の撮影場所の検索は日本の地名・住所だけです（Mac 版は世界）。タイムラプスの動画は、Windows では MP4（H.264・HEVC）を Windows の機能で作り、MOV・ProRes には ffmpeg（`ffmpeg.exe` を PATH か
   AstroStudio.exe の隣に）が要ります。Linux の動画は ffmpeg で作ります（連番画像はなくても作れます）。GPU は OpenCL です

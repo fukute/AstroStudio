@@ -102,6 +102,15 @@ if(WIN32)
     endfunction()
     set(ASTRO_ZWO_SDK_DIR "${PROJECT_SOURCE_DIR}/ThirdParty/ZWO" CACHE PATH "ZWO ASI Camera SDK for Windows (unzipped)")
     set(ASTRO_PLAYERONE_SDK_DIR "${PROJECT_SOURCE_DIR}/ThirdParty/PlayerOne" CACHE PATH "Player One Camera SDK for Windows (unzipped)")
+    # QHY (PoleMaster too), SVBONY, ToupTek and its brands: the DLLs of the x64 folders in ThirdParty/CameraSDKs
+    set(ASTRO_CAMERA_SDKS_DIR "${PROJECT_SOURCE_DIR}/ThirdParty/CameraSDKs" CACHE PATH "Other camera SDKs for Windows (unzipped)")
+    file(GLOB_RECURSE _dlls CONFIGURE_DEPENDS "${ASTRO_CAMERA_SDKS_DIR}/*.dll")
+    list(FILTER _dlls INCLUDE REGEX "/[xX]64/[^/]*$")
+    foreach(_dll IN LISTS _dlls)
+        message(STATUS "Camera SDK: ${_dll} (copied next to AstroStudio.exe)")
+        add_custom_command(TARGET AstroStudio POST_BUILD
+            COMMAND ${CMAKE_COMMAND} -E copy_if_different "${_dll}" "$<TARGET_FILE_DIR:AstroStudio>")
+    endforeach()
     astro_camera_sdk("ZWO ASI SDK" "${ASTRO_ZWO_SDK_DIR}" ASICamera2.dll)
     astro_camera_sdk("Player One SDK" "${ASTRO_PLAYERONE_SDK_DIR}" PlayerOneCamera.dll)
 endif()
@@ -113,9 +122,10 @@ if(ANDROID)
         QT_ANDROID_PACKAGE_NAME "io.github.fukute.astrostudio"
         QT_ANDROID_APP_NAME "AstroStudio"
         QT_ANDROID_TARGET_SDK_VERSION 35
-        QT_ANDROID_VERSION_NAME "0.5.3"
-        QT_ANDROID_VERSION_CODE 9
-        # the launcher icon: android/res (an adaptive icon and the older one; Qt 6.9 and later put it in the manifest)
+        QT_ANDROID_VERSION_NAME "0.5.4"
+        QT_ANDROID_VERSION_CODE 10
+        # the launcher icon: android/res (an adaptive icon and the older one). Qt before 6.9 ignores the name, the package
+        # and the icon set here: android/AndroidManifest.xml has them
         QT_ANDROID_PACKAGE_SOURCE_DIR "${CMAKE_CURRENT_SOURCE_DIR}/android"
         QT_ANDROID_APP_ICON "@mipmap/ic_launcher")
     target_link_libraries(AstroStudio PRIVATE mediandk)  # the video of the time-lapse (VideoWriter.cpp)

@@ -1423,10 +1423,26 @@ final class CameraDevice: @unchecked Sendable {
     }
     deinit { as_camera_close(handle) }
 
-    /// settings shared by the drivers: INDI server, ZWO SDK library, the simulator's site
-    static func configure(indi: Bool, host: String, port: Int, zwoLibraries: [String], latitude: Double, longitude: Double) {
-        let o: [String: Any] = ["indi": indi ? 1 : 0, "indiHost": host, "indiPort": port, "zwoLibraries": zwoLibraries,
-                                "latitude": latitude, "longitude": longitude]
+    /// the drivers' settings (UserDefaults: INDI, ASCOM Alpaca, the SDKs' libraries) and the site (the simulator, FITS headers)
+    static func configure() {
+        let d = UserDefaults.standard
+        let site = ObservingSites.shared.current
+        var libs: [String] = []
+        var folders: [String] = []
+        if let z = d.string(forKey: "AstroStudio.zwo.library"), !z.isEmpty { libs.append(z) }
+        if let f = d.string(forKey: "AstroStudio.sdk.folder"), !f.isEmpty { folders.append(f) }
+        if let fw = Bundle.main.privateFrameworksPath {
+            libs.append(fw + "/libASICamera2.dylib")
+            folders.append(fw)
+        }
+        let o: [String: Any] = ["indi": d.bool(forKey: "AstroStudio.indi.enabled") ? 1 : 0,
+                                "indiHost": d.string(forKey: "AstroStudio.indi.host") ?? "localhost",
+                                "indiPort": d.object(forKey: "AstroStudio.indi.port") as? Int ?? 7624,
+                                "alpaca": d.bool(forKey: "AstroStudio.alpaca.enabled") ? 1 : 0,
+                                "alpacaHost": (d.string(forKey: "AstroStudio.alpaca.host") ?? "").trimmingCharacters(in: .whitespaces),
+                                "alpacaPort": d.object(forKey: "AstroStudio.alpaca.port") as? Int ?? 11111,
+                                "zwoLibraries": libs, "sdkFolders": folders,
+                                "latitude": site.latitude, "longitude": site.longitude]
         let json = (try? JSONSerialization.data(withJSONObject: o)).flatMap { String(data: $0, encoding: .utf8) } ?? "{}"
         as_camera_configure(json)
     }

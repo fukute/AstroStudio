@@ -16,7 +16,22 @@ std::mutex& settingsLock() {
     return m;
 }
 
-std::vector<Driver*> drivers() { return {detail::zwoDriver(), detail::playerOneDriver(), detail::indiDriver(), detail::simulatorDriver()}; }
+std::vector<Driver*> drivers() { 
+    return {detail::zwoDriver(),    detail::playerOneDriver(), detail::qhyDriver(),  detail::svbonyDriver(),   detail::touptekDriver(),
+            detail::ascomDriver(), detail::alpacaDriver(),    detail::indiDriver(), detail::simulatorDriver()};
+}
+
+namespace {
+// not the driver of this camera, told by its id alone (asking a driver can take seconds: the network)
+bool othersCamera(Driver* d, const std::string& id) {
+    const std::pair<const char*, Driver*> known[] = {{"ascom:", detail::ascomDriver()}, {"alpaca:", detail::alpacaDriver()}, {"qhy:", detail::qhyDriver()},
+                                                    {"svbony:", detail::svbonyDriver()}, {"indi:", detail::indiDriver()}, {"sim:", detail::simulatorDriver()},
+                                                    {"playerone:", detail::playerOneDriver()}};
+    for (const auto& k : known)
+        if (id.compare(0, std::string(k.first).size(), k.first) == 0) return k.second != d;
+    return false;
+}
+}  // namespace
 
 std::vector<CameraInfo> listAll(std::vector<std::string>& notes) {
     std::vector<CameraInfo> out;
@@ -37,13 +52,23 @@ std::vector<CameraInfo> listAll(std::vector<std::string>& notes) {
 std::unique_ptr<Camera> open(const std::string& id, std::string& error) {
     for (Driver* d : drivers()) {
         std::string note;
-        if (!d->available(note)) continue;
+        if (othersCamera(d, id) || !d->available(note)) continue;
         std::string err;
         for (const CameraInfo& c : d->list(err))
             if (c.id == id) return d->open(id, error);
     }
     error = tr("カメラが見つかりません（外れた・電源が切れた？）: ") + id;
     return nullptr;
+}
+
+bool setup(const std::string& id, std::string& error) {
+    for (Driver* d : drivers()) {
+        std::string note, err;
+        if (othersCamera(d, id) || !d->available(note)) continue;
+        for (const CameraInfo& c : d->list(err))
+            if (c.id == id) return d->setup(id, error);
+    }
+    return false;
 }
 
 bool capture(Camera& camera, double seconds, bool dark, Image& out, std::string& error, const std::atomic<bool>* cancel) {

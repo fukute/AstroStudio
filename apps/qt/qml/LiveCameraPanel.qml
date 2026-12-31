@@ -103,6 +103,16 @@ ColumnLayout {
         }
         Button {
             Layout.fillWidth: true
+            visible: !Live.connected && Live.cameraId.startsWith("ascom:")
+            text: I18n.t("ドライバーの設定…")
+            enabled: !Live.listing && !Live.connecting
+            onClicked: Live.setupCamera()
+            ToolTip.visible: hovered
+            ToolTip.delay: 600
+            ToolTip.text: I18n.t("ASCOM ドライバーの設定の窓を開きます（カメラの選択など、ドライバーによります）")
+        }
+        Button {
+            Layout.fillWidth: true
             visible: Live.connected
             text: I18n.t("切断")
             enabled: !Live.cameraBusy
@@ -113,7 +123,7 @@ ColumnLayout {
             delegate: Note { text: modelData; font.pixelSize: 10 }
         }
         Disclosure {
-            title: I18n.t("接続の設定（INDI・ZWO・Player One）")
+            title: I18n.t("接続の設定（INDI・Alpaca・SDK）")
             open: root.showConnection
             onOpenChanged: root.showConnection = open
             enabled: !Live.connected
@@ -142,10 +152,40 @@ ColumnLayout {
                     onEditingFinished: Live.setSetting("indiPort", parseInt(text))
                 }
             }
+            WrapCheckBox {
+                text: I18n.t("ASCOM Alpaca のカメラも探す")
+                checked: root.st.alpacaEnabled === true
+                onToggled: Live.setSetting("alpacaEnabled", checked)
+                ToolTip.visible: hovered
+                ToolTip.delay: 600
+                ToolTip.text: I18n.t("ネットワークの ASCOM Alpaca のカメラ。Windows の PC で ASCOM Remote を動かすと、その PC の ASCOM ドライバーのカメラをほかの PC・Mac・スマホから使えます")
+            }
+            RowLayout {
+                Layout.fillWidth: true
+                enabled: root.st.alpacaEnabled === true
+                TextField {
+                    Layout.fillWidth: true
+                    placeholderText: I18n.t("ホスト（空：自動で探す）")
+                    text: root.st.alpacaHost
+                    onEditingFinished: Live.setSetting("alpacaHost", text.trim())
+                }
+                TextField {
+                    implicitWidth: 64
+                    placeholderText: I18n.t("ポート")
+                    text: String(root.st.alpacaPort)
+                    validator: IntValidator { bottom: 1; top: 65535 }
+                    onEditingFinished: Live.setSetting("alpacaPort", parseInt(text))
+                }
+            }
+            Note {
+                visible: Qt.platform.os === "windows"
+                text: I18n.t("ASCOM のドライバー（ASCOM Platform とカメラの ASCOM ドライバー）は、入れるだけで一覧に出ます")
+                font.pixelSize: 11
+            }
             // phones: the makers' SDKs are for computers (the USB camera of a phone is reached through an INDI server)
             Note {
                 visible: Files.mobile
-                text: I18n.t("Android では USB のカメラ（ZWO・Player One など）を直接は使えません。Raspberry Pi などの INDI サーバーに Wi-Fi でつなぐか、監視フォルダを使ってください")
+                text: I18n.t("Android では USB のカメラ（ZWO・Player One など）を直接は使えません。Raspberry Pi などの INDI サーバーか、Windows の ASCOM Remote（Alpaca）に Wi-Fi でつなぐか、監視フォルダを使ってください")
                 font.pixelSize: 11
             }
             SdkField {
@@ -163,6 +203,14 @@ ColumnLayout {
                 help: Qt.platform.os === "windows"
                       ? I18n.t("Player One の SDK の lib\\x64\\PlayerOneCamera.dll を AstroStudio.exe の隣に置くと自動で使います（ThirdParty/PlayerOne に SDK を展開するとビルドのたびにコピー）。カメラには Player One のカメラドライバーも必要です")
                       : I18n.t("Player One の SDK の libPlayerOneCamera.so を /usr/local/lib に入れると自動で使います")
+            }
+            SdkField {
+                title: I18n.t("ほかのカメラの SDK のフォルダ（QHY・PoleMaster・SVBONY・ToupTek 系）")
+                key: "sdkFolder"
+                folder: true
+                help: Qt.platform.os === "windows"
+                      ? I18n.t("qhyccd.dll（QHY・PoleMaster）、SVBCameraSDK.dll（SVBONY）、toupcam.dll・altaircam.dll・ogmacam.dll など（64 bit 用）のあるフォルダ。AstroStudio.exe の隣に置いても使えます。カメラのドライバーも必要です")
+                      : I18n.t("libqhyccd（QHY・PoleMaster）、libSVBCameraSDK（SVBONY）、libtoupcam・libaltaircam・libogmacam など（toupcam の系列）のあるフォルダ。/usr/local/lib に入れると自動で使います")
             }
         }
     }
@@ -349,10 +397,11 @@ ColumnLayout {
         property string key
         property string library
         property string help
+        property bool folder: false  // a folder instead of the library
         visible: !Files.mobile
         Layout.fillWidth: true
         spacing: 4
-        Label { text: sdk.title; font.pixelSize: 11 }
+        Label { text: sdk.title; font.pixelSize: 11; wrapMode: Text.Wrap; Layout.fillWidth: true }
         RowLayout {
             Layout.fillWidth: true
             TextField {
@@ -365,7 +414,8 @@ ColumnLayout {
                 text: I18n.t("選ぶ…")
                 onClicked: {
                     libraryDialog.key = sdk.key
-                    libraryDialog.library = sdk.library
+                    libraryDialog.library = sdk.folder ? sdk.title : sdk.library
+                    libraryDialog.folder = sdk.folder
                     libraryDialog.open()
                 }
             }
@@ -380,7 +430,7 @@ ColumnLayout {
         title: library
         nameFilters: Qt.platform.os === "windows" ? [library + " (*.dll)"] : [library + " (*.so* *.dylib)"]
         onAccepted: {
-            const u = selectedFile.toString()
+            const u = (folder ? selectedFolder : selectedFile).toString()
             Live.setSetting(key, decodeURIComponent(u.replace(/^file:\/\/\//, Qt.platform.os === "windows" ? "" : "/")))
         }
     }

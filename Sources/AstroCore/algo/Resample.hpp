@@ -3,6 +3,7 @@
 // Used by the time-lapse resize (CPU) and by the GPU kernels (the same taps).
 #pragma once
 
+#include <cstddef>
 #include <vector>
 
 namespace astro {

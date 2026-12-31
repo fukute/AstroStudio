@@ -232,7 +232,8 @@ def tools_shots(phone):
             ("timelapse-settings", tl + ["-AstroDemoToolPart", "2"], 12),
             ("timelapse-keyframes", tl + ["-AstroDemoToolPart", "1", "-AstroDemoSheet", "keyframes"], 12),
             ("timelapse-copy", tl + ["-AstroDemoToolPart", "1", "-AstroDemoSheet", "copy"], 12),
-            ("planetary-settings", planet + ["-AstroDemoToolPart", "0"], 14),
+            ("planetary-settings", planet + ["-AstroDemoToolPart", "0", "-AstroDemoStack", "1"], 16),
+            ("planetary-result", planet + ["-AstroDemoToolPart", "1", "-AstroDemoStack", "1"], 16),
             ("live-settings", ["-AstroDemoScreen", "livestack", "-AstroDemoToolPart", "0"], 8),
             ("polar-method", polar + ["-AstroDemoToolPart", "2"], 25),
         ]

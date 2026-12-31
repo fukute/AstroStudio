@@ -192,6 +192,13 @@ enum DemoLaunch {
             let urls = names.filter { !$0.hasPrefix(".") }.sorted()
                 .map { URL(fileURLWithPath: (folder as NSString).appendingPathComponent($0)) }
             if !urls.isEmpty { planetary.open(urls: urls) }
+            // -AstroDemoStack 1: stacked once graded
+            if d.string(forKey: "AstroDemoStack") != nil {
+                DispatchQueue.main.asyncAfter(deadline: .now() + 7) {
+                    planetary.stack()
+                    planetary.compare = .split
+                }
+            }
         }
         if d.string(forKey: "AstroDemoLive") != nil {
             live.source = .camera

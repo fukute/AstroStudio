@@ -40,7 +40,7 @@ struct LiveStackView: View {
                 if let c = lm.content {
                     ZoomableImageView(content: c, mode: .after, showOverlay: false, controller: smallViewer)
                 } else {
-                    Text(emptyMessage).font(.caption).foregroundStyle(.secondary).multilineTextAlignment(.center).padding()
+                    Text(emptyMessage).font(.caption).foregroundStyle(.white.opacity(0.7)).multilineTextAlignment(.center).padding()
                 }
             } controls: {
                 viewModePicker
@@ -78,7 +78,8 @@ struct LiveStackView: View {
     /// iPhone: to the picture, unless it is already in sight above the settings
     private func showPicture() {
         #if os(iOS)
-        if part == 0 && SmallPreview.isShown("livestack") { return }
+        // (as kept: the value of the view may be one change behind)
+        if UserDefaults.standard.integer(forKey: "AstroStudio.live.part") == 0 && SmallPreview.isShown("livestack") { return }
         #endif
         part = 1
     }
@@ -94,7 +95,7 @@ struct LiveStackView: View {
                     ZoomFitButton(controller: viewer)
                 }
                 HStack(spacing: 8) {
-                    stretchPicker
+                    stretchPicker.fixedSize()
                     Spacer(minLength: 4)
                     autoToggle.fixedSize()
                 }

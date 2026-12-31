@@ -40,7 +40,7 @@ struct PlanetaryView: View {
                 if let c = pm.content {
                     ZoomableImageView(content: c, mode: pm.viewMode == .result ? pm.compare : .after, controller: smallViewer)
                 } else {
-                    Text(L("動画・画像を開くと、ここに表示します")).font(.caption).foregroundStyle(.secondary).padding()
+                    Text(L("動画・画像を開くと、ここに表示します")).font(.caption).foregroundStyle(.white.opacity(0.7)).padding()
                 }
             } controls: {
                 viewModePicker
@@ -71,7 +71,8 @@ struct PlanetaryView: View {
     /// iPhone: to the picture, unless it is already in sight above the settings
     private func showPicture() {
         #if os(iOS)
-        if part == 0 && SmallPreview.isShown("planetary") { return }
+        // (as kept: the value of the view may be one change behind)
+        if UserDefaults.standard.integer(forKey: "AstroStudio.planetary.part") == 0 && SmallPreview.isShown("planetary") { return }
         #endif
         part = 1
     }

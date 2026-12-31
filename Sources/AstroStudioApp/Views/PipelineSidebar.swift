@@ -116,9 +116,9 @@ private struct StepBox: View {
                     HStack(spacing: 4) {
                         Image(systemName: componentIcon(step.componentId)).font(.caption).foregroundStyle(tint)
                         Text(step.descriptor?.name ?? step.componentId)
+                            .strikethrough(!step.enabled)  // (of Text: a view has it since macOS 13)
                             .font(.caption.weight(.semibold))
                             .lineLimit(1)
-                            .strikethrough(!step.enabled)
                         if perFrameGroup && !singleImage {
                             Image(systemName: "square.stack.3d.down.right")
                                 .font(.system(size: 9))

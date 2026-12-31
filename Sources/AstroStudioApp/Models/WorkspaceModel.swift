@@ -95,6 +95,8 @@ final class WorkspaceModel: ObservableObject {
     @Published var curves: [Int: [Float]] = [:]
     /// crop / rotate: picture of the result (settings panel and corner of the viewer)
     @Published private(set) var resultThumbnail: CGImage?
+    /// why there is no picture of the result ("": it is being made)
+    @Published private(set) var resultProblem = ""
     @Published var busy = false           // recomputing, saving … (the history cannot be changed)
     @Published var previewBusy = false    // the preview of the active process is being computed
     @Published var status = ""
@@ -142,6 +144,8 @@ final class WorkspaceModel: ObservableObject {
     private var beforeStretch = DisplayStretchDefaults.linear, afterStretch = DisplayStretchDefaults.linear
     private var contentID = 0
     private var generation = 0
+    /// crop / rotate: the picture of the result is being made; the frame was moved meanwhile
+    private var geometryComputing = false, geometryAgain = false
     private var pending: DispatchWorkItem?
     private var compositeToken: CancelToken?
     private var idleActions: [() -> Void] = []
@@ -469,6 +473,7 @@ final class WorkspaceModel: ObservableObject {
         tool = nil
         cropBaseSize = nil
         resultThumbnail = nil
+        resultProblem = ""
     }
 
     /// names of the snapshots in the history (in order)
@@ -773,6 +778,7 @@ final class WorkspaceModel: ObservableObject {
         showMask = true
         cropBaseSize = nil
         resultThumbnail = nil
+        resultProblem = ""
         if d.id == "repair.heal" { maskOperation = .paint }
         updateTool()
         let ins = insertionPoint(for: d.id)
@@ -796,7 +802,9 @@ final class WorkspaceModel: ObservableObject {
     /// false: nothing was needed.
     private func developFirst(for componentIds: [String], at ins: (index: Int, inGroup: Bool),
                               then: @escaping () -> Void) -> Bool {
-        guard componentIds.contains(where: { !ComponentCatalog.acceptsBayer($0) }), isBayer(before: ins.index),
+        // (切り抜き・回転 can only cut a mosaic along its pixels: turning and mirroring need the developed image too)
+        guard componentIds.contains(where: { !ComponentCatalog.acceptsBayer($0) || ComponentCatalog.changesGeometry($0) }),
+              isBayer(before: ins.index),
               let d = ComponentCatalog.find("color.debayer") else { return false }
         var p: [String: String] = [:]
         for s in d.params { p[s.key] = s.defaultValue }
@@ -1052,6 +1060,7 @@ final class WorkspaceModel: ObservableObject {
         showMask = true
         cropBaseSize = nil
         resultThumbnail = nil
+        resultProblem = ""
         targetMaskID = layerID
         maskOperation = p["shape"] == "brush" ? .paint : .shape
         updateTool()
@@ -1322,8 +1331,17 @@ final class WorkspaceModel: ObservableObject {
     }
 
     func update(immediate: Bool = false) {
+        if isGeometryProcess && !immediate {
+            // the frame being dragged: the picture of the result follows it (waiting for the finger to rest, it
+            // stayed empty), one after the other
+            if geometryComputing { geometryAgain = true; return }
+            if pending != nil { return }
+        }
         pending?.cancel()
-        let work = DispatchWorkItem { [weak self] in self?.compute() }
+        let work = DispatchWorkItem { [weak self] in
+            self?.pending = nil
+            self?.compute()
+        }
         pending = work
         DispatchQueue.main.asyncAfter(deadline: .now() + (immediate ? 0 : 0.06), execute: work)
     }
@@ -1348,6 +1366,9 @@ final class WorkspaceModel: ObservableObject {
         generation += 1
         let gen = generation
         previewBusy = true
+        let geometryChange = ComponentCatalog.changesGeometry(d.id)
+        geometryComputing = geometryChange
+        geometryAgain = false
         queue.async {
             let inSt = WorkspaceModel.inputStretch(shownBase ?? pv, mode)
             var after: CGImage?
@@ -1451,12 +1472,18 @@ final class WorkspaceModel: ObservableObject {
                 self.afterOverview = after
                 self.afterStretch = afterSt
                 if ComponentCatalog.isMaskOperation(d.id) { self.overlayOverview = overlay }
-                if ComponentCatalog.changesGeometry(d.id) { self.resultThumbnail = thumb }
+                self.geometryComputing = false
+                if geometryChange && self.isGeometryProcess {
+                    self.resultThumbnail = thumb
+                    self.resultProblem = thumb == nil ? msg : ""
+                }
                 self.curves = curves
                 if let hist { self.histogramData = hist }
                 self.setMaskHistogram(inside, insideTitle)
                 self.message = msg
-                self.publish()
+                // (the frame moved: the picture below it stays the same one)
+                if !geometryChange || self.content == nil || self.content?.before !== self.beforeOverview { self.publish() }
+                if geometryChange && self.geometryAgain && self.isGeometryProcess { self.update() }
             }
         }
     }

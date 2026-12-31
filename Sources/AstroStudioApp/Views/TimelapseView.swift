@@ -769,15 +769,27 @@ struct CompareSwitch<Value: Hashable>: View {
     }
 
     #if os(iOS)
+    /// buttons, not a segmented picker: the picker let go of the finger whenever the view was drawn anew under it
+    /// (a preview finished, the video went on), and its parts were small
     private var icons: some View {
-        Picker("", selection: $selection) {
+        let width: CGFloat = choices.count > 3 ? 40 : 46
+        return HStack(spacing: 0) {
             ForEach(choices.sorted { $0.place < $1.place }) { c in
-                Image(systemName: c.icon).accessibilityLabel(c.title).tag(c.value)
+                Button { selection = c.value } label: {
+                    Image(systemName: c.icon)
+                        .font(.system(size: 16))
+                        .foregroundStyle(selection == c.value ? Color.white : Color.primary)
+                        .frame(width: width, height: 34)
+                        .background(selection == c.value ? Color.accentColor : Color.clear, in: RoundedRectangle(cornerRadius: 7))
+                        .contentShape(Rectangle().inset(by: -5))
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel(c.title)
+                .accessibilityAddTraits(selection == c.value ? .isSelected : [])
             }
         }
-        .pickerStyle(.segmented)
-        .labelsHidden()
-        .frame(width: CGFloat(choices.count) * 40)
+        .background(Color.secondary.opacity(0.18), in: RoundedRectangle(cornerRadius: 8))
+        .fixedSize()
     }
     #endif
 

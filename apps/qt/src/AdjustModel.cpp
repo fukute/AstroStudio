@@ -14,6 +14,7 @@
 #include <QQmlEngine>
 #include <QSettings>
 #include <QStandardPaths>
+#include <QTemporaryDir>
 #include <QThread>
 #include <QTimer>
 #include <QtConcurrent/QtConcurrent>
@@ -896,7 +897,8 @@ void AdjustModel::setMaskTool(const QString& t) {
 
 bool AdjustModel::developFirst(const QString& componentId) {
     if (!isCfa(original_)) return false;
-    if (Catalog::instance().component(componentId).value("acceptsBayer").toBool()) return false;
+    // (切り抜き・回転 can only cut a mosaic along its pixels: turning and mirroring need the developed image too)
+    if (!isGeometry(componentId) && Catalog::instance().component(componentId).value("acceptsBayer").toBool()) return false;
     for (const Item& it : items_)
         if (it.enabled && it.componentId == QLatin1String("color.debayer")) return false;
     Item d;
@@ -944,6 +946,7 @@ void AdjustModel::selectCrop() {
     // a crop is set up again rather than added twice
     for (const Item& it : items_)
         if (it.componentId == QLatin1String("geometry.crop") && it.enabled) return edit(it.uid);
+    developFirst(QStringLiteral("geometry.crop"));
     begin(QStringLiteral("geometry.crop"), {}, Catalog::instance().name(QStringLiteral("geometry.crop")));
 }
 
@@ -2244,10 +2247,34 @@ void AdjustModel::hover(int x, int y) {
 
 // ---------------------------------------------------------------- export
 
-bool AdjustModel::exportImage(const QUrl& url, const QString& format, bool asShown) {
+namespace {
+// the image as shown with 16 bits a channel: rendered like the 16 bit TIFF (as on the Mac)
+QImage rendered16(const CoreImage& img) {
+    QTemporaryDir dir;
+    const QByteArray file = QFile::encodeName(dir.filePath(QStringLiteral("export.tif")));
+    char err[512] = {0};
+    if (!dir.isValid() || as_image_save_tiff(img.get(), file.constData(), 16, 1, err, sizeof err) != 1) return QImage();
+    const CoreImage shown = loadImage(QString::fromUtf8(file), nullptr);
+    if (!shown) return QImage();
+    const QSize z = sizeOf(shown);
+    QImage q(z, QImage::Format_RGBX64);
+    if (q.isNull()) return q;
+    std::vector<uint8_t> argb(size_t(z.width()) * size_t(z.height()) * 8);
+    if (as_image_get_argb64be(shown.get(), argb.data(), z.width() * 8) != 1) return QImage();
+    for (int y = 0; y < z.height(); ++y) {
+        const uint8_t* p = argb.data() + size_t(y) * size_t(z.width()) * 8;
+        auto* o = reinterpret_cast<QRgba64*>(q.scanLine(y));
+        for (int x = 0; x < z.width(); ++x, p += 8)
+            o[x] = QRgba64::fromRgba64(quint16(p[2] << 8 | p[3]), quint16(p[4] << 8 | p[5]), quint16(p[6] << 8 | p[7]), 65535);
+    }
+    return q;
+}
+}  // namespace
+
+bool AdjustModel::exportImage(const QUrl& url, const QString& format, int depth, bool asShown, int quality, int longSide) {
     if (!original_) return false;
     if (!activeId_.isEmpty()) leaveActive();
-    const QString ext = format.startsWith(QLatin1String("tiff")) ? QStringLiteral("tif") : format;
+    const QString ext = format == QLatin1String("tiff") ? QStringLiteral("tif") : format;
     const FileAccess::Output out = FileAccess::output(url, suggestedName(ext));
     const QString path = out.path;
     const QString shownName = FileAccess::displayName(url);
@@ -2272,17 +2299,35 @@ bool AdjustModel::exportImage(const QUrl& url, const QString& format, bool asSho
         bool ok = false;
         char err[1024] = {0};
         const QByteArray p = path.toUtf8();
-        if (format == QLatin1String("tiff16") || format == QLatin1String("tiff32")) {
-            ok = as_image_save_tiff(img.get(), p.constData(), format == QLatin1String("tiff16") ? 16 : 32,
-                                    asShown ? 1 : 0, err, sizeof err) == 1;
+        if (img && longSide > 0) {
+            const QSize z = sizeOf(img);
+            if (const int side = std::max(z.width(), z.height()); side > longSide) {
+                const double k = double(longSide) / side;
+                CoreImage flat = img;
+                if (isCfa(img))  // (a mosaic cannot be made smaller: developed first)
+                    flat = wrapImage(as_image_preview(img.get(), longSide));
+                img = isCfa(img) ? flat : wrapImage(as_image_resize(img.get(), std::max(1, int(std::lround(z.width() * k))),
+                                                                    std::max(1, int(std::lround(z.height() * k)))));
+            }
+        }
+        if (!img) {
+            error = L("画像を作れません");
+        } else if (format == QLatin1String("tiff")) {
+            ok = as_image_save_tiff(img.get(), p.constData(), depth, asShown ? 1 : 0, err, sizeof err) == 1;
         } else if (format == QLatin1String("fits")) {
-            ok = as_image_export_fits(img.get(), p.constData(), -32, asShown ? 1 : 0, err, sizeof err) == 1;
-        } else {  // png / jpg / bmp: as shown, 8 bit
+            ok = as_image_export_fits(img.get(), p.constData(), depth, asShown ? 1 : 0, err, sizeof err) == 1;
+        } else {  // png / jpg / bmp: as shown
             ImageHandle h(img, AS_PREVIEW_COLOR, stretchFor(img, display), 16);
-            const QImage q = h.renderRegion(0, 0, h.width(), h.height(), h.width(), h.height());
+            QImage q;
+            if (format == QLatin1String("png") && depth == 16) {
+                // rendered as the 16 bit TIFF, then written as PNG
+                q = rendered16(img);
+            } else {
+                q = h.renderRegion(0, 0, h.width(), h.height(), h.width(), h.height()).convertToFormat(QImage::Format_RGB888);
+            }
             // (the format by name: the file of another app's document may have no extension)
             const char* kind = format == QLatin1String("png") ? "PNG" : format == QLatin1String("bmp") ? "BMP" : "JPG";
-            ok = !q.isNull() && q.convertToFormat(QImage::Format_RGB888).save(path, kind, 95);
+            ok = !q.isNull() && q.save(path, kind, format == QLatin1String("jpg") ? quality : -1);
             if (!ok) error = L("保存できません: %@", shownName);
         }
         if (!ok && error.isEmpty()) error = QString::fromUtf8(err);

@@ -278,7 +278,8 @@ struct WorkspaceView: View {
                         Spacer()
                         HStack {
                             Spacer()
-                            ResultThumbnail(image: ws.resultThumbnail, title: L("仕上がり（回転・切り抜き後）"), height: 230)
+                            ResultThumbnail(image: ws.resultThumbnail, title: L("仕上がり（回転・切り抜き後）"), height: 230,
+                                            problem: ws.resultProblem)
                                 .frame(width: 330)
                                 .padding(8)
                                 .overPictureBackground()

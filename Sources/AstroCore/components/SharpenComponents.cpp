@@ -546,13 +546,14 @@ public:
         // background of the sky just above a ridge or a tree line, and the sky there was lifted as if it were
         // star light (a bright band along the ridge). The opening takes the stars away and keeps the sky up to
         // the edge; in the open sky it is below the blur (the minimum of the noise), so nothing changes there.
+        std::vector<float> &a = smoothL, &open = openL, bg(img.planeSize());  // (planes used again)
         for (int c = 0; c < img.channels; ++c) {
             float* p = img.plane(c);
-            std::vector<float> a(img.planeSize()), bg(img.planeSize());
             gaussianBlurPlane(p, a.data(), W, H, shape.bgRadius);
-            for (size_t i = 0; i < a.size(); ++i) a[i] = std::min(p[i], a[i]);
+            parallelFor(0, H, [&](int y) {
+                for (size_t i = size_t(y) * W, e = i + W; i < e; ++i) a[i] = std::min(p[i], a[i]);
+            }, 64);
             gaussianBlurPlane(a.data(), bg.data(), W, H, shape.bgRadius);
-            std::vector<float> open;
             gaussianBlurPlane(p, a.data(), W, H, 1.0);
             openingPlane(a, open, W, H, shape.openR);
             parallelFor(0, H, [&](int y) {

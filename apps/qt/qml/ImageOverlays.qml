@@ -24,12 +24,8 @@ Item {
     property bool repairStrokes: Adjust.showRepairStrokes    // (they are drawn over the image)
     readonly property bool brushing: repair || maskShape && (shape === "brush" || maskTool !== "shape")
 
-    // where the crop frame is taken hold of (corners, the circle that turns it)
-    readonly property var cropHandles: {
-        if (!cropTool.visible) return []
-        const t = cropTool.angle * Math.PI / 180, d = cropKnob.reach
-        return shade.corners.concat([Qt.point(cropTool.c.x + d * Math.sin(t), cropTool.c.y - d * Math.cos(t))])
-    }
+    // where the crop frame is taken hold of (corners, sides, the arrows that turn it)
+    readonly property var cropHandles: cropTool.visible ? cropTool.handles.map(h => h.at) : []
 
     function num(key, d) { rev; const v = parseFloat(root.target.value(-1, key)); return isNaN(v) ? d : v }
     function fmt(d) { const t = Number(d).toFixed(5).replace(/0+$/, "").replace(/\.$/, ""); return t === "-0" ? "0" : t }
@@ -93,149 +89,218 @@ Item {
     }
 
     // ================================================================ crop frame
+    // As on the Mac and iPhone (CropTool): inside: moves, corners and sides: size, the curved arrows at the corners:
+    // turns. The viewer below hands the pointer over (toolPress …), so that two fingers always zoom the image.
     Item {
         id: cropTool
         anchors.fill: parent
         visible: root.crop && root.viewer && root.viewer.image !== null
-        readonly property real cx: root.num("cx", 0.5) * root.imgW
-        readonly property real cy: root.num("cy", 0.5) * root.imgH
-        readonly property real fw: root.num("w", 1) * root.imgW
-        readonly property real fh: root.num("h", 1) * root.imgH
-        readonly property real angle: root.num("angle", 0)
-        readonly property point c: { root.vrev; return root.toItem(cx, cy) }
+        readonly property bool touch: Files.mobile
+        // the frame in pixels of the image, on the screen
+        readonly property var now: { root.rev; return CropMath.read(k => root.target.value(-1, k), root.imgW, root.imgH) }
+        readonly property bool inside: { root.rev; return CropMath.isInside(root.target.value(-1, "inside")) }
+        readonly property real shownW: now.w * root.scale
+        readonly property real shownH: now.h * root.scale
+        readonly property real grabRadius: touch ? 26 : 11
         // the smallest frame that can still be taken hold of (image pixels)
-        readonly property real least: Math.min(root.imgW, root.imgH, Math.max(4, (Files.mobile ? 72 : 32) / root.scale))
+        readonly property real least: Math.min(root.imgW, root.imgH, Math.max(4, (touch ? 72 : 32) / root.scale))
         // the whole picture and the handles at its edges in sight when the tool opens
-        onVisibleChanged: if (visible && root.viewer) root.viewer.fit()
-        readonly property bool inside: CropMath.isInside(root.target.value(-1, "inside"))
-        function rect() { return CropMath.read(k => root.target.value(-1, k), root.imgW, root.imgH) }
+        onVisibleChanged: { drag = null; if (visible && root.viewer) root.viewer.fit() }
+        Binding { target: root.viewer; property: "tool"; value: cropTool; when: cropTool.visible; restoreMode: Binding.RestoreBindingOrValue }
 
-        // the outside of the frame darkened
+        // a point of the frame (from its middle, in screen points along its sides) on the screen
+        function at(x, y) {
+            const p = CropMath.world(now, x / root.scale, y / root.scale)
+            return root.toItem(p.x, p.y)
+        }
+        // the curved arrow of a corner: outside it, or inside where there is no room on the screen
+        readonly property real arrowOut: touch ? 34 : 24
+        readonly property real arrowIn: 48
+        function arrow(sx, sy) {
+            const d = arrowOut / Math.SQRT2, p = at(sx * (shownW / 2 + d), sy * (shownH / 2 + d))
+            const room = p.x > 9 && p.y > 9 && p.x < width - 9 && p.y < height - 9
+            const within = !room && Math.min(shownW, shownH) > 150
+            const e = (within ? -arrowIn : arrowOut) / Math.SQRT2
+            return { within: within, at: at(sx * (shownW / 2 + e), sy * (shownH / 2 + e)), corner: at(sx * shownW / 2, sy * shownH / 2) }
+        }
+        readonly property var handles: {
+            root.vrev
+            const out = []
+            for (const s of [[-1, -1], [1, -1], [1, 1], [-1, 1], [0, -1], [1, 0], [0, 1], [-1, 0]])
+                out.push({ sx: s[0], sy: s[1], at: at(s[0] * shownW / 2, s[1] * shownH / 2) })
+            for (const s of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) {
+                const a = arrow(s[0], s[1])
+                out.push({ sx: s[0], sy: s[1], at: a.at, turns: true, within: a.within, corner: a.corner })
+            }
+            return out
+        }
+
+        // ------------------------------------------------ the pointer
+        property var drag: null
+        function hit(x, y) {
+            const p = root.toImage(x, y), l = CropMath.local(now, p.x, p.y)
+            // (a small frame: its middle still moves it)
+            const central = Math.abs(l.x) < now.w / 4 && Math.abs(l.y) < now.h / 4
+            let best = null, d = central ? 9 : grabRadius
+            for (const h of handles) {
+                const e = Math.hypot(h.at.x - x, h.at.y - y)
+                if (e <= d && (!best || e < d)) { best = h; d = e }
+            }
+            if (best) return best
+            if (Math.abs(l.x) <= now.w / 2 && Math.abs(l.y) <= now.h / 2) return { moves: true }
+            // outside the frame, on the image: turns (a finger: only the curved arrows)
+            if (!touch && p.x >= 0 && p.y >= 0 && p.x <= root.imgW && p.y <= root.imgH) return { turns: true }
+            return null
+        }
+        function direction(x, y) {
+            const c = root.toItem(now.x, now.y)
+            return Math.atan2(y - c.y, x - c.x) * 180 / Math.PI
+        }
+        function toolPress(x, y, finger) {
+            const h = hit(x, y)
+            if (!h) return false
+            const keep = {}
+            for (const k of ["cx", "cy", "w", "h", "angle"]) keep[k] = root.target.value(-1, k)
+            drag = { what: h, x: x, y: y, keep: keep, cx: now.x / root.imgW, cy: now.y / root.imgH,
+                     from: direction(x, y), angle: now.angle,
+                     dx: h.at ? h.at.x - x : 0, dy: h.at ? h.at.y - y : 0 }
+            return true
+        }
+        function store(v) { for (const k in v) root.target.setValue(-1, k, Number(v[k]).toFixed(k === "angle" ? 2 : 6)) }
+        function toolMove(x, y, shift) {
+            if (!drag) return
+            const W = root.imgW, H = root.imgH, g = drag, h = g.what
+            let r = CropMath.read(k => root.target.value(-1, k), W, H)
+            if (h.moves) {
+                r.x = g.cx * W + (x - g.x) / root.scale
+                r.y = g.cy * H + (y - g.y) / root.scale
+                if (!inside) { r.x = Math.max(0, Math.min(W, r.x)); r.y = Math.max(0, Math.min(H, r.y)) }
+                const v = CropMath.values(r, W, H, inside)
+                store({ cx: v.cx, cy: v.cy })
+            } else if (h.turns) {
+                let a = g.angle + direction(x, y) - g.from
+                const q = Math.round(a / 90) * 90
+                if (Math.abs(a - q) < (touch ? 0.4 : 0.2)) a = q  // (straight is easy to find)
+                if (shift) a = Math.round(a / 5) * 5
+                store(CropMath.turned(r, a, W, H, inside))
+            } else {
+                // the opposite corner or side stays
+                const p = root.toImage(x + g.dx, y + g.dy), l = CropMath.local(r, p.x, p.y)
+                const k = CropMath.ratio(root.target.value(-1, "aspect"), W, H)
+                let w = h.sx !== 0 ? Math.max(least, l.x * h.sx + r.w / 2) : r.w
+                let t = h.sy !== 0 ? Math.max(least, l.y * h.sy + r.h / 2) : r.h
+                if (k > 0) {
+                    if (h.sy === 0 || h.sx !== 0 && w / t > k) t = w / k
+                    else w = t * k
+                }
+                store(CropMath.values(inside ? CropMath.dragged(r, w, t, h.sx, h.sy, k > 0, W, H)
+                                             : CropMath.resized(r, w, t, h.sx, h.sy), W, H, false))
+            }
+        }
+        function toolRelease() { drag = null }
+        function toolCancel() {
+            if (drag) for (const k in drag.keep) root.target.setValue(-1, k, drag.keep[k])
+            drag = null
+        }
+        function toolHover(x, y) {
+            const h = hit(x, y)
+            if (!h) return -1
+            if (h.moves) return Qt.SizeAllCursor
+            if (h.turns) return Qt.PointingHandCursor
+            return h.sx === 0 ? Qt.SizeVerCursor : h.sy === 0 ? Qt.SizeHorCursor : Qt.CrossCursor
+        }
+
+        // ------------------------------------------------ the drawing
         Canvas {
             id: shade
             anchors.fill: parent
-            property var corners: {
-                root.vrev
-                const t = cropTool.angle * Math.PI / 180, cs = Math.cos(t), sn = Math.sin(t)
-                const hw = cropTool.fw / 2, hh = cropTool.fh / 2
-                let out = []
-                for (const s of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) {
-                    const lx = s[0] * hw, ly = s[1] * hh
-                    out.push(root.toItem(cropTool.cx + lx * cs - ly * sn, cropTool.cy + lx * sn + ly * cs))
-                }
-                return out
-            }
-            onCornersChanged: requestPaint()
+            property var handles: cropTool.handles
+            onHandlesChanged: requestPaint()
             onPaint: {
                 const ctx = getContext("2d")
                 ctx.reset()
-                if (corners.length < 4) return
-                ctx.fillStyle = "rgba(0,0,0,0.45)"
+                const c = handles
+                if (c.length < 12) return
+                // the outside of the frame darkened
+                ctx.fillStyle = "rgba(0,0,0,0.55)"
                 ctx.beginPath()
                 ctx.rect(0, 0, width, height)
-                ctx.moveTo(corners[0].x, corners[0].y)
-                for (let k = 3; k >= 0; --k) ctx.lineTo(corners[k].x, corners[k].y)
+                ctx.moveTo(c[0].at.x, c[0].at.y)
+                for (let k = 3; k >= 0; --k) ctx.lineTo(c[k].at.x, c[k].at.y)
                 ctx.closePath()
                 ctx.fill()
-                ctx.strokeStyle = "white"
-                ctx.lineWidth = 1.5
-                ctx.beginPath()
-                ctx.moveTo(corners[0].x, corners[0].y)
-                for (let k = 1; k < 4; ++k) ctx.lineTo(corners[k].x, corners[k].y)
-                ctx.closePath()
-                ctx.stroke()
                 // thirds
-                ctx.strokeStyle = "rgba(255,255,255,0.35)"
-                ctx.lineWidth = 1
+                const mix = (a, b, f) => Qt.point(a.x + (b.x - a.x) * f, a.y + (b.y - a.y) * f)
+                const line = (a, b) => { ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y); ctx.stroke() }
+                ctx.strokeStyle = "rgba(255,255,255,0.55)"
+                ctx.lineWidth = 0.8
                 for (const f of [1 / 3, 2 / 3]) {
+                    line(mix(c[0].at, c[1].at, f), mix(c[3].at, c[2].at, f))
+                    line(mix(c[0].at, c[3].at, f), mix(c[1].at, c[2].at, f))
+                }
+                // the frame and the curved arrows, each with a dark line around it
+                const turn = cropTool.now.angle * Math.PI / 180, head = cropTool.touch ? 10 : 7
+                const trace = () => {
                     ctx.beginPath()
-                    ctx.moveTo(corners[0].x + (corners[1].x - corners[0].x) * f, corners[0].y + (corners[1].y - corners[0].y) * f)
-                    ctx.lineTo(corners[3].x + (corners[2].x - corners[3].x) * f, corners[3].y + (corners[2].y - corners[3].y) * f)
-                    ctx.stroke()
-                    ctx.beginPath()
-                    ctx.moveTo(corners[0].x + (corners[3].x - corners[0].x) * f, corners[0].y + (corners[3].y - corners[0].y) * f)
-                    ctx.lineTo(corners[1].x + (corners[2].x - corners[1].x) * f, corners[1].y + (corners[2].y - corners[1].y) * f)
+                    ctx.moveTo(c[0].at.x, c[0].at.y)
+                    for (let k = 1; k < 4; ++k) ctx.lineTo(c[k].at.x, c[k].at.y)
+                    ctx.closePath()
                     ctx.stroke()
                 }
-            }
-        }
-
-        // the frame (rotated): move inside, corners resize, the circle above rotates
-        Item {
-            id: frame
-            x: cropTool.c.x - width / 2
-            y: cropTool.c.y - height / 2
-            width: Math.max(8, cropTool.fw * root.scale)
-            height: Math.max(8, cropTool.fh * root.scale)
-            rotation: cropTool.angle
-            MouseArea {
-                anchors.fill: parent
-                cursorShape: Qt.SizeAllCursor
-                property point start
-                property real cx0
-                property real cy0
-                onPressed: function(m) { start = mapToItem(root, m.x, m.y); cx0 = cropTool.cx; cy0 = cropTool.cy }
-                onPositionChanged: function(m) {
-                    const p = mapToItem(root, m.x, m.y)
-                    let r = cropTool.rect()
-                    r.x = Math.max(0, Math.min(root.imgW, cx0 + (p.x - start.x) / root.scale))
-                    r.y = Math.max(0, Math.min(root.imgH, cy0 + (p.y - start.y) / root.scale))
-                    const v = CropMath.values(r, root.imgW, root.imgH, cropTool.inside)
-                    root.set({ cx: v.cx, cy: v.cy })
-                }
-            }
-            Repeater {
-                model: [[-1, -1], [1, -1], [1, 1], [-1, 1]]
-                delegate: Rectangle {
-                    width: Files.mobile ? 20 : 14
-                    height: width
-                    radius: Files.mobile ? 5 : 2
-                    color: "white"
-                    border.color: "#555"
-                    x: (modelData[0] < 0 ? 0 : frame.width) - width / 2
-                    y: (modelData[1] < 0 ? 0 : frame.height) - height / 2
-                    MouseArea {
-                        anchors.fill: parent
-                        anchors.margins: Files.mobile ? -14 : -6
-                        cursorShape: Qt.SizeFDiagCursor
-                        property point off  // from the finger to the corner
-                        onPressed: function(m) {
-                            const q = mapToItem(root, m.x, m.y), k = frame.mapToItem(root, parent.x + parent.width / 2, parent.y + parent.height / 2)
-                            off = Qt.point(k.x - q.x, k.y - q.y)
-                        }
-                        onPositionChanged: function(m) {
-                            const pi = mapToItem(root, m.x, m.y)
-                            const P = root.toImage(pi.x + off.x, pi.y + off.y)
-                            const t = cropTool.angle * Math.PI / 180
-                            const u = { x: Math.cos(t), y: Math.sin(t) }, v = { x: -Math.sin(t), y: Math.cos(t) }
-                            const su = modelData[0], sv = modelData[1]
-                            // the opposite corner stays
-                            const ox = cropTool.cx - su * cropTool.fw / 2 * u.x - sv * cropTool.fh / 2 * v.x
-                            const oy = cropTool.cy - su * cropTool.fw / 2 * u.y - sv * cropTool.fh / 2 * v.y
-                            const dx = P.x - ox, dy = P.y - oy
-                            let w = Math.max(cropTool.least, su * (dx * u.x + dy * u.y))
-                            let h = Math.max(cropTool.least, sv * (dx * v.x + dy * v.y))
-                            const r = cropTool.ratio()
-                            if (r > 0) { w = Math.max(w, cropTool.least * r); h = w / r }
-                            const now = cropTool.rect()
-                            const f = cropTool.inside ? CropMath.dragged(now, w, h, su, sv, r > 0, root.imgW, root.imgH)
-                                                      : CropMath.resized(now, w, h, su, sv)
-                            root.set(CropMath.values(f, root.imgW, root.imgH, false))
+                ctx.strokeStyle = "rgba(0,0,0,0.5)"; ctx.lineWidth = 3; trace()
+                ctx.strokeStyle = "white"; ctx.lineWidth = 1.5; trace()
+                ctx.lineCap = "round"
+                ctx.lineJoin = "round"
+                for (const pass of [["rgba(0,0,0,0.5)", 2.5], ["white", 0]]) {
+                    ctx.strokeStyle = pass[0]
+                    ctx.lineWidth = (cropTool.touch ? 3 : 2) + pass[1]
+                    for (let k = 8; k < 12; ++k) {
+                        const h = c[k], radius = h.within ? cropTool.arrowIn : cropTool.arrowOut, half = h.within ? 0.38 : 0.5
+                        const mid = Math.atan2(h.sy, h.sx) + turn + (h.within ? Math.PI : 0)
+                        ctx.beginPath()
+                        ctx.arc(h.corner.x, h.corner.y, radius, mid - half, mid + half, false)
+                        ctx.stroke()
+                        for (const side of [-1, 1]) {
+                            const a = mid + side * half, back = a - side * Math.PI / 2
+                            const tip = Qt.point(h.corner.x + radius * Math.cos(a), h.corner.y + radius * Math.sin(a))
+                            for (const spread of [-0.6, 0.6])
+                                line(tip, Qt.point(tip.x + head * Math.cos(back + spread), tip.y + head * Math.sin(back + spread)))
                         }
                     }
                 }
             }
-            RotationHandle {
-                id: cropKnob
-                size: Files.mobile ? 26 : 16
-                center: cropTool.c
-                angle: cropTool.angle
-                step: 5
-                onTurned: function(a) { root.set(CropMath.turned(cropTool.rect(), a, root.imgW, root.imgH, cropTool.inside)) }
+        }
+        Repeater {  // corners and sides
+            model: 8
+            delegate: Rectangle {
+                readonly property var handle: cropTool.handles[index]
+                width: (index < 4 ? 11 : 8) + (cropTool.touch ? 3 : 0)
+                height: width
+                radius: width / 2
+                color: "white"
+                border.color: Qt.rgba(0, 0, 0, 0.6)
+                x: handle.at.x - width / 2
+                y: handle.at.y - height / 2
             }
         }
-        // the ratio of the frame in pixels (0: free)
-        function ratio() { return CropMath.ratio(root.target.value(-1, "aspect"), root.imgW, root.imgH) }
+        Rectangle {  // the lean, inside the frame below its upper side
+            readonly property point p: { root.vrev; return cropTool.at(0, -cropTool.shownH / 2 + Math.min(26, cropTool.shownH / 2)) }
+            readonly property real lean: CropMath.lean(cropTool.now.angle)
+            x: p.x - width / 2
+            y: p.y - height / 2
+            width: leanLabel.implicitWidth + 12
+            height: leanLabel.implicitHeight + 4
+            radius: 4
+            color: Qt.rgba(0, 0, 0, 0.6)
+            Text {
+                id: leanLabel
+                anchors.centerIn: parent
+                color: Math.abs(parent.lean) < 0.05 ? Theme.success : "white"
+                font.pixelSize: cropTool.touch ? 15 : 12
+                font.bold: true
+                text: (Math.abs(parent.lean) < 0.05 ? 0 : parent.lean).toFixed(1) + "°"
+            }
+        }
     }
 
     // ================================================================ mask: ellipse / rectangle

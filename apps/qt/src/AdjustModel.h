@@ -148,7 +148,9 @@ public:
     Q_INVOKABLE void openFile(const QUrl& url);  // an image or an AstroStudio document
     Q_INVOKABLE void openImage(ImageHandle* image, const QString& title);  // e.g. the result of the processing
     Q_INVOKABLE void saveDocument(const QUrl& url);  // empty: the current document file
-    Q_INVOKABLE bool exportImage(const QUrl& url, const QString& format, bool asShown);
+    // depth: bits per value (FITS: BITPIX); quality: JPEG 1…100; longSide > 0: made smaller to that many pixels
+    Q_INVOKABLE bool exportImage(const QUrl& url, const QString& format, int depth, bool asShown, int quality = 95,
+                                 int longSide = 0);
     Q_INVOKABLE QVariantList enabledSteps() const;  // [{componentId, params}] for the sequence
     Q_INVOKABLE QString suggestedName(const QString& extension) const;
 

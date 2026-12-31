@@ -1025,12 +1025,33 @@ Rectangle {
             function turn(deg) { store(CropMath.turned(rect(), deg, imageW, imageH, inside)) }
             readonly property real imageW: Adjust.beforeImage ? Adjust.beforeImage.width : 1
             readonly property real imageH: Adjust.beforeImage ? Adjust.beforeImage.height : 1
-            RowLayout {
+            ColumnLayout {  // phones: the picture of the result here, not over the frame (as on iPhone)
                 Layout.row: 0
+                visible: ce.phone
+                Layout.fillWidth: true
+                spacing: 4
+                Label { text: I18n.t("仕上がりのプレビュー"); font.pixelSize: 11; font.bold: true; color: Theme.secondary }
+                Rectangle {
+                    Layout.fillWidth: true
+                    implicitHeight: 150
+                    radius: 6
+                    color: Qt.rgba(0, 0, 0, 0.85)
+                    AstroImageView {
+                        anchors.fill: parent
+                        anchors.margins: 4
+                        fillColor: "black"
+                        image: ce.phone ? Adjust.afterImage : null
+                        enabled: false
+                    }
+                }
+            }
+            RowLayout {
+                Layout.row: 1
                 spacing: 6
                 Icon { name: "crop"; color: Theme.secondary; implicitWidth: 14; implicitHeight: 14; Layout.alignment: Qt.AlignTop }
                 Label {
-                    text: I18n.t("画像の上で枠をドラッグ：中で移動、角で大きさ、上の ○ で回転（Shift で 5° 単位）")
+                    text: ce.phone ? I18n.t("画像の上で枠をドラッグ：中で移動、角・辺で大きさ、角の外の曲がった矢印で回転")
+                                   : I18n.t("画像の上で枠をドラッグ：中で移動、角・辺で大きさ、角の外の曲がった矢印か枠の外で回転（Shift で 5° 単位）")
                     color: Theme.secondary
                     font.pixelSize: 11
                     wrapMode: Text.WordWrap
@@ -1038,7 +1059,7 @@ Rectangle {
                 }
             }
             Section {
-                Layout.row: ce.phone ? 2 : 1
+                Layout.row: ce.phone ? 3 : 2
                 title: I18n.t("範囲")
                 Layout.fillWidth: true
                 RowLayout {  // 縦横比: the frame takes the ratio at once
@@ -1076,7 +1097,7 @@ Rectangle {
                 }
             }
             Section {
-                Layout.row: ce.phone ? 1 : 2
+                Layout.row: ce.phone ? 2 : 3
                 title: I18n.t("回転")
                 Layout.fillWidth: true
                 RowLayout {
@@ -1102,7 +1123,7 @@ Rectangle {
                 ParamEditor { spec: ce.spec("flipV"); target: Adjust; Layout.fillWidth: true }
             }
             Label {
-                Layout.row: 3
+                Layout.row: 4
                 text: I18n.t("回転・反転の結果は「切り抜く」で画像に反映され、あとから履歴で再調整できます。")
                 color: Theme.secondary
                 font.pixelSize: 11

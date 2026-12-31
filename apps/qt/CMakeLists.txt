@@ -27,7 +27,7 @@ qt_add_qml_module(AstroStudio
     QML_FILES qml/Main.qml qml/AdaptivePanes.qml qml/ScrollRow.qml qml/ZoomBar.qml qml/OpenDialog.qml qml/ProcessingPage.qml qml/StepList.qml qml/ComponentPicker.qml qml/Inspector.qml
               qml/ParamEditor.qml qml/FileListEditor.qml qml/CurvesEditor.qml qml/PreviewPane.qml qml/FlowDialogs.qml
               qml/ComingSoon.qml qml/Section.qml qml/AdjustPage.qml qml/Histogram.qml qml/PlanetaryPage.qml qml/QualityGraph.qml
-              qml/Segmented.qml qml/IconButton.qml qml/CurveDraw.js qml/CropMath.js qml/LevelsEditor.qml qml/TransferCurve.qml
+              qml/Segmented.qml qml/IconButton.qml qml/CurveDraw.js qml/CropMath.js qml/CropDial.qml qml/LevelsEditor.qml qml/TransferCurve.qml
               qml/HistoryPanel.qml qml/FunctionPanel.qml qml/ToolRail.qml qml/ImageOverlays.qml qml/LayerMaskMenu.qml qml/SiteMap.qml
               qml/CompositeDialog.qml qml/ChannelDialog.qml
               qml/TimelapsePage.qml qml/TLFrameTable.qml qml/TLGraph.qml qml/TLPreview.qml
@@ -122,8 +122,8 @@ if(ANDROID)
         QT_ANDROID_PACKAGE_NAME "io.github.fukute.astrostudio"
         QT_ANDROID_APP_NAME "AstroStudio"
         QT_ANDROID_TARGET_SDK_VERSION 35
-        QT_ANDROID_VERSION_NAME "0.5.5"
-        QT_ANDROID_VERSION_CODE 11
+        QT_ANDROID_VERSION_NAME "0.5.6"
+        QT_ANDROID_VERSION_CODE 12
         # the launcher icon: android/res (an adaptive icon and the older one). Qt before 6.9 ignores the name, the package
         # and the icon set here: android/AndroidManifest.xml has them
         QT_ANDROID_PACKAGE_SOURCE_DIR "${CMAKE_CURRENT_SOURCE_DIR}/android"

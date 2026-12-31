@@ -239,3 +239,9 @@ qhyccd.dll（QHY・PoleMaster）、SVBCameraSDK.dll（SVBONY）、toupcam.dll・
 表示する量	What is shown
 問題が起きました（記録しました）: 	A problem occurred (it was written down): 
   デバッグ版のビルド（とても遅くなります）	  debug build (very slow)
+%@ bit 整数	%@ bit integer
+%@ bit 浮動小数点	%@ bit float
+10 bit：薄明・夕焼けのなだらかな空に段（バンディング）が出にくくなります。HEVC 10 bit は対応する機器（PC はグラフィックカード）で作れます	10 bit: smooth twilight and sunset skies show less banding. HEVC 10 bit needs a device (on a PC: a graphics card) that supports it
+この形式は Android では書き出せません。MP4・MOV（H.264・HEVC）か連番画像を選んでください	This format cannot be written on Android. Choose MP4 / MOV (H.264, HEVC) or numbered images
+この端末には HEVC 10 bit の動画を作る機能がありません。HEVC（8 bit）か連番 TIFF を選んでください	This device cannot make HEVC 10 bit videos. Choose HEVC (8 bit) or numbered TIFF images
+画像の上で枠をドラッグ：中で移動、角・辺で大きさ、角の外の曲がった矢印か枠の外で回転（Shift で 5° 単位）	Drag the frame on the picture: inside to move, corners and sides to resize, the curved arrows at the corners or outside the frame to turn (Shift: 5° steps)

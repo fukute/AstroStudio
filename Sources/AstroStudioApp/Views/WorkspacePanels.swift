@@ -746,6 +746,8 @@ struct ResultThumbnail: View {
     let image: CGImage?
     var title = L("仕上がりのプレビュー")
     var height: CGFloat = 210
+    /// why there is no picture (said instead of waiting for it)
+    var problem = ""
 
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
@@ -758,6 +760,8 @@ struct ResultThumbnail: View {
                         .interpolation(.high)
                         .aspectRatio(contentMode: .fit)
                         .padding(4)
+                } else if !problem.isEmpty {
+                    Text(problem).font(.caption).foregroundStyle(.white).multilineTextAlignment(.center).padding(8)
                 } else {
                     ProgressView().controlSize(.small)
                 }
@@ -873,7 +877,7 @@ private struct CropEditor: View {
     }
 
     var body: some View {
-        ResultThumbnail(image: ws.resultThumbnail)
+        ResultThumbnail(image: ws.resultThumbnail, problem: ws.resultProblem)
         Label(isMobilePlatform ? L("画像の上で枠をドラッグ：中で移動、角・辺で大きさ、角の外の曲がった矢印で回転")
               : L("画像の上で枠をドラッグ：中で移動、角・辺で大きさ、角の外の曲がった矢印か枠の外で回転（⇧ で 5° 単位）"), systemImage: "crop")
             .font(.caption).foregroundStyle(.secondary)

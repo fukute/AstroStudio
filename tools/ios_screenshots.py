@@ -72,13 +72,15 @@ def make_fits(path, w=1600, h=1067):
         f.write(raw)
 
 
-def write_fits(path, img):
-    """img: (h, w) or (3, h, w), values 0…1 → FITS 16 bit"""
+def write_fits(path, img, bayer=""):
+    """img: (h, w) or (3, h, w), values 0…1 → FITS 16 bit (bayer: a mosaic of this pattern)"""
     data = (np.clip(img, 0, 1) * 65535 - 32768).round().astype(">i2")
     dims = list(reversed(data.shape))
     cards = [("SIMPLE", "T"), ("BITPIX", "16"), ("NAXIS", str(len(dims)))]
     cards += [(f"NAXIS{i + 1}", str(d)) for i, d in enumerate(dims)]
     cards += [("BZERO", "32768"), ("BSCALE", "1")]
+    if bayer:
+        cards.append(("BAYERPAT", f"'{bayer}'"))
     header = "".join(f"{k:<8}= {v:>20}".ljust(80) for k, v in cards) + "END".ljust(80)
     header = header.ljust((len(header) + 2879) // 2880 * 2880)
     raw = data.tobytes()
@@ -176,6 +178,8 @@ def device(type_names, runtime, app, fits, outdir, shots):
     target = os.path.join(docs, "M42-test.fits")
     with open(fits, "rb") as a, open(target, "wb") as b:
         b.write(a.read())
+    y, x = np.mgrid[0:800, 0:1200].astype(np.float32)
+    write_fits(os.path.join(docs, "mosaic.fits"), 0.25 + 0.15 * np.sin(x / 90) * np.cos(y / 70), bayer="RGGB")
     make_timelapse(os.path.join(docs, "TL"))
     make_planet(os.path.join(docs, "Planet"))
     # the first start makes its settings; then the screens
@@ -206,6 +210,9 @@ def main():
         ("adjust-wb", open_image + ["-AstroDemoEffect", "adjust.white_balance"]),
         ("adjust-neutral", open_image + ["-AstroDemoEffect", "color.bg_neutral"]),
         ("adjust-curves", open_image + ["-AstroDemoEffect", "tone.curves"]),
+        ("adjust-crop", open_image + ["-AstroDemoEffect", "geometry.crop"]),
+        ("adjust-crop-raw", ["-AstroDemoOpen", "{docs}/mosaic.fits", "-AstroDemoScreen", "workspace",
+                             "-AstroDemoEffect", "geometry.crop"]),
         ("editor", ["-AstroDemoPart", "1", "-AstroDemoEditor", "1"]),
     ] + tools_shots(phone=True))
     device(["iPad Pro 13-inch", "iPad Pro (12.9-inch)", "iPad Air"], runtime, app, fits, outdir, [

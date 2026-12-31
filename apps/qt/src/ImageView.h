@@ -28,6 +28,10 @@ class ImageView : public QQuickPaintedItem {
     Q_PROPERTY(ImageHandle* overlay READ overlay WRITE setOverlay NOTIFY overlayChanged)
     // changes whenever the view moves or zooms (bindings of overlays drawn in QML)
     Q_PROPERTY(int viewRevision READ viewRevision NOTIFY viewChanged)
+    // a tool drawn over the image that gets the pointer first (the crop frame), as on the Mac: an item with
+    // toolPress(x, y, finger) → true: it uses the press, toolMove(x, y, shift), toolRelease(), toolCancel() (a second
+    // finger came: what the first did is taken back) and toolHover(x, y) → a cursor shape (-1: none)
+    Q_PROPERTY(QQuickItem* tool READ tool WRITE setTool NOTIFY toolChanged)
     Q_PROPERTY(int imageWidth READ imageWidth NOTIFY imageChanged)
     Q_PROPERTY(int imageHeight READ imageHeight NOTIFY imageChanged)
 public:
@@ -49,6 +53,8 @@ public:
     bool detailShown() const { return !detail_.isNull(); }
     ImageHandle* overlay() const { return overlay_; }
     void setOverlay(ImageHandle* mask);
+    QQuickItem* tool() const { return tool_; }
+    void setTool(QQuickItem* t);
     int viewRevision() const { return viewRevision_; }
     int imageWidth() const { return image_ ? image_->width() : 0; }
     int imageHeight() const { return image_ ? image_->height() : 0; }
@@ -71,6 +77,7 @@ signals:
     void viewChanged();
     void compareChanged();
     void overlayChanged();
+    void toolChanged();
     // image pixel under the pointer (-1, -1: outside)
     void hovered(int x, int y);
     // a click without moving (image pixels)
@@ -101,11 +108,15 @@ private:
     void requestDetail();
     // the pointer (mouse or one finger)
     void pointerPress(QPointF p, bool touch = false);
-    void pointerMove(QPointF p);
+    void pointerMove(QPointF p, bool shift = false);
     void pointerRelease(QPointF p, bool touch);
     void toggleZoom(QPointF p);  // double click / double tap
     void endPointer();
 
+    bool toolUsed_ = false;   // the tool has the pointer
+    bool toolMoved_ = false;
+    QPointF toolSlop_;        // how far the finger went before it counted as a drag
+    QPointer<QQuickItem> tool_;
     QPointer<ImageHandle> image_, compare_, overlay_;
     QImage overlayImage_;  // the mask as red with alpha
     int viewRevision_ = 0;

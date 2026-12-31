@@ -60,12 +60,18 @@ public:
         const double x0 = cx - ow / 2.0, y0 = cy - oh / 2.0;
         const bool aligned = angle == 0.0 && std::fabs(x0 - std::round(x0)) < 1e-6 && std::fabs(y0 - std::round(y0)) < 1e-6;
         if (img.isCFA()) {
-            if (!aligned || fh || fv) throw ProcessError(tr("ベイヤー画像は回転・反転できません（「カラー現像」の後に配置してください）"));
-            Image c = cropImage(img, int(std::lround(x0)), int(std::lround(y0)), ow, oh);
+            // (cut along its pixels: the cut moves by less than one)
+            if (angle != 0.0 || fh || fv) throw ProcessError(tr("ベイヤー画像は回転・反転できません（「カラー現像」の後に配置してください）"));
+            auto start = [](double p, int size, int full) {  // (rounding does not push it over the edge)
+                const int k = int(std::lround(p));
+                return k == -1 ? 0 : k + size == full + 1 && k > 0 ? k - 1 : k;
+            };
+            const int bx = start(x0, ow, W), by = start(y0, oh, H);
+            Image c = cropImage(img, bx, by, ow, oh);
             if (c.width != ow || c.height != oh) throw ProcessError(tr("切り抜きの範囲が画像の外にあります"));
             c.meta.originX = c.meta.originY = 0;
             c.meta.fullWidth = c.meta.fullHeight = 0;
-            cropPhotoMap(c.meta, cx, cy, ow, oh, 1, 0, false, false, true, int(std::lround(x0)), int(std::lround(y0)));
+            cropPhotoMap(c.meta, cx, cy, ow, oh, 1, 0, false, false, true, bx, by);
             c.meta.history.push_back("crop");
             img = std::move(c);
             return;

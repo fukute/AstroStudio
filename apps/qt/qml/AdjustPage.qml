@@ -153,7 +153,7 @@ Item {
 
             // what is shown (phones: only what the tool in use needs; the rest is in the menu below the image)
             RowLayout {
-                visible: !page.compact || page.sideBySide || Adjust.busy && Adjust.working !== ""
+                visible: !page.compact || page.sideBySide  // (never by what is computed: the image would change its size)
                 Layout.fillWidth: true
                 Layout.leftMargin: 10
                 Layout.rightMargin: 10
@@ -273,6 +273,7 @@ Item {
                     readonly property string beforeText: Adjust.editing ? I18n.t("この処理の直前") : I18n.t("調整前")
                     readonly property string afterText: Adjust.editing ? I18n.t("この処理の調整後（後の処理は適用時に再計算）") : I18n.t("調整後")
                     Badge {
+                        visible: !page.compact || !page.geometry  // (over the arrow that turns the frame)
                         text: page.geometry ? I18n.t("切り抜き・回転：枠をドラッグして範囲を指定")
                               : page.maskProcess ? I18n.t("マスク：赤い部分に効果がかかります")
                               : page.viewerMode === "after" ? parent.afterText : parent.beforeText
@@ -286,12 +287,12 @@ Item {
                 // the result of the crop, small, where it hides no handle of the frame
                 Rectangle {
                     id: cropResult
-                    visible: page.geometry && page.cropResultShown && Adjust.afterImage !== null
+                    visible: page.geometry && !page.compact && page.cropResultShown && Adjust.afterImage !== null  // (phones: in the settings)
                     readonly property point place: {
                         const W = parent.width, H = parent.height, m = 12
                         const spots = [[W - width - m, H - height - m], [m, H - height - m], [(W - width) / 2, H - height - m],
                                        [W - width - m, (H - height) / 2], [m, (H - height) / 2], [W - width - m, m + 24], [m, m + 24]]
-                        const r = page.compact ? 26 : 14
+                        const r = 14
                         for (const s of spots)
                             if (!overlays.cropHandles.some(p => p.x > s[0] - r && p.x < s[0] + width + r && p.y > s[1] - r && p.y < s[1] + height + r))
                                 return Qt.point(s[0], s[1])
@@ -299,7 +300,7 @@ Item {
                     }
                     x: place.x
                     y: place.y
-                    width: Math.min(330, parent.width * (page.compact ? 0.38 : 0.45))
+                    width: Math.min(330, parent.width * 0.45)
                     height: width * 0.79
                     radius: 8
                     color: Qt.rgba(Theme.window.r, Theme.window.g, Theme.window.b, 0.85)
@@ -311,7 +312,7 @@ Item {
                         RowLayout {
                             Layout.fillWidth: true
                             Label {
-                                text: page.compact ? I18n.t("仕上がり") : I18n.t("仕上がり（回転・切り抜き後）")
+                                text: I18n.t("仕上がり（回転・切り抜き後）")
                                 font.pixelSize: 11
                                 color: Theme.secondary
                                 elide: Text.ElideRight
@@ -320,8 +321,8 @@ Item {
                             IconButton {
                                 iconName: "closeFill"
                                 tint: Theme.secondary
-                                implicitWidth: page.compact ? 32 : 22
-                                implicitHeight: page.compact ? 28 : 20
+                                implicitWidth: 22
+                                implicitHeight: 20
                                 onClicked: page.cropResultShown = false
                                 tip: I18n.t("仕上がりを隠す")
                             }
@@ -337,12 +338,12 @@ Item {
                 }
                 // (hidden: a button in its place brings it back)
                 Rectangle {
-                    visible: page.geometry && !page.cropResultShown && Adjust.afterImage !== null
+                    visible: page.geometry && !page.compact && !page.cropResultShown && Adjust.afterImage !== null
                     anchors.right: parent.right
                     anchors.bottom: parent.bottom
                     anchors.margins: 12
                     width: resultRow.implicitWidth + 24
-                    height: page.compact ? 38 : 30
+                    height: 30
                     radius: height / 2
                     color: Qt.rgba(0, 0, 0, 0.7)
                     border.color: Qt.rgba(1, 1, 1, 0.45)
@@ -354,6 +355,31 @@ Item {
                         Label { text: I18n.t("仕上がりを表示"); color: "white"; font.pixelSize: 12 }
                     }
                     MouseArea { anchors.fill: parent; anchors.margins: -6; onClicked: page.cropResultShown = true }
+                }
+                // phones: what is being computed and what it says, over the image (lines that come and go below it
+                // changed its size: the picture grew and shrank by itself)
+                ColumnLayout {
+                    visible: page.compact && Adjust.hasImage
+                    anchors.left: parent.left
+                    anchors.right: parent.right
+                    anchors.bottom: parent.bottom
+                    anchors.margins: 8
+                    anchors.leftMargin: overlaySwitch.visible ? overlaySwitch.width + 16 : 8
+                    spacing: 4
+                    Badge {
+                        visible: !page.sideBySide && Adjust.busy && Adjust.working !== ""
+                        text: Adjust.working
+                        Layout.alignment: Qt.AlignRight
+                        Layout.maximumWidth: parent.width
+                    }
+                    Badge {
+                        visible: Adjust.message !== ""
+                        text: Adjust.message
+                        wrapMode: Text.WordWrap
+                        maximumLineCount: 3
+                        Layout.alignment: Qt.AlignRight
+                        Layout.maximumWidth: parent.width
+                    }
                 }
                 // phones: what is drawn over the image, on / off (the switches of the bar above are off its side)
                 Rectangle {
@@ -426,8 +452,16 @@ Item {
             }
             Rectangle { Layout.fillWidth: true; implicitHeight: 1; color: Theme.separator }
 
+            CropDial {  // turning with the finger below the picture, not on it
+                visible: page.compact && page.geometry
+                Layout.fillWidth: true
+                Layout.leftMargin: 6
+                Layout.rightMargin: 6
+                Layout.preferredHeight: 58
+                Layout.fillHeight: false
+            }
             RowLayout {
-                visible: page.compact && Adjust.hasImage
+                visible: page.compact && Adjust.hasImage && !page.geometry
                 Layout.fillWidth: true
                 Layout.leftMargin: 10
                 Layout.rightMargin: 6
@@ -456,7 +490,7 @@ Item {
             }
             Histogram {  // phones: below the image, shown / hidden with its title
                 id: phoneHistogram
-                visible: page.compact && Adjust.hasImage && !folded
+                visible: page.compact && Adjust.hasImage && !folded && !page.geometry
                 foldable: true
                 folded: true
                 plotHeight: 56
@@ -501,9 +535,8 @@ Item {
                 }
                 Item {
                     Layout.fillWidth: true
-                    // (phones: the image keeps the room; what it says is only there while it matters)
-                    visible: !page.compact || Adjust.message !== ""
-                    implicitHeight: page.compact && Adjust.message === "" ? 15 : 30
+                    visible: !page.compact  // (phones: over the image)
+                    implicitHeight: 30
                     ColumnLayout {
                         anchors.fill: parent
                         spacing: 1
@@ -605,7 +638,7 @@ Item {
     }
 
     component Badge: Label {
-        font.pixelSize: 10
+        font.pixelSize: page.compact ? 11 : 10
         font.bold: true
         color: "white"
         leftPadding: 6
@@ -665,46 +698,101 @@ Item {
         modal: true
         title: I18n.t("書き出し")
         standardButtons: Dialog.Ok | Dialog.Cancel
+        // (as on Mac and iPhone: format, bits, quality, values, size)
         readonly property var formats: [
-            { id: "jpg", t: "JPEG", ext: "jpg" }, { id: "png", t: "PNG 8 bit", ext: "png" },
-            { id: "tiff16", t: "TIFF 16 bit", ext: "tif" }, { id: "tiff32", t: "TIFF 32 bit float", ext: "tif" },
-            { id: "bmp", t: "BMP", ext: "bmp" }, { id: "fits", t: "FITS 32 bit float", ext: "fits" }
+            { id: "jpg", t: "JPEG", ext: "jpg", depths: [8], depth: 8 },
+            { id: "png", t: "PNG", ext: "png", depths: [8, 16], depth: 16 },
+            { id: "tiff", t: "TIFF", ext: "tif", depths: [8, 16, 32], depth: 16 },
+            { id: "bmp", t: "BMP", ext: "bmp", depths: [8], depth: 8 },
+            { id: "fits", t: "FITS", ext: "fits", depths: [8, 16, 32, -32, -64], depth: -32 }
         ]
+        property int chosen: 0
+        property int depth: 8
+        property real quality: 90
+        readonly property var format: formats[chosen]
+        readonly property bool keepsValues: format.id === "tiff" || format.id === "fits"
+        function depthName(d) {
+            if (format.id === "fits") return d < 0 ? I18n.t("%@ bit 浮動小数点", [-d]) : I18n.t("%@ bit 整数", [d])
+            return format.id === "tiff" && d === 32 ? I18n.t("%@ bit 浮動小数点", [d]) : d + " bit"
+        }
+        function write(url) {
+            Adjust.exportImage(url, format.id, depth, valuesBox.currentIndex === 0, Math.round(quality),
+                               smaller.checked ? Math.max(16, parseInt(sideField.text) || 2048) : 0)
+        }
+        width: Math.min(parent ? parent.width - 24 : 440, 440)
         ColumnLayout {
-            spacing: 8
+            width: parent.width
+            spacing: 10
+            Segmented {
+                Layout.fillWidth: true
+                model: exportDialog.formats.map((f, i) => ({ value: i, text: f.t }))
+                current: exportDialog.chosen
+                onActivated: function(v) { exportDialog.chosen = v; exportDialog.depth = exportDialog.formats[v].depth }
+            }
             RowLayout {
-                Label { text: I18n.t("形式") }
+                Label { text: I18n.t("ビット深度"); Layout.fillWidth: true }
                 ComboBox {
-                    id: formatBox
-                    model: exportDialog.formats
-                    textRole: "t"
-                    implicitWidth: 220
+                    implicitWidth: 190
+                    enabled: count > 1
+                    model: exportDialog.format.depths.map(d => ({ value: d, text: exportDialog.depthName(d) }))
+                    textRole: "text"
+                    valueRole: "value"
+                    currentIndex: exportDialog.format.depths.indexOf(exportDialog.depth)
+                    onActivated: exportDialog.depth = currentValue
                 }
+            }
+            LabeledSlider {
+                visible: exportDialog.format.id === "jpg"
+                label: I18n.t("画質")
+                suffix: ""
+                from: 40
+                to: 100
+                value: exportDialog.quality
+                onMoved: function(v) { exportDialog.quality = v }
             }
             ComboBox {
                 id: valuesBox
-                visible: ["tiff16", "tiff32", "fits"].indexOf(exportDialog.formats[formatBox.currentIndex].id) >= 0
-                implicitWidth: 380
+                visible: exportDialog.keepsValues
+                Layout.fillWidth: true
                 model: [I18n.t("表示どおり（リニア画像は自動で引き伸ばす）"), I18n.t("値のまま（リニアのデータ・後処理用）")]
+            }
+            Label {
+                visible: !exportDialog.keepsValues
+                text: I18n.t("画面の表示どおり（sRGB）で書き出します")
+                color: Theme.secondary
+                font.pixelSize: 11
+                wrapMode: Text.WordWrap
+                Layout.fillWidth: true
+            }
+            RowLayout {
+                CheckBox { id: smaller; text: I18n.t("縮小する"); Layout.fillWidth: true }
+                Label { visible: smaller.checked; text: I18n.t("長辺") }
+                TextField {
+                    id: sideField
+                    visible: smaller.checked
+                    text: "2048"
+                    implicitWidth: 80
+                    horizontalAlignment: Text.AlignRight
+                    inputMethodHints: Qt.ImhDigitsOnly
+                    validator: IntValidator { bottom: 16; top: 60000 }
+                }
+                Label { visible: smaller.checked; text: "px" }
             }
         }
         onAccepted: {
             if (Files.saveDialogs) saveDialog.open()
-            else {  // (iPhone / iPad: saved in the app's folder, then "ファイルに保存")
-                const f = formats[formatBox.currentIndex]
-                Adjust.exportImage(Files.newOutput(Adjust.suggestedName(f.ext)), f.id, valuesBox.currentIndex === 0)
-            }
+            else write(Files.newOutput(Adjust.suggestedName(format.ext)))  // (iPhone / iPad: saved in the app's folder, then "ファイルに保存")
         }
     }
     FileDialog {
         id: saveDialog
         title: I18n.t("書き出し")
         fileMode: FileDialog.SaveFile
-        readonly property var format: exportDialog.formats[formatBox.currentIndex]
+        readonly property var format: exportDialog.format
         defaultSuffix: format.ext
         currentFile: Adjust.suggestedName(format.ext)
         nameFilters: [format.t + " (*." + format.ext + ")"]
-        onAccepted: Adjust.exportImage(selectedFile, format.id, valuesBox.currentIndex === 0)
+        onAccepted: exportDialog.write(selectedFile)
     }
 
     // ライブラリに保存

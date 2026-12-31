@@ -3786,6 +3786,30 @@ void testMasksCropExport(const fs::path& base) {
         CHECK(tilt && std::fabs(as_image_pixel(tilt, 120, 90, 1) - 0.5 * (as_image_pixel(a, 199, 149, 1) + as_image_pixel(a, 200, 150, 1))) < 0.01,
               "rotation keeps the centre");
         for (ASImage* p : {id, half, q, fl, tilt}) if (p) as_image_free(p);
+        // a mosaic: cut along its pixels wherever the frame lies (it was refused unless it lay exactly on them);
+        // the colours stay where they are; turning it is refused
+        Image raw(101, 60, 1, CFAPattern::RGGB);
+        for (int y = 0; y < raw.height; ++y)
+            for (int x = 0; x < raw.width; ++x) raw.at(x, y) = float(cfaColorAt(CFAPattern::RGGB, x, y));
+        for (const char* cx : {"0.4321", "0.2504", "0.7496"}) {
+            Image cut = raw;
+            auto c = Registry::instance().create("geometry.crop");
+            c->params.set("cx", cx);
+            c->params.set("cy", "0.4777");
+            c->params.set("w", "0.5");
+            c->params.set("h", "0.5");
+            ProcessContext pc;
+            bool same = true;
+            try {
+                c->apply(cut, pc);
+                for (int y = 0; y < cut.height; ++y)
+                    for (int x = 0; x < cut.width; ++x) same &= cut.at(x, y) == float(cfaColorAt(cut.cfa, x, y));
+            } catch (const std::exception& e) {
+                std::printf("    %s\n", e.what());
+                same = false;
+            }
+            CHECK(same && cut.width == 51 && cut.height == 30 && cut.isCFA(), "crop of a mosaic at any place (%s)", cx);
+        }
     }
     // --- export: FITS 8 / 16 / 32 / -32 / -64, TIFF float
     {

@@ -319,7 +319,50 @@ private:
 #endif
 
 #ifdef Q_OS_ANDROID
-// MP4 with the encoders of the phone (MediaCodec): frames in NV12, BT.709, limited range
+// An encoder of the phone set up for this size (null: it has none). A bit rate that is too high for it is lowered.
+// Frames in NV12, for 10 bit in P010 (Android 13 and a chip that has it); BT.709, limited range.
+AMediaCodec* openEncoder(bool hevc, bool tenBit, int width, int height, double fps, long bitrate) {
+    const char* mime = hevc ? "video/hevc" : "video/avc";
+    // the encoder of the chip, then Android's own
+    const char* software = hevc ? "c2.android.hevc.encoder" : "c2.android.avc.encoder";
+    for (int own = 0; own < (tenBit ? 1 : 2); ++own)
+        for (int half = 0; half < 4; ++half) {
+            AMediaCodec* codec = own ? AMediaCodec_createCodecByName(software) : AMediaCodec_createEncoderByType(mime);
+            if (!codec) break;
+            AMediaFormat* f = AMediaFormat_new();
+            AMediaFormat_setString(f, "mime", mime);
+            AMediaFormat_setInt32(f, "width", width);
+            AMediaFormat_setInt32(f, "height", height);
+            AMediaFormat_setInt32(f, "color-format", tenBit ? 54 : 21);  // COLOR_FormatYUVP010, COLOR_FormatYUV420SemiPlanar
+            if (tenBit) AMediaFormat_setInt32(f, "profile", 2);          // HEVCProfileMain10
+            AMediaFormat_setInt32(f, "bitrate", int32_t(std::min<long>(bitrate >> half, 0x7FFFFFFF)));
+            AMediaFormat_setInt32(f, "frame-rate", std::max(1, int(fps + 0.5)));
+            AMediaFormat_setInt32(f, "i-frame-interval", 1);
+            AMediaFormat_setInt32(f, "color-standard", 1);  // BT.709
+            AMediaFormat_setInt32(f, "color-transfer", 3);  // SDR video
+            AMediaFormat_setInt32(f, "color-range", 2);     // limited
+            const bool ok = AMediaCodec_configure(codec, f, nullptr, nullptr, AMEDIACODEC_CONFIGURE_FLAG_ENCODE) == AMEDIA_OK &&
+                            AMediaCodec_start(codec) == AMEDIA_OK;
+            AMediaFormat_delete(f);
+            if (ok) return codec;
+            AMediaCodec_delete(codec);
+        }
+    return nullptr;
+}
+
+// whether the phone can make HEVC with 10 bit (asked once)
+bool encodesTenBit() {
+    static const bool yes = [] {
+        AMediaCodec* c = openEncoder(true, true, 1920, 1080, 30, 20000000);
+        if (!c) return false;
+        AMediaCodec_stop(c);
+        AMediaCodec_delete(c);
+        return true;
+    }();
+    return yes;
+}
+
+// MP4 / MOV with the encoders of the phone (MediaCodec)
 class MediaCodecWriter : public FrameWriter {
 public:
     ~MediaCodecWriter() override { close(); }
@@ -327,43 +370,19 @@ public:
     bool start(const QString& path, const TLOutput& o, QSize size, QString* error) {
         size_ = size;
         path_ = path;
-        const bool hevc = o.format == QLatin1String("hevc");
-        const char* mime = hevc ? "video/hevc" : "video/avc";
+        const bool hevc = o.format.startsWith(QLatin1String("hevc"));
+        tenBit_ = o.format.startsWith(QLatin1String("hevc10"));
         const auto rate = TLVideo::rate(o);
         scale_ = rate.scale;
         duration_ = rate.duration;
-        const long wanted = TLVideo::bitrate(o, size.width(), size.height(), rate.fps, hevc ? 0.6 : 1.0);
-        // the encoder of the chip, then Android's own; a bit rate that is too high for it is lowered
-        const char* software = hevc ? "c2.android.hevc.encoder" : "c2.android.avc.encoder";
-        for (int own = 0; own < 2 && !codec_; ++own)
-            for (int half = 0; half < 4 && !codec_; ++half) {
-                codec_ = own ? AMediaCodec_createCodecByName(software) : AMediaCodec_createEncoderByType(mime);
-                if (!codec_) break;
-                AMediaFormat* f = AMediaFormat_new();
-                AMediaFormat_setString(f, "mime", mime);
-                AMediaFormat_setInt32(f, "width", size.width());
-                AMediaFormat_setInt32(f, "height", size.height());
-                AMediaFormat_setInt32(f, "color-format", 21);  // COLOR_FormatYUV420SemiPlanar
-                AMediaFormat_setInt32(f, "bitrate", int32_t(std::min<long>(wanted >> half, 0x7FFFFFFF)));
-                AMediaFormat_setInt32(f, "frame-rate", std::max(1, int(rate.fps + 0.5)));
-                AMediaFormat_setInt32(f, "i-frame-interval", 1);
-                AMediaFormat_setInt32(f, "color-standard", 1);  // BT.709
-                AMediaFormat_setInt32(f, "color-transfer", 3);  // SDR video
-                AMediaFormat_setInt32(f, "color-range", 2);     // limited
-                const bool ok = AMediaCodec_configure(codec_, f, nullptr, nullptr, AMEDIACODEC_CONFIGURE_FLAG_ENCODE) == AMEDIA_OK &&
-                                AMediaCodec_start(codec_) == AMEDIA_OK;
-                AMediaFormat_delete(f);
-                if (!ok) {
-                    AMediaCodec_delete(codec_);
-                    codec_ = nullptr;
-                }
-            }
+        codec_ = openEncoder(hevc, tenBit_, size.width(), size.height(), rate.fps,
+                             TLVideo::bitrate(o, size.width(), size.height(), rate.fps, hevc ? 0.6 : 1.0));
         if (!codec_) {
             *error = L("この端末では、この大きさの動画を作れません（%@×%@）。出力の大きさを小さくするか、H.264 を選んでください", size.width(), size.height());
             return false;
         }
         // where the encoder wants the rows
-        stride_ = size.width();
+        stride_ = size.width() * (tenBit_ ? 2 : 1);  // (bytes)
         rows_ = size.height();
         if (AMediaFormat* in = AMediaCodec_getInputFormat(codec_)) {
             int32_t v = 0;
@@ -382,15 +401,23 @@ public:
 
     bool append(const CoreImage& image, int index, QString* error) override {
         const int w = size_.width(), h = size_.height();
-        pixels_.resize(size_t(w) * size_t(h) * 4);
-        if (as_image_get_bgra8(image.get(), pixels_.data(), w * 4) != 1) return fail(error);
+        if (!tenBit_) {
+            pixels_.resize(size_t(w) * size_t(h) * 4);
+            if (as_image_get_bgra8(image.get(), pixels_.data(), w * 4) != 1) return fail(error);
+        }
         ssize_t slot = -1;
         if (!inputSlot(slot, error)) return false;
         size_t room = 0;
         uint8_t* data = AMediaCodec_getInputBuffer(codec_, size_t(slot), &room);
         const size_t bytes = size_t(stride_) * size_t(rows_) + size_t(stride_) * size_t(h / 2);
-        if (!data || room + size_t(stride_ - w) < bytes) return fail(error);
-        toNv12(data, w, h);
+        const size_t slack = size_t(stride_ - w * (tenBit_ ? 2 : 1));  // (the end of the last row may be missing)
+        if (!data || room + slack < bytes) return fail(error);
+        if (tenBit_) {
+            // (the last row is only written as far as the picture goes)
+            if (as_image_get_yuv420_10(image.get(), data, stride_, data + size_t(stride_) * size_t(rows_), stride_, 0) != 1) return fail(error);
+        } else {
+            toNv12(data, w, h);
+        }
         if (AMediaCodec_queueInputBuffer(codec_, size_t(slot), 0, std::min(room, bytes), timeOf(index), 0) != AMEDIA_OK) return fail(error);
         last_ = index;
         return drain(false, error);
@@ -502,6 +529,7 @@ private:
     int fd_ = -1, stride_ = 0, rows_ = 0, last_ = -1;
     QSize size_;
     QString path_;
+    bool tenBit_ = false;
     int scale_ = 30000;
     qint64 duration_ = 1000;
     std::vector<uint8_t> pixels_;
@@ -537,8 +565,13 @@ QString ffmpegPath() {
 QString formatUnavailable(const QString& format) {
     if (!TLVideo::format(format).video || viaMediaFoundation(format)) return QString();
 #ifdef Q_OS_ANDROID
-    if (format == QLatin1String("h264") || format == QLatin1String("hevc")) return QString();
-    return L("この形式は Android では書き出せません。MP4（H.264・HEVC）か連番画像を選んでください");
+    // (MOV: the same file as MP4 with the name editing programs of the Mac look for)
+    if (format == QLatin1String("h264") || format == QLatin1String("hevc") || format == QLatin1String("hevcmov")) return QString();
+    if (format.startsWith(QLatin1String("hevc10"))) {
+        if (encodesTenBit()) return QString();
+        return L("この端末には HEVC 10 bit の動画を作る機能がありません。HEVC（8 bit）か連番 TIFF を選んでください");
+    }
+    return L("この形式は Android では書き出せません。MP4・MOV（H.264・HEVC）か連番画像を選んでください");
 #endif
     if (!ffmpegPath().isEmpty()) return QString();
 #ifdef _WIN32

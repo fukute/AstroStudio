@@ -74,7 +74,7 @@ ScrollView {
                 readonly property string f: root.s("output.format")
                 visible: f.indexOf("hevc10") === 0 || f.indexOf("prores") === 0
                 text: f.indexOf("hevc10") === 0
-                      ? I18n.t("10 bit：薄明・夕焼けのなだらかな空に段（バンディング）が出にくくなります。HEVC 10 bit は対応する PC（グラフィックカード）で作れます")
+                      ? I18n.t("10 bit：薄明・夕焼けのなだらかな空に段（バンディング）が出にくくなります。HEVC 10 bit は対応する機器（PC はグラフィックカード）で作れます")
                       : I18n.t("10 bit 以上：薄明・夕焼けのなだらかな空に段（バンディング）が出にくく、編集ソフトでの色調整にも向きます")
             }
             LabeledSlider {

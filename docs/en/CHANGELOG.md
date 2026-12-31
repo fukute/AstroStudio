@@ -2,6 +2,19 @@
 
 **English** | [日本語](../CHANGELOG.md)
 
+## 2026-12-31 (0.5.6)
+
+* **Crop / rotate** in the Image Adjustment on Android, Windows and Linux works as on iPhone and Mac: corners and sides resize, the curved arrows at
+  the corners turn. On phones a scale below the picture turns it finely, and two fingers always zoom the picture. The picture and the frame no longer
+  change their size by themselves
+* Crop in the Image Adjustment (all versions): an undeveloped RAW could not be cropped, and iPhone kept waiting for the preview. カラー現像 (develop) is
+  now added first. On iPhone and Mac the result follows the frame while it is dragged; when there is none, the reason is shown
+* Time-lapse on iPhone: the before / both / after icons are buttons with a larger area (touched while a preview was finishing they sometimes did
+  nothing)
+* More export formats on Android, Windows and Linux: PNG 16 bit, TIFF 8 bit, FITS 8 / 16 / 32 bit integer and 64 bit, the JPEG quality, a smaller size.
+  Time-lapse on Android: MOV (HEVC), and HEVC 10 bit on phones that can make it
+* Star enhance is about 20% faster on the CPU (same result)
+
 ## 2026-12-31 (0.5.5)
 
 * **Tone curve** (time-lapse, all versions): the histogram behind the curve is now that of the picture **before** the curve, not after it. It stays while

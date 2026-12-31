@@ -112,12 +112,26 @@ void gaussianBlurPlane(const float* src, float* dst, int w, int h, double sigma)
     parallelFor(0, h, [&](int y) {
         const float* s = src + static_cast<size_t>(y) * w;
         float* d = tmp.data() + static_cast<size_t>(y) * w;
-        for (int x = 0; x < w; ++x) {
+        auto edge = [&](int x) {
             float acc = 0;
-            if (x >= r && x < w - r) for (int i = -r; i <= r; ++i) acc += k[i + r] * s[x + i];
-            else for (int i = -r; i <= r; ++i) acc += k[i + r] * s[mirror(x + i, w)];
+            for (int i = -r; i <= r; ++i) acc += k[i + r] * s[mirror(x + i, w)];
             d[x] = acc;
+        };
+        const int x0 = std::min(w, r), x1 = std::max(x0, w - r);  // [x0, x1): no mirroring
+        for (int x = 0; x < x0; ++x) edge(x);
+        // tap by tap over a stretch of pixels: the same additions in the same order as pixel by pixel, many side by side
+        constexpr int kStretch = 256;
+        for (int a = x0; a < x1; a += kStretch) {
+            const int n1 = std::min(kStretch, x1 - a);
+            float acc[kStretch] = {0};
+            for (int i = -r; i <= r; ++i) {
+                const float kk = k[i + r];
+                const float* t = s + a + i;
+                for (int j = 0; j < n1; ++j) acc[j] += kk * t[j];
+            }
+            std::copy(acc, acc + n1, d + a);
         }
+        for (int x = x1; x < w; ++x) edge(x);
     }, 16);
     parallelFor(0, h, [&](int y) {
         float* d = dst + static_cast<size_t>(y) * w;

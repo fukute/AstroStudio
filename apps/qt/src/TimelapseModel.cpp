@@ -2296,7 +2296,7 @@ QVariantList TimelapseModel::formats() const {
     QVariantList out;
     for (const auto& f : TLVideo::formats()) {
 #ifdef Q_OS_ANDROID
-        if (!::formatUnavailable(f.id).isEmpty()) continue;  // (MOV, ProRes, 10 bit: not on phones)
+        if (!::formatUnavailable(f.id).isEmpty()) continue;  // (ProRes: not on phones; 10 bit: where the chip has it)
 #endif
         out << QVariantMap{{"id", f.id}, {"label", f.label}, {"ext", f.ext}, {"video", f.video}};
     }

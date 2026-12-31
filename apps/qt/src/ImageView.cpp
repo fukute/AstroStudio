@@ -40,6 +40,7 @@ void ImageView::setImage(ImageHandle* image) {
     } else {
         if (scaled) {
             origin_ *= ratio;
+            originStart_ *= ratio;  // (the view being moved)
             scale_ /= ratio;
             clampOffset();
         }
@@ -86,6 +87,14 @@ void ImageView::setCompareImage(ImageHandle* image) {
     compare_ = image;
     update();
     emit compareChanged();
+}
+
+void ImageView::setTool(QQuickItem* t) {
+    if (tool_ == t) return;
+    if (toolUsed_) endPointer();
+    tool_ = t;
+    unsetCursor();
+    emit toolChanged();
 }
 
 void ImageView::setSplit(double s) {
@@ -271,15 +280,21 @@ void ImageView::mousePressEvent(QMouseEvent* e) {
     e->accept();
 }
 
-void ImageView::mouseMoveEvent(QMouseEvent* e) { pointerMove(e->position()); }
+void ImageView::mouseMoveEvent(QMouseEvent* e) { pointerMove(e->position(), e->modifiers() & Qt::ShiftModifier); }
 
 void ImageView::mouseReleaseEvent(QMouseEvent* e) { pointerRelease(e->position(), false); }
 
-void ImageView::mouseDoubleClickEvent(QMouseEvent* e) { toggleZoom(e->position()); }
+void ImageView::mouseDoubleClickEvent(QMouseEvent* e) {
+    if (!tool_ || !tool_->isVisible()) toggleZoom(e->position());  // (two quick drags of the frame are no double click)
+}
 
-void ImageView::mouseUngrabEvent() { endPointer(); }
+void ImageView::mouseUngrabEvent() {
+    if (toolUsed_ && tool_) QMetaObject::invokeMethod(tool_, "toolCancel");
+    endPointer();
+}
 
 void ImageView::touchUngrabEvent() {
+    if (toolUsed_ && tool_) QMetaObject::invokeMethod(tool_, "toolCancel");
     endPointer();
     pinching_ = false;
 }
@@ -287,11 +302,29 @@ void ImageView::touchUngrabEvent() {
 void ImageView::endPointer() {
     draggingSplit_ = false;
     dragging_ = false;
+    toolUsed_ = false;
     unsetCursor();
+    setKeepTouchGrab(false);
+    setKeepMouseGrab(false);
 }
 
 void ImageView::pointerPress(QPointF p, bool touch) {
     slop_ = touch ? 12 : 3;  // (a finger is never still: a tap stays a tap)
+    if (tool_ && tool_->isVisible() && image_) {
+        QVariant used;
+        QMetaObject::invokeMethod(tool_, "toolPress", Q_RETURN_ARG(QVariant, used), Q_ARG(QVariant, p.x()),
+                                  Q_ARG(QVariant, p.y()), Q_ARG(QVariant, touch));
+        if (used.toBool()) {
+            toolUsed_ = true;
+            toolMoved_ = false;
+            toolSlop_ = QPointF();
+            pressPos_ = p;
+            if (touch) slop_ = 5;  // (a frame is put in place finely)
+            setKeepTouchGrab(true);  // (nothing around the image scrolls meanwhile)
+            setKeepMouseGrab(true);
+            return;
+        }
+    }
     // the comparison line can be grabbed ±12 px around it; in the whole view (nothing to move) anywhere
     if (compare_ && split_ >= 0 && (std::abs(p.x() - split_ * width()) <= 12 || fitting_)) {
         draggingSplit_ = true;
@@ -306,7 +339,17 @@ void ImageView::pointerPress(QPointF p, bool touch) {
     setCursor(Qt::ClosedHandCursor);
 }
 
-void ImageView::pointerMove(QPointF p) {
+void ImageView::pointerMove(QPointF p, bool shift) {
+    if (toolUsed_) {
+        if (!toolMoved_ && (p - pressPos_).manhattanLength() > slop_) {
+            toolMoved_ = true;
+            if (slop_ > 3) toolSlop_ = p - pressPos_;  // (no jump)
+        }
+        if (toolMoved_ && tool_)
+            QMetaObject::invokeMethod(tool_, "toolMove", Q_ARG(QVariant, p.x() - toolSlop_.x()),
+                                      Q_ARG(QVariant, p.y() - toolSlop_.y()), Q_ARG(QVariant, shift));
+        return;
+    }
     if (draggingSplit_) {
         setSplit(std::clamp(p.x() / std::max(1.0, width()), 0.0, 1.0));
         return;
@@ -327,6 +370,7 @@ void ImageView::pointerMove(QPointF p) {
 
 void ImageView::pointerRelease(QPointF p, bool touch) {
     const bool click = dragging_ && !moved_;
+    if (toolUsed_ && tool_) QMetaObject::invokeMethod(tool_, "toolRelease");
     endPointer();
     if (click && image_) {
         const QPointF ip = toImage(p);
@@ -359,6 +403,7 @@ void ImageView::touchEvent(QTouchEvent* e) {
     for (const QEventPoint& pt : points)
         if (pt.state() != QEventPoint::State::Released) ++down;
     if (e->type() == QEvent::TouchCancel) {
+        if (toolUsed_ && tool_) QMetaObject::invokeMethod(tool_, "toolCancel");
         endPointer();
         pinching_ = false;
         e->accept();
@@ -370,6 +415,7 @@ void ImageView::touchEvent(QTouchEvent* e) {
         const QPointF mid = (a + b) / 2;
         const double distance = QLineF(a, b).length();
         if (!pinching_) {
+            if (toolUsed_ && tool_) QMetaObject::invokeMethod(tool_, "toolCancel");
             endPointer();  // (the move of one finger before)
             pinching_ = true;
         } else if (image_) {
@@ -401,7 +447,7 @@ void ImageView::touchEvent(QTouchEvent* e) {
         pointerMove(p);
         break;
     case QEvent::TouchEnd: {
-        const bool tap = dragging_ && !moved_;
+        const bool tap = (dragging_ && !moved_) || (toolUsed_ && !toolMoved_);
         pointerRelease(p, true);
         const qint64 now = QDateTime::currentMSecsSinceEpoch();
         if (tap && now - lastTapTime_ < 350 && QLineF(p, lastTapPos_).length() < 40) {
@@ -425,6 +471,14 @@ void ImageView::hoverMoveEvent(QHoverEvent* e) {
     const int x = int(std::floor(ip.x())), y = int(std::floor(ip.y()));
     if (x < 0 || y < 0 || x >= image_->width() || y >= image_->height()) emit hovered(-1, -1);
     else emit hovered(x, y);
+    if (tool_ && tool_->isVisible() && !toolUsed_) {
+        QVariant shape;
+        QMetaObject::invokeMethod(tool_, "toolHover", Q_RETURN_ARG(QVariant, shape), Q_ARG(QVariant, e->position().x()),
+                                  Q_ARG(QVariant, e->position().y()));
+        const int k = shape.toInt();
+        if (k < 0) unsetCursor();
+        else setCursor(Qt::CursorShape(k));
+    }
 }
 
 void ImageView::hoverLeaveEvent(QHoverEvent*) { emit hovered(-1, -1); }

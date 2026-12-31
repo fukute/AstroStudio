@@ -90,6 +90,7 @@ Item {
                 id: viewer
                 anchors.fill: parent
                 fillColor: Qt.rgba(0, 0, 0, 0.9)
+                fitMargin: Timelapse.framing ? (Files.mobile ? 16 : 24) : 0  // (the handles at the edges)
                 readonly property string mode: Timelapse.framing || Timelapse.groundEditing ? "after" : Timelapse.compare
                 image: mode === "before" && Timelapse.beforeImage ? Timelapse.beforeImage : Timelapse.afterImage
                 compareImage: mode === "split" ? Timelapse.beforeImage : null

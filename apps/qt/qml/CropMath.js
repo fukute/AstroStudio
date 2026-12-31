@@ -2,7 +2,8 @@
 // the picture ("回転したとき画像の内側に収める"): turning shrinks it as far as needed and gives the size back.
 .pragma library
 
-let base = null, last = ""   // the size before turning; what turning made of it
+let base = null, last = ""   // the size before turning (fractions: the preview and the full image have different pixels);
+                            // what turning made of it
 
 function isInside(p) { return p !== "0" && p !== "false" }
 
@@ -68,8 +69,8 @@ function key(v) { return [v.w, v.h, v.angle].map(x => Number(x).toFixed(4)).join
 
 // turned to `deg`: the frame keeps the size it had before turning and shrinks only as needed
 function turned(r, deg, W, H, inside) {
-    if (!base || key({ w: r.w / W, h: r.h / H, angle: r.angle }) !== last) base = { w: r.w, h: r.h }
-    const v = values({ x: r.x, y: r.y, w: base.w, h: base.h, angle: deg }, W, H, inside)
+    if (!base || key({ w: r.w / W, h: r.h / H, angle: r.angle }) !== last) base = { w: r.w / W, h: r.h / H }
+    const v = values({ x: r.x, y: r.y, w: base.w * W, h: base.h * H, angle: deg }, W, H, inside)
     last = key(v)
     return v
 }
@@ -89,3 +90,17 @@ function withRatio(r, k, W, H, inside) {
     const area = r.w * r.h
     return values({ x: r.x, y: r.y, w: Math.sqrt(area * k), h: Math.sqrt(area / k), angle: r.angle }, W, H, inside)
 }
+
+// points: of the frame (from its middle, along its sides) to the image, and back
+function world(r, x, y) {
+    const t = r.angle * Math.PI / 180, c = Math.cos(t), s = Math.sin(t)
+    return { x: r.x + x * c - y * s, y: r.y + x * s + y * c }
+}
+
+function local(r, x, y) {
+    const t = r.angle * Math.PI / 180, c = Math.cos(t), s = Math.sin(t), dx = x - r.x, dy = y - r.y
+    return { x: dx * c + dy * s, y: -dx * s + dy * c }
+}
+
+// the lean from the nearest quarter turn
+function lean(angle) { return angle - Math.round(angle / 90) * 90 }

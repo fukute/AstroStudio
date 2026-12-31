@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <limits>
 #include <mutex>
 
 #include "core/Parallel.hpp"
@@ -10,7 +11,64 @@
 namespace astro {
 namespace {
 
-float median(std::vector<float>& v) { return medianInPlace(v); }
+// The k-th smallest value (as std::nth_element gives it), for large planes: counted in classes by all cores, then only
+// the class with the k-th one is looked through.
+// below: the one before it.
+float kthOfMany(const std::vector<float>& v, size_t k, float* below) {
+    const int parts = 64;
+    const size_t n = v.size(), step = (n + parts - 1) / parts;
+    float lo[parts], hi[parts];
+    parallelFor(0, parts, [&](int p) {
+        const size_t b = std::min(n, p * step), e = std::min(n, b + step);
+        float l = v[0], h = v[0];
+        for (size_t i = b; i < e; ++i) { l = std::min(l, v[i]); h = std::max(h, v[i]); if (!std::isfinite(v[i])) h = std::numeric_limits<float>::infinity(); }
+        lo[p] = l;
+        hi[p] = h;
+    }, 1);
+    const float mn = *std::min_element(lo, lo + parts), mx = *std::max_element(hi, hi + parts);
+    if (!(mx > mn)) return *below = mn;
+    constexpr int kClasses = 2048;
+    const float scale = float(kClasses - 1) / (mx - mn);
+    if (!std::isfinite(scale) || !std::isfinite(mn)) return std::numeric_limits<float>::quiet_NaN();
+    auto classOf = [&](float x) { return std::min(kClasses - 1, std::max(0, int((x - mn) * scale))); };
+    std::vector<size_t> count(size_t(parts) * kClasses, 0);
+    parallelFor(0, parts, [&](int p) {
+        size_t* c = count.data() + size_t(p) * kClasses;
+        for (size_t i = std::min(n, p * step), e = std::min(n, i + step); i < e; ++i) ++c[classOf(v[i])];
+    }, 1);
+    size_t before = 0;
+    int cls = 0;
+    for (; cls < kClasses; ++cls) {
+        size_t here = 0;
+        for (int p = 0; p < parts; ++p) here += count[size_t(p) * kClasses + cls];
+        if (before + here > k) break;
+        before += here;
+    }
+    std::vector<std::vector<float>> found(parts);
+    parallelFor(0, parts, [&](int p) {
+        for (size_t i = std::min(n, p * step), e = std::min(n, i + step); i < e; ++i)
+            if (classOf(v[i]) == cls) found[size_t(p)].push_back(v[i]);
+    }, 1);
+    std::vector<float> all;
+    for (const auto& f : found) all.insert(all.end(), f.begin(), f.end());
+    if (k - before >= all.size()) return std::numeric_limits<float>::quiet_NaN();
+    std::nth_element(all.begin(), all.begin() + long(k - before), all.end());
+    if (k > before) *below = *std::max_element(all.begin(), all.begin() + long(k - before));
+    else if (k > 0) {
+        float none = 0;
+        *below = kthOfMany(v, k - 1, &none);
+    }
+    return all[k - before];
+}
+
+float median(std::vector<float>& v) { 
+    if (v.size() >= (size_t(1) << 18)) {
+        float below = 0;
+        const float m = kthOfMany(v, v.size() / 2, &below);
+        if (std::isfinite(m) && std::isfinite(below)) return v.size() & 1 ? m : 0.5f * (m + below);
+    }
+    return medianInPlace(v);
+ }
 
 // Background map from a coarse grid of sigma-clipped tile medians
 std::vector<float> backgroundMap(const Image& L, int tile) {
@@ -99,8 +157,10 @@ Image detectionLuminance(const Image& img, int& scale) {
     scale = 1;
     Image L(img.width, img.height, 1);
     if (img.channels >= 3) {
-        for (size_t i = 0; i < L.data.size(); ++i)
-            L.data[i] = (img.plane(0)[i] + img.plane(1)[i] + img.plane(2)[i]) / 3.0f;
+        const float *r = img.plane(0), *g = img.plane(1), *b = img.plane(2);
+        parallelFor(0, img.height, [&](int y) {
+            for (size_t i = size_t(y) * img.width, e = i + img.width; i < e; ++i) L.data[i] = (r[i] + g[i] + b[i]) / 3.0f;
+        }, 64);
     } else {
         L.data.assign(img.plane(0), img.plane(0) + img.planeSize());
     }
@@ -119,10 +179,12 @@ StarField detectStars(const Image& img, const StarDetectParams& p) {
     // background-subtracted residual
     std::vector<float> bg = backgroundMap(L, 64);
     std::vector<float> R(L.data.size());
-    for (size_t i = 0; i < R.size(); ++i) {
-        const float v = L.data[i] - bg[i];
-        R[i] = std::isfinite(v) ? v : 0.0f;  // NaN / Inf pixels (missing data) are not stars
-    }
+    parallelFor(0, H, [&](int y) {
+        for (size_t i = size_t(y) * W, e = i + W; i < e; ++i) {
+            const float v = L.data[i] - bg[i];
+            R[i] = std::isfinite(v) ? v : 0.0f;  // NaN / Inf pixels (missing data) are not stars
+        }
+    }, 64);
     {
         std::vector<float> b = bg;
         field.background = median(b);

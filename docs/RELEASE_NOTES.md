@@ -10,12 +10,16 @@
 
 `SHA256SUMS.txt` でダウンロードしたファイルを確かめられます。iOS 16 では起動しないことがあります。
 
+カメラ（ZWO・Player One・QHY・SVBONY・ToupTek 系・ASCOM・Alpaca・INDI）は模擬の SDK・ドライバーで試したもので、実際のカメラではまだ確かめていません。
+
 ---
 
 An image processing app for astrophotography ([changes](https://github.com/fukute/AstroStudio/blob/main/docs/en/CHANGELOG.md), [manual](https://github.com/fukute/AstroStudio/blob/main/docs/en/MANUAL.md)).
 
 * **Windows** (10 / 11, 64-bit): unzip and run `AstroStudio.exe`. Not signed: "More info" → "Run anyway".
-* **macOS** (13 or later, Apple silicon and Intel): unzip into Applications. Not notarized: try to open it once, then System Settings → Privacy & Security → Open Anyway.
+* **macOS** (12 or later, Apple silicon and Intel): unzip into Applications. Not notarized: try to open it once, then System Settings → Privacy & Security → Open Anyway.
 * **Linux** (x86_64): `chmod +x` and run the AppImage.
 * **Android** (9 or later, arm64): install the APK (allow unknown apps); all screens. If it does not install over an older version, remove that one first.
 * **iPhone / iPad** (iOS 16 or later): the IPA is **not signed and does not install as it is**; sign it with your own Apple ID, or build it with Xcode. It may not start on iOS 16.
+
+Cameras (ZWO, Player One, QHY, SVBONY, ToupTek brands, ASCOM, Alpaca, INDI) were tested with simulated SDKs and drivers only, not yet with real cameras.

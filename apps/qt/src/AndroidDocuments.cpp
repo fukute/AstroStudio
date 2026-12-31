@@ -55,13 +55,29 @@ QJniObject uriOf(const QUrl& url) {
     return QJniObject::callStaticObjectMethod("android/net/Uri", "parse", "(Ljava/lang/String;)Landroid/net/Uri;", text.object<jstring>());
 }
 
+constexpr const char* kContract = "android/provider/DocumentsContract";
+constexpr const char* kUriWithId = "(Landroid/net/Uri;Ljava/lang/String;)Landroid/net/Uri;";
+
+// the id of the folder a tree URL names (the folder chosen in the picker, or a folder in it); invalid: not a tree
+QJniObject folderId(const QUrl& url, const QJniObject& uri) {
+    const QString text = url.toString(QUrl::FullyEncoded);
+    if (!text.contains(QLatin1String("/tree/"))) return QJniObject();
+    return QJniObject::callStaticObjectMethod(kContract, text.contains(QLatin1String("/document/")) ? "getDocumentId" : "getTreeDocumentId",
+                                              "(Landroid/net/Uri;)Ljava/lang/String;", uri.object());
+}
+
 }  // namespace
 
 Info info(const QUrl& url) {
     Info out;
     QJniEnvironment env;
-    const QJniObject r = resolver(), uri = uriOf(url);
+    const QJniObject r = resolver();
+    QJniObject uri = uriOf(url);
     if (!r.isValid() || !uri.isValid()) return out;
+    const QJniObject id = folderId(url, uri);  // (a tree cannot be asked itself, its folder can)
+    if (id.isValid())
+        uri = QJniObject::callStaticObjectMethod(kContract, "buildDocumentUriUsingTree", kUriWithId, uri.object(), id.object<jstring>());
+    if (!uri.isValid()) return out;
     jvalue one[1];
     one[0].l = uri.object();
     out.mime = call(r, "getType", "(Landroid/net/Uri;)Ljava/lang/String;", nullptr, one).toString();
@@ -83,6 +99,49 @@ Info info(const QUrl& url) {
         if (size >= 0) out.size = qint64(cursor.callMethod<jlong>("getLong", "(I)J", jint(size)));
         if (modified >= 0) out.modified = qint64(cursor.callMethod<jlong>("getLong", "(I)J", jint(modified)));
         if (out.size <= 0) out.size = -1;  // (some clouds say 0 for "unknown")
+    }
+    cursor.callMethod<void>("close");
+    takeException(env.jniEnv());
+    return out;
+}
+
+QList<Child> list(const QUrl& folder, QString* error) {
+    QList<Child> out;
+    QJniEnvironment env;
+    const QJniObject r = resolver(), tree = uriOf(folder);
+    if (!r.isValid() || !tree.isValid()) return out;
+    const QJniObject id = folderId(folder, tree);
+    if (!id.isValid()) return out;
+    const QJniObject children =
+        QJniObject::callStaticObjectMethod(kContract, "buildChildDocumentsUriUsingTree", kUriWithId, tree.object(), id.object<jstring>());
+    if (!children.isValid()) return out;
+    jvalue q[5];
+    q[0].l = children.object();
+    q[1].l = q[2].l = q[3].l = q[4].l = nullptr;
+    const QJniObject cursor =
+        call(r, "query", "(Landroid/net/Uri;[Ljava/lang/String;Ljava/lang/String;[Ljava/lang/String;Ljava/lang/String;)Landroid/database/Cursor;",
+             error, q);
+    if (!cursor.isValid()) return out;
+    auto column = [&](const char* name) -> jint {
+        return cursor.callMethod<jint>("getColumnIndex", "(Ljava/lang/String;)I", QJniObject::fromString(QString::fromLatin1(name)).object<jstring>());
+    };
+    const jint cId = column("document_id"), cName = column("_display_name"), cType = column("mime_type"), cSize = column("_size"),
+               cModified = column("last_modified");
+    auto text = [&](jint c) { return c < 0 ? QJniObject() : cursor.callObjectMethod("getString", "(I)Ljava/lang/String;", c); };
+    auto number = [&](jint c) { return c < 0 ? qint64(0) : qint64(cursor.callMethod<jlong>("getLong", "(I)J", c)); };
+    while (cId >= 0 && cursor.callMethod<jboolean>("moveToNext")) {
+        if (text(cType).toString() == QLatin1String("vnd.android.document/directory")) continue;
+        const QJniObject doc = text(cId);
+        if (!doc.isValid()) continue;
+        const QJniObject uri =
+            QJniObject::callStaticObjectMethod(kContract, "buildDocumentUriUsingTree", kUriWithId, tree.object(), doc.object<jstring>());
+        if (!uri.isValid()) continue;
+        Child c;
+        c.url = QUrl(uri.toString());
+        c.name = text(cName).toString();
+        c.size = number(cSize);
+        c.modified = number(cModified);
+        out << c;
     }
     cursor.callMethod<void>("close");
     takeException(env.jniEnv());

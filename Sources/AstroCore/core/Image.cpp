@@ -1,4 +1,5 @@
 #include "core/Image.hpp"
+#include "core/Parallel.hpp"
 
 #include <algorithm>
 #include <atomic>
@@ -179,12 +180,13 @@ std::vector<float> groundWeights(const Image& img) {
     const double* M = img.meta.photoMap;
     const bool crop = img.meta.fullWidth > 0;  // a detail crop: its place in the frame
     const double ox = crop ? img.meta.originX : 0, oy = crop ? img.meta.originY : 0;
-    for (int y = 0; y < img.height; ++y)
+    parallelFor(0, img.height, [&](int y) {
         for (int x = 0; x < img.width; ++x) {
             const double X = ox + x + 0.5, Y = oy + y + 0.5;
             w[size_t(y) * img.width + x] =
                 float(g.weight(M[0] * X + M[1] * Y + M[2], M[3] * X + M[4] * Y + M[5]));
         }
+    }, 32);
     return w;
 }
 

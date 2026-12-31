@@ -228,8 +228,20 @@ QString FileAccess::fileNameOf(const QUrl& url) {
 QString FileAccess::displayName(const QUrl& url) {
     if (!isForeign(url)) return QFileInfo(fileNameOf(url)).fileName();
 #ifdef Q_OS_ANDROID
+    static std::mutex m;  // (asked often by the screens)
+    static QHash<QUrl, QString> known;
+    {
+        std::lock_guard<std::mutex> lock(m);
+        const auto k = known.constFind(url);
+        if (k != known.constEnd()) return *k;
+    }
     const QString given = AndroidDocuments::info(url).name;
-    if (!given.isEmpty()) return given;
+    if (!given.isEmpty()) {
+        std::lock_guard<std::mutex> lock(m);
+        if (known.size() > 2000) known.clear();
+        known.insert(url, given);
+        return given;
+    }
 #endif
     QString name = QFileInfo(fileNameOf(url)).fileName();  // Android: the name the document's app gives
     if (name.isEmpty() || name.startsWith(QLatin1String("content:"))) {
@@ -282,7 +294,9 @@ qint64 FileAccess::freeSpace() {
 
 bool FileAccess::isFolder(const QString& s) {
 #ifdef Q_OS_ANDROID
-    if (isForeign(s) && !s.contains(QLatin1String("/tree/"))) return false;  // (a document chosen itself)
+    // (a document chosen itself is none; the picker's folders are trees, and asking their app here would hold up the
+    // main thread)
+    if (isForeign(s)) return s.contains(QLatin1String("/tree/"));
 #endif
     return QFileInfo(isForeign(s) ? fileNameOf(QUrl(s)) : s).isDir();
 }
@@ -291,6 +305,16 @@ QVector<FileAccess::Listed> FileAccess::listFolder(const QString& folder) {
     QVector<Listed> out;
     const QUrl url(folder);
     const bool foreign = isForeign(folder);
+#ifdef Q_OS_ANDROID
+    if (foreign) {
+        QString error;
+        for (const AndroidDocuments::Child& c : AndroidDocuments::list(url, &error))
+            out.push_back({c.url.toString(QUrl::FullyEncoded), c.name, c.size, QDateTime::fromMSecsSinceEpoch(c.modified)});
+        std::sort(out.begin(), out.end(), [](const Listed& a, const Listed& b) { return a.name < b.name; });
+        if (!error.isEmpty()) qWarning("folder: %s", qPrintable(error));
+        return out;
+    }
+#endif
     for (const QFileInfo& f : QDir(foreign ? fileNameOf(url) : folder).entryInfoList(QDir::Files | QDir::NoDotAndDotDot, QDir::Name)) {
         QString path = f.absoluteFilePath();  // (Android: the document's URL)
         if (foreign && url.scheme() == kTestScheme) {

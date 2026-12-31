@@ -1514,7 +1514,7 @@ CPU %@ コア  メモリ %@ GB	CPU %@ cores  memory %@ GB
 地上マスク	Ground mask
 地上マスク ✓	Ground mask ✓
 地上マスクを消す	Remove the ground mask
-写真全体を表示して、山の稜線をなぞって地上の範囲を指定します。スターエンハンスとカブリ補正は地上を処理しません	Shows the whole photo to trace the ridge of the mountains and mark the ground. Star enhance and gradient removal leave the ground alone
+写真全体を表示して、山の稜線をなぞって地上の範囲を指定します。スターエンハンスとカブリ補正は地上を処理せず、光跡も地上には付けません	Shows the whole photo to trace the ridge of the mountains and mark the ground. Star enhance and gradient removal leave the ground alone, and it gets no light trails
 稜線をクリックして点を置き、ドラッグで動かします。⌥ クリックで点を消します。オレンジの部分（地上）は、スターエンハンスとカブリ補正が処理しません	Click on the ridge to place points, drag to move them. ⌥-click removes a point. Star enhance and gradient removal leave the orange part (the ground) alone
 測定の間隔	Measure every
 自動（%@ 枚ごと）	Automatic (every %@ photos)
@@ -1612,3 +1612,4 @@ iOS の現像で開いています…	Opening it with the development of iOS…
 理由を見る	Why?
 合成できませんでした	The images could not be combined
 合成するファイルのフォルダを選んでください	Choose the folder with the files to combine
+動画・画像を開くと、ここに表示します	Shown here once a video or pictures are opened

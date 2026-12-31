@@ -5064,6 +5064,25 @@ void testTimelapse(const fs::path& base) {
         CHECK(wv && as_image_pixel(wv, 20, 5, 0) == 1.0f && as_image_pixel(wv, 15, 5, 0) < 0.2f, "window of 3 frames");
         CHECK(d && std::fabs(as_image_pixel(d, 25, 5, 0) - 0.5f) < 1e-3 && std::fabs(as_image_pixel(d, 20, 5, 0) - 0.25f) < 1e-3,
               "fading trails");
+        {   // the ground traced on the photos (地上マスク): no trails there, without a mask of the trails
+            auto gl = std::make_shared<GroundLine>();
+            gl->points = {{0.0, 0.5}, {1.0, 0.5}};
+            gl->feather = 0.004;
+            tl::Trails t(tl::Trails::Accumulate, 1, 0);
+            Image last;
+            for (int k = 0; k < 6; ++k) {
+                Image f(w, h, 1);
+                for (auto& v : f.data) v = 0.1f;
+                f.at(5 + 5 * k, 5) = 1.0f;
+                f.at(5 + 5 * k, 15) = 1.0f;
+                f.meta.displayReferred = true;
+                setPhotoMap(f.meta, w, h);
+                f.meta.ground = gl;
+                last = t.add(f, nullptr);
+            }
+            CHECK(last.at(5, 5) == 1.0f && last.at(30, 5) == 1.0f && last.at(5, 15) < 0.2f && last.at(30, 15) == 1.0f,
+                  "no trails on the ground traced on the photos");
+        }
         as_tl_trails_free(acc);
         as_tl_trails_free(win);
         as_tl_trails_free(dec);

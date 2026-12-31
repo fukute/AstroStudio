@@ -24,6 +24,10 @@ struct ToolColumns<Left: View, Center: View, Right: View>: View {
     let leftView: Left
     let centerView: Center
     let rightView: Right
+    /// iPhone: the picture small above the settings, and what stands in the line below it (smallPreview())
+    private var smallPicture: AnyView?
+    private var smallControls: AnyView?
+    private let name: String
     #if os(iOS)
     @Environment(\.horizontalSizeClass) private var sizeClass
     /// the widths chosen on iPad (0: ToolPart.pad)
@@ -42,6 +46,7 @@ struct ToolColumns<Left: View, Center: View, Right: View>: View {
         self.leftView = leftView()
         self.centerView = centerView()
         self.rightView = rightView()
+        name = split
         #if os(iOS)
         _leftWidth = AppStorage(wrappedValue: 0, "AstroStudio.split.\(split).left")
         _rightWidth = AppStorage(wrappedValue: 0, "AstroStudio.split.\(split).right")
@@ -91,6 +96,14 @@ struct ToolColumns<Left: View, Center: View, Right: View>: View {
         #endif
     }
 
+    /// iPhone, iPad upright: the settings are changed with the picture in sight (as in タイムラプス)
+    func smallPreview<P: View, C: View>(@ViewBuilder picture: () -> P, @ViewBuilder controls: () -> C) -> ToolColumns {
+        var c = self
+        c.smallPicture = AnyView(picture())
+        c.smallControls = AnyView(controls())
+        return c
+    }
+
     #if os(iOS)
     private var titles: [String] { [left.title, center.title] + (right.map { [$0.title] } ?? []) }
 
@@ -109,15 +122,23 @@ struct ToolColumns<Left: View, Center: View, Right: View>: View {
             Divider()
             TabView(selection: Binding(get: { shown }, set: { part = $0 })) {
                 if first == 0 {
-                    page(0, shown) { leftView }
+                    page(0, shown) { withPicture { leftView } }
                 }
                 page(1, shown) { centerView }
                 if right != nil {
-                    page(2, shown) { rightView }
+                    page(2, shown) { withPicture { rightView } }
                 }
             }
             .tabViewStyle(.page(indexDisplayMode: .never))
             .animation(.easeInOut(duration: 0.25), value: shown)
+        }
+    }
+
+    @ViewBuilder private func withPicture<V: View>(@ViewBuilder _ content: () -> V) -> some View {
+        if let smallPicture {
+            SmallPreview(name: name, picture: smallPicture, controls: smallControls ?? AnyView(EmptyView()), settings: AnyView(content()))
+        } else {
+            content()
         }
     }
 
@@ -144,6 +165,103 @@ extension ToolColumns where Right == EmptyView {
 }
 
 #if os(iOS)
+/// iPhone: a small picture that stays in sight while the settings are changed — above them (upright; its height is
+/// dragged at the grip) or at their left (on its side). "⌃" hides it.
+struct SmallPreview: View {
+    let picture: AnyView
+    let controls: AnyView
+    let settings: AnyView
+    @AppStorage private var shown: Bool
+    @AppStorage private var height: Double
+    @State private var dragStart: Double?
+    @Environment(\.verticalSizeClass) private var heightClass
+
+    init(name: String, picture: AnyView, controls: AnyView, settings: AnyView) {
+        self.picture = picture
+        self.controls = controls
+        self.settings = settings
+        _shown = AppStorage(wrappedValue: true, Self.key(name))
+        _height = AppStorage(wrappedValue: 200, Self.key(name) + ".height")
+    }
+
+    private static func key(_ name: String) -> String { "AstroStudio.smallPreview.\(name)" }
+
+    /// not hidden: the screen need not change to the picture by itself
+    static func isShown(_ name: String) -> Bool { UserDefaults.standard.object(forKey: key(name)) as? Bool ?? true }
+
+    var body: some View {
+        GeometryReader { geo in
+            let above = heightClass != .compact
+            let tallest = max(110, Double(geo.size.height) * 0.55)
+            let layout = above ? AnyLayout(VStackLayout(spacing: 0)) : AnyLayout(HStackLayout(spacing: 0))
+            layout {
+                VStack(spacing: 0) {
+                    if shown {
+                        picture
+                            .frame(maxWidth: .infinity, maxHeight: .infinity)
+                            .frame(height: above ? CGFloat(min(tallest, max(100, height))) : nil)
+                            .background(Color.black)
+                            .clipped()
+                        if above { grip(tallest) }
+                    }
+                    bar
+                    if above { Divider() } else if !shown { Spacer(minLength: 0) }
+                }
+                .frame(width: above ? nil : (shown ? geo.size.width * 0.45 : 130))
+                settings
+            }
+        }
+    }
+
+    private func grip(_ tallest: Double) -> some View {
+        Capsule().fill(Color.secondary.opacity(dragStart == nil ? 0.5 : 0.9))
+            .frame(width: 44, height: 5)
+            .frame(maxWidth: .infinity)
+            .frame(height: 18)
+            .contentShape(Rectangle())
+            .highPriorityGesture(
+                DragGesture(minimumDistance: 1, coordinateSpace: .global)
+                    .onChanged { g in
+                        let from = dragStart ?? min(tallest, max(100, height))
+                        dragStart = from
+                        height = min(tallest, max(100, from + Double(g.translation.height)))
+                    }
+                    .onEnded { _ in dragStart = nil }
+            )
+            .accessibilityLabel(L("プレビューの大きさ"))
+    }
+
+    private var bar: some View {
+        HStack(spacing: 8) {
+            if shown { controls } else { Text(L("プレビュー")).font(.caption).foregroundStyle(.secondary) }
+            Spacer(minLength: 4)
+            Button { withAnimation(.easeInOut(duration: 0.2)) { shown.toggle() } } label: {
+                Image(systemName: shown ? "chevron.up" : "photo").frame(width: 34, height: 30).contentShape(Rectangle())
+            }
+            .buttonStyle(.borderless)
+            .accessibilityLabel(shown ? L("プレビューを隠す") : L("プレビューを表示"))
+        }
+        .padding(.horizontal, 8)
+        .padding(.vertical, 2)
+    }
+}
+
+/// iPhone: 全体表示 and the magnification (a pinch zooms)
+struct ZoomFitButton: View {
+    @ObservedObject var controller: ViewerController
+
+    var body: some View {
+        Button { controller.zoomToFit() } label: {
+            HStack(spacing: 4) {
+                Image(systemName: "arrow.up.left.and.down.right.magnifyingglass")
+                Text(controller.zoomText).font(.caption.monospacedDigit()).lineLimit(1)
+            }
+        }
+        .buttonStyle(.borderless)
+        .accessibilityLabel(L("全体を表示（ダブルクリックでも切り替え）"))
+    }
+}
+
 /// The widths of the outer columns on iPad: the chosen ones (0: the defaults), kept so that every column stays
 /// usable (after a turn of the iPad, in a narrower window)
 struct ColumnWidths {

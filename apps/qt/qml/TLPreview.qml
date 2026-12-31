@@ -190,7 +190,7 @@ Item {
                 tint: Theme.accent
                 on: Timelapse.groundEditing
                 onClicked: Timelapse.groundEditing = !Timelapse.groundEditing
-                tip: I18n.t("写真全体を表示して、山の稜線をなぞって地上の範囲を指定します。スターエンハンスとカブリ補正は地上を処理しません")
+                tip: I18n.t("写真全体を表示して、山の稜線をなぞって地上の範囲を指定します。スターエンハンスとカブリ補正は地上を処理せず、光跡も地上には付けません")
             }
             Button {
                 visible: Timelapse.groundEditing && Timelapse.ground.length > 0

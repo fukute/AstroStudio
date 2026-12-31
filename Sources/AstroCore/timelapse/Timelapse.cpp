@@ -526,6 +526,15 @@ ImagePtr renderCPU(const Image& source, const std::vector<Step>& steps, const Re
     detail::StepClock ck(t, false);
     bool matrixPending = false;
     ImagePtr img = developBands(source, o, matrixPending, ck);
+    int sw = 0, sh = 0;
+    if (!img && !source.isCFA() && detail::preResize(source.width, source.height, o, sw, sh)) {
+        // a developed picture (JPEG …): reduced as it is read, without a copy of the whole (a 50 MP photo of a phone:
+        // 600 MB each; Android ended the app)
+        img = std::make_shared<Image>(resize(source, sw, sh));
+        detail::startPhotoMap(img->meta, source.width, source.height, o);
+        scalePhotoMap(img->meta, source.width, source.height, sw, sh);
+        ck.mark("develop.resize", &Timings::develop);
+    }
     if (!img) {
         img = developRaw(source, o, matrixPending, &ck);
         detail::startPhotoMap(img->meta, img->width, img->height, o);  // where the pixels are on the photo (the ground)
@@ -757,15 +766,20 @@ Image Trails::add(const Image& frame, const Image* mask) {
     } else {
         out.data = acc_->data;
     }
-    if (mask && mask->width == frame.width && mask->height == frame.height) {
+    // no trails on the ground traced on the photos (地上マスク): with them the lights and the noise of the ground of
+    // every frame before piled up, and only the first frame of the video looked as its mask says
+    const std::vector<float> ground = groundWeights(frame);
+    const bool masked = mask && mask->width == frame.width && mask->height == frame.height;
+    if (masked || !ground.empty()) {
         const size_t plane = frame.planeSize();
-        const float* m = mask->plane(0);
+        const float* m = masked ? mask->plane(0) : nullptr;
         parallelFor(0, frame.channels * frame.height, [&](int row) {
             const int c = row / frame.height;
             const size_t a = size_t(row) * frame.width, e = a + frame.width;
             for (size_t i = a; i < e; ++i) {
                 const size_t p = i - size_t(c) * plane;
-                out.data[i] = frame.data[i] + m[p] * (out.data[i] - frame.data[i]);
+                const float t = (m ? m[p] : 1.0f) * (ground.empty() ? 1.0f : 1.0f - ground[p]);
+                out.data[i] = frame.data[i] + t * (out.data[i] - frame.data[i]);
             }
         }, 16);
     }

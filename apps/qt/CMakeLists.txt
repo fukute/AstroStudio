@@ -113,8 +113,8 @@ if(ANDROID)
         QT_ANDROID_PACKAGE_NAME "io.github.fukute.astrostudio"
         QT_ANDROID_APP_NAME "AstroStudio"
         QT_ANDROID_TARGET_SDK_VERSION 35
-        QT_ANDROID_VERSION_NAME "0.5.2"
-        QT_ANDROID_VERSION_CODE 8
+        QT_ANDROID_VERSION_NAME "0.5.3"
+        QT_ANDROID_VERSION_CODE 9
         # the launcher icon: android/res (an adaptive icon and the older one; Qt 6.9 and later put it in the manifest)
         QT_ANDROID_PACKAGE_SOURCE_DIR "${CMAKE_CURRENT_SOURCE_DIR}/android"
         QT_ANDROID_APP_ICON "@mipmap/ic_launcher")

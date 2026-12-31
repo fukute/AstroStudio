@@ -10,6 +10,10 @@ struct LiveStackView: View {
     @EnvironmentObject var ws: WorkspaceModel
     @Environment(\.astroOpenWindow) private var openWindow
     @StateObject private var viewer = ViewerController()
+    @StateObject private var smallViewer = ViewerController()
+    #if os(iOS)
+    @Environment(\.horizontalSizeClass) private var sizeClass
+    #endif
     /// iPhone (and iPad upright): the column shown
     @AppStorage("AstroStudio.live.part") private var part = 0
 
@@ -32,12 +36,21 @@ struct LiveStackView: View {
             } rightView: {
                 LiveResultsPanel()
             }
+            .smallPreview {
+                if let c = lm.content {
+                    ZoomableImageView(content: c, mode: .after, showOverlay: false, controller: smallViewer)
+                } else {
+                    Text(emptyMessage).font(.caption).foregroundStyle(.secondary).multilineTextAlignment(.center).padding()
+                }
+            } controls: {
+                viewModePicker
+            }
             Divider()
             statusBar
         }
         // iPhone: the picture once frames come
-        .onChange(of: lm.capturing) { on in if on { part = 1 } }
-        .onChange(of: lm.watching) { on in if on { part = 1 } }
+        .onChange(of: lm.capturing) { on in if on { showPicture() } }
+        .onChange(of: lm.watching) { on in if on { showPicture() } }
         // iPhone / iPad: the screen stays on while frames are taken or watched for
         .onChange(of: lm.watching || lm.cameraBusy) { on in KeepAwake.set("livestack", on) }
         .onDrop(of: [.fileURL], isTargeted: nil) { providers in
@@ -62,22 +75,68 @@ struct LiveStackView: View {
         }
     }
 
-    private var viewBar: some View {
+    /// iPhone: to the picture, unless it is already in sight above the settings
+    private func showPicture() {
+        #if os(iOS)
+        if part == 0 && SmallPreview.isShown("livestack") { return }
+        #endif
+        part = 1
+    }
+
+    @ViewBuilder private var viewBar: some View {
+        #if os(iOS)
+        if sizeClass == .compact {
+            // iPhone: two lines (one was wider than the screen)
+            VStack(spacing: 5) {
+                HStack(spacing: 8) {
+                    viewModePicker
+                    Spacer(minLength: 4)
+                    ZoomFitButton(controller: viewer)
+                }
+                HStack(spacing: 8) {
+                    stretchPicker
+                    Spacer(minLength: 4)
+                    autoToggle.fixedSize()
+                }
+            }
+            .padding(.horizontal, 10)
+            .padding(.vertical, 5)
+        } else {
+            wideBar
+        }
+        #else
+        wideBar
+        #endif
+    }
+
+    private var viewModePicker: some View {
+        Picker("", selection: $lm.viewMode) {
+            ForEach(LiveStackModel.ViewMode.allCases) { Text($0.label).tag($0) }
+        }
+        .pickerStyle(.segmented)
+        .labelsHidden()
+        .fixedSize()
+    }
+
+    private var stretchPicker: some View {
+        Picker(L("表示"), selection: $lm.stretchMode) {
+            ForEach(StretchMode.allCases) { Text($0.label).tag($0) }
+        }
+        .macWidth(210)
+        .help(L("自動のときの見え方（重ねたデータはそのまま）。細かくは右の「表示の調整」で"))
+    }
+
+    private var autoToggle: some View {
+        Toggle(L("自動"), isOn: Binding(get: { lm.display.auto }, set: { lm.display.auto = $0 }))
+            .checkboxToggleStyle()
+            .help(L("オン：ブラック・ミッド・ホワイトを重ねた像から自動で決めます"))
+    }
+
+    private var wideBar: some View {
         HStack(spacing: 8) {
-            Picker("", selection: $lm.viewMode) {
-                ForEach(LiveStackModel.ViewMode.allCases) { Text($0.label).tag($0) }
-            }
-            .pickerStyle(.segmented)
-            .labelsHidden()
-            .fixedSize()
-            Picker(L("表示"), selection: $lm.stretchMode) {
-                ForEach(StretchMode.allCases) { Text($0.label).tag($0) }
-            }
-            .macWidth(210)
-            .help(L("自動のときの見え方（重ねたデータはそのまま）。細かくは右の「表示の調整」で"))
-            Toggle(L("自動"), isOn: Binding(get: { lm.display.auto }, set: { lm.display.auto = $0 }))
-                .checkboxToggleStyle()
-                .help(L("オン：ブラック・ミッド・ホワイトを重ねた像から自動で決めます"))
+            viewModePicker
+            stretchPicker
+            autoToggle
             Spacer(minLength: 8)
             ViewThatFits(in: .horizontal) {
                 ViewerZoomBar(controller: viewer).fixedSize()

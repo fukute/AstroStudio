@@ -195,7 +195,7 @@ int runPipeline(ASPipeline* p, int stopBefore, ASProgressCallback progress, ASLo
 
 extern "C" {
 
-const char* as_version(void) { return "AstroStudio core 0.5.2 (processing: tone)"; }
+const char* as_version(void) { return "AstroStudio core 0.5.3 (processing: tone)"; }
 
 // ---------------------------------------------------------------- language
 int as_set_language(const char* code) { return code && i18n::setLanguage(std::string(code)) ? 1 : 0; }

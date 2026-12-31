@@ -811,9 +811,26 @@ void TimelapseModel::loadFrames(const QString& folder, bool keepProject) {
         setStatus(L("フォルダを読めません: ") + (foreign ? FileAccess::displayName(QUrl(folder)) : folder));
         return;
     }
+    if (loadCancel_) loadCancel_->store(true);
+    auto cancel = std::make_shared<std::atomic<bool>>(false);
+    loadCancel_ = cancel;
+    setStatus(L("フォルダを読んでいます…"));
+    // (not on the main thread: the app of the folder may take long, and Android ends apps that do not answer)
+    QPointer<TimelapseModel> self(this);
+    (void)QtConcurrent::run([self, folder, keepProject, cancel]() {
+        const QVector<FileAccess::Listed> listed = FileAccess::listFolder(folder);
+        onMain([self, folder, keepProject, cancel, listed]() {
+            if (self && !cancel->load()) self->framesListed(folder, keepProject, listed, cancel);
+        });
+    });
+}
+
+void TimelapseModel::framesListed(const QString& folder, bool keepProject, const QVector<FileAccess::Listed>& listed,
+                                  std::shared_ptr<std::atomic<bool>> cancel) {
+    const bool foreign = FileAccess::isForeign(folder);
     QStringList names;
     QHash<QString, FileAccess::Listed> files;
-    for (const FileAccess::Listed& f : FileAccess::listFolder(folder))
+    for (const FileAccess::Listed& f : listed)
         if (!f.name.startsWith(QLatin1Char('.')) && isSupported(f.name)) {
             names << f.name;
             files.insert(f.name, f);
@@ -851,9 +868,6 @@ void TimelapseModel::loadFrames(const QString& folder, bool keepProject) {
             list << files[n].path;
             bytes += files[n].size;
         }
-    if (loadCancel_) loadCancel_->store(true);
-    auto cancel = std::make_shared<std::atomic<bool>>(false);
-    loadCancel_ = cancel;
     if (foreign && folder != copiedFolder_) {
         // the photos are copied into the app's storage: those of the folder before go first
         images_->clear();
@@ -862,10 +876,14 @@ void TimelapseModel::loadFrames(const QString& folder, bool keepProject) {
         selection_ = -1;
         emit framesChanged();
         emit playerChanged();
-        FileAccess::cleanArea(QStringLiteral("timelapse"));
+        // (the same folder again after a restart: what was copied stays, the rest is added)
+        QSettings store;
+        const bool again = store.value(QStringLiteral("timelapse/copiedFolder")).toString() == folder;
+        if (!again) FileAccess::cleanArea(QStringLiteral("timelapse"));
+        store.setValue(QStringLiteral("timelapse/copiedFolder"), folder);
         copiedFolder_ = folder;
         const qint64 free = FileAccess::freeSpace();
-        if (free >= 0 && free < bytes + (qint64(512) << 20)) {
+        if (!again && free >= 0 && free < bytes + (qint64(512) << 20)) {
             setStatus(L("空き容量が足りません：写真を取り込むのに %@ GB 必要です（空き %@ GB）", QString::number(double(bytes) / 1073741824.0 + 0.5, 'f', 1),
                         QString::number(double(free) / 1073741824.0, 'f', 1)));
             return;

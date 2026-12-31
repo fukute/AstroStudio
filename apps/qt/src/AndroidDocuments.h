@@ -20,7 +20,16 @@ struct Info {
     QString error;
 };
 
+struct Child {
+    QUrl url;
+    QString name;
+    qint64 size = 0, modified = 0;
+};
+
 #ifdef Q_OS_ANDROID
+// the files of a folder (without its subfolders) in one question to its app: Qt asks several for each file, and with
+// hundreds of photos the app did not answer for so long that Android ended it. Not on the main thread.
+QList<Child> list(const QUrl& folder, QString* error);
 Info info(const QUrl& url);
 // the document's data into `out` (open for writing); progress(done, size) false: stop
 bool copy(const QUrl& url, QFile& out, qint64 size, const std::function<bool(qint64, qint64)>& progress, QString* error);

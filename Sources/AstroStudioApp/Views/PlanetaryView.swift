@@ -7,6 +7,7 @@ struct PlanetaryView: View {
     @EnvironmentObject var ws: WorkspaceModel
     @Environment(\.astroOpenWindow) private var openWindow
     @StateObject private var viewer = ViewerController()
+    @StateObject private var smallViewer = ViewerController()
     /// iPhone: the column shown
     @AppStorage("AstroStudio.planetary.part") private var part = 0
     #if os(iOS)
@@ -35,12 +36,22 @@ struct PlanetaryView: View {
                         .frame(height: 118)
                 }
             }
+            .smallPreview {
+                if let c = pm.content {
+                    ZoomableImageView(content: c, mode: pm.viewMode == .result ? pm.compare : .after, controller: smallViewer)
+                } else {
+                    Text(L("動画・画像を開くと、ここに表示します")).font(.caption).foregroundStyle(.secondary).padding()
+                }
+            } controls: {
+                viewModePicker
+                if pm.viewMode == .result && pm.stacked != nil { CompareSwitch(choices: finishChoices, selection: $pm.compare) }
+            }
             Divider()
             statusBar
         }
         // iPhone: the picture once a video is opened or a stack is made
-        .onChange(of: pm.sourceTitle) { _ in part = 1 }
-        .onChange(of: pm.stacked != nil) { made in if made { part = 1 } }
+        .onChange(of: pm.sourceTitle) { _ in showPicture() }
+        .onChange(of: pm.stacked != nil) { made in if made { showPicture() } }
         .onChange(of: pm.busy) { busy in KeepAwake.set("planetary", busy) }
         .onDrop(of: [.fileURL], isTargeted: nil) { providers in
             var urls: [URL] = []
@@ -57,22 +68,82 @@ struct PlanetaryView: View {
         }
     }
 
-    private var viewBar: some View {
+    /// iPhone: to the picture, unless it is already in sight above the settings
+    private func showPicture() {
+        #if os(iOS)
+        if part == 0 && SmallPreview.isShown("planetary") { return }
+        #endif
+        part = 1
+    }
+
+    @ViewBuilder private var viewBar: some View {
+        #if os(iOS)
+        if sizeClass == .compact {
+            // iPhone: two lines (one was wider than the screen, its right part out of reach)
+            VStack(spacing: 5) {
+                HStack(spacing: 8) {
+                    viewModePicker
+                    Spacer(minLength: 4)
+                    displayPicker
+                    ZoomFitButton(controller: viewer)
+                }
+                if pm.viewMode == .result && pm.stacked != nil {
+                    HStack(spacing: 8) {
+                        CompareSwitch(choices: finishChoices, selection: $pm.compare)
+                        Text(finishChoices.first { $0.value == pm.compare }?.title ?? "").font(.caption).lineLimit(1)
+                        Spacer(minLength: 4)
+                        pointsToggle
+                    }
+                }
+            }
+            .padding(.horizontal, 10)
+            .padding(.vertical, 5)
+        } else {
+            wideBar
+        }
+        #else
+        wideBar
+        #endif
+    }
+
+    private var finishChoices: [CompareChoice<CompareMode>] {
+        [CompareChoice(value: .before, title: L("仕上げ前"), icon: "circle", place: 0),
+         CompareChoice(value: .split, title: CompareMode.split.label, icon: "circle.righthalf.filled", place: 1),
+         CompareChoice(value: .after, title: L("仕上げ後"), icon: "circle.fill", place: 2)]
+    }
+
+    private var viewModePicker: some View {
+        Picker("", selection: $pm.viewMode) {
+            ForEach(PlanetaryModel.ViewMode.allCases) { Text($0.label).tag($0) }
+        }
+        .pickerStyle(.segmented)
+        .labelsHidden()
+        .fixedSize()
+        .disabled(!pm.hasSource)
+    }
+
+    private var displayPicker: some View {
+        Picker("", selection: $pm.display) {
+            ForEach(PlanetaryDisplay.allCases) { Text($0.label).tag($0) }
+        }
+        .labelsHidden()
+        .fixedSize()
+        .help(L("見え方（データは変えません）：") + PlanetaryDisplay.allCases.map { $0.label + L("＝") + $0.help }.joined(separator: L("　")))
+        .disabled(!pm.hasSource)
+    }
+
+    private var pointsToggle: some View {
+        Toggle(L("合わせる点"), isOn: $pm.showPoints)
+            .checkboxToggleStyle()
+            .lineLimit(1)
+            .fixedSize()
+            .help(L("位置を合わせた点（枠の色：緑ほど多くのフレームを重ねた）"))
+    }
+
+    private var wideBar: some View {
         HStack(spacing: 8) {
-            Picker("", selection: $pm.viewMode) {
-                ForEach(PlanetaryModel.ViewMode.allCases) { Text($0.label).tag($0) }
-            }
-            .pickerStyle(.segmented)
-            .labelsHidden()
-            .fixedSize()
-            .disabled(!pm.hasSource)
-            Picker("", selection: $pm.display) {
-                ForEach(PlanetaryDisplay.allCases) { Text($0.label).tag($0) }
-            }
-            .labelsHidden()
-            .fixedSize()
-            .help(L("見え方（データは変えません）：") + PlanetaryDisplay.allCases.map { $0.label + L("＝") + $0.help }.joined(separator: L("　")))
-            .disabled(!pm.hasSource)
+            viewModePicker
+            displayPicker
             if pm.viewMode == .result && pm.stacked != nil {
                 Picker("", selection: $pm.compare) {
                     ForEach(CompareMode.allCases) { Text($0 == .before ? L("仕上げ前") : $0 == .after ? L("仕上げ後") : $0.label).tag($0) }
@@ -81,11 +152,7 @@ struct PlanetaryView: View {
                 .labelsHidden()
                 .fixedSize()
                 .help(L("仕上げ（RGB のずれ補正・ウェーブレット）の前と後。比較：白い線をドラッグ（全体表示ではどこからでも、拡大中は線の上か ⌥ を押しながら）"))
-                Toggle(L("合わせる点"), isOn: $pm.showPoints)
-                    .checkboxToggleStyle()
-                    .lineLimit(1)
-                    .fixedSize()
-                    .help(L("位置を合わせた点（枠の色：緑ほど多くのフレームを重ねた）"))
+                pointsToggle
             }
             Spacer(minLength: 8)
             ViewThatFits(in: .horizontal) {
@@ -394,9 +461,10 @@ private struct PlanetaryQualityGraph: View {
                 Text(L("フレームの良さ")).font(.caption.weight(.semibold))
                 Text(L("■ 重ねるフレーム（上位 %@ 枚）", pm.keepCount)).font(.caption2).foregroundStyle(.orange)
                 Text(L("■ ほか")).font(.caption2).foregroundStyle(.secondary)
-                Text(L("クリックでそのフレームを表示")).font(.caption2).foregroundStyle(.secondary)
-                Spacer()
+                Text(L("クリックでそのフレームを表示")).font(.caption2).foregroundStyle(.secondary).layoutPriority(-1)
+                Spacer(minLength: 0)
             }
+            .lineLimit(1)
             GeometryReader { g in
                 Canvas { ctx, size in draw(ctx, size) }
                     .contentShape(Rectangle())

@@ -681,7 +681,7 @@ private struct TLPreview: View {
                 Label(tl.project.ground.count >= 2 ? L("地上マスク ✓") : L("地上マスク"), systemImage: "mountain.2")
             }
             .toggleStyle(.button)
-            .help(L("写真全体を表示して、山の稜線をなぞって地上の範囲を指定します。スターエンハンスとカブリ補正は地上を処理しません"))
+            .help(L("写真全体を表示して、山の稜線をなぞって地上の範囲を指定します。スターエンハンスとカブリ補正は地上を処理せず、光跡も地上には付けません"))
             if tl.groundEditing && !tl.project.ground.isEmpty {
                 Button(L("消す")) { tl.clearGround() }
                     .help(L("地上マスクを消す"))

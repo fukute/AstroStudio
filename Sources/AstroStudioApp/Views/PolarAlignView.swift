@@ -22,12 +22,22 @@ struct PolarAlignView: View {
             } rightView: {
                 PolarMethodPanel(link: pm.link)
             }
+            .smallPreview {
+                PolarImageArea(link: pm.link)
+            } controls: {
+                PolarZoomPicker()
+            }
             Divider()
             PolarStatusBar(link: pm.link)
         }
         // iPhone: the picture once the camera takes pictures; the screen stays on meanwhile
         .onReceive(pm.link.$looping) { on in
-            if on && part == 0 { part = 1 }
+            #if os(iOS)
+            let inSight = SmallPreview.isShown("polar")
+            #else
+            let inSight = false
+            #endif
+            if on && part == 0 && !inSight { part = 1 }
             KeepAwake.set("polar", on)
         }
         .onAppear { pm.runClock(true) }
@@ -176,31 +186,70 @@ private struct PolarSidebar: View {
 
 // MARK: - the picture
 
-private struct PolarImageBar: View {
+private struct PolarZoomPicker: View {
     @EnvironmentObject var pm: PolarAlignModel
 
     var body: some View {
+        Picker("", selection: $pm.zoom) {
+            Text(L("全体")).tag(1.0)
+            Text("×2").tag(2.0)
+            Text("×4").tag(4.0)
+            Text("×8").tag(8.0)
+        }
+        .pickerStyle(.segmented)
+        .labelsHidden()
+        .fixedSize()
+        .help(L("拡大：軸（＋）・追いかけている星の付近"))
+    }
+}
+
+private struct PolarImageBar: View {
+    @EnvironmentObject var pm: PolarAlignModel
+    #if os(iOS)
+    @Environment(\.horizontalSizeClass) private var sizeClass
+    #endif
+
+    var body: some View {
+        #if os(iOS)
+        if sizeClass == .compact {
+            // iPhone: two lines (one was wider than the screen)
+            VStack(alignment: .leading, spacing: 4) {
+                HStack(spacing: 10) {
+                    PolarZoomPicker()
+                    Spacer(minLength: 4)
+                    names.fixedSize()
+                }
+                solved.lineLimit(1).minimumScaleFactor(0.7)
+            }
+            .padding(.horizontal, 10)
+            .padding(.vertical, 5)
+        } else {
+            wide
+        }
+        #else
+        wide
+        #endif
+    }
+
+    private var wide: some View {
         HStack(spacing: 10) {
-            Picker("", selection: $pm.zoom) {
-                Text(L("全体")).tag(1.0)
-                Text("×2").tag(2.0)
-                Text("×4").tag(4.0)
-                Text("×8").tag(8.0)
-            }
-            .pickerStyle(.segmented)
-            .labelsHidden()
-            .fixedSize()
-            .help(L("拡大：軸（＋）・追いかけている星の付近"))
-            Toggle(L("星の名前"), isOn: $pm.showStars).checkboxToggleStyle()
+            PolarZoomPicker()
+            names
             Spacer()
-            if let s = pm.solution, s.solved {
-                Text(String(format: L("星 %d 個  %.2f°  %.1f″/px  %.0f ms"), s.matched ?? 0, s.fov ?? 0, s.scale ?? 0, s.seconds * 1000))
-                    .font(.caption.monospacedDigit()).foregroundStyle(.secondary)
-            }
+            solved
         }
         .padding(.horizontal, 10)
         .scrollsSidewaysOnPhone()
         .frame(height: 34)
+    }
+
+    private var names: some View { Toggle(L("星の名前"), isOn: $pm.showStars).checkboxToggleStyle() }
+
+    @ViewBuilder private var solved: some View {
+        if let s = pm.solution, s.solved {
+            Text(String(format: L("星 %d 個  %.2f°  %.1f″/px  %.0f ms"), s.matched ?? 0, s.fov ?? 0, s.scale ?? 0, s.seconds * 1000))
+                .font(.caption.monospacedDigit()).foregroundStyle(.secondary)
+        }
     }
 }
 

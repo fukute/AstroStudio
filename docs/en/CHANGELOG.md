@@ -2,6 +2,15 @@
 
 **English** | [日本語](../CHANGELOG.md)
 
+## 2026-12-31 (0.5.3)
+
+* Time-lapse: with light trails, the lights and the noise of the frames before piled up on the ground as well, so the **ground mask** seemed to
+  work on the first frame only. The masked ground gets no trails now
+* Android: choosing a folder for a time-lapse could end the app. The folder is read without holding up the screen, and opening a large photo takes
+  about 40 % less memory (50 MP: 1.3 GB -> 0.8 GB). After an interruption the same folder goes on with the photos already copied
+* iPhone: Moon & Planets, Live Stack and Polar Alignment show a **small picture above the settings** (as in Time-lapse: the line below it changes its
+  size, the button at the right hides it). The buttons over the picture no longer reach beyond the screen (Moon & Planets: "Compare", "Finished")
+
 ## 2026-12-31 (0.5.2)
 
 * New on every platform, in Image Adjustment and the sequence: **noise reduction** (luminance, detail, color) and **self flat** (corrects

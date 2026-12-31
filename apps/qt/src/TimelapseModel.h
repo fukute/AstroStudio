@@ -17,6 +17,7 @@
 #include <memory>
 
 #include "CoreBridge.h"
+#include "FileAccess.h"
 #include "TimelapseCore.h"
 
 class TimelapseModel;
@@ -304,6 +305,7 @@ private:
     void updateBrightness();
     void refreshAdaptiveSummary();
     void loadFrames(const QString& folder, bool keepProject);
+    void framesListed(const QString& folder, bool keepProject, const QVector<FileAccess::Listed>& listed, std::shared_ptr<std::atomic<bool>> cancel);
     void loadBase(int i);
     void schedulePreview(int delayMs);
     void renderPreview();

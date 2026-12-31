@@ -12,7 +12,7 @@ Theme& Theme::instance() {
     return *t;
 }
 
-int Theme::controlHeight() const { return FileAccess::instance().mobile() ? 38 : 28; }
+int Theme::controlHeight() const { return FileAccess::instance().mobile() ? 34 : 28; }
 
 bool Theme::systemDark() const {
 #if QT_VERSION >= QT_VERSION_CHECK(6, 5, 0)

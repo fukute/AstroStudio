@@ -1622,3 +1622,6 @@ iPhone・iPad では USB のカメラ（ZWO など）を直接は使えません
 ホスト（PC の IP アドレス）	Host (IP address of the PC)
 大きさなどは接続するとわかります	Size etc. are shown once connected
 つながっているカメラを探し直す（INDI・Alpaca・SDK の設定はライブスタックの画面で）	Search for connected cameras again (the INDI, Alpaca and SDK settings are in Live Stack)
+キーフレーム %@ 枚	%@ keyframes
+キーフレームだけを表示	Show the keyframes only
+写真 %@ 枚	%@ photos

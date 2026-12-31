@@ -373,13 +373,15 @@ struct Run {
         const StarEnhanceShape shape = starEnhanceShape(field, size);
         // the opening of the lightly smoothed mean (edges of the ground and of lit trees)
         blurPlane(d, X.id(), A.id(), f.w, f.h, 1.0, T.id());
+        d.finish();
+        std::vector<float> openL(N), smoothL(N);
+        std::memcpy(smoothL.data(), A.data(), N * sizeof(float));
         minMax(false, A.id(), U.id(), T.id(), shape.openR);
         minMax(true, U.id(), A.id(), T.id(), shape.openR);
         d.finish();
-        std::vector<float> openL(N);
         std::memcpy(openL.data(), A.data(), N * sizeof(float));
         int skipped = 0;
-        const std::vector<float> gain = starEnhanceGain(field, shape, openL, lum, amount, size, skipped);
+        const std::vector<float> gain = starEnhanceGain(field, shape, smoothL, openL, lum, amount, size, skipped);
         Buffer G = Buffer::upload(d, gain.data(), N * sizeof(float));
         for (int k = 0; k < 3; ++k) {
             KP cp = kp();

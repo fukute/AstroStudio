@@ -2622,6 +2622,55 @@ void testGroup4(const fs::path& base) {
         CHECK(lift < 0.03 && edge < 0.3 && gain > 1.5,
               "star enhance: no band and no dots along a ridge, faint stars still enhanced");
     }
+    // the glow of a town just above a ridge, uneven along it (its brightest places are taken for stars): the glow
+    // stays as it is, the stars of the open sky are enhanced
+    {
+        const int W = 420, H = 260;
+        Image img(W, H, 3);
+        std::mt19937 rng(11);
+        std::normal_distribution<float> nz(0.0f, 0.003f);
+        auto ridge = [](int x) { return 180.0 + 8.0 * std::sin(x * 0.03) + 3.0 * std::sin(x * 0.19); };
+        for (int y = 0; y < H; ++y)
+            for (int x = 0; x < W; ++x) {
+                const double up = ridge(x) - y;
+                const double uneven = 0.75 + 0.25 * std::sin(x * 0.55 + 0.21 * y) * std::sin(y * 0.5 - 0.13 * x);
+                const double v = up > 0 ? 0.08 + 0.20 * uneven * std::exp(-up / 22.0) : 0.015;
+                for (int c = 0; c < 3; ++c) img.at(x, y, c) = float(v) + nz(rng);
+            }
+        struct S { double x, y, peak; };
+        std::vector<S> stars;
+        std::uniform_real_distribution<double> ux(8, W - 8), uy(8, 90), u(0, 1);
+        for (int k = 0; k < 110; ++k) stars.push_back({ux(rng), uy(rng), 0.02 + 0.6 * std::pow(u(rng), 3)});
+        const double sg = 3.0 / 2.3548;
+        for (const S& s : stars)
+            for (int y = int(s.y) - 6; y <= int(s.y) + 6; ++y)
+                for (int x = int(s.x) - 6; x <= int(s.x) + 6; ++x) {
+                    if (x < 0 || y < 0 || x >= W || y >= H) continue;
+                    const double v = s.peak * std::exp(-((x - s.x) * (x - s.x) + (y - s.y) * (y - s.y)) / (2 * sg * sg));
+                    for (int c = 0; c < 3; ++c) img.at(x, y, c) += float(v);
+                }
+        Image out = img;
+        tl::detail::runStep("filter.star_enhance", {{"amount", "1.5"}}, out);
+        double most = 0, mean = 0, gain = 0;
+        int m = 0, n = 0;
+        for (int x = 12; x < W - 12; ++x)
+            for (int y = int(ridge(x)) - 40; y <= int(ridge(x)) - 1; ++y) {
+                const double lift = (out.at(x, y, 1) - img.at(x, y, 1)) / img.at(x, y, 1);
+                most = std::max(most, lift);
+                mean += lift;
+                ++n;
+            }
+        mean /= std::max(1, n);
+        for (const S& s : stars)
+            if (s.peak < 0.1 && s.y < 88) {
+                const int x = int(std::lround(s.x)), y = int(std::lround(s.y));
+                gain += (out.at(x, y, 1) - 0.08) / (img.at(x, y, 1) - 0.08);
+                ++m;
+            }
+        gain = m ? gain / m : 0;
+        std::printf("    star enhance with a glow above a ridge: the glow +%.2f %% (at most +%.1f %%), faint stars x%.2f\n", 100 * mean, 100 * most, gain);
+        CHECK(mean < 0.003 && most < 0.12 && gain > 1.4, "star enhance: a glow above a ridge is not amplified");
+    }
     // gradient removal on a night landscape: the sky with light pollution and vignetting, dark ground below a
     // ridge, lit trees. The ground and the cells on the ridge are no background samples, and where there are
     // none the surface stays in its range (divide: no values without bound; subtract: the ground not lifted)
@@ -7075,6 +7124,8 @@ int main() {
             testCameras(base);
             testMoreCameras();
         }
+        if (std::string(only) == "group4") testGroup4(base);
+        if (std::string(only) == "review") testReviewFixes(base);
         std::printf("only %s: %d failures\n", only, g_failures);
         return g_failures ? 1 : 0;
     }

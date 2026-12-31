@@ -233,3 +233,9 @@ qhyccd.dll（QHY・PoleMaster）、SVBCameraSDK.dll（SVBONY）、toupcam.dll・
 ホスト（空：自動で探す）	Host (empty: found automatically)
 大きさなどは接続するとわかります	Size etc. are shown once connected
 接続の設定（INDI・Alpaca・SDK）	Connection settings (INDI, Alpaca, SDKs)
+2 行（ファイル名・露出・明るさ）	Two lines (file name, exposure, brightness)
+すべての列	All columns
+ファイル名だけ	File names only
+表示する量	What is shown
+問題が起きました（記録しました）: 	A problem occurred (it was written down): 
+  デバッグ版のビルド（とても遅くなります）	  debug build (very slow)

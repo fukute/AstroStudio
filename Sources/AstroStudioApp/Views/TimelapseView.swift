@@ -268,6 +268,39 @@ private struct TLFrameTable: View {
     #endif
 
     var body: some View {
+        VStack(spacing: 0) {
+            title
+            Divider()
+            photos
+        }
+    }
+
+    /// the number of the photos and the filter: the keyframes only
+    private var title: some View {
+        HStack(spacing: 6) {
+            Text(tl.keyframesOnly ? L("キーフレーム %@ 枚", tl.listedFrames.count) : L("写真 %@ 枚", tl.frames.count))
+                .font(.caption.bold())
+                .foregroundStyle(.secondary)
+                .lineLimit(1)
+            Spacer(minLength: 4)
+            Button { tl.keyframesOnly.toggle() } label: {
+                Image(systemName: tl.keyframesOnly ? "line.3.horizontal.decrease.circle.fill" : "line.3.horizontal.decrease.circle")
+                    .foregroundStyle(tl.keyframesOnly ? Color.accentColor : Color.secondary)
+                    #if os(iOS)
+                    .font(.title3)
+                    .frame(width: 44, height: 30)
+                    .contentShape(Rectangle())
+                    #endif
+            }
+            .buttonStyle(.plain)
+            .help(L("キーフレームだけを表示"))
+            .accessibilityLabel(L("キーフレームだけを表示"))
+        }
+        .padding(.horizontal, 10)
+        .padding(.vertical, 3)
+    }
+
+    @ViewBuilder private var photos: some View {
         #if os(iOS)
         if sizeClass == .compact {
             compactList
@@ -286,7 +319,7 @@ private struct TLFrameTable: View {
     /// iPhone: a table would show its first column only — a row of two lines per photo
     private var compactList: some View {
         ScrollViewReader { proxy in
-            List(tl.frames) { f in
+            List(tl.listedFrames) { f in
                 TLFrameRow(frame: f, thumbnails: thumbnails, time: f.date.map { Self.time.string(from: $0) } ?? "—")
                     .contentShape(Rectangle())
                     .onTapGesture { tl.selection = f.id }
@@ -301,7 +334,7 @@ private struct TLFrameTable: View {
 
     private var table: some View {
         let b = tl.brightness
-        return Table(tl.frames, selection: Binding(get: { tl.selection }, set: { tl.selection = $0 })) {
+        return Table(tl.listedFrames, selection: Binding(get: { tl.selection }, set: { tl.selection = $0 })) {
             TableColumn("◆") { f in
                 Button { tl.toggleKeyframe(f.id) } label: {
                     Image(systemName: tl.project.keyframeIndex(at: f.id) != nil ? "diamond.fill" : "diamond")
@@ -1395,7 +1428,7 @@ private struct TLStepSection: View {
                     if d.params.contains(where: { $0.type == .curve }) {
                         // tone curve: edited at the keyframe, interpolated between the keyframes
                         CurveEditorView(params: ParamAccess(get: { tl.paramValue(step, $0) }, set: { tl.setParam(step, $0, $1) }),
-                                        histogram: tl.previewHistogram)
+                                        histogram: tl.curveHistograms[step.key] ?? [])
                             .frame(height: 300)
                     }
                     ForEach(d.params.filter { $0.type != .curve }) { spec in

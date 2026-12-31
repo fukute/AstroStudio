@@ -11,6 +11,7 @@ Item {
     property bool video: false
     readonly property bool compact: ApplicationWindow.window !== null && ApplicationWindow.window.compact === true
     property bool showHistogram: !compact
+    readonly property bool whole: Timelapse.framing || Timelapse.groundEditing
     property string videoCompare: "split"   // after / before / split / side
     property real videoSplit: 0.5
     readonly property var shown: Timelapse.shownFrame
@@ -156,6 +157,19 @@ Item {
                     color: "black"
                 }
             }
+            Label {  // phones: which photo
+                visible: root.compact && !root.whole
+                anchors.left: parent.left
+                anchors.bottom: parent.bottom
+                anchors.margins: 6
+                width: Math.min(implicitWidth, parent.width - 12)
+                text: Timelapse.selectionText
+                color: "white"
+                font.pixelSize: 10
+                elide: Text.ElideMiddle
+                padding: 3
+                background: Rectangle { radius: 4; color: Qt.rgba(0, 0, 0, 0.45) }
+            }
             BusyIndicator {
                 anchors.right: parent.right
                 anchors.top: parent.top
@@ -167,7 +181,7 @@ Item {
             }
         }
         ScrollRow {
-            visible: !root.video
+            visible: !root.video && !root.compact
             Layout.fillWidth: true
             margin: 8
             Layout.topMargin: 3
@@ -227,7 +241,7 @@ Item {
             Layout.fillWidth: true
             Layout.leftMargin: 8
             Layout.rightMargin: 8
-            plotHeight: 64
+            plotHeight: root.compact ? 48 : 64
             header: false
             options: false
             bins: Timelapse.compare === "before" && !Timelapse.framing && !Timelapse.groundEditing ? Timelapse.beforeHistogram : Timelapse.afterHistogram
@@ -355,9 +369,10 @@ Item {
                     font.pixelSize: 11
                     font.family: "monospace"
                 }
-                CheckBox { text: I18n.t("繰り返し"); checked: Timelapse.loop; onToggled: Timelapse.loop = checked; font.pixelSize: 11 }
+                CheckBox { visible: !root.compact; text: I18n.t("繰り返し"); checked: Timelapse.loop; onToggled: Timelapse.loop = checked; font.pixelSize: 11 }
             }
             RowLayout {
+                visible: !root.compact || Timelapse.playerCount === 0 || Timelapse.playerStale
                 Layout.fillWidth: true
                 spacing: 8
                 Label {
@@ -391,7 +406,7 @@ Item {
             Layout.fillWidth: true
             Layout.leftMargin: 8
             Layout.rightMargin: 8
-            plotHeight: 64
+            plotHeight: root.compact ? 48 : 64
             header: false
             options: false
             bins: { Timelapse.playerCount; return Timelapse.videoHistogram(root.shown.a === undefined ? -1 : root.shown.a, root.videoCompare === "before") }
@@ -399,8 +414,73 @@ Item {
         }
 
         Rectangle { Layout.fillWidth: true; implicitHeight: 1; color: Theme.separator }
+        // phones: all in one row of icons
+        ScrollRow {
+            visible: root.compact
+            Layout.fillWidth: true
+            margin: 6
+            Layout.topMargin: 2
+            Layout.bottomMargin: 2
+            spacing: 4
+            Segmented {
+                visible: !root.whole
+                model: [{ value: false, icon: "photo" }, { value: true, icon: "film" }]
+                current: root.video
+                onActivated: function(v) { root.video = v }
+            }
+            Segmented {
+                visible: !root.video && !root.whole
+                model: [{ value: "after", icon: "afterFull" }, { value: "split", icon: "compareSplit" }, { value: "before", icon: "beforeFull" }]
+                current: Timelapse.compare
+                onActivated: function(v) { Timelapse.compare = v }
+            }
+            Segmented {
+                visible: root.video
+                model: [{ value: "after", icon: "afterFull" }, { value: "split", icon: "compareSplit" }, { value: "side", icon: "compareSide" },
+                        { value: "before", icon: "beforeFull" }]
+                current: root.videoCompare
+                onActivated: function(v) { root.videoCompare = v }
+            }
+            IconButton {
+                visible: !root.video && !Timelapse.groundEditing
+                iconName: "crop"
+                iconSize: 18
+                tint: Theme.accent
+                on: Timelapse.framing
+                onClicked: Timelapse.framing = !Timelapse.framing
+            }
+            IconButton {
+                visible: !root.video && !Timelapse.framing
+                iconName: "mountain"
+                iconSize: 18
+                tint: Theme.accent
+                on: Timelapse.groundEditing || Timelapse.ground.length >= 2
+                onClicked: Timelapse.groundEditing = !Timelapse.groundEditing
+            }
+            IconButton { visible: Timelapse.framing; iconName: "chevronLeft"; text: "90°"; tint: Theme.text; onClicked: Timelapse.cropRotate90(false) }
+            IconButton { visible: Timelapse.framing; iconName: "chevronRight"; text: "90°"; tint: Theme.text; onClicked: Timelapse.cropRotate90(true) }
+            Button { visible: Timelapse.framing; text: I18n.t("リセット"); flat: true; onClicked: Timelapse.resetCrop() }
+            Button { visible: Timelapse.groundEditing && Timelapse.ground.length > 0; text: I18n.t("消す"); flat: true; onClicked: Timelapse.clearGround() }
+            Item { Layout.fillWidth: true }
+            IconButton { visible: !root.video; iconName: "fit"; tint: Theme.text; on: viewer.fitting; onClicked: viewer.fit() }
+            IconButton {
+                visible: !root.whole
+                iconName: "histogram"
+                iconSize: 18
+                tint: Theme.text
+                on: root.showHistogram
+                onClicked: root.showHistogram = !root.showHistogram
+            }
+            Button {
+                visible: root.whole
+                text: I18n.t("完了")
+                highlighted: true
+                onClicked: { Timelapse.framing = false; Timelapse.groundEditing = false }
+            }
+        }
         // photo / video, the comparison, the histogram
         ScrollRow {
+            visible: !root.compact
             Layout.fillWidth: true
             margin: 8
             Layout.topMargin: 5

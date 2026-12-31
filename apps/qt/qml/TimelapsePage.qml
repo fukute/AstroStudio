@@ -11,11 +11,12 @@ Item {
     id: page
     property string tab: "recipe"   // recipe / brightness / trails / output
     property alias videoMode: preview.video
+    property alias section: panes.section
     property alias videoCompare: preview.videoCompare
 
     component Bar: Rectangle {
         Layout.fillWidth: true
-        implicitHeight: Theme.controlHeight + 12
+        implicitHeight: Theme.controlHeight + (panes.compact ? 6 : 12)
         color: Theme.window
         default property alias content: row.content
         ScrollRow {
@@ -170,6 +171,9 @@ Item {
             leftTitle: I18n.t("写真")
             rightTitle: I18n.t("設定")
             section: 1
+            share: 0.5  // (a landscape photo is as wide as the phone, and a whole tone curve fits below)
+            shareKey: "timelapse"
+            pictureOnly: compact && !preview.video && (Timelapse.groundEditing || Timelapse.framing)
             leftWidth: 470
             leftMinimum: 300
             leftMaximum: 900
@@ -182,7 +186,7 @@ Item {
                 spacing: 0
                 TLFrameTable { Layout.fillWidth: true; Layout.fillHeight: true }
                 Rectangle { Layout.fillWidth: true; implicitHeight: 1; color: Theme.separator }
-                TLGraph { Layout.fillWidth: true; Layout.preferredHeight: panes.compact ? 130 : 190 }
+                TLGraph { Layout.fillWidth: true; Layout.preferredHeight: panes.compact ? 110 : 190; visible: !panes.compact || parent.height > 260 }
             }
             picturePane: TLPreview {
                 id: preview
@@ -218,7 +222,7 @@ Item {
         // ---------------------------------------------------------------- the status
         Rectangle {
             Layout.fillWidth: true
-            implicitHeight: 30
+            implicitHeight: panes.compact && !Timelapse.busy ? 20 : 30
             color: Theme.window
             Rectangle { width: parent.width; height: 1; color: Theme.separator }
             RowLayout {

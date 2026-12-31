@@ -19,8 +19,13 @@ ColumnLayout {
     property var pts: parse(text)
     property int dragIndex: -1
     property bool removed: false
+    // phones: the height of the panel the curve is in (the whole curve is seen at once, without scrolling)
+    readonly property real viewHeight: {
+        for (let p = root.parent; p; p = p.parent) if (p.contentY !== undefined) return p.height
+        return 0
+    }
     // room around the plot, so that the points at its edges are taken hold of from all sides
-    readonly property int pad: Files.mobile ? 20 : 10
+    readonly property int pad: Files.mobile ? 16 : 10
 
     onTextChanged: { if (dragIndex < 0) pts = parse(text); canvas.requestPaint() }
     onHistogramChanged: canvas.requestPaint()
@@ -87,7 +92,7 @@ ColumnLayout {
     Rectangle {
         id: frame
         Layout.fillWidth: true
-        Layout.preferredHeight: Files.mobile ? Math.round(width * 0.8) : width
+        Layout.preferredHeight: !Files.mobile ? width : Math.round(Math.max(116, Math.min(width * 0.8, root.viewHeight > 0 ? root.viewHeight - 52 : width)))
         color: Theme.panel
         border.color: Qt.rgba(0.5, 0.5, 0.5, 0.4)
         radius: 4

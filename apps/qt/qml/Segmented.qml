@@ -1,4 +1,4 @@
-// A segmented control like the macOS one: model = [{ value, text }], current = the chosen value
+// A segmented control like the macOS one: model = [{ value, text, icon }] (an icon instead of the text), current = the chosen value
 import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
@@ -28,17 +28,26 @@ Rectangle {
                 readonly property bool on: root.current === modelData.value
                 Layout.fillWidth: root.stretch
                 Layout.fillHeight: true
-                implicitWidth: label.implicitWidth + (Files.mobile ? 22 : 18)
+                implicitWidth: (modelData.icon ? 16 : label.implicitWidth) + (Files.mobile ? 22 : 18)
                 radius: 5
                 color: on ? Theme.segment : "transparent"
                 border.color: on && !Theme.dark ? Qt.rgba(0, 0, 0, 0.12) : "transparent"
+                Icon {
+                    visible: modelData.icon !== undefined
+                    anchors.centerIn: parent
+                    name: modelData.icon || ""
+                    color: parent.on ? Theme.text : Theme.secondary
+                    implicitWidth: 18
+                    implicitHeight: 18
+                }
                 Label {
+                    visible: modelData.icon === undefined
                     id: label
                     anchors.centerIn: parent
                     width: Math.min(implicitWidth, parent.width - 6)
                     elide: Text.ElideRight
                     horizontalAlignment: Text.AlignHCenter
-                    text: modelData.text
+                    text: modelData.text || ""
                     font.pixelSize: 12
                     font.weight: parent.on ? Font.DemiBold : Font.Normal
                     color: Theme.text

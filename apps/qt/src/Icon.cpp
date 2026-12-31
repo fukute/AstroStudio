@@ -255,6 +255,11 @@ const QHash<QString, QString>& table() {
         h["star"] = QStringLiteral("f:M12 2.5l2.8 6.2 6.7.7-5 4.5 1.4 6.6L12 17.2l-5.9 3.3 1.4-6.6-5-4.5 6.7-.7z");
         h["camera"] = QStringLiteral("s:M3 7.5h4l1.6-2.5h6.8L17 7.5h4V19H3z|s:") + circle(12, 13, 3.6);
         h["rotate"] = QStringLiteral("s:M19 12a7 7 0 1 1-2.3-5.2|s:M19.5 3v4.5H15");
+        // comparisons: the whole picture finished / as it was, a line across, two pictures
+        h["afterFull"] = QStringLiteral("s:M3 5h18v14H3z|f:M7 16l4-5 2.5 3 2-2.5 2.5 4.5zM7.5 7.5h3v3h-3z");
+        h["beforeFull"] = QStringLiteral("s:M3 5h18v14H3zM7 16l4-5 2.5 3 2-2.5 2.5 4.5z");
+        h["compareSplit"] = QStringLiteral("s:M3 5h18v14H3zM12 2.5v19|f:M12 5h9v14h-9z");
+        h["compareSide"] = QStringLiteral("s:M2.5 6h8.5v12H2.5z|f:M13 6h8.5v12H13z");
         h["histogram"] = QStringLiteral("s:M3 20.5h18|f:M4 20V15h2.5v5zM7.5 20V9h2.5v11zM11 20V5h2.5v15zM14.5 20v-8H17v8zM18 20v-4h2.5v4z");
         h["arrowUp"] = QStringLiteral("s:M12 20V5M6 11l6-6 6 6");
         h["arrowDown"] = QStringLiteral("s:M12 4v15M6 13l6 6 6-6");

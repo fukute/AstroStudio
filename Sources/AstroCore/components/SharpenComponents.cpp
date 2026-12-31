@@ -1,6 +1,7 @@
 // Group 4: sharpening and star processes
 //  シャープ（アンシャープマスク）, マルチバンド・シャープ（ウェーブレット）, スターシャープ,
 //  スターエンハンス（微光星の強調）, 青ハロ除去, デコンボリューション（Richardson-Lucy）
+#include <cstdlib>
 #include <algorithm>
 #include <array>
 #include <cmath>
@@ -398,8 +399,58 @@ StarEnhanceShape starEnhanceShape(const StarField& field, double size) {
     return s;
 }
 
-std::vector<float> starEnhanceGain(const StarField& field, const StarEnhanceShape& shape, const std::vector<float>& openL,
-                                   const Image& img, double amount, double size, int& skipped) {
+namespace {
+
+// Light that is not of stars: the glow of a town or twilight just above a ridge is too narrow for the opening and
+// stands above it like a star does (it was amplified into a bright rim). A star is a point: on a ring around it the
+// light is that of the sky; in a glow the ring stands above the opening too. The middle of the ring (smoothed
+// brightness - opening); dark points of the ring are the ground (they say nothing of the glow).
+double ringAbove(const std::vector<float>& smoothL, const std::vector<float>& openL, int W, int H, double sx, double sy,
+                 double fwhm) {
+    const int cx = std::min(W - 1, std::max(0, int(std::lround(sx))));
+    const int cy = std::min(H - 1, std::max(0, int(std::lround(sy))));
+    const float dark = 0.6f * openL[size_t(cy) * W + cx];
+    const double reach = std::max(4.0, 2.0 * fwhm);
+    float v[24];
+    int n = 0;
+    for (int k = 0; k < 24; ++k) {
+        const double a = k * (2.0 * 3.14159265358979 / 24);
+        const int x = int(std::lround(sx + reach * std::cos(a))), y = int(std::lround(sy + reach * std::sin(a)));
+        if (x < 0 || y < 0 || x >= W || y >= H) continue;
+        const size_t i = size_t(y) * W + x;
+        if (smoothL[i] >= dark) v[n++] = smoothL[i] - openL[i];
+    }
+    std::sort(v, v + n);
+    return n ? v[n / 2] : 0.0;
+}
+
+// the noise alone stands a little above its opening: what the rings of the clearest places have (not the middle
+// one: in a wide glow most of the "stars" can be its own)
+double ringFloor(std::vector<double> rings) {
+    if (rings.empty()) return 0;
+    std::nth_element(rings.begin(), rings.begin() + long(rings.size() / 10), rings.end());
+    return std::max(0.0, rings[rings.size() / 10]);
+}
+
+// the mean of the colours smoothed by a Gaussian of 1 px, and its opening
+void smoothAndOpening(const Image& img, int radius, std::vector<float>& smoothL, std::vector<float>& openL) {
+    const int W = img.width, H = img.height;
+    std::vector<float> lum(img.planeSize());
+    smoothL.resize(lum.size());
+    const float* R = img.plane(0);
+    const float* G = img.channels >= 3 ? img.plane(1) : R;
+    const float* B = img.channels >= 3 ? img.plane(2) : R;
+    parallelFor(0, H, [&](int y) {
+        for (size_t i = size_t(y) * W, e = i + W; i < e; ++i) lum[i] = (R[i] + G[i] + B[i]) / 3.0f;
+    }, 64);
+    gaussianBlurPlane(lum.data(), smoothL.data(), W, H, 1.0);
+    openingPlane(smoothL, openL, W, H, radius);
+}
+
+}  // namespace
+
+std::vector<float> starEnhanceGain(const StarField& field, const StarEnhanceShape& shape, const std::vector<float>& smoothL,
+                                   const std::vector<float>& openL, const Image& img, double amount, double size, int& skipped) {
     const int W = img.width, H = img.height;
     // "stars" on the edge of the ground or of lit trees (small bright points along a ridge, leaves) are not
     // enhanced: their background a little way off is much darker or brighter than at the star
@@ -420,11 +471,33 @@ std::vector<float> starEnhanceGain(const StarField& field, const StarEnhanceShap
         const double limit = std::max(10.0 * field.noise, 0.25 * std::fabs(here));
         return here - lo > limit || hi - here > limit;
     };
+    // a "star" in a glow is enhanced only as far as it rises above the ring around it
+    std::vector<double> rings;
+    for (const Star& st : field.stars) rings.push_back(ringAbove(smoothL, openL, W, H, st.x, st.y, st.fwhm));
+    double level = 0;
+    std::shared_ptr<const double> whole;
+    if (img.meta.fullWidth > 0 && img.meta.frame) {
+        // a zoomed detail: the level of the whole frame (the stars out of sight have no ring here)
+        const std::string key = "star rings " + std::to_string(field.stars.size()) + " " + std::to_string(shape.openR);
+        whole = img.meta.frame->get<double>(key, [&](const Image& F) {
+            std::vector<float> s, o;
+            smoothAndOpening(F, shape.openR, s, o);
+            std::vector<double> r;
+            for (const Star& st : field.stars)
+                r.push_back(ringAbove(s, o, F.width, F.height, st.x + img.meta.originX, st.y + img.meta.originY, st.fwhm));
+            return ringFloor(std::move(r));
+        });
+    }
+    level = whole ? *whole : ringFloor(rings);
     // per-star gain painted into a map (the brightest gain where stars overlap)
     std::vector<float> gain(size_t(W) * H, 0.0f);
     skipped = 0;
-    for (const Star& s : field.stars) {
-        const double g = amount * std::max(0.0, 1.0 - s.peak / shape.ref);
+    for (size_t k = 0; k < field.stars.size(); ++k) {
+        const Star& s = field.stars[k];
+        double g = amount * std::max(0.0, 1.0 - s.peak / shape.ref);
+        const size_t at = size_t(std::min(H - 1, std::max(0, int(std::lround(s.y))))) * W + std::min(W - 1, std::max(0, int(std::lround(s.x))));
+        const double glow = std::max(0.0, rings[k] - level), own = std::max(1e-9, smoothL[at] - openL[at] - level);
+        g *= std::min(1.0, std::max(0.0, 1.2 - 3.5 * glow / own));  // (a little: the noise of the ring)
         if (g <= 0) continue;
         if (onEdge(s)) {
             ++skipped;
@@ -464,20 +537,10 @@ public:
         const int W = img.width, H = img.height;
         // the background without the stars (opening of the lightly smoothed luminance): keeps the sky, the
         // ground and lit trees up to their edges
-        std::vector<float> openL;
-        {
-            std::vector<float> lum(img.planeSize()), smooth(img.planeSize());
-            const float* R = img.plane(0);
-            const float* G = img.channels >= 3 ? img.plane(1) : R;
-            const float* B = img.channels >= 3 ? img.plane(2) : R;
-            parallelFor(0, H, [&](int y) {
-                for (size_t i = size_t(y) * W, e = i + W; i < e; ++i) lum[i] = (R[i] + G[i] + B[i]) / 3.0f;
-            }, 64);
-            gaussianBlurPlane(lum.data(), smooth.data(), W, H, 1.0);
-            openingPlane(smooth, openL, W, H, shape.openR);
-        }
+        std::vector<float> openL, smoothL;
+        smoothAndOpening(img, shape.openR, smoothL, openL);
         int skipped = 0;
-        const std::vector<float> gain = starEnhanceGain(field, shape, openL, img, amount, size, skipped);
+        const std::vector<float> gain = starEnhanceGain(field, shape, smoothL, openL, img, amount, size, skipped);
         // star signal = value - local background. The background is a wide blur of the star-clipped image,
         // but not below the opening of the (lightly smoothed) image: a blur takes dark ground into the
         // background of the sky just above a ridge or a tree line, and the sky there was lifted as if it were

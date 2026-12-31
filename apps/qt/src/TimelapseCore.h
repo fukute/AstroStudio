@@ -147,7 +147,7 @@ struct TLProject {
     QString baseValue(const TLStep& s, const QString& key, const QString& def) const;
     TLStepParams params(int frame) const;     // every step at a frame (keyframes interpolated)
     QVector<double> recipeExposure(int n) const;
-    QString stepsJson(int frame) const;       // [{"id", "uid", "params"}] for the core
+    QString stepsJson(int frame, int count = -1) const;  // count: only the first ones
 };
 
 namespace TLGrid {

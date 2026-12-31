@@ -429,9 +429,10 @@ extension TLProject {
     }
 
     /// the recipe of a frame for the core: [{"id": ..., "params": {...}}]
-    func stepsJSON(at frame: Int) -> String {
+    /// (count: only the first ones, the input of the step after them)
+    func stepsJSON(at frame: Int, count: Int? = nil) -> String {
         let p = params(at: frame)
-        let list: [[String: Any]] = steps.filter(\.enabled).map { s in
+        let list: [[String: Any]] = steps.prefix(count ?? steps.count).filter(\.enabled).map { s in
             // uid: the same step in every photo (its whole-photo measurements are smoothed over the photos)
             ["id": s.componentId, "uid": s.key, "params": p[s.key] ?? [:]]
         }

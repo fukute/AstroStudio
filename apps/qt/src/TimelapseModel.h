@@ -30,16 +30,19 @@ public:
     int rowCount(const QModelIndex& parent = QModelIndex()) const override;
     QVariant data(const QModelIndex& index, int role) const override;
     QHash<int, QByteArray> roleNames() const override;
-    void reset() {
-        beginResetModel();
-        endResetModel();
-    }
-    void refresh() {
-        if (rowCount() > 0) emit dataChanged(index(0), index(rowCount() - 1));
-    }
+    void reset();
+    void refresh();
+    // only the keyframes: the rows are those photos
+    bool keyframesOnly() const { return keyframesOnly_; }
+    void setKeyframesOnly(bool on);
+    int frameAt(int row) const { return row >= 0 && row < rows_.size() ? rows_[row] : -1; }
+    int rowOf(int frame) const { return int(rows_.indexOf(frame)); }
 
 private:
+    QVector<int> wanted() const;
     TimelapseModel* model_;
+    QVector<int> rows_;
+    bool keyframesOnly_ = false;
 };
 
 // the pictures of the video preview (JPEG in memory): image://tlvideo/<photo>/<a|b>/<generation>
@@ -61,9 +64,11 @@ class TimelapseModel : public QObject {
     Q_OBJECT
     Q_PROPERTY(bool hasFrames READ hasFrames NOTIFY framesChanged)
     Q_PROPERTY(int frameCount READ frameCount NOTIFY framesChanged)
+    Q_PROPERTY(QString longestName READ longestName NOTIFY framesChanged)  // (the width of its column)
     Q_PROPERTY(QString folder READ folder NOTIFY framesChanged)
     Q_PROPERTY(QString projectPath READ projectPath NOTIFY projectPathChanged)
     Q_PROPERTY(QObject* frames READ frameList CONSTANT)
+    Q_PROPERTY(bool keyframesOnly READ keyframesOnly WRITE setKeyframesOnly NOTIFY keyframesOnlyChanged)  // the table
     Q_PROPERTY(int selection READ selection WRITE setSelection NOTIFY selectionChanged)
     Q_PROPERTY(QString selectionText READ selectionText NOTIFY selectionChanged)
     // state of the jobs
@@ -94,6 +99,8 @@ class TimelapseModel : public QObject {
     Q_PROPERTY(ImageHandle* beforeImage READ beforeImage NOTIFY previewChanged)
     Q_PROPERTY(QVariantList afterHistogram READ afterHistogram NOTIFY previewChanged)
     Q_PROPERTY(QVariantList beforeHistogram READ beforeHistogram NOTIFY previewChanged)
+    // of the input of each tone curve, by the id of its step (behind the curve: it stays while the curve is changed)
+    Q_PROPERTY(QVariantMap inputHistograms READ inputHistograms NOTIFY inputHistogramsChanged)
     Q_PROPERTY(bool previewBusy READ previewBusy NOTIFY previewBusyChanged)
     Q_PROPERTY(QString previewMessage READ previewMessage NOTIFY previewChanged)
     Q_PROPERTY(bool framing READ framing WRITE setFraming NOTIFY framingChanged)
@@ -125,6 +132,8 @@ public:
 
     TLVideoImages* imageProvider() const { return images_; }  // owned by the QML engine once added
 
+    void showProblem(const QString& what);  // an error nobody took care of
+
     // for the frame table
     const QVector<TLFrame>& frameData() const { return frames_; }
     const TLBrightness& brightness() const { return brightness_; }
@@ -132,6 +141,12 @@ public:
 
     bool hasFrames() const { return !frames_.isEmpty(); }
     int frameCount() const { return frames_.size(); }
+    QString longestName() const {
+        QString n;
+        for (const TLFrame& f : frames_)
+            if (f.name.size() > n.size()) n = f.name;
+        return n;
+    }
     QString folder() const { return project_.folder; }
     QString projectPath() const { return projectPath_; }
     QObject* frameList() { return list_; }
@@ -164,6 +179,11 @@ public:
     ImageHandle* beforeImage() const { return before_; }
     QVariantList afterHistogram() const { return afterHistogram_; }
     QVariantList beforeHistogram() const { return beforeHistogram_; }
+    QVariantMap inputHistograms() const { return inputHistograms_; }
+    bool keyframesOnly() const { return list_->keyframesOnly(); }
+    void setKeyframesOnly(bool on);
+    Q_INVOKABLE int rowOf(int frame) const { return list_->rowOf(frame); }
+    Q_INVOKABLE void selectNeighbour(int delta);  // the row above / below in the table
     bool previewBusy() const { return previewBusy_; }
     QString previewMessage() const { return previewMessage_; }
     bool framing() const { return framing_; }
@@ -271,6 +291,8 @@ signals:
     void brightnessChanged();
     void adaptiveSummaryChanged();
     void previewChanged();
+    void inputHistogramsChanged();
+    void keyframesOnlyChanged();
     void previewBusyChanged();
     void framingChanged();
     void groundEditingChanged();
@@ -307,6 +329,7 @@ private:
     void loadFrames(const QString& folder, bool keepProject);
     void framesListed(const QString& folder, bool keepProject, const QVector<FileAccess::Listed>& listed, std::shared_ptr<std::atomic<bool>> cancel);
     void loadBase(int i);
+    void dropFrames();
     void schedulePreview(int delayMs);
     void renderPreview();
     Plan plan() const;
@@ -346,6 +369,9 @@ private:
     QPointer<ImageHandle> after_, before_, trailsMask_;
     QString beforeKey_;
     QVariantList afterHistogram_, beforeHistogram_;
+    QVariantMap inputHistograms_;
+    QHash<QString, QString> inputKeys_;  // what each of them was made of
+    int loadGeneration_ = 0;             // changes with the photos (pictures of the ones before arrive late)
     bool previewBusy_ = false;
     QString previewMessage_;
     bool framing_ = false;

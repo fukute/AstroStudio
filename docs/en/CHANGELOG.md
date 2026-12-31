@@ -2,6 +2,20 @@
 
 **English** | [日本語](../CHANGELOG.md)
 
+## 2026-12-31 (0.5.5)
+
+* **Tone curve** (time-lapse, all versions): the histogram behind the curve is now that of the picture **before** the curve, not after it. It stays while
+  the curve is moved, so the curve can be matched to it
+* The photo list of the time-lapse (all versions): the **filter mark** in its title shows the keyframes only. On Windows, Linux and Android the amount
+  shown can be chosen too (file names only, two lines, all columns)
+* **Star enhance**: the glow of towns or twilight above a ridge is no longer strengthened with the stars (test picture: +2.1% → +0.02% on average; the
+  stars are enhanced as before)
+* Time-lapse on Android: the controls are one row of icons and the picture is larger; drag the line below the picture to change its size (kept for the
+  next time). While the ground mask or the crop is edited the picture has the whole screen. A button at the right shows and hides the histogram. The
+  whole tone curve fits on one screen
+* Windows, Linux, Android: photos and unfinished results of the project before no longer mix with a time-lapse project being opened. Closing the app
+  while a preview was worked on ended it with an error; fixed. Unexpected exceptions are written to `logs/errors.log` and the app goes on
+
 ## 2026-12-31 (0.5.4)
 
 * More cameras for Live Stack and Polar Alignment: **QHY (the PoleMaster polar scope too)**, **SVBONY**, **ToupTek and its brands** (Altair, OGMA,

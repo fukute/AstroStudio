@@ -369,10 +369,11 @@ QVector<double> TLProject::recipeExposure(int n) const {
     return out;
 }
 
-QString TLProject::stepsJson(int frame) const {
+QString TLProject::stepsJson(int frame, int count) const {
     const TLStepParams p = params(frame);
     QJsonArray list;
-    for (const TLStep& s : steps) {
+    for (int k = 0; k < steps.size() && (count < 0 || k < count); ++k) {
+        const TLStep& s = steps[k];
         if (!s.enabled) continue;
         // uid: the same step in every photo (its whole-photo measurements are smoothed over the photos)
         list.append(QJsonObject{{"id", s.componentId}, {"uid", s.id}, {"params", paramsJson(p.value(s.id))}});

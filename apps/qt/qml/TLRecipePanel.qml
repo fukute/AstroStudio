@@ -189,7 +189,7 @@ ScrollView {
                                 spec: modelData
                                 step: stepBox.stepIndex
                                 target: Timelapse
-                                histogram: Timelapse.afterHistogram
+                                histogram: Timelapse.inputHistograms[stepBox.step.id] || []
                                 Layout.fillWidth: true
                             }
                         }

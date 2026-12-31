@@ -243,8 +243,16 @@ final class TimelapseModel: ObservableObject, CropHost, GroundHost {
     }
     /// 調整前と調整後の比較 (the selected photo)
     @Published var compare: CompareMode = .after
-    /// histogram of the preview (tone curve editor)
-    @Published private(set) var previewHistogram: [[UInt32]] = []
+    /// histograms of the input of the tone curves, by the key of the step (behind the curve: they stay while the
+    /// curve is changed)
+    @Published private(set) var curveHistograms: [String: [[UInt32]]] = [:]
+    /// what each of them was made of
+    private var curveInputs: [String: String] = [:]
+    /// the table of the photos shows the keyframes only
+    @Published var keyframesOnly = false
+    var listedFrames: [TLFrame] {
+        keyframesOnly ? frames.filter { project.keyframeIndex(at: $0.id) != nil } : frames
+    }
     /// histogram panel of the photo preview (after / before)
     @Published private(set) var afterHistogram: HistogramData?
     @Published private(set) var beforeHistogram: HistogramData?
@@ -718,6 +726,17 @@ final class TimelapseModel: ObservableObject, CropHost, GroundHost {
         let cachedBefore = before?.key == beforeKey ? before?.image : nil
         let cachedBeforeHist = before?.key == beforeKey ? before?.histogram : nil
         let needBefore = before?.key != beforeKey
+        // the input of the tone curves: the steps before each (kept while those do not change)
+        var inputOptions = (try? JSONSerialization.jsonObject(with: Data(after.utf8))) as? [String: Any] ?? [:]
+        inputOptions["linear"] = true  // (as the curve gets it)
+        let inputText = TLRenderPlan.json(inputOptions)
+        let source = ObjectIdentifier(b.image).hashValue
+        let wantedInputs: [(key: String, steps: String, made: String)] = project.steps.enumerated().compactMap { k, s in
+            guard descriptor(s)?.params.contains(where: { $0.type == .curve }) == true else { return nil }
+            let before = project.stepsJSON(at: i, count: k)
+            let made = "\(source)|\(before)|\(inputText)"
+            return curveInputs[s.key] == made ? nil : (key: s.key, steps: before, made: made)
+        }
         previewGeneration += 1
         let gen = previewGeneration
         previewBusy = true
@@ -726,13 +745,12 @@ final class TimelapseModel: ObservableObject, CropHost, GroundHost {
             var cg: CGImage?
             var beforeCG = cachedBefore
             var beforeHist = cachedBeforeHist
-            var hist: [[UInt32]] = []
+            var inputs: [String: [[UInt32]]] = [:]
             var hist4: HistogramData?
             var msg = ""
             do {
                 img = try AstroImage.timelapseRender(path: nil, input: b.image, stepsJSON: steps, optionsJSON: after)
                 cg = img?.displayCGImage()
-                hist = img?.histogram(bins: 256) ?? []
                 hist4 = img?.histogram4(bins: 256)
                 if needBefore {
                     let bi = try AstroImage.timelapseRender(path: nil, input: b.image, stepsJSON: "[]", optionsJSON: beforeOptions)
@@ -742,6 +760,12 @@ final class TimelapseModel: ObservableObject, CropHost, GroundHost {
             } catch {
                 msg = error.localizedDescription
             }
+            for w in wantedInputs {
+                if let input = try? AstroImage.timelapseRender(path: nil, input: b.image, stepsJSON: w.steps, optionsJSON: inputText) {
+                    inputs[w.key] = input.histogram(bins: 256)
+                }
+            }
+            let madeInputs = inputs
             let beforeImage = beforeCG
             let beforeHistogram = beforeHist
             let afterHistogram = hist4
@@ -755,7 +779,12 @@ final class TimelapseModel: ObservableObject, CropHost, GroundHost {
                 self.beforeHistogram = beforeHistogram
                 self.contentID += 1
                 self.preview = ViewerContent(id: self.contentID, imageSize: img.pixelSize, after: cg, before: beforeImage, overlay: nil)
-                self.previewHistogram = hist
+                for w in wantedInputs {
+                    if let h = madeInputs[w.key] {
+                        self.curveHistograms[w.key] = h
+                        self.curveInputs[w.key] = w.made
+                    }
+                }
                 self.lastPreviewImage = img
                 if !framing { self.trailsMask.showImage(img, picture: cg) }
             }

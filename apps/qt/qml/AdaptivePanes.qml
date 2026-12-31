@@ -26,6 +26,10 @@ Item {
     property int section: 0           // phones: 0 the left part, 1 the right part
     property real share: 0.52         // phones upright: the picture's part of the height
     property bool folded: false
+    property bool pictureOnly: false  // phones: the panel gives its room to the picture (tracing, framing)
+    property string shareKey: ""      // where the height is kept ("": not)
+    readonly property real minShare: 0.2
+    readonly property real maxShare: 0.86
 
     function place(item, slot) {
         if (!item) return
@@ -37,7 +41,10 @@ Item {
         place(picturePane, compact ? phoneCenter : wideCenter)
         place(resultsPane, compact ? phoneRight : wideRight)
     }
-    Component.onCompleted: arrange()
+    Component.onCompleted: {
+        arrange()
+        if (shareKey !== "") share = Math.max(minShare, Math.min(maxShare, Number(Theme.kept(shareKey, share)) || share))
+    }
     onCompactChanged: arrange()
 
     SplitView {
@@ -65,18 +72,19 @@ Item {
         id: phone
         anchors.fill: parent
         visible: root.compact
-        readonly property real pictureHeight: root.folded ? 0 : Math.round(Math.max(150, Math.min(phone.height - 170, phone.height * root.share)))
+        readonly property real pictureHeight: root.pictureOnly ? phone.height
+                                             : root.folded ? 0 : Math.round(Math.max(120, Math.min(phone.height - handle.height - 44, phone.height * root.share)))
 
         Item {
             id: phoneCenter
             clip: true
             visible: root.compact && (!root.upright || !root.folded)
-            x: root.upright ? 0 : panel.width + 1
+            x: root.upright || root.pictureOnly ? 0 : panel.width + 1
             width: root.upright ? parent.width : parent.width - x
             height: root.upright ? phone.pictureHeight : parent.height
         }
         Rectangle {  // across: the line between the two
-            visible: !root.upright
+            visible: !root.upright && !root.pictureOnly
             x: panel.width
             width: 1
             height: parent.height
@@ -84,18 +92,25 @@ Item {
         }
         ColumnLayout {
             id: panel
+            visible: !root.pictureOnly
             y: root.upright ? phone.pictureHeight : 0
             width: root.upright ? parent.width : Math.min(380, Math.round(parent.width * 0.44))
             height: parent.height - y
             spacing: 0
+            // the edge of the picture: dragged up and down
             Rectangle {
+                id: handle
                 Layout.fillWidth: true
-                visible: root.upright || root.resultsPane !== null
-                implicitHeight: 46
-                color: Theme.window
-                MouseArea {  // the bar moves the edge of the picture
+                visible: root.upright
+                implicitHeight: 20
+                color: edge.pressed ? Theme.fill(0.16) : Theme.window
+                Rectangle { width: parent.width; height: 1; color: Theme.separator }
+                Rectangle { anchors.centerIn: parent; width: 52; height: 5; radius: 2.5; color: Theme.fill(edge.pressed ? 0.6 : 0.38) }
+                MouseArea {
+                    id: edge
                     anchors.fill: parent
-                    enabled: root.upright
+                    anchors.topMargin: -6
+                    anchors.bottomMargin: -4
                     preventStealing: true
                     property real startY
                     property real startHeight
@@ -103,23 +118,21 @@ Item {
                     onPositionChanged: function(m) {
                         const h = startHeight + mapToItem(phone, m.x, m.y).y - startY
                         root.folded = h < 90
-                        if (!root.folded) root.share = Math.max(0.2, Math.min(0.75, h / phone.height))
+                        if (!root.folded) root.share = Math.max(root.minShare, Math.min(root.maxShare, h / phone.height))
                     }
+                    onReleased: if (root.shareKey !== "") Theme.keep(root.shareKey, root.share)
                 }
-                Rectangle {
-                    visible: root.upright
-                    anchors.horizontalCenter: parent.horizontalCenter
-                    y: 3
-                    width: 36
-                    height: 4
-                    radius: 2
-                    color: Theme.fill(0.3)
-                }
+            }
+            Rectangle {
+                Layout.fillWidth: true
+                visible: root.upright || root.resultsPane !== null
+                implicitHeight: 38
+                color: Theme.window
                 RowLayout {
                     anchors.fill: parent
                     anchors.leftMargin: 10
                     anchors.rightMargin: 4
-                    anchors.topMargin: root.upright ? 9 : 5
+                    anchors.topMargin: root.upright ? 0 : 3
                     anchors.bottomMargin: 4
                     Segmented {
                         visible: root.resultsPane !== null

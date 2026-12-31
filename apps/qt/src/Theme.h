@@ -3,6 +3,8 @@
 // QML singleton "Theme"; it also sets the palette of the controls.
 #pragma once
 
+#include <QSettings>
+#include <QVariant>
 #include <QColor>
 #include <QObject>
 #include <QString>
@@ -27,6 +29,9 @@ class Theme : public QObject {
     Q_PROPERTY(QColor failure READ failure NOTIFY changed)
     Q_PROPERTY(QColor warning READ warning NOTIFY changed)
 public:
+    // how the user arranged the screens (sizes, what a list shows)
+    Q_INVOKABLE static QVariant kept(const QString& key, const QVariant& standard) { return QSettings().value(QStringLiteral("layout/") + key, standard); }
+    Q_INVOKABLE static void keep(const QString& key, const QVariant& value) { QSettings().setValue(QStringLiteral("layout/") + key, value); }
     static Theme& instance();
     void start();  // the palette of the app (before the window is made)
 

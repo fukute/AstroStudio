@@ -53,9 +53,9 @@ struct StarEnhanceShape {
 };
 StarEnhanceShape starEnhanceShape(const StarField& field, double size);
 // The gain of each pixel of img (its size and description: the ground): 0 outside the stars, on the
-// ground and around "stars" on the edge of the ground or of lit trees. openL: the opening (radius
-// shape.openR) of the mean of the colours smoothed by a Gaussian of 1 px. skipped: the stars on an edge.
-std::vector<float> starEnhanceGain(const StarField& field, const StarEnhanceShape& shape, const std::vector<float>& openL,
-                                   const Image& img, double amount, double size, int& skipped);
+// ground and around "stars" on the edge of the ground or of lit trees, less for those in a glow. smoothL: the
+// mean of the colours smoothed by a Gaussian of 1 px, openL: its opening (radius shape.openR). skipped: the stars on an edge.
+std::vector<float> starEnhanceGain(const StarField& field, const StarEnhanceShape& shape, const std::vector<float>& smoothL,
+                                   const std::vector<float>& openL, const Image& img, double amount, double size, int& skipped);
 
 }  // namespace astro

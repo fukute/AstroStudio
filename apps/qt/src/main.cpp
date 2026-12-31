@@ -1,4 +1,8 @@
 // AstroStudio (Qt): Windows / Linux, Android. The same core as the macOS app.
+#include <QDateTime>
+#include <QDir>
+#include <QFile>
+#include <QFileInfo>
 #include <QGuiApplication>
 #include <QIcon>
 #include <QQmlApplicationEngine>
@@ -7,8 +11,12 @@
 #include <QQuickStyle>
 #include <QQuickWindow>
 #include <QSettings>
+#include <QThreadPool>
 #include <QTimer>
+#include <QStandardPaths>
 #include <QtQml>
+
+#include <exception>
 
 #include "CoreBridge.h"
 #include "FileAccess.h"
@@ -26,10 +34,60 @@
 #include "ProcessingModel.h"
 #include "Theme.h"
 
+namespace {
+
+// errors nobody took care of, with the time, beside the reports of the time-lapse (logs/errors.log)
+void logProblem(const QString& text) {
+    const QString path = QDir(QStandardPaths::writableLocation(QStandardPaths::AppLocalDataLocation)).filePath(QStringLiteral("logs/errors.log"));
+    QDir().mkpath(QFileInfo(path).absolutePath());
+    QFile f(path);
+    if (f.open(QIODevice::Append | QIODevice::Text))
+        f.write((QDateTime::currentDateTime().toString(QStringLiteral("yyyy-MM-dd HH:mm:ss  ")) + text + QLatin1Char('\n')).toUtf8());
+    qWarning("%s", qPrintable(text));
+}
+
+// An exception in the handling of an event (a click, a timer, the result of a work) ended the program. It is
+// written down and shown, and the app goes on.
+class Application : public QGuiApplication {
+public:
+    using QGuiApplication::QGuiApplication;
+    std::function<void(const QString&)> problem;
+    bool notify(QObject* receiver, QEvent* event) override {
+        const int type = event ? int(event->type()) : 0;
+        const char* who = receiver ? receiver->metaObject()->className() : "";
+        QString what;
+        try {
+            return QGuiApplication::notify(receiver, event);
+        } catch (const std::exception& e) {
+            what = QString::fromLocal8Bit(e.what());
+        } catch (...) {
+            what = QStringLiteral("unknown exception");
+        }
+        logProblem(QStringLiteral("%1 (%2, event %3)").arg(what, QString::fromLatin1(who)).arg(type));
+        if (problem) problem(what);
+        return false;
+    }
+};
+
+}  // namespace
+
 int main(int argc, char* argv[]) {
     QCoreApplication::setOrganizationName(QStringLiteral("AstroStudio"));
     QCoreApplication::setApplicationName(QStringLiteral("AstroStudio"));
-    QGuiApplication app(argc, argv);
+    Application app(argc, argv);
+    std::set_terminate([]() {
+        QString what = QStringLiteral("terminate");
+        if (const std::exception_ptr e = std::current_exception()) {
+            try {
+                std::rethrow_exception(e);
+            } catch (const std::exception& x) {
+                what += QStringLiteral(": ") + QString::fromLocal8Bit(x.what());
+            } catch (...) {
+            }
+        }
+        logProblem(what);
+        std::abort();
+    });
     {
         QIcon icon;  // the app icon in its sizes (the title bar, the task bar, Alt+Tab)
         for (int px : {16, 24, 32, 48, 64, 128, 256, 512})
@@ -55,6 +113,7 @@ int main(int argc, char* argv[]) {
     auto* planetary = new PlanetaryModel(&app);
     qmlRegisterSingletonInstance("AstroCore", 1, 0, "Planetary", planetary);
     auto* timelapse = new TimelapseModel(&app);
+    app.problem = [timelapse](const QString& what) { timelapse->showProblem(what); };
     qmlRegisterSingletonInstance("AstroCore", 1, 0, "Timelapse", timelapse);
     auto* live = new LiveStackModel(&app);
     qmlRegisterSingletonInstance("AstroCore", 1, 0, "Live", live);
@@ -127,5 +186,10 @@ int main(int argc, char* argv[]) {
             QCoreApplication::quit();
         });
     }
-    return app.exec();
+    const int code = app.exec();
+    // what is still being worked on (a preview, an export) ends before the app goes: its results come back through the
+    // application object, and with that gone the program ended with an error
+    QThreadPool::globalInstance()->clear();
+    QThreadPool::globalInstance()->waitForDone(20000);
+    return code;
 }

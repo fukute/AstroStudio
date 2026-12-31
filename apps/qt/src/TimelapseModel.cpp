@@ -45,7 +45,9 @@ using Cancel = std::shared_ptr<std::atomic<bool>>;
 QString jsonText(const QJsonObject& o) { return QString::fromUtf8(QJsonDocument(o).toJson(QJsonDocument::Compact)); }
 QString jsonText(const QJsonArray& a) { return QString::fromUtf8(QJsonDocument(a).toJson(QJsonDocument::Compact)); }
 
-void onMain(std::function<void()> fn) { QMetaObject::invokeMethod(qApp, std::move(fn), Qt::QueuedConnection); }
+void onMain(std::function<void()> fn) {
+    if (QCoreApplication* app = QCoreApplication::instance()) QMetaObject::invokeMethod(app, std::move(fn), Qt::QueuedConnection);
+}
 
 QString coreString(char* p) {
     const QString s = p ? QString::fromUtf8(p) : QString();
@@ -112,6 +114,14 @@ CoreImage render(const Source& src, const QString& steps, const QString& options
                                            steps.toUtf8().constData(), options.toUtf8().constData(), err, sizeof err));
     if (!img && error) *error = QString::fromUtf8(err);
     return img;
+}
+
+// a process with a tone curve
+bool hasCurve(const QString& componentId) {
+    for (const QVariant& p : Catalog::instance().component(componentId).value("params").toList())
+        if (p.toMap().value("type").toInt() == 8)  // (the core's type of tone curves)
+            return true;
+    return false;
 }
 
 CoreImage renderFrom(const CoreImage& input, const QString& steps, const QString& options, QString* error) {
@@ -577,7 +587,36 @@ struct Times {
 
 // ================================================================ the frame table and the preview pictures
 
-int TLFrameList::rowCount(const QModelIndex& parent) const { return parent.isValid() ? 0 : model_->frameData().size(); }
+int TLFrameList::rowCount(const QModelIndex& parent) const { return parent.isValid() ? 0 : int(rows_.size()); }
+
+QVector<int> TLFrameList::wanted() const {
+    const int n = int(model_->frameData().size());
+    QVector<int> rows;
+    if (keyframesOnly_) {
+        for (const TLKeyframe& k : model_->project().sortedKeyframes())
+            if (k.frame >= 0 && k.frame < n) rows << k.frame;
+    } else {
+        rows.resize(n);
+        std::iota(rows.begin(), rows.end(), 0);
+    }
+    return rows;
+}
+
+void TLFrameList::reset() {
+    beginResetModel();
+    rows_ = wanted();
+    endResetModel();
+}
+
+void TLFrameList::refresh() {
+    if (wanted() != rows_) reset();
+    else if (rowCount() > 0) emit dataChanged(index(0), index(rowCount() - 1));
+}
+
+void TLFrameList::setKeyframesOnly(bool on) {
+    keyframesOnly_ = on;
+    reset();
+}
 
 QHash<int, QByteArray> TLFrameList::roleNames() const {
     return {{Qt::UserRole + 1, "frame"},     {Qt::UserRole + 2, "name"},       {Qt::UserRole + 3, "time"},
@@ -587,7 +626,7 @@ QHash<int, QByteArray> TLFrameList::roleNames() const {
 }
 
 QVariant TLFrameList::data(const QModelIndex& index, int role) const {
-    const int i = index.row();
+    const int i = frameAt(index.row());
     const auto& frames = model_->frameData();
     if (i < 0 || i >= frames.size()) return {};
     const TLFrame& f = frames[i];
@@ -740,6 +779,14 @@ TimelapseModel::TimelapseModel(QObject* parent) : QObject(parent) {
     images_ = new TLVideoImages();
     latestBase_ = std::make_shared<std::atomic<int>>(-1);
     project_ = TLProject::standard();
+    // the app is closed during an export or a preview: they stop at the next photo
+    connect(qApp, &QCoreApplication::aboutToQuit, this, [this]() {
+        if (cancel_) cancel_->store(true);
+        if (previewCancel_) previewCancel_->store(true);
+        if (loadCancel_) loadCancel_->store(true);
+        ++previewGeneration_;
+        latestBase_->store(-1);
+    });
     previewTimer_ = new QTimer(this);
     previewTimer_->setSingleShot(true);
     connect(previewTimer_, &QTimer::timeout, this, &TimelapseModel::renderPreview);
@@ -765,6 +812,8 @@ TimelapseModel::~TimelapseModel() {
     if (cancel_) cancel_->store(true);
     if (previewCancel_) previewCancel_->store(true);
 }
+
+void TimelapseModel::showProblem(const QString& what) { setStatus(L("問題が起きました（記録しました）: ") + what); }
 
 void TimelapseModel::setStatus(const QString& s) {
     if (s == status_) return;
@@ -799,6 +848,18 @@ void TimelapseModel::setSelection(int i) {
     emit projectChanged();     // (the values at the selected frame)
     if (baseIndex_ == i) schedulePreview(0);
     else loadBase(i);
+}
+
+void TimelapseModel::setKeyframesOnly(bool on) {
+    if (on == keyframesOnly()) return;
+    list_->setKeyframesOnly(on);
+    emit keyframesOnlyChanged();
+}
+
+void TimelapseModel::selectNeighbour(int delta) {
+    const int row = list_->rowOf(selection_);
+    const int to = list_->frameAt(row < 0 ? 0 : row + delta);
+    if (to >= 0) setSelection(to);
 }
 
 // ---------------------------------------------------------------- folder and project
@@ -870,10 +931,7 @@ void TimelapseModel::framesListed(const QString& folder, bool keepProject, const
         }
     if (foreign && folder != copiedFolder_) {
         // the photos are copied into the app's storage: those of the folder before go first
-        images_->clear();
-        frames_.clear();
-        list_->reset();
-        selection_ = -1;
+        dropFrames();
         emit framesChanged();
         emit playerChanged();
         // (the same folder again after a restart: what was copied stays, the rest is added)
@@ -946,11 +1004,9 @@ void TimelapseModel::framesListed(const QString& folder, bool keepProject, const
         });
         onMain([self, out, pick, keepProject, cancel, failed]() {
             if (!self || cancel->load()) return;
-            self->images_->clear();
-            ++self->playerGeneration_;
+            self->dropFrames();
             self->frames_ = out;
             self->list_->reset();
-            self->selection_ = -1;
             self->setStatus(L("%@ 枚（%@）", int(out.size()), pick.toUpper()) + (failed.isEmpty() ? QString() : QStringLiteral("  ") + failed.first()));
             // the frame of the video follows its ratio
             if (!keepProject || self->project_.output.crop.value("aspect") != self->outputAspectKey())
@@ -976,10 +1032,37 @@ void TimelapseModel::openProject(const QUrl& url) {
         setStatus(L("開けません: ") + e.errorString());
         return;
     }
+    // (nothing of the photos before stays with the new project: its keyframes, sizes and corrections are not theirs)
+    if (previewCancel_) previewCancel_->store(true);
+    dropFrames();
+    emit framesChanged();
+    emit playerChanged();
     project_ = TLProject::fromJson(doc.object());
     projectPath_ = path;
     emit projectPathChanged();
     loadFrames(project_.folder, true);
+}
+
+// lets go of the photos (others are coming): nothing drawn, played or still being worked on belongs to them any more
+void TimelapseModel::dropFrames() {
+    timer_->stop();
+    previewTimer_->stop();
+    ++loadGeneration_;
+    ++previewGeneration_;
+    ++playerGeneration_;
+    latestBase_->store(-1);
+    images_->clear();
+    videoHistograms_.clear();
+    position_ = 0;
+    base_.reset();
+    baseIndex_ = -1;
+    baseLoading_ = -1;
+    selection_ = -1;
+    frames_.clear();
+    brightness_ = pending_ = TLBrightness();
+    beforeKey_.clear();
+    inputKeys_.clear();
+    list_->reset();
 }
 
 // the name of the photos' folder (Android: as the app of the folder shows it)
@@ -2033,18 +2116,18 @@ void TimelapseModel::loadBase(int i) {
     auto latest = latestBase_;
     latest->store(i);
     QPointer<TimelapseModel> self(this);
-    (void)QtConcurrent::run([self, i, path, options, latest]() {
+    (void)QtConcurrent::run([self, i, path, options, latest, photos = loadGeneration_]() {
         // moved on to another frame meanwhile (dragging over the graph): skip this one
         if (latest->load() != i) {
-            onMain([self, i]() { if (self && self->baseLoading_ == i) self->baseLoading_ = -1; });
+            onMain([self, i, photos]() { if (self && self->loadGeneration_ == photos && self->baseLoading_ == i) self->baseLoading_ = -1; });
             return;
         }
         Source src;
         QString msg;
         CoreImage img;
         if (loadSource(path, src, &msg)) img = render(src, QStringLiteral("[]"), options, &msg);
-        onMain([self, i, img, msg]() {
-            if (!self) return;
+        onMain([self, i, img, msg, photos]() {
+            if (!self || self->loadGeneration_ != photos) return;
             if (self->baseLoading_ == i) self->baseLoading_ = -1;
             if (self->selection_ != i) {
                 if (self->selection_ >= 0 && self->baseIndex_ != self->selection_) self->loadBase(self->selection_);
@@ -2099,6 +2182,20 @@ void TimelapseModel::renderPreview() {
     // 調整前 (developed only) changes only with the photo, the framing and the development
     const QString beforeKey = QStringLiteral("%1|%2|%3").arg(i).arg(framing).arg(beforeOptions);
     const bool needBefore = beforeKey != beforeKey_ || !before_;
+    // the input of the tone curves: the steps before each (kept while those do not change)
+    struct CurveInput {
+        QString step, steps, key;
+    };
+    QVector<CurveInput> curveInputs;
+    QJsonObject inputOptions = QJsonDocument::fromJson(after.toUtf8()).object();
+    inputOptions.insert("linear", true);  // (as the curve gets it)
+    const QString inputText = jsonText(inputOptions);
+    for (int k = 0; k < project_.steps.size(); ++k) {
+        if (!hasCurve(project_.steps[k].componentId)) continue;
+        CurveInput in{project_.steps[k].id, project_.stepsJson(i, k), QString()};
+        in.key = QStringLiteral("%1|%2|%3").arg(quintptr(base.get())).arg(in.steps, inputText);
+        if (inputKeys_.value(in.step) != in.key) curveInputs << in;
+    }
     const int gen = ++previewGeneration_;
     previewBusy_ = true;
     emit previewBusyChanged();
@@ -2116,7 +2213,16 @@ void TimelapseModel::renderPreview() {
         for (ImageHandle* h : {a, b})
             if (h) h->moveToThread(qApp->thread());
         const QVariantList ah = histogramOf(img), bh = histogramOf(beforeImg);
-        onMain([self, gen, a, b, ah, bh, msg, beforeKey, framing]() {
+        QVariantMap inputs;
+        QHash<QString, QString> inputKeys;
+        for (const CurveInput& c : curveInputs) {
+            QString ignored;
+            const CoreImage in = renderFrom(base, c.steps, inputText, &ignored);
+            if (!in) continue;
+            inputs.insert(c.step, histogramOf(in));
+            inputKeys.insert(c.step, c.key);
+        }
+        onMain([self, inputs, inputKeys, gen, a, b, ah, bh, msg, beforeKey, framing]() {
             if (!self || self->previewGeneration_ != gen) {
                 delete a;
                 delete b;
@@ -2124,6 +2230,11 @@ void TimelapseModel::renderPreview() {
             }
             self->previewBusy_ = false;
             self->previewMessage_ = msg;
+            for (auto it = inputs.constBegin(); it != inputs.constEnd(); ++it) {
+                self->inputHistograms_.insert(it.key(), it.value());
+                self->inputKeys_.insert(it.key(), inputKeys.value(it.key()));
+            }
+            if (!inputs.isEmpty()) emit self->inputHistogramsChanged();
             if (a) {
                 a->setParent(self);
                 QQmlEngine::setObjectOwnership(a, QQmlEngine::CppOwnership);
@@ -2469,7 +2580,11 @@ void TimelapseModel::exportTo(const QUrl& url) {
                 self->setProgress(0);
                 const Catalog& cat = Catalog::instance();
                 const QString head = QDateTime::currentDateTime().toString(QStringLiteral("yyyy-MM-dd HH:mm:ss")) +
-                                     QStringLiteral("  ") + cat.version() + QStringLiteral("  ") + QSysInfo::prettyProductName() +
+                                     QStringLiteral("  ") + cat.version() +
+#ifdef QT_DEBUG
+                                     L("  デバッグ版のビルド（とても遅くなります）") +
+#endif
+                                     QStringLiteral("  ") + QSysInfo::prettyProductName() +
                                      QStringLiteral("  ") + L("CPU %@ スレッド  メモリ %@ GB", QThread::idealThreadCount(), (cat.physicalMemoryMB() + 512) / 1024) +
                                      QStringLiteral("\nGPU: ") + (cat.gpuEnabled() ? cat.gpuStatus() : L("オフ")) + QStringLiteral("\n") + setup;
                 self->writeLog(head + QStringLiteral("\n") + status + (report.isEmpty() ? QString() : QStringLiteral("\n") + report));
